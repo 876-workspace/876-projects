@@ -1,0 +1,370 @@
+{
+  "batchId": "docs-inv-sdk-invoice-workflowrules-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/workflowRules",
+      "kind": "sdk-resource",
+      "title": "Workflow rules",
+      "summary": "The workflowRules resource of the 876 Invoice SDK, with 8 methods.",
+      "fields": {
+        "name": "workflowRules",
+        "package": "@876/invoice",
+        "methods": [
+          "workflowRules.list",
+          "workflowRules.create",
+          "workflowRules.retrieve",
+          "workflowRules.update",
+          "workflowRules.delete",
+          "workflowRules.test",
+          "workflowRules.listExecutions",
+          "workflowRules.listRuleExecutions"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workflowRules` is a resource of `@876/invoice`. Call its methods on the client as `client.workflowRules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workflowRules.list`\n- `workflowRules.create`\n- `workflowRules.retrieve`\n- `workflowRules.update`\n- `workflowRules.delete`\n- `workflowRules.test`\n- `workflowRules.listExecutions`\n- `workflowRules.listRuleExecutions`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "workflowRules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.list",
+      "kind": "sdk-method",
+      "title": "List workflow rules",
+      "summary": "List workflow rules with workflowRules.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowRuleListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowRules.list(params?: WorkflowRuleListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.list(params?: WorkflowRuleListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowRuleListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.create",
+      "kind": "sdk-method",
+      "title": "Create a workflow rule",
+      "summary": "Create a workflow rule with workflowRules.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowRuleCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.create(params: WorkflowRuleCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.create(params: WorkflowRuleCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowRuleCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a workflow rule",
+      "summary": "Retrieve a workflow rule with workflowRules.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.retrieve",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.retrieve(ruleId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.retrieve(ruleId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.update",
+      "kind": "sdk-method",
+      "title": "Update a workflow rule",
+      "summary": "Update a workflow rule with workflowRules.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.update",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "WorkflowRuleUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.update(ruleId: string, params: WorkflowRuleUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.update(ruleId: string, params: WorkflowRuleUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `WorkflowRuleUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.delete",
+      "kind": "sdk-method",
+      "title": "Delete a workflow rule",
+      "summary": "Delete a workflow rule with workflowRules.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.delete",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.delete(ruleId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.delete(ruleId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.test",
+      "kind": "sdk-method",
+      "title": "Test workflow rules",
+      "summary": "Test workflow rules with workflowRules.test in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.test",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "WorkflowRuleTestParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowRules.test(ruleId: string, params?: WorkflowRuleTestParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.test(ruleId: string, params?: WorkflowRuleTestParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `WorkflowRuleTestParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "test"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.listExecutions",
+      "kind": "sdk-method",
+      "title": "List executions",
+      "summary": "List executions with workflowRules.listExecutions in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.listExecutions",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowExecutionListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowRules.listExecutions(params?: WorkflowExecutionListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.listExecutions(params?: WorkflowExecutionListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowExecutionListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "listExecutions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

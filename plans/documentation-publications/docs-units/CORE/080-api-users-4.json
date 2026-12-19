@@ -1,0 +1,473 @@
+{
+  "batchId": "docs-core-api-users-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/identifications",
+      "kind": "endpoint",
+      "title": "Create user identification",
+      "summary": "Adds an identifier to a user's account.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/identifications",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userIdentificationCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "userIdentificationSchema"
+          },
+          "404": {},
+          "409": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/identifications\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.identifications.write`.\n\nThe request body is validated by `userIdentificationCreateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `userIdentificationSchema` | Created. |\n| 404 |  |  |\n| 409 |  |  |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-create_user_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/identifications/:type",
+      "kind": "endpoint",
+      "title": "Delete user identification",
+      "summary": "Deletes an identification record.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/identifications/:type",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('user_identification'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/identifications/:type\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.identifications.write`.\n\nThe query is validated by `userIdentificationIssuingCountryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `type` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('user_identification'), id: z.string(), deleted: z.literal(true), })` | Deleted. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-delete_user_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /users/:user_id/identifications/:type",
+      "kind": "endpoint",
+      "title": "Update user identification",
+      "summary": "Replaces the value of an existing identification and resets its verification state (`verified` back to `false`, `verified_at`/`verified_by` cleared).",
+      "fields": {
+        "method": "PATCH",
+        "path": "/users/:user_id/identifications/:type",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userIdentificationUpdateBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userIdentificationSchema"
+          },
+          "404": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /users/:user_id/identifications/:type\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.identifications.write`.\n\nThe request body is validated by `userIdentificationUpdateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `type` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userIdentificationSchema` | Updated. |\n| 404 |  |  |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-update_user_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/identifications/:type/verify",
+      "kind": "endpoint",
+      "title": "Verify user identification",
+      "summary": "Marks an identification as verified, recording the verifying actor and the verification timestamp.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/identifications/:type/verify",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userIdentificationVerifyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userIdentificationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.verify"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/identifications/:type/verify\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.identifications.verify`.\n\nThe request body is validated by `userIdentificationVerifyBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `type` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userIdentificationSchema` | Verified. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-verify_user_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/oauth-grants",
+      "kind": "endpoint",
+      "title": "List user OAuth grants",
+      "summary": "Returns all active OAuth grants for a user — the third-party apps the user has authorized via the consent flow.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/oauth-grants",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(authorizedAppSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/oauth-grants\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(authorizedAppSchema)` | Grants returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-get_user_oauth_grants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/oauth-grants/:grant_id/revoke",
+      "kind": "endpoint",
+      "title": "Revoke user OAuth grant",
+      "summary": "Revokes a specific OAuth grant, preventing the app from obtaining new tokens for this user until they re-authorize.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/oauth-grants/:grant_id/revoke",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ revoked: z.boolean() })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/oauth-grants/:grant_id/revoke\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `grant_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ revoked: z.boolean() })` | Revoked. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-revoke_user_oauth_grant"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/pin",
+      "kind": "endpoint",
+      "title": "Clear the account PIN",
+      "summary": "Removes the account PIN.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/pin",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('pin'), user_id: z.string(), deleted: z.literal(true), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.security.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/pin\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.security.write`.\n\nThe query is validated by `z.strictObject({ scope: z.string().optional().default('account'), })`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('pin'), user_id: z.string(), deleted: z.literal(true), })` | Cleared. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/pins.routes.ts",
+          "symbol": "users-delete_user_pin"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/pin",
+      "kind": "endpoint",
+      "title": "Retrieve PIN status",
+      "summary": "Returns whether a PIN is set and its lockout state.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/pin",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('pin'), user_id: z.string(), scope: z.string(), is_set: z.boolean(), set_at: z.number().int"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.security.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/pin\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.security.read`.\n\nThe query is validated by `z.strictObject({ scope: z.string().optional().default('account'), })`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('pin'), user_id: z.string(), scope: z.string(), is_set: z.boolean(), set_at: z.number().int` | PIN status. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/pins.routes.ts",
+          "symbol": "users-retrieve_user_pin"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

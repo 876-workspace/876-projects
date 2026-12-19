@@ -1,0 +1,255 @@
+{
+  "batchId": "docs-inv-api-vehicles",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/vehicles",
+      "kind": "endpoint",
+      "title": "List vehicles",
+      "summary": "List vehicles through the Invoice app's vehicles operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/vehicles",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/vehicles\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `vehicles`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `mileage.vehicles.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vehicles.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/mileage/mileage.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/vehicles",
+      "kind": "endpoint",
+      "title": "Create a vehicle",
+      "summary": "Create a vehicle through the Invoice app's vehicles operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/vehicles",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "settings:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/vehicles\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`.\n\nResource `vehicles`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `mileage.vehicles.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vehicles.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/mileage/mileage.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/vehicles/:vehicleId",
+      "kind": "endpoint",
+      "title": "Delete a vehicle",
+      "summary": "Delete a vehicle through the Invoice app's vehicles operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/vehicles/:vehicleId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "settings:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/vehicles/:vehicleId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`.\n\nResource `vehicles`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vehicleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vehicles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vehicles.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/mileage/mileage.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/vehicles/:vehicleId",
+      "kind": "endpoint",
+      "title": "Retrieve a vehicle",
+      "summary": "Retrieve a vehicle through the Invoice app's vehicles operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/vehicles/:vehicleId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/vehicles/:vehicleId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `vehicles`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vehicleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vehicles.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vehicles.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/mileage/mileage.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/vehicles/:vehicleId",
+      "kind": "endpoint",
+      "title": "Update a vehicle",
+      "summary": "Update a vehicle through the Invoice app's vehicles operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/vehicles/:vehicleId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "settings:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/vehicles/:vehicleId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`.\n\nResource `vehicles`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vehicleId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vehicles.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vehicles.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/mileage/mileage.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

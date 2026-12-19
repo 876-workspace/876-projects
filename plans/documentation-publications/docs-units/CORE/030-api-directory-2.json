@@ -1,0 +1,423 @@
+{
+  "batchId": "docs-core-api-directory-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/bank-branches/:branch_id",
+      "kind": "endpoint",
+      "title": "Update bank branch",
+      "summary": "Updates a bank branch.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/bank-branches/:branch_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "bankBranchUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "bankBranchSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/bank-branches/:branch_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `bankBranchUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `branch_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `bankBranchSchema` | Bank branch updated. |\n| 404 |  | Bank branch not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-update_bank_branch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/banks",
+      "kind": "endpoint",
+      "title": "List banks",
+      "summary": "Returns a paginated list of banks.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/banks",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(bankSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/banks\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `bankListQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(bankSchema)` | Bank list returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-list_banks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /directory/banks",
+      "kind": "endpoint",
+      "title": "Create bank",
+      "summary": "Creates a new bank.",
+      "fields": {
+        "method": "POST",
+        "path": "/directory/banks",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "bankCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "bankSchema"
+          },
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /directory/banks\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `bankCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `bankSchema` | Bank created. |\n| 409 |  | A bank with this code already exists. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-create_bank"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /directory/banks/:bank_id",
+      "kind": "endpoint",
+      "title": "Delete bank",
+      "summary": "Deletes a bank.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/directory/banks/:bank_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "bankDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /directory/banks/:bank_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bank_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `bankDeletedSchema` | Bank deleted. |\n| 404 |  | Bank not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-delete_bank"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/banks/:bank_id",
+      "kind": "endpoint",
+      "title": "Retrieve bank",
+      "summary": "Returns a bank by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/banks/:bank_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "bankSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/banks/:bank_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `retrieveDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bank_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `bankSchema` | Bank returned. |\n| 404 |  | Bank not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-retrieve_bank"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/banks/:bank_id",
+      "kind": "endpoint",
+      "title": "Update bank",
+      "summary": "Updates a bank.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/banks/:bank_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "bankUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "bankSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/banks/:bank_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `bankUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bank_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `bankSchema` | Bank updated. |\n| 404 |  | Bank not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-update_bank"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/banks/:bank_id/branches",
+      "kind": "endpoint",
+      "title": "List bank branches",
+      "summary": "Returns a paginated list of branches for a bank.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/banks/:bank_id/branches",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(bankBranchSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/banks/:bank_id/branches\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `bankBranchListQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bank_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(bankBranchSchema)` | Bank branch list returned. |\n| 404 |  | Bank not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-list_bank_branches"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /directory/banks/:bank_id/branches",
+      "kind": "endpoint",
+      "title": "Create bank branch",
+      "summary": "Creates a new branch for the specified bank.",
+      "fields": {
+        "method": "POST",
+        "path": "/directory/banks/:bank_id/branches",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "bankBranchCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "bankBranchSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /directory/banks/:bank_id/branches\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `bankBranchCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bank_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `bankBranchSchema` | Bank branch created. |\n| 404 |  | Bank not found. |\n| 409 |  | A branch with this transit number already exists for this bank. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-create_bank_branch"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "batchId": "docs-core-api-notifications",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /notifications/cron",
+      "kind": "endpoint",
+      "title": "Send pending Core emails",
+      "summary": "Sends the emails Core owns that are waiting in its outbox (\"organization ready\", due Work reminders and CRM request notifications) through Communications from…",
+      "fields": {
+        "method": "GET",
+        "path": "/notifications/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "notificationsDrainSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /notifications/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `notificationsDrainSchema` | Pending emails processed. |\n| 401 |  | Missing or invalid scheduler credential. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/notifications/notifications.routes.ts",
+          "symbol": "notifications-run_drain"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/internal/crm-notifications",
+      "kind": "endpoint",
+      "title": "Accept a CRM request notification",
+      "summary": "Accepts one request notification from 876 CRM for one person, authenticates x-internal-key in constant time against CRM_NOTIFICATION_DISPATCH_KEY, validates…",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/internal/crm-notifications",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "crmNotificationDispatchSchema"
+        },
+        "responses": {
+          "202": {
+            "x-schema": "crmNotificationReceiptSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/internal/crm-notifications\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `crmNotificationDispatchSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 202 | `crmNotificationReceiptSchema` | Notification accepted. |\n| 401 |  | Missing or invalid internal notification key. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/notifications/notifications.routes.ts",
+          "symbol": "notifications-receive_crm_dispatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/internal/crm-request-handlers",
+      "kind": "endpoint",
+      "title": "List the people who handle requests",
+      "summary": "Lists the user ids of active members who hold requests.edit in the named app of an organization, from direct and group assignments.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/internal/crm-request-handlers",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "crmRequestHandlersSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/internal/crm-request-handlers\n```\n\nWho can call it: No credential: the route is public.\n\nThe query is validated by `crmRequestHandlersQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `crmRequestHandlersSchema` | The people who handle requests. |\n| 401 |  | Missing or invalid internal notification key. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/notifications/notifications.routes.ts",
+          "symbol": "notifications-list_crm_request_handlers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/internal/work-notifications",
+      "kind": "endpoint",
+      "title": "Accept a Work notification dispatch",
+      "summary": "Accepts due notification dispatches from 876 Work, authenticates x-internal-key in constant time against WORK_NOTIFICATION_DISPATCH_KEY, validates the payload…",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/internal/work-notifications",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "workNotificationDispatchSchema"
+        },
+        "responses": {
+          "202": {
+            "x-schema": "workNotificationReceiptSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/internal/work-notifications\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `workNotificationDispatchSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 202 | `workNotificationReceiptSchema` | Notification dispatch accepted. |\n| 401 |  | Missing or invalid internal notification key. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/notifications/notifications.routes.ts",
+          "symbol": "notifications-receive_work_dispatch"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

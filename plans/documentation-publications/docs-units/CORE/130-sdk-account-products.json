@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-core-sdk-account-products",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/products",
+      "kind": "sdk-resource",
+      "title": "Products",
+      "summary": "The products resource of the 876 Core account SDK, with 2 methods.",
+      "fields": {
+        "name": "products",
+        "package": "@876/account",
+        "methods": [
+          "products.list",
+          "products.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`products` is a resource of `@876/account`. Call its methods on the client as `client.products.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `products.list`\n- `products.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "products"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/products.list",
+      "kind": "sdk-method",
+      "title": "List products",
+      "summary": "List products with products.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.list(params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.list(params?: any, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/products.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/products.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a product",
+      "summary": "Retrieve a product with products.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.retrieve",
+        "parameters": [
+          {
+            "name": "productId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.retrieve(productId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.retrieve(productId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `productId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/products.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

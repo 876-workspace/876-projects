@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-contact",
+  "units": [
+    {
+      "unitKey": "error:apps/api/contact/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Contact not found.",
+      "fields": {
+        "code": "contact/not-found",
+        "namespace": "contact",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Contact not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`contact/not-found` · HTTP 404\n\nContact not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/contacts.ts",
+          "symbol": "contact/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/contact/user-not-member",
+      "kind": "error",
+      "title": "User not member",
+      "summary": "The linked user is not an active member of this organization.",
+      "fields": {
+        "code": "contact/user-not-member",
+        "namespace": "contact",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The linked user is not an active member of this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`contact/user-not-member` · HTTP 400\n\nThe linked user is not an active member of this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/contacts.ts",
+          "symbol": "contact/user-not-member"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

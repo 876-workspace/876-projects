@@ -1,0 +1,453 @@
+{
+  "batchId": "docs-inv-api-documents-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/documents/:documentType/:resourceId/pdf",
+      "kind": "endpoint",
+      "title": "List PDF",
+      "summary": "List PDF through the Invoice app's documents operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/documents/:documentType/:resourceId/pdf",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/documents/:documentType/:resourceId/pdf\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `access.read`.\n\nResource `documents`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocuments.pdf.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/documents/:documentType/:resourceId/presentation",
+      "kind": "endpoint",
+      "title": "List presentation",
+      "summary": "List presentation through the Invoice app's documents operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/documents/:documentType/:resourceId/presentation",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/documents/:documentType/:resourceId/presentation\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `access.read`.\n\nResource `documents`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocuments.presentation.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/documents/:documentType/:resourceId/reissue",
+      "kind": "endpoint",
+      "title": "Run reissue",
+      "summary": "Run reissue through the Invoice app's documents operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/documents/:documentType/:resourceId/reissue",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/documents/:documentType/:resourceId/reissue\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `access.write`.\n\nResource `documents`, operation `reissue`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocuments.reissue`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.reissue"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/documents/:documentType/:resourceId/timeline",
+      "kind": "endpoint",
+      "title": "List timeline",
+      "summary": "List timeline through the Invoice app's documents operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/documents/:documentType/:resourceId/timeline",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/documents/:documentType/:resourceId/timeline\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `access.read`.\n\nResource `documents`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.timeline`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-deliveries/document-deliveries.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/documents/draft-seller-address",
+      "kind": "endpoint",
+      "title": "Create a draft seller address",
+      "summary": "Create a draft seller address through the Invoice app's documents operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/documents/draft-seller-address",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/documents/draft-seller-address\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `access.write`.\n\nResource `documents`, operation `draftSellerAddress`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `regionalSettings.syncDraftSellerAddress`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.draftSellerAddress"
+        },
+        {
+          "path": "apps/billing-api/src/modules/regional-settings/regional-settings.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/documents/email-preview",
+      "kind": "endpoint",
+      "title": "Run email preview",
+      "summary": "Run email preview through the Invoice app's documents operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/documents/email-preview",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/documents/email-preview\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.invoices.read`.\n\nResource `documents`, operation `emailPreview`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.previewEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.emailPreview"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/documents/expense/:resourceId/pdf",
+      "kind": "endpoint",
+      "title": "List PDF",
+      "summary": "List PDF through the Invoice app's documents operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/documents/expense/:resourceId/pdf",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/documents/expense/:resourceId/pdf\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `documents`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/documents/expense/:resourceId/presentation",
+      "kind": "endpoint",
+      "title": "List presentation",
+      "summary": "List presentation through the Invoice app's documents operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/documents/expense/:resourceId/presentation",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/documents/expense/:resourceId/presentation\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `documents`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

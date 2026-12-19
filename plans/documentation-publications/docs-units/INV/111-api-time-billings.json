@@ -1,0 +1,356 @@
+{
+  "batchId": "docs-inv-api-time-billings",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/time-billings",
+      "kind": "endpoint",
+      "title": "List time billings",
+      "summary": "List time billings through the Invoice app's time-billings operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/time-billings",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "workerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodStart",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodEnd",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "time-billing.view",
+          "billing.projects.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/time-billings\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `time-billing.view`, `billing.projects.read`.\n\nResource `time-billings`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | query |  | No |  |\n| `customerId` | query |  | No |  |\n| `status` | query |  | No |  |\n| `workerId` | query |  | No |  |\n| `timeEntryId` | query |  | No |  |\n| `periodStart` | query |  | No |  |\n| `periodEnd` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationBillingProjects.listTimeBillings`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "time-billings.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/time-billings",
+      "kind": "endpoint",
+      "title": "Create a time billing",
+      "summary": "Create a time billing through the Invoice app's time-billings operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/time-billings",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "time-billing.manage",
+          "billing.projects.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/time-billings\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `time-billing.manage`, `billing.projects.write`.\n\nResource `time-billings`, operation `writeOff`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationBillingProjects.writeOffTimeBillings`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "time-billings.writeOff"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/time-billings/:timeEntryId",
+      "kind": "endpoint",
+      "title": "Delete a time billing",
+      "summary": "Delete a time billing through the Invoice app's time-billings operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/time-billings/:timeEntryId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "billing.projects.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/time-billings/:timeEntryId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing.projects.write`.\n\nResource `time-billings`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timeEntryId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationBillingProjects.deleteTimeBilling`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "time-billings.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/time-billings/unbilled-summary",
+      "kind": "endpoint",
+      "title": "List unbilled summary",
+      "summary": "List unbilled summary through the Invoice app's time-billings operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/time-billings/unbilled-summary",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "workerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodStart",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodEnd",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "roundingIncrementMinutes",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "roundingMode",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "time-billing.view",
+          "billing.projects.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/time-billings/unbilled-summary\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `time-billing.view`, `billing.projects.read`.\n\nResource `time-billings`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | query |  | No |  |\n| `customerId` | query |  | No |  |\n| `workerId` | query |  | No |  |\n| `periodStart` | query |  | No |  |\n| `periodEnd` | query |  | No |  |\n| `roundingIncrementMinutes` | query |  | No |  |\n| `roundingMode` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationBillingProjects.unbilledSummary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "time-billings.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/time-billings/upsert",
+      "kind": "endpoint",
+      "title": "Run upsert",
+      "summary": "Run upsert through the Invoice app's time-billings operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/time-billings/upsert",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "billing.projects.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/time-billings/upsert\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing.projects.write`.\n\nResource `time-billings`, operation `upsert`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationBillingProjects.recordTimeBilling`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "time-billings.upsert"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

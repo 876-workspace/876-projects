@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-provider-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/provider/access-denied",
+      "kind": "error",
+      "title": "Access denied",
+      "summary": "Access was denied by the account owner.",
+      "fields": {
+        "code": "provider/access-denied",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Access was denied by the account owner.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/access-denied` · HTTP 403\n\nAccess was denied by the account owner."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/access-denied"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/account-selection-required",
+      "kind": "error",
+      "title": "Account selection required",
+      "summary": "Account selection is required.",
+      "fields": {
+        "code": "provider/account-selection-required",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Account selection is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/account-selection-required` · HTTP 401\n\nAccount selection is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/account-selection-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/code-expired",
+      "kind": "error",
+      "title": "Code expired",
+      "summary": "The authorization code has expired.",
+      "fields": {
+        "code": "provider/code-expired",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The authorization code has expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/code-expired` · HTTP 400\n\nThe authorization code has expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/code-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/code-not-found",
+      "kind": "error",
+      "title": "Code not found",
+      "summary": "The authorization code is invalid.",
+      "fields": {
+        "code": "provider/code-not-found",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The authorization code is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/code-not-found` · HTTP 400\n\nThe authorization code is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/code-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/code-used",
+      "kind": "error",
+      "title": "Code used",
+      "summary": "The authorization code has already been used.",
+      "fields": {
+        "code": "provider/code-used",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The authorization code has already been used.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/code-used` · HTTP 400\n\nThe authorization code has already been used."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/code-used"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/consent-required",
+      "kind": "error",
+      "title": "Consent required",
+      "summary": "The app requires account permission before continuing.",
+      "fields": {
+        "code": "provider/consent-required",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The app requires account permission before continuing.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/consent-required` · HTTP 403\n\nThe app requires account permission before continuing."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/consent-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/consumer-account-required",
+      "kind": "error",
+      "title": "Consumer account required",
+      "summary": "Only consumer accounts can authorize third-party apps.",
+      "fields": {
+        "code": "provider/consumer-account-required",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Only consumer accounts can authorize third-party apps.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/consumer-account-required` · HTTP 403\n\nOnly consumer accounts can authorize third-party apps."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/consumer-account-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/error",
+      "kind": "error",
+      "title": "Error in provider",
+      "summary": "An upstream service returned an error. Please try again.",
+      "fields": {
+        "code": "provider/error",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "An upstream service returned an error. Please try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/error` · HTTP 502\n\nAn upstream service returned an error. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "provider/error"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

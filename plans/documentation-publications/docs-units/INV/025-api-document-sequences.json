@@ -1,0 +1,106 @@
+{
+  "batchId": "docs-inv-api-document-sequences",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/document-sequences",
+      "kind": "endpoint",
+      "title": "List document sequences",
+      "summary": "List document sequences through the Invoice app's document-sequences operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/document-sequences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/document-sequences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`.\n\nResource `document-sequences`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentSequences.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-sequences.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/document-sequences/:documentType",
+      "kind": "endpoint",
+      "title": "Update a document sequence",
+      "summary": "Update a document sequence through the Invoice app's document-sequences operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/document-sequences/:documentType",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/document-sequences/:documentType\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`.\n\nResource `document-sequences`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentSequences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-sequences.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

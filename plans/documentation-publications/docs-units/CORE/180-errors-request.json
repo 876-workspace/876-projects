@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-request",
+  "units": [
+    {
+      "unitKey": "error:apps/api/request/invalid",
+      "kind": "error",
+      "title": "Invalid in request",
+      "summary": "The request is invalid. Please check the submitted values.",
+      "fields": {
+        "code": "request/invalid",
+        "namespace": "request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The request is invalid. Please check the submitted values.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`request/invalid` · HTTP 422\n\nThe request is invalid. Please check the submitted values."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/request.ts",
+          "symbol": "request/invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/request/invalid-json",
+      "kind": "error",
+      "title": "Invalid JSON",
+      "summary": "The request body is not valid JSON.",
+      "fields": {
+        "code": "request/invalid-json",
+        "namespace": "request",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The request body is not valid JSON.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`request/invalid-json` · HTTP 400\n\nThe request body is not valid JSON."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/request.ts",
+          "symbol": "request/invalid-json"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

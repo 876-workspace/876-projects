@@ -1,0 +1,399 @@
+{
+  "batchId": "docs-inv-sdk-invoice-customers-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/customers",
+      "kind": "sdk-resource",
+      "title": "Customers",
+      "summary": "The customers resource of the 876 Invoice SDK, with 19 methods.",
+      "fields": {
+        "name": "customers",
+        "package": "@876/invoice",
+        "methods": [
+          "customers.neighbours",
+          "customers.list",
+          "customers.retrieve",
+          "customers.counts",
+          "customers.viewFields",
+          "customers.exportCsv",
+          "customers.import",
+          "customers.create",
+          "customers.update",
+          "customers.archive",
+          "customers.restore",
+          "customers.delete",
+          "customers.recordOpeningBalance",
+          "customers.account",
+          "customers.activity",
+          "customers.mails",
+          "customers.link",
+          "customers.unlink",
+          "customers.emailHistory"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customers` is a resource of `@876/invoice`. Call its methods on the client as `client.customers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customers.neighbours`\n- `customers.list`\n- `customers.retrieve`\n- `customers.counts`\n- `customers.viewFields`\n- `customers.exportCsv`\n- `customers.import`\n- `customers.create`\n- `customers.update`\n- `customers.archive`\n- `customers.restore`\n- `customers.delete`\n- `customers.recordOpeningBalance`\n- `customers.account`\n- `customers.activity`\n- `customers.mails`\n- `customers.link`\n- `customers.unlink`\n- `customers.emailHistory`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.neighbours",
+      "kind": "sdk-method",
+      "title": "Neighbours customers",
+      "summary": "Neighbours customers with customers.neighbours in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.neighbours",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "CollectionQuery",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "signal",
+            "type": "AbortSignal | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.neighbours(id: string, query: CollectionQuery, signal?: AbortSignal | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.neighbours(id: string, query: CollectionQuery, signal?: AbortSignal | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `query` | `CollectionQuery` | Yes |  |\n| `signal` | `AbortSignal \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "neighbours"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.list",
+      "kind": "sdk-method",
+      "title": "List customers",
+      "summary": "List customers with customers.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.list(params?: any, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.list(params?: any, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a customer",
+      "summary": "Retrieve a customer with customers.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.retrieve",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.retrieve(customerId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.retrieve(customerId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.counts",
+      "kind": "sdk-method",
+      "title": "Counts customers",
+      "summary": "Counts customers with customers.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with customers.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.viewFields",
+        "parameters": [
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.viewFields(init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.viewFields(init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with customers.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.exportCsv",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomerFilters",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customers.exportCsv(params?: CustomerFilters): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.exportCsv(params?: CustomerFilters): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomerFilters` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.import",
+      "kind": "sdk-method",
+      "title": "Import customers",
+      "summary": "Import customers with customers.import in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.import",
+        "parameters": [
+          {
+            "name": "rows",
+            "type": "CustomerImportRawRow[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.import(rows: CustomerImportRawRow[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.import(rows: CustomerImportRawRow[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `rows` | `CustomerImportRawRow[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "import"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-appmemberships",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/appMemberships",
+      "kind": "sdk-resource",
+      "title": "App memberships",
+      "summary": "The appMemberships resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "appMemberships",
+        "package": "@876/invoice",
+        "methods": [
+          "appMemberships.list",
+          "appMemberships.retrieve",
+          "appMemberships.create",
+          "appMemberships.update",
+          "appMemberships.remove"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`appMemberships` is a resource of `@876/invoice`. Call its methods on the client as `client.appMemberships.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `appMemberships.list`\n- `appMemberships.retrieve`\n- `appMemberships.create`\n- `appMemberships.update`\n- `appMemberships.remove`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "appMemberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/appMemberships.list",
+      "kind": "sdk-method",
+      "title": "List app memberships",
+      "summary": "List app memberships with appMemberships.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{}",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "appMemberships.list(params?: {}): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.list(params?: {}): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{}` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/app-memberships.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/appMemberships.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an app membership",
+      "summary": "Retrieve an app membership with appMemberships.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.retrieve",
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "appMemberships.retrieve(assignmentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.retrieve(assignmentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `assignmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/app-memberships.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/appMemberships.create",
+      "kind": "sdk-method",
+      "title": "Create an app membership",
+      "summary": "Create an app membership with appMemberships.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.create",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "unknown",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "appMemberships.create(input: unknown): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.create(input: unknown): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `unknown` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/app-memberships.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/appMemberships.update",
+      "kind": "sdk-method",
+      "title": "Update an app membership",
+      "summary": "Update an app membership with appMemberships.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.update",
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "unknown",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "appMemberships.update(assignmentId: string, input: unknown): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.update(assignmentId: string, input: unknown): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `assignmentId` | `string` | Yes |  |\n| `input` | `unknown` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/app-memberships.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/appMemberships.remove",
+      "kind": "sdk-method",
+      "title": "Remove app memberships",
+      "summary": "Remove app memberships with appMemberships.remove in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.remove",
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "appMemberships.remove(assignmentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.remove(assignmentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `assignmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/app-memberships.ts",
+          "symbol": "remove"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

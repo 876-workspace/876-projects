@@ -1,0 +1,495 @@
+{
+  "batchId": "docs-core-api-provisioning-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/apps/:app_key/profiles/:profile_key/publish",
+      "kind": "endpoint",
+      "title": "Publish application profile draft",
+      "summary": "Publish application profile draft through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/apps/:app_key/profiles/:profile_key/publish",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "profile_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRevisionResponseSchema"
+          },
+          "404": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/apps/:app_key/profiles/:profile_key/publish\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_key` | path | `string` | Yes |  |\n| `profile_key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRevisionResponseSchema` | Application profile draft published. |\n| 404 |  | Draft not found. |\n| 422 |  | Draft is invalid for publication. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/application-provisioning-profile.routes.ts",
+          "symbol": "provisioning-publish_application_profile_draft"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/apps/:app_key/profiles/:profile_key/published",
+      "kind": "endpoint",
+      "title": "Retrieve published application profile revision",
+      "summary": "Retrieve published application profile revision through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/apps/:app_key/profiles/:profile_key/published",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "profile_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRevisionResponseSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/apps/:app_key/profiles/:profile_key/published\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_key` | path | `string` | Yes |  |\n| `profile_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRevisionResponseSchema` | Published application profile revision returned. |\n| 404 |  | Published revision not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/application-provisioning-profile.routes.ts",
+          "symbol": "provisioning-retrieve_application_profile_published"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/apps/:app_key/profiles/:profile_key/validate",
+      "kind": "endpoint",
+      "title": "Validate application profile draft",
+      "summary": "Validate application profile draft through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/apps/:app_key/profiles/:profile_key/validate",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "profile_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "provisioningDraftReplaceSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningValidationResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/apps/:app_key/profiles/:profile_key/validate\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningDraftReplaceSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_key` | path | `string` | Yes |  |\n| `profile_key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningValidationResponseSchema` | Application profile draft validation result. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/application-provisioning-profile.routes.ts",
+          "symbol": "provisioning-validate_application_profile_draft"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/apps/:app_key/profiles/preview",
+      "kind": "endpoint",
+      "title": "Preview application provisioning profile selection",
+      "summary": "Preview application provisioning profile selection through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/apps/:app_key/profiles/preview",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "applicationProvisioningProfilePreviewInputSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "applicationProvisioningProfilePreviewResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/apps/:app_key/profiles/preview\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`.\n\nThe request body is validated by `applicationProvisioningProfilePreviewInputSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `applicationProvisioningProfilePreviewResponseSchema` | Selected profile, matching conditions, and published manifest. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/application-provisioning-profile.routes.ts",
+          "symbol": "provisioning-preview_application_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/catalog/:target_type/:target_key",
+      "kind": "endpoint",
+      "title": "Retrieve provisioning resource definitions",
+      "summary": "Returns the code-owned resource and property shapes used by Console to render typed forms.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/catalog/:target_type/:target_key",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "target_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningCatalogResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/catalog/:target_type/:target_key\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `target_type` | path | `string` | Yes |  |\n| `target_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningCatalogResponseSchema` | Catalog returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-retrieve_catalog"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/manifests/:target_type/:target_key",
+      "kind": "endpoint",
+      "title": "Retrieve a provisioning manifest",
+      "summary": "Returns the stable manifest identity with its current published and draft revisions.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/manifests/:target_type/:target_key",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "target_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningManifestResponseSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/manifests/:target_type/:target_key\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `target_type` | path | `string` | Yes |  |\n| `target_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningManifestResponseSchema` | Manifest returned. |\n| 404 |  | Manifest not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-retrieve_manifest"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /provisioning/manifests/:target_type/:target_key/draft",
+      "kind": "endpoint",
+      "title": "Replace a provisioning draft",
+      "summary": "Creates or replaces the single mutable draft.",
+      "fields": {
+        "method": "PUT",
+        "path": "/provisioning/manifests/:target_type/:target_key/draft",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "target_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "provisioningDraftReplaceSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRevisionResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /provisioning/manifests/:target_type/:target_key/draft\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningDraftReplaceSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `target_type` | path | `string` | Yes |  |\n| `target_key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRevisionResponseSchema` | Draft replaced. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-replace_draft"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/manifests/:target_type/:target_key/notes",
+      "kind": "endpoint",
+      "title": "List provisioning notes",
+      "summary": "List provisioning notes through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/manifests/:target_type/:target_key/notes",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "target_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "target_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(provisioningNoteResponseSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/manifests/:target_type/:target_key/notes\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`.\n\nThe query is validated by `listNotesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `target_type` | path | `string` | Yes |  |\n| `target_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(provisioningNoteResponseSchema)` | Notes returned. |\n| 404 |  | Manifest not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-list_notes"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

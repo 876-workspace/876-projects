@@ -1,0 +1,377 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documenttemplates-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/documentTemplates",
+      "kind": "sdk-resource",
+      "title": "Document templates",
+      "summary": "The documentTemplates resource of the 876 Invoice SDK, with 9 methods.",
+      "fields": {
+        "name": "documentTemplates",
+        "package": "@876/invoice",
+        "methods": [
+          "documentTemplates.list",
+          "documentTemplates.create",
+          "documentTemplates.retrieve",
+          "documentTemplates.update",
+          "documentTemplates.delete",
+          "documentTemplates.clone",
+          "documentTemplates.setStatus",
+          "documentTemplates.setDefault",
+          "documentTemplates.resolve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentTemplates` is a resource of `@876/invoice`. Call its methods on the client as `client.documentTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentTemplates.list`\n- `documentTemplates.create`\n- `documentTemplates.retrieve`\n- `documentTemplates.update`\n- `documentTemplates.delete`\n- `documentTemplates.clone`\n- `documentTemplates.setStatus`\n- `documentTemplates.setDefault`\n- `documentTemplates.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "documentTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.list",
+      "kind": "sdk-method",
+      "title": "List document templates",
+      "summary": "List document templates with documentTemplates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentTemplateListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "documentTemplates.list(params?: DocumentTemplateListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.list(params?: DocumentTemplateListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentTemplateListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create a document template",
+      "summary": "Create a document template with documentTemplates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentTemplateCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.create(params: DocumentTemplateCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.create(params: DocumentTemplateCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentTemplateCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a document template",
+      "summary": "Retrieve a document template with documentTemplates.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.retrieve",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.retrieve(templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.retrieve(templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update a document template",
+      "summary": "Update a document template with documentTemplates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.update",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentTemplateUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.update(templateId: string, params: DocumentTemplateUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.update(templateId: string, params: DocumentTemplateUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `DocumentTemplateUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a document template",
+      "summary": "Delete a document template with documentTemplates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.delete",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.delete(templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.delete(templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.clone",
+      "kind": "sdk-method",
+      "title": "Clone document templates",
+      "summary": "Clone document templates with documentTemplates.clone in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.clone",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentTemplateCloneParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "documentTemplates.clone(templateId: string, params?: DocumentTemplateCloneParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.clone(templateId: string, params?: DocumentTemplateCloneParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `DocumentTemplateCloneParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.setStatus",
+      "kind": "sdk-method",
+      "title": "Set status",
+      "summary": "Set status with documentTemplates.setStatus in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.setStatus",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "status",
+            "type": "DocumentTemplate",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.setStatus(templateId: string, status: DocumentTemplate): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.setStatus(templateId: string, status: DocumentTemplate): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `status` | `DocumentTemplate` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "setStatus"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

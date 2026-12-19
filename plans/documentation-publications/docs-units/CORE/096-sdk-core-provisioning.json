@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-core-sdk-core-provisioning",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/provisioning",
+      "kind": "sdk-resource",
+      "title": "Provisioning",
+      "summary": "The provisioning resource of the 876 Core platform SDK, with 3 methods.",
+      "fields": {
+        "name": "provisioning",
+        "package": "@876/core",
+        "methods": [
+          "provisioning.retrievePublished",
+          "provisioning.claimApplication",
+          "provisioning.completeApplication"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`provisioning` is a resource of `@876/core`. Call its methods on the client as `client.provisioning.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `provisioning.retrievePublished`\n- `provisioning.claimApplication`\n- `provisioning.completeApplication`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "provisioning"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/provisioning.retrievePublished",
+      "kind": "sdk-method",
+      "title": "Retrieve published",
+      "summary": "Retrieve published with provisioning.retrievePublished in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "provisioning",
+        "qualifiedName": "provisioning.retrievePublished",
+        "parameters": [
+          {
+            "name": "targetType",
+            "type": "ProvisioningTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "provisioning.retrievePublished(targetType: ProvisioningTargetType, targetKey: string): Promise<LookupResult<ProvisioningManifestRevision>>",
+        "returns": {
+          "type": "LookupResult<ProvisioningManifestRevision>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprovisioning.retrievePublished(targetType: ProvisioningTargetType, targetKey: string): Promise<LookupResult<ProvisioningManifestRevision>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `targetType` | `ProvisioningTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<ProvisioningManifestRevision>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/provisioning.ts",
+          "symbol": "retrievePublished"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/provisioning.claimApplication",
+      "kind": "sdk-method",
+      "title": "Claim application",
+      "summary": "Claim application with provisioning.claimApplication in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "provisioning",
+        "qualifiedName": "provisioning.claimApplication",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "provisioning.claimApplication(organizationId: string, appId: string): Promise<LookupResult<ProvisioningRun>>",
+        "returns": {
+          "type": "LookupResult<ProvisioningRun>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprovisioning.claimApplication(organizationId: string, appId: string): Promise<LookupResult<ProvisioningRun>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<ProvisioningRun>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/provisioning.ts",
+          "symbol": "claimApplication"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/provisioning.completeApplication",
+      "kind": "sdk-method",
+      "title": "Complete application",
+      "summary": "Complete application with provisioning.completeApplication in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "provisioning",
+        "qualifiedName": "provisioning.completeApplication",
+        "parameters": [
+          {
+            "name": "runId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "result",
+            "type": "{ status: \"succeeded\"; attemptId: string; } | { status: \"failed\"; error: string; attemptId: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "provisioning.completeApplication(runId: string, result: { status: \"succeeded\"; attemptId: string; } | { status: \"failed\"; error: string; attemptId: string; }): Promise<LookupResult<ProvisioningRun>>",
+        "returns": {
+          "type": "LookupResult<ProvisioningRun>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprovisioning.completeApplication(runId: string, result: { status: \"succeeded\"; attemptId: string; } | { status: \"failed\"; error: string; attemptId: string; }): Promise<LookupResult<ProvisioningRun>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `runId` | `string` | Yes |  |\n| `result` | `{ status: \"succeeded\"; attemptId: string; } \\| { status: \"failed\"; error: string; attemptId: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<ProvisioningRun>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/provisioning.ts",
+          "symbol": "completeApplication"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

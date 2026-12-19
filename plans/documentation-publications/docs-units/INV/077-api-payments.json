@@ -1,0 +1,305 @@
+{
+  "batchId": "docs-inv-api-payments",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/payments",
+      "kind": "endpoint",
+      "title": "List payments",
+      "summary": "List payments through the Invoice app's payments operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/payments",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches number, referenceNumber, customer.name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:read",
+          "billing.payments.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/payments\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:read`, `billing.payments.read`.\n\nResource `payments`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches number, referenceNumber, customer.name. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPayments.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payments.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/payments",
+      "kind": "endpoint",
+      "title": "Create a payment",
+      "summary": "Create a payment through the Invoice app's payments operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/payments",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "payments:write",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/payments\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:write`, `billing.payments.write`.\n\nResource `payments`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPayments.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payments.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/payments/:paymentId",
+      "kind": "endpoint",
+      "title": "Delete a payment",
+      "summary": "Delete a payment through the Invoice app's payments operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/payments/:paymentId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:delete",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/payments/:paymentId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:delete`, `billing.payments.write`.\n\nResource `payments`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPayments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payments.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/payments/:paymentId",
+      "kind": "endpoint",
+      "title": "Retrieve a payment",
+      "summary": "Retrieve a payment through the Invoice app's payments operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/payments/:paymentId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:read",
+          "billing.payments.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/payments/:paymentId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:read`, `billing.payments.read`.\n\nResource `payments`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPayments.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payments.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/payments/:paymentId",
+      "kind": "endpoint",
+      "title": "Update a payment",
+      "summary": "Update a payment through the Invoice app's payments operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/payments/:paymentId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "payments:write",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/payments/:paymentId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:write`, `billing.payments.write`.\n\nResource `payments`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPayments.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payments.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

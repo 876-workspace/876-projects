@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-9",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/request-link-self",
+      "kind": "error",
+      "title": "Request link self",
+      "summary": "A request cannot be linked to itself.",
+      "fields": {
+        "code": "crm/request-link-self",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A request cannot be linked to itself.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-link-self` · HTTP 422\n\nA request cannot be linked to itself."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-link-self"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-not-cancellable",
+      "kind": "error",
+      "title": "Request not cancellable",
+      "summary": "This request can no longer be cancelled.",
+      "fields": {
+        "code": "crm/request-not-cancellable",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This request can no longer be cancelled.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-not-cancellable` · HTTP 409\n\nThis request can no longer be cancelled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-not-cancellable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-not-found",
+      "kind": "error",
+      "title": "Request not found",
+      "summary": "Request not found.",
+      "fields": {
+        "code": "crm/request-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-not-found` · HTTP 404\n\nRequest not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-note-not-found",
+      "kind": "error",
+      "title": "Request note not found",
+      "summary": "Request note not found.",
+      "fields": {
+        "code": "crm/request-note-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request note not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-note-not-found` · HTTP 404\n\nRequest note not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-note-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-participant-not-found",
+      "kind": "error",
+      "title": "Request participant not found",
+      "summary": "Request participant not found.",
+      "fields": {
+        "code": "crm/request-participant-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request participant not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-participant-not-found` · HTTP 404\n\nRequest participant not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-participant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/subcategory-category-mismatch",
+      "kind": "error",
+      "title": "Subcategory category mismatch",
+      "summary": "The subcategory does not belong to this category.",
+      "fields": {
+        "code": "crm/subcategory-category-mismatch",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The subcategory does not belong to this category.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/subcategory-category-mismatch` · HTTP 422\n\nThe subcategory does not belong to this category."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/subcategory-category-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/subcategory-in-use",
+      "kind": "error",
+      "title": "Subcategory in use",
+      "summary": "Subcategory is in use by a live request.",
+      "fields": {
+        "code": "crm/subcategory-in-use",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Subcategory is in use by a live request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/subcategory-in-use` · HTTP 409\n\nSubcategory is in use by a live request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/subcategory-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/subcategory-not-found",
+      "kind": "error",
+      "title": "Subcategory not found",
+      "summary": "Subcategory not found.",
+      "fields": {
+        "code": "crm/subcategory-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Subcategory not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/subcategory-not-found` · HTTP 404\n\nSubcategory not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/subcategory-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

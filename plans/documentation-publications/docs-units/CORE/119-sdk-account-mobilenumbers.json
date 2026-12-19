@@ -1,0 +1,347 @@
+{
+  "batchId": "docs-core-sdk-account-mobilenumbers",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/mobileNumbers",
+      "kind": "sdk-resource",
+      "title": "Mobile numbers",
+      "summary": "The mobileNumbers resource of the 876 Core account SDK, with 6 methods.",
+      "fields": {
+        "name": "mobileNumbers",
+        "package": "@876/account",
+        "methods": [
+          "mobileNumbers.create",
+          "mobileNumbers.retrieve",
+          "mobileNumbers.update",
+          "mobileNumbers.makePrimary",
+          "mobileNumbers.delete",
+          "mobileNumbers.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`mobileNumbers` is a resource of `@876/account`. Call its methods on the client as `client.mobileNumbers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `mobileNumbers.create`\n- `mobileNumbers.retrieve`\n- `mobileNumbers.update`\n- `mobileNumbers.makePrimary`\n- `mobileNumbers.delete`\n- `mobileNumbers.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "mobileNumbers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.create",
+      "kind": "sdk-method",
+      "title": "Create a mobile number",
+      "summary": "Create a mobile number with mobileNumbers.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.create(params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.create(params: z.input<any>, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.input<any>` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a mobile number",
+      "summary": "Retrieve a mobile number with mobileNumbers.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.retrieve",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.retrieve(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.retrieve(mobileNumberId: string, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.update",
+      "kind": "sdk-method",
+      "title": "Update a mobile number",
+      "summary": "Update a mobile number with mobileNumbers.update in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.update",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.update(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.update(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `params` | `z.input<any>` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.makePrimary",
+      "kind": "sdk-method",
+      "title": "Make primary",
+      "summary": "Make primary with mobileNumbers.makePrimary in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.makePrimary",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.makePrimary(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.makePrimary(mobileNumberId: string, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "makePrimary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.delete",
+      "kind": "sdk-method",
+      "title": "Delete a mobile number",
+      "summary": "Delete a mobile number with mobileNumbers.delete in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.delete",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.delete(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.delete(mobileNumberId: string, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumbers.list",
+      "kind": "sdk-method",
+      "title": "List mobile numbers",
+      "summary": "List mobile numbers with mobileNumbers.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumbers",
+        "qualifiedName": "mobileNumbers.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumbers.list(options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumbers.list(options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-numbers.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

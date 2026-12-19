@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-feature",
+  "units": [
+    {
+      "unitKey": "error:apps/api/feature/duplicate",
+      "kind": "error",
+      "title": "Duplicate in feature",
+      "summary": "A feature with this identifier already exists.",
+      "fields": {
+        "code": "feature/duplicate",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A feature with this identifier already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/duplicate` · HTTP 409\n\nA feature with this identifier already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while processing the feature.",
+      "fields": {
+        "code": "feature/internal-error",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while processing the feature."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/internal-error` · HTTP 500\n\nAn unexpected error occurred while processing the feature."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No feature exists with the provided identifier.",
+      "fields": {
+        "code": "feature/not-found",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No feature exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/not-found` · HTTP 404\n\nNo feature exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/org-not-found",
+      "kind": "error",
+      "title": "Org not found",
+      "summary": "No organization exists with the provided identifier.",
+      "fields": {
+        "code": "feature/org-not-found",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No organization exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/org-not-found` · HTTP 404\n\nNo organization exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/org-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/scope-mismatch",
+      "kind": "error",
+      "title": "Scope mismatch",
+      "summary": "This feature cannot be granted to the specified target type.",
+      "fields": {
+        "code": "feature/scope-mismatch",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "This feature cannot be granted to the specified target type.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/scope-mismatch` · HTTP 400\n\nThis feature cannot be granted to the specified target type."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/scope-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/user-not-found",
+      "kind": "error",
+      "title": "User not found",
+      "summary": "No user exists with the provided identifier.",
+      "fields": {
+        "code": "feature/user-not-found",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No user exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/user-not-found` · HTTP 404\n\nNo user exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/user-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the feature input and try again.",
+      "fields": {
+        "code": "feature/validation-failed",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the feature input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/validation-failed` · HTTP 400\n\nPlease check the feature input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/feature/workos-error",
+      "kind": "error",
+      "title": "Workos error",
+      "summary": "WorkOS could not complete the feature operation.",
+      "fields": {
+        "code": "feature/workos-error",
+        "namespace": "feature",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "WorkOS could not complete the feature operation.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`feature/workos-error` · HTTP 503\n\nWorkOS could not complete the feature operation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/features.ts",
+          "symbol": "feature/workos-error"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

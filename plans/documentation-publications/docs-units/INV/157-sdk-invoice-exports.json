@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-inv-sdk-invoice-exports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/exports",
+      "kind": "sdk-resource",
+      "title": "Exports",
+      "summary": "The exports resource of the 876 Invoice SDK, with 1 method.",
+      "fields": {
+        "name": "exports",
+        "package": "@876/invoice",
+        "methods": [
+          "exports.exportModule"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exports` is a resource of `@876/invoice`. Call its methods on the client as `client.exports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exports.exportModule`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "exports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exports.exportModule",
+      "kind": "sdk-method",
+      "title": "Export module",
+      "summary": "Export module with exports.exportModule in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exports",
+        "qualifiedName": "exports.exportModule",
+        "parameters": [
+          {
+            "name": "module",
+            "type": "DataTemplateModule",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ModuleExportParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "exports.exportModule(module: DataTemplateModule, params?: ModuleExportParams): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexports.exportModule(module: DataTemplateModule, params?: ModuleExportParams): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `module` | `DataTemplateModule` | Yes |  |\n| `params` | `ModuleExportParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "exportModule"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

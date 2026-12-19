@@ -1,0 +1,389 @@
+{
+  "batchId": "docs-crm-sdk-crm-forms",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/forms",
+      "kind": "sdk-resource",
+      "title": "Forms",
+      "summary": "The forms resource of the 876 CRM SDK, with 6 methods.",
+      "fields": {
+        "name": "forms",
+        "package": "@876/crm",
+        "methods": [
+          "forms.list",
+          "forms.retrieve",
+          "forms.metrics",
+          "forms.create",
+          "forms.update",
+          "forms.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`forms` is a resource of `@876/crm`. Call its methods on the client as `client.forms.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `forms.list`\n- `forms.retrieve`\n- `forms.metrics`\n- `forms.create`\n- `forms.update`\n- `forms.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "forms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.list",
+      "kind": "sdk-method",
+      "title": "List forms",
+      "summary": "List forms with forms.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ListFormsQuery & RequestOptions & { viewSession?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.list(organizationId: string, options?: ListFormsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.list(organizationId: string, options?: ListFormsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `ListFormsQuery & RequestOptions & { viewSession?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a form",
+      "summary": "Retrieve a form with forms.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.metrics",
+      "kind": "sdk-method",
+      "title": "Metrics forms",
+      "summary": "Metrics forms with forms.metrics in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.metrics",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.metrics(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.metrics(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "metrics"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.create",
+      "kind": "sdk-method",
+      "title": "Create a form",
+      "summary": "Create a form with forms.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateFormInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.create(organizationId: string, input: CreateFormInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.create(organizationId: string, input: CreateFormInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateFormInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.update",
+      "kind": "sdk-method",
+      "title": "Update a form",
+      "summary": "Update a form with forms.update in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateFormInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.update(organizationId: string, id: string, input: UpdateFormInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.update(organizationId: string, id: string, input: UpdateFormInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateFormInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/forms.delete",
+      "kind": "sdk-method",
+      "title": "Delete a form",
+      "summary": "Delete a form with forms.delete in the 876 CRM SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ deletedBy: string; reason?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "forms.delete(organizationId: string, id: string, input: { deletedBy: string; reason?: string | null | undefined; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.delete(organizationId: string, id: string, input: { deletedBy: string; reason?: string | null | undefined; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `{ deletedBy: string; reason?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/forms.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

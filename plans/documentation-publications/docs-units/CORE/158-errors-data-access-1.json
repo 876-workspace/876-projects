@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-data-access-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/data-access/app-not-entitled",
+      "kind": "error",
+      "title": "App not entitled",
+      "summary": "This app can't access this kind of information.",
+      "fields": {
+        "code": "data-access/app-not-entitled",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This app can't access this kind of information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/app-not-entitled` · HTTP 403\n\nThis app can't access this kind of information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/app-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/audit-unavailable",
+      "kind": "error",
+      "title": "Audit unavailable",
+      "summary": "This information can't be shown right now. Try again in a few minutes.",
+      "fields": {
+        "code": "data-access/audit-unavailable",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "This information can't be shown right now. Try again in a few minutes.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/audit-unavailable` · HTTP 503\n\nThis information can't be shown right now. Try again in a few minutes."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/audit-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/consent-required",
+      "kind": "error",
+      "title": "Consent required",
+      "summary": "This person hasn't agreed to share this information with your organization.",
+      "fields": {
+        "code": "data-access/consent-required",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This person hasn't agreed to share this information with your organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/consent-required` · HTTP 403\n\nThis person hasn't agreed to share this information with your organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/consent-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/grant-inactive",
+      "kind": "error",
+      "title": "Grant inactive",
+      "summary": "Your access to this information has ended. Request access again if you still need it.",
+      "fields": {
+        "code": "data-access/grant-inactive",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Your access to this information has ended. Request access again if you still need it.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/grant-inactive` · HTTP 403\n\nYour access to this information has ended. Request access again if you still need it."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/grant-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/grant-required",
+      "kind": "error",
+      "title": "Grant required",
+      "summary": "You need an approved access request to view this information.",
+      "fields": {
+        "code": "data-access/grant-required",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You need an approved access request to view this information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/grant-required` · HTTP 403\n\nYou need an approved access request to view this information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/grant-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/grant-scope-mismatch",
+      "kind": "error",
+      "title": "Grant scope mismatch",
+      "summary": "Your approved access doesn't cover this information.",
+      "fields": {
+        "code": "data-access/grant-scope-mismatch",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Your approved access doesn't cover this information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/grant-scope-mismatch` · HTTP 403\n\nYour approved access doesn't cover this information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/grant-scope-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "This record wasn't found.",
+      "fields": {
+        "code": "data-access/not-found",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This record wasn't found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/not-found` · HTTP 404\n\nThis record wasn't found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/organization-not-verified",
+      "kind": "error",
+      "title": "Organization not verified",
+      "summary": "Your organization must be verified before it can access this information.",
+      "fields": {
+        "code": "data-access/organization-not-verified",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Your organization must be verified before it can access this information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/organization-not-verified` · HTTP 403\n\nYour organization must be verified before it can access this information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/organization-not-verified"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

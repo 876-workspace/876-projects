@@ -1,0 +1,53 @@
+{
+  "batchId": "docs-crm-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/crm-api/how-the-crm-api-works",
+      "kind": "concept",
+      "title": "How the CRM API works",
+      "summary": "What every CRM API request shares: credentials, the response envelope and the SDKs.",
+      "fields": {
+        "definition": "The CRM API owns leads, customers, requests, relationships, forms and support requests.",
+        "invariants": [
+          "Authentication",
+          "Requests and responses"
+        ],
+        "relationships": [
+          "@876/crm exposes the operator client, createCrmOperatorClient, and a support client, createCrmSupportClient."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The CRM API owns leads, customers, requests, relationships, forms and support requests."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nCallers present a scoped service token. `crm.platform.manage` is the operator tier; `crm.service.use` admits allowed first-party service apps; `crm.support.use` admits support callers; scheduler routes take `Authorization: Bearer` with the CRM cron secret.\n\n### Requests and responses\n\nRoutes start with `/v1`. A success returns `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\n`@876/crm` exposes the operator client, `createCrmOperatorClient`, and a support client, `createCrmSupportClient`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/http/internal-auth.ts",
+          "symbol": "requireInternal"
+        },
+        {
+          "path": "apps/crm-api/src/http/service-auth.ts",
+          "symbol": "requireInternalOrServiceApp"
+        },
+        {
+          "path": "apps/crm-api/src/http/support-service-auth.ts",
+          "symbol": "requireSupportService"
+        },
+        {
+          "path": "apps/crm-api/src/http/result.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

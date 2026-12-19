@@ -1,0 +1,347 @@
+{
+  "batchId": "docs-core-api-billing-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/commercial-sync/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile commercial catalog",
+      "summary": "Enqueues commercial sync ensure events for all products and subscriptions.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/commercial-sync/reconcile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "commercialSyncReconcileSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/commercial-sync/reconcile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `commercialSyncReconcileSchema` | Reconciled. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-reconcile_commercial_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/core-status/cron",
+      "kind": "endpoint",
+      "title": "Reconcile Core subscription status from committed Billing state",
+      "summary": "Reconcile Core subscription status from committed Billing state through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/core-status/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ claimed: z.number().int(), delivered: z.number().int(), failed: z.number().int(), })"
+          },
+          "401": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/core-status/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ claimed: z.number().int(), delivered: z.number().int(), failed: z.number().int(), })` | Bounded status delivery counts |\n| 401 |  | Invalid scheduler credential |\n| 503 |  | Reconciliation unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-reconcile_core_status"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/customer-sync/cron",
+      "kind": "endpoint",
+      "title": "Schedule billing customer sync",
+      "summary": "Claims and delivers one billing customer outbox batch.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/customer-sync/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "billingCustomerSyncDispatchSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/customer-sync/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `billingCustomerSyncDispatchSchema` | Dispatched. |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-schedule_billing_customer_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/customer-sync/dispatch",
+      "kind": "endpoint",
+      "title": "Dispatch billing customer sync",
+      "summary": "Claims and delivers pending billing customer outbox events to the billing provider.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/customer-sync/dispatch",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "billingCustomerSyncDispatchSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/customer-sync/dispatch\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `billingCustomerSyncDispatchSchema` | Dispatched. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-dispatch_billing_customer_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/customer-sync/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile billing customer sync",
+      "summary": "Enqueues billing customer ensure events for all organizations and known users.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/customer-sync/reconcile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "billingCustomerSyncReconcileSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/customer-sync/reconcile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `billingCustomerSyncReconcileSchema` | Reconciled. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-reconcile_billing_customer_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/finance-provisioning/dispatch",
+      "kind": "endpoint",
+      "title": "Dispatch finance provisioning",
+      "summary": "Claims and delivers pending finance provisioning outbox events.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/finance-provisioning/dispatch",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "financeProvisioningDispatchSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/finance-provisioning/dispatch\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `financeProvisioningDispatchSchema` | Dispatched. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-dispatch_finance_provisioning"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/finance-provisioning/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile finance provisioning",
+      "summary": "Scans subscriptions and enqueues finance connection ensure events where lifecycle state has changed.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/finance-provisioning/reconcile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "financeProvisioningReconcileRequestSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "financeProvisioningReconcileSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/finance-provisioning/reconcile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `financeProvisioningReconcileRequestSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `financeProvisioningReconcileSchema` | Reconciled. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-reconcile_finance_provisioning"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/storage-entitlements/cron",
+      "kind": "endpoint",
+      "title": "Schedule storage entitlement delivery",
+      "summary": "Runs the storage entitlement dispatch from the platform scheduler.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/storage-entitlements/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "storageEntitlementDispatchSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/storage-entitlements/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `storageEntitlementDispatchSchema` | Dispatched. |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-schedule_storage_entitlements"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "batchId": "docs-core-errors-app-access",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app-access/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "App access could not be completed. Please try again.",
+      "fields": {
+        "code": "app-access/internal-error",
+        "namespace": "app-access",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "App access could not be completed. Please try again."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-access/internal-error` · HTTP 500\n\nApp access could not be completed. Please try again."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-access/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

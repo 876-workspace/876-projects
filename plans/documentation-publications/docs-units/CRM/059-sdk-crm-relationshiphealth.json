@@ -1,0 +1,209 @@
+{
+  "batchId": "docs-crm-sdk-crm-relationshiphealth",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/relationshipHealth",
+      "kind": "sdk-resource",
+      "title": "Relationship health",
+      "summary": "The relationshipHealth resource of the 876 CRM SDK, with 3 methods.",
+      "fields": {
+        "name": "relationshipHealth",
+        "package": "@876/crm",
+        "methods": [
+          "relationshipHealth.retrieve",
+          "relationshipHealth.listRules",
+          "relationshipHealth.updateRule"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`relationshipHealth` is a resource of `@876/crm`. Call its methods on the client as `client.relationshipHealth.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `relationshipHealth.retrieve`\n- `relationshipHealth.listRules`\n- `relationshipHealth.updateRule`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "relationshipHealth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/relationshipHealth.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a relationship health",
+      "summary": "Retrieve a relationship health with relationshipHealth.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "relationshipHealth",
+        "qualifiedName": "relationshipHealth.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subject",
+            "type": "{ subjectType: z.infer<any>; subjectId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "relationshipHealth.retrieve(organizationId: string, subject: { subjectType: z.infer<any>; subjectId: string; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrelationshipHealth.retrieve(organizationId: string, subject: { subjectType: z.infer<any>; subjectId: string; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `subject` | `{ subjectType: z.infer<any>; subjectId: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/relationship-health.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/relationshipHealth.listRules",
+      "kind": "sdk-method",
+      "title": "List rules",
+      "summary": "List rules with relationshipHealth.listRules in the 876 CRM SDK.",
+      "fields": {
+        "resource": "relationshipHealth",
+        "qualifiedName": "relationshipHealth.listRules",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "relationshipHealth.listRules(organizationId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrelationshipHealth.listRules(organizationId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/relationship-health.ts",
+          "symbol": "listRules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/relationshipHealth.updateRule",
+      "kind": "sdk-method",
+      "title": "Update rule",
+      "summary": "Update rule with relationshipHealth.updateRule in the 876 CRM SDK.",
+      "fields": {
+        "resource": "relationshipHealth",
+        "qualifiedName": "relationshipHealth.updateRule",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleKey",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateRelationshipHealthRuleInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "relationshipHealth.updateRule(organizationId: string, ruleKey: z.infer<any>, input: UpdateRelationshipHealthRuleInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrelationshipHealth.updateRule(organizationId: string, ruleKey: z.infer<any>, input: UpdateRelationshipHealthRuleInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `ruleKey` | `z.infer<any>` | Yes |  |\n| `input` | `UpdateRelationshipHealthRuleInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/relationship-health.ts",
+          "symbol": "updateRule"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

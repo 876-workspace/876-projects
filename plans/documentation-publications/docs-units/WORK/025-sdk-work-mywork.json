@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-work-sdk-work-mywork",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/myWork",
+      "kind": "sdk-resource",
+      "title": "My work",
+      "summary": "The myWork resource of the 876 Work SDK, with 1 method.",
+      "fields": {
+        "name": "myWork",
+        "package": "@876/work",
+        "methods": [
+          "myWork.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`myWork` is a resource of `@876/work`. Call its methods on the client as `client.myWork.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `myWork.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "myWork"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/myWork.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a my work",
+      "summary": "Retrieve a my work with myWork.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "myWork",
+        "qualifiedName": "myWork.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkMyWorkFilter",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "myWork.retrieve(organizationId: string, filter: WorkMyWorkFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmyWork.retrieve(organizationId: string, filter: WorkMyWorkFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkMyWorkFilter` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/my-work.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

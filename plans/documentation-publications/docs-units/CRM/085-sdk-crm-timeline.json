@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-crm-sdk-crm-timeline",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/timeline",
+      "kind": "sdk-resource",
+      "title": "Timeline",
+      "summary": "The timeline resource of the 876 CRM SDK, with 1 method.",
+      "fields": {
+        "name": "timeline",
+        "package": "@876/crm",
+        "methods": [
+          "timeline.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timeline` is a resource of `@876/crm`. Call its methods on the client as `client.timeline.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timeline.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "timeline"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/timeline.list",
+      "kind": "sdk-method",
+      "title": "List timeline",
+      "summary": "List timeline with timeline.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "timeline",
+        "qualifiedName": "timeline.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ListTimelineQuery & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeline.list(organizationId: string, options: ListTimelineQuery & RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeline.list(organizationId: string, options: ListTimelineQuery & RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `ListTimelineQuery & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/timeline.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

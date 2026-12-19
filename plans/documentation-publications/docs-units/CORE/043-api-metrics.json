@@ -1,0 +1,46 @@
+{
+  "batchId": "docs-core-api-metrics",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /metrics/query",
+      "kind": "endpoint",
+      "title": "Query platform metrics",
+      "summary": "Answers a batch of platform metrics (signups, organizations, onboarding, sessions, sign-in failures) in the shared metric envelope.",
+      "fields": {
+        "method": "POST",
+        "path": "/metrics/query",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "metricQuerySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "metricQueryResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.metrics.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /metrics/query\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.metrics.read`.\n\nThe request body is validated by `metricQuerySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `metricQueryResponseSchema` | Metrics returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/metrics/metrics.routes.ts",
+          "symbol": "metrics-query_metrics"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

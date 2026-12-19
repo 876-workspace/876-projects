@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invoiceexpenses",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/invoiceExpenses",
+      "kind": "sdk-resource",
+      "title": "Invoice expenses",
+      "summary": "The invoiceExpenses resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "invoiceExpenses",
+        "package": "@876/invoice",
+        "methods": [
+          "invoiceExpenses.create",
+          "invoiceExpenses.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invoiceExpenses` is a resource of `@876/invoice`. Call its methods on the client as `client.invoiceExpenses.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invoiceExpenses.create`\n- `invoiceExpenses.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "invoiceExpenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoiceExpenses.create",
+      "kind": "sdk-method",
+      "title": "Create an invoice expens",
+      "summary": "Create an invoice expens with invoiceExpenses.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoiceExpenses",
+        "qualifiedName": "invoiceExpenses.create",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceExpenseLinesCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoiceExpenses.create(invoiceId: string, params: InvoiceExpenseLinesCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoiceExpenses.create(invoiceId: string, params: InvoiceExpenseLinesCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceExpenseLinesCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoice-expenses.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoiceExpenses.delete",
+      "kind": "sdk-method",
+      "title": "Delete an invoice expens",
+      "summary": "Delete an invoice expens with invoiceExpenses.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoiceExpenses",
+        "qualifiedName": "invoiceExpenses.delete",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceExpenseLinesDeleteParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoiceExpenses.delete(invoiceId: string, params: InvoiceExpenseLinesDeleteParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoiceExpenses.delete(invoiceId: string, params: InvoiceExpenseLinesDeleteParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceExpenseLinesDeleteParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoice-expenses.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

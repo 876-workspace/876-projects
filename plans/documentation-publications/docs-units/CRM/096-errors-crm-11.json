@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-crm-errors-crm-11",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/work-forbidden",
+      "kind": "error",
+      "title": "Work forbidden",
+      "summary": "The acting user is not permitted to perform this Work operation; grant the required permission to continue.",
+      "fields": {
+        "code": "crm/work-forbidden",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The acting user is not permitted to perform this Work operation; grant the required permission to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-forbidden` · HTTP 403\n\nThe acting user is not permitted to perform this Work operation; grant the required permission to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/work-invalid-response",
+      "kind": "error",
+      "title": "Work invalid response",
+      "summary": "The shared Work service returned an invalid response; retry, then contact support if it persists.",
+      "fields": {
+        "code": "crm/work-invalid-response",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The shared Work service returned an invalid response; retry, then contact support if it persists.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-invalid-response` · HTTP 502\n\nThe shared Work service returned an invalid response; retry, then contact support if it persists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/work-not-connected",
+      "kind": "error",
+      "title": "Work not connected",
+      "summary": "Connect the CRM app to this organization’s Work workspace with the required scopes to continue.",
+      "fields": {
+        "code": "crm/work-not-connected",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Connect the CRM app to this organization’s Work workspace with the required scopes to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-not-connected` · HTTP 403\n\nConnect the CRM app to this organization’s Work workspace with the required scopes to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-not-connected"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/work-unavailable",
+      "kind": "error",
+      "title": "Work unavailable",
+      "summary": "The shared Work service could not be reached.",
+      "fields": {
+        "code": "crm/work-unavailable",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The shared Work service could not be reached.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-unavailable` · HTTP 502\n\nThe shared Work service could not be reached."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/work-workspace-inactive",
+      "kind": "error",
+      "title": "Work workspace inactive",
+      "summary": "Activate this organization’s Work workspace to continue.",
+      "fields": {
+        "code": "crm/work-workspace-inactive",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Activate this organization’s Work workspace to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-workspace-inactive` · HTTP 409\n\nActivate this organization’s Work workspace to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-workspace-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/work-workspace-missing",
+      "kind": "error",
+      "title": "Work workspace missing",
+      "summary": "Provision this organization’s Work workspace to continue.",
+      "fields": {
+        "code": "crm/work-workspace-missing",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Provision this organization’s Work workspace to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/work-workspace-missing` · HTTP 404\n\nProvision this organization’s Work workspace to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/work-workspace-missing"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

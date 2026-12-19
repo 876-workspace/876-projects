@@ -1,0 +1,387 @@
+{
+  "batchId": "docs-core-api-users-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/sessions/revoke",
+      "kind": "endpoint",
+      "title": "Revoke all user sessions",
+      "summary": "Immediately invalidates every active session for a user, forcing them to sign in again on all devices.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/sessions/revoke",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('session_revoke'), user_id: z.string(), sessions_revoked: z.number().int(), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/sessions/revoke\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('session_revoke'), user_id: z.string(), sessions_revoked: z.number().int(), })` | Revoked. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-revoke_user_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/unban",
+      "kind": "endpoint",
+      "title": "Unban user",
+      "summary": "Lifts a user's ban, restoring their ability to sign in, and clears the stored ban reason.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/unban",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/unban\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | Unbanned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-unban_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/apps",
+      "kind": "endpoint",
+      "title": "List apps for users (batch)",
+      "summary": "Returns apps grouped by user for a batch of user IDs.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/apps",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(userAppsGroupSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/apps\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `listUserAppsBatchQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(userAppsGroupSchema)` | Apps grouped by user. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-list_user_apps_batch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/backfill-usernames",
+      "kind": "endpoint",
+      "title": "Backfill usernames from email prefix",
+      "summary": "Assigns usernames to users that do not have one.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/backfill-usernames",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ updated: z.number().int(), ids: z.array(z.string()), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.backfill-usernames"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/backfill-usernames\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.backfill-usernames`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ updated: z.number().int(), ids: z.array(z.string()), })` | Backfilled. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-backfill_usernames"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/by-username/:username",
+      "kind": "endpoint",
+      "title": "Retrieve user by username",
+      "summary": "Returns a single user by username.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/by-username/:username",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "username",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/by-username/:username\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `getByUsernameQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `username` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | User returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-get_user_by_username"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/by-workos-id/:workos_user_id",
+      "kind": "endpoint",
+      "title": "Retrieve user by WorkOS ID",
+      "summary": "Looks up a local user record by WorkOS user ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/by-workos-id/:workos_user_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "workos_user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/by-workos-id/:workos_user_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `workos_user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | User returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-get_user_by_workos_id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/ensure",
+      "kind": "endpoint",
+      "title": "Ensure user exists",
+      "summary": "Idempotently creates or returns a user by WorkOS ID.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/ensure",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "userEnsureBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "ensuredUserSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/ensure\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `userEnsureBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `ensuredUserSchema` | User ensured. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-ensure_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/me",
+      "kind": "endpoint",
+      "title": "Retrieve the current user",
+      "summary": "Returns the signed-in user's own account identity and lifecycle state.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/me",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "currentUserSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/me\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `currentUserSchema` | Current user returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-retrieve_current_user"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

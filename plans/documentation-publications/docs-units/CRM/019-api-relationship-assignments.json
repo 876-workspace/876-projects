@@ -1,0 +1,304 @@
+{
+  "batchId": "docs-crm-api-relationship-assignments",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/relationship-assignments",
+      "kind": "endpoint",
+      "title": "List relationship assignments",
+      "summary": "List relationship assignments through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/relationship-assignments",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/relationship-assignments\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/relationship-assignments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/relationship-assignments",
+      "kind": "endpoint",
+      "title": "Create a relationship assignment",
+      "summary": "Create a relationship assignment through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/relationship-assignments",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/relationship-assignments\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/relationship-assignments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/relationship-assignments/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a relationship assignment",
+      "summary": "Retrieve a relationship assignment through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/relationship-assignments/:id",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/relationship-assignments/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/relationship-assignments/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/relationship-assignments/:id/end",
+      "kind": "endpoint",
+      "title": "Run end",
+      "summary": "Run end through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/relationship-assignments/:id/end",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/relationship-assignments/:id/end\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/relationship-assignments/:id/end"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/relationship-assignments/:id/events",
+      "kind": "endpoint",
+      "title": "List events",
+      "summary": "List events through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/relationship-assignments/:id/events",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/relationship-assignments/:id/events\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/relationship-assignments/:id/events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/relationship-assignments/:id/replace",
+      "kind": "endpoint",
+      "title": "Run replace",
+      "summary": "Run replace through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/relationship-assignments/:id/replace",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/relationship-assignments/:id/replace\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-roles/relationship-roles.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/relationship-assignments/:id/replace"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

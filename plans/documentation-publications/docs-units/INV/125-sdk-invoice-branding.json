@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-branding",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/branding",
+      "kind": "sdk-resource",
+      "title": "Branding",
+      "summary": "The branding resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "branding",
+        "package": "@876/invoice",
+        "methods": [
+          "branding.retrieve",
+          "branding.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`branding` is a resource of `@876/invoice`. Call its methods on the client as `client.branding.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `branding.retrieve`\n- `branding.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "branding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/branding.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a branding",
+      "summary": "Retrieve a branding with branding.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "branding",
+        "qualifiedName": "branding.retrieve",
+        "parameters": [],
+        "signature": "branding.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbranding.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/branding.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/branding.update",
+      "kind": "sdk-method",
+      "title": "Update a branding",
+      "summary": "Update a branding with branding.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "branding",
+        "qualifiedName": "branding.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BrandingUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "branding.update(params: BrandingUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbranding.update(params: BrandingUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BrandingUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/branding.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "batchId": "docs-core-errors-metrics",
+  "units": [
+    {
+      "unitKey": "error:apps/api/metrics/failed",
+      "kind": "error",
+      "title": "Failed in metrics",
+      "summary": "The metric could not be calculated.",
+      "fields": {
+        "code": "metrics/failed",
+        "namespace": "metrics",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "The metric could not be calculated."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`metrics/failed` · HTTP 500\n\nThe metric could not be calculated."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "metrics/failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/metrics/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "The metric request is invalid.",
+      "fields": {
+        "code": "metrics/invalid-request",
+        "namespace": "metrics",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The metric request is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`metrics/invalid-request` · HTTP 400\n\nThe metric request is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "metrics/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/metrics/metric-not-found",
+      "kind": "error",
+      "title": "Metric not found",
+      "summary": "The requested metric was not found.",
+      "fields": {
+        "code": "metrics/metric-not-found",
+        "namespace": "metrics",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The requested metric was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`metrics/metric-not-found` · HTTP 404\n\nThe requested metric was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "metrics/metric-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/metrics/metric-unavailable",
+      "kind": "error",
+      "title": "Metric unavailable",
+      "summary": "The requested metric is not available for this workspace.",
+      "fields": {
+        "code": "metrics/metric-unavailable",
+        "namespace": "metrics",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The requested metric is not available for this workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`metrics/metric-unavailable` · HTTP 409\n\nThe requested metric is not available for this workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "metrics/metric-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/metrics/range-too-large",
+      "kind": "error",
+      "title": "Range too large",
+      "summary": "The metric range is too large. Choose a shorter period.",
+      "fields": {
+        "code": "metrics/range-too-large",
+        "namespace": "metrics",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The metric range is too large. Choose a shorter period.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`metrics/range-too-large` · HTTP 422\n\nThe metric range is too large. Choose a shorter period."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "metrics/range-too-large"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

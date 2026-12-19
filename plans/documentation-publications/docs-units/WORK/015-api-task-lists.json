@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-work-api-task-lists",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/task-lists",
+      "kind": "endpoint",
+      "title": "List task lists",
+      "summary": "List task lists through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/task-lists",
+        "auth": "A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.read",
+          "tasks.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/task-lists\n```\n\nWho can call it: A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view`.\n\nPermissions: `work.tasks.read`, `tasks.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/task-lists"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/task-lists",
+      "kind": "endpoint",
+      "title": "Create a task list",
+      "summary": "Create a task list through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/task-lists",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.create`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.create"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/task-lists\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.create`.\n\nPermissions: `work.tasks.write`, `tasks.create`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/task-lists"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/task-lists/:listId",
+      "kind": "endpoint",
+      "title": "Delete a task list",
+      "summary": "Delete a task list through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/task-lists/:listId",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.delete`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/task-lists/:listId\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.delete`.\n\nPermissions: `work.tasks.write`, `tasks.delete`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `listId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/task-lists/:listId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/task-lists/:listId",
+      "kind": "endpoint",
+      "title": "Retrieve a task list",
+      "summary": "Retrieve a task list through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/task-lists/:listId",
+        "auth": "A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.read",
+          "tasks.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/task-lists/:listId\n```\n\nWho can call it: A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view`.\n\nPermissions: `work.tasks.read`, `tasks.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `listId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/task-lists/:listId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/task-lists/:listId",
+      "kind": "endpoint",
+      "title": "Update a task list",
+      "summary": "Update a task list through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/task-lists/:listId",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/task-lists/:listId\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit`.\n\nPermissions: `work.tasks.write`, `tasks.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `listId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/task-lists/:listId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

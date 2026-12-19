@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-core-errors-identification",
+  "units": [
+    {
+      "unitKey": "error:apps/api/identification/already-exists",
+      "kind": "error",
+      "title": "Already exists",
+      "summary": "An identification of this type already exists for this user.",
+      "fields": {
+        "code": "identification/already-exists",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An identification of this type already exists for this user.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/already-exists` · HTTP 409\n\nAn identification of this type already exists for this user."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/already-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/identification/invalid-value",
+      "kind": "error",
+      "title": "Invalid value",
+      "summary": "Check the number and try again.",
+      "fields": {
+        "code": "identification/invalid-value",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Check the number and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/invalid-value` · HTTP 422\n\nCheck the number and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/invalid-value"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/identification/issuing-country-required",
+      "kind": "error",
+      "title": "Issuing country required",
+      "summary": "Choose the country that issued this document.",
+      "fields": {
+        "code": "identification/issuing-country-required",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Choose the country that issued this document.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/issuing-country-required` · HTTP 422\n\nChoose the country that issued this document."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/issuing-country-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/identification/not-collectable",
+      "kind": "error",
+      "title": "Not collectable",
+      "summary": "This type of identification can't be added yet.",
+      "fields": {
+        "code": "identification/not-collectable",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This type of identification can't be added yet.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/not-collectable` · HTTP 422\n\nThis type of identification can't be added yet."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/not-collectable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/identification/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No identification of this type exists for this user.",
+      "fields": {
+        "code": "identification/not-found",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No identification of this type exists for this user.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/not-found` · HTTP 404\n\nNo identification of this type exists for this user."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/identification/unknown-type",
+      "kind": "error",
+      "title": "Unknown type",
+      "summary": "Unknown identification type.",
+      "fields": {
+        "code": "identification/unknown-type",
+        "namespace": "identification",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Unknown identification type.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`identification/unknown-type` · HTTP 422\n\nUnknown identification type."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/identifications.ts",
+          "symbol": "identification/unknown-type"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

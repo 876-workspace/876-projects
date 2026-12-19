@@ -1,0 +1,242 @@
+{
+  "batchId": "docs-inv-sdk-invoice-reportpins-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPins.saveReport",
+      "kind": "sdk-method",
+      "title": "Save report",
+      "summary": "Save report with reportPins.saveReport in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPins",
+        "qualifiedName": "reportPins.saveReport",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SavedReportCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPins.saveReport(params: SavedReportCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPins.saveReport(params: SavedReportCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SavedReportCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reports.ts",
+          "symbol": "saveReport"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPins.updateSaved",
+      "kind": "sdk-method",
+      "title": "Update saved",
+      "summary": "Update saved with reportPins.updateSaved in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPins",
+        "qualifiedName": "reportPins.updateSaved",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SavedReportUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPins.updateSaved(id: string, params: SavedReportUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPins.updateSaved(id: string, params: SavedReportUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `SavedReportUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reports.ts",
+          "symbol": "updateSaved"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPins.deleteSaved",
+      "kind": "sdk-method",
+      "title": "Delete saved",
+      "summary": "Delete saved with reportPins.deleteSaved in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPins",
+        "qualifiedName": "reportPins.deleteSaved",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPins.deleteSaved(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPins.deleteSaved(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reports.ts",
+          "symbol": "deleteSaved"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPins.runSaved",
+      "kind": "sdk-method",
+      "title": "Run saved",
+      "summary": "Run saved with reportPins.runSaved in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPins",
+        "qualifiedName": "reportPins.runSaved",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ReportQuery",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPins.runSaved(id: string, query: ReportQuery): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPins.runSaved(id: string, query: ReportQuery): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `query` | `ReportQuery` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reports.ts",
+          "symbol": "runSaved"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPins.retrieveSalesSummary",
+      "kind": "sdk-method",
+      "title": "Retrieve sales summary",
+      "summary": "Retrieve sales summary with reportPins.retrieveSalesSummary in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPins",
+        "qualifiedName": "reportPins.retrieveSalesSummary",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReportRangeParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPins.retrieveSalesSummary(params: ReportRangeParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPins.retrieveSalesSummary(params: ReportRangeParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReportRangeParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reports.ts",
+          "symbol": "retrieveSalesSummary"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

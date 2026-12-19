@@ -1,0 +1,390 @@
+{
+  "batchId": "docs-inv-sdk-invoice-items-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/items.update",
+      "kind": "sdk-method",
+      "title": "Update an item",
+      "summary": "Update an item with items.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.update",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.update(itemId: string, params: ItemUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.update(itemId: string, params: ItemUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `ItemUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.adjustStock",
+      "kind": "sdk-method",
+      "title": "Adjust stock",
+      "summary": "Adjust stock with items.adjustStock in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.adjustStock",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemStockAdjustmentParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.adjustStock(itemId: string, params: ItemStockAdjustmentParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.adjustStock(itemId: string, params: ItemStockAdjustmentParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `ItemStockAdjustmentParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "adjustStock"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.getPreferences",
+      "kind": "sdk-method",
+      "title": "Get preferences",
+      "summary": "Get preferences with items.getPreferences in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.getPreferences",
+        "parameters": [],
+        "signature": "items.getPreferences(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.getPreferences(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "getPreferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.updatePreferences",
+      "kind": "sdk-method",
+      "title": "Update preferences",
+      "summary": "Update preferences with items.updatePreferences in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updatePreferences",
+        "parameters": [
+          {
+            "name": "productVariants",
+            "type": "boolean",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.updatePreferences(productVariants: boolean): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updatePreferences(productVariants: boolean): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `productVariants` | `boolean` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "updatePreferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.searchVariants",
+      "kind": "sdk-method",
+      "title": "Search variants",
+      "summary": "Search variants with items.searchVariants in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.searchVariants",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ q?: string | undefined; limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.searchVariants(params?: { q?: string | undefined; limit?: number | undefined; }, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.searchVariants(params?: { q?: string | undefined; limit?: number | undefined; }, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ q?: string \\| undefined; limit?: number \\| undefined; }` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "searchVariants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.listVariants",
+      "kind": "sdk-method",
+      "title": "List variants",
+      "summary": "List variants with items.listVariants in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listVariants",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ active?: boolean | undefined; }",
+            "required": false,
+            "default": "{ active: true }"
+          }
+        ],
+        "signature": "items.listVariants(itemId: string, params?: { active?: boolean | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listVariants(itemId: string, params?: { active?: boolean | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `{ active?: boolean \\| undefined; }` | No | `{ active: true }` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "listVariants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.retrieveVariant",
+      "kind": "sdk-method",
+      "title": "Retrieve variant",
+      "summary": "Retrieve variant with items.retrieveVariant in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.retrieveVariant",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.retrieveVariant(itemId: string, variantId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.retrieveVariant(itemId: string, variantId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "retrieveVariant"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.generateVariants",
+      "kind": "sdk-method",
+      "title": "Generate variants",
+      "summary": "Generate variants with items.generateVariants in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.generateVariants",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ options: ItemVariantOptionInput[]; stockAllocations?: { values: string[]; quantity: string; }[] | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.generateVariants(itemId: string, params: { options: ItemVariantOptionInput[]; stockAllocations?: { values: string[]; quantity: string; }[] | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.generateVariants(itemId: string, params: { options: ItemVariantOptionInput[]; stockAllocations?: { values: string[]; quantity: string; }[] | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `{ options: ItemVariantOptionInput[]; stockAllocations?: { values: string[]; quantity: string; }[] \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "generateVariants"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

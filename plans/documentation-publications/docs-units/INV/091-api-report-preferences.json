@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-inv-api-report-preferences",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/report-preferences",
+      "kind": "endpoint",
+      "title": "List report preferences",
+      "summary": "List report preferences through the Invoice app's report-preferences operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/report-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "reports:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/report-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:read`, `billing.invoices.read`.\n\nResource `report-preferences`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReportPreferences.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "report-preferences.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/report-preferences",
+      "kind": "endpoint",
+      "title": "Update report preferences",
+      "summary": "Update report preferences through the Invoice app's report-preferences operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/report-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/report-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `report-preferences`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReportPreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "report-preferences.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

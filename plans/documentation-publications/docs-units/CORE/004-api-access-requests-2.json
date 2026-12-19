@@ -1,0 +1,158 @@
+{
+  "batchId": "docs-core-api-access-requests-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-requests/:id/cancel",
+      "kind": "endpoint",
+      "title": "Cancel an access request",
+      "summary": "Cancel an access request through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-requests/:id/cancel",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessRequestSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-requests/:id/cancel\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessRequestSchema` | Cancelled. |\n| 404 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-cancel_access_request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-requests/:id/deny",
+      "kind": "endpoint",
+      "title": "Deny an access request",
+      "summary": "Deny an access request through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-requests/:id/deny",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "accessRequestDenyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessRequestSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-requests/:id/deny\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.write`.\n\nThe request body is validated by `accessRequestDenyBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessRequestSchema` | Denied. |\n| 404 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-deny_access_request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-requests/break-glass",
+      "kind": "endpoint",
+      "title": "Use break-glass access",
+      "summary": "Use break-glass access through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-requests/break-glass",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "accessRequestBreakGlassBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "accessGrantSchema"
+          },
+          "404": {},
+          "409": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-requests/break-glass\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.write`.\n\nThe request body is validated by `accessRequestBreakGlassBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `accessGrantSchema` | Granted. |\n| 404 |  |  |\n| 409 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-break_glass_access"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

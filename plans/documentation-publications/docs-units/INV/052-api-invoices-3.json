@@ -1,0 +1,443 @@
+{
+  "batchId": "docs-inv-api-invoices-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/PUT /api/invoices/:invoiceId/reminders/pause-until",
+      "kind": "endpoint",
+      "title": "Replace pause until",
+      "summary": "Replace pause until through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PUT",
+        "path": "/api/invoices/:invoiceId/reminders/pause-until",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "invoiceAccess.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /api/invoices/:invoiceId/reminders/pause-until\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `invoiceAccess.write`.\n\nResource `invoices`, operation `pauseUntil`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `reminders.pauseUntil`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.pauseUntil"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reminders/reminders.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/reminders/resume",
+      "kind": "endpoint",
+      "title": "Run resume",
+      "summary": "Run resume through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/reminders/resume",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "invoiceAccess.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/reminders/resume\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `invoiceAccess.write`.\n\nResource `invoices`, operation `resume`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `reminders.resume`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.resume"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reminders/reminders.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/reminders/stop",
+      "kind": "endpoint",
+      "title": "Run stop",
+      "summary": "Run stop through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/reminders/stop",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "invoiceAccess.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/reminders/stop\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `invoiceAccess.write`.\n\nResource `invoices`, operation `stop`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `reminders.stop`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.stop"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reminders/reminders.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/send",
+      "kind": "endpoint",
+      "title": "Run send",
+      "summary": "Run send through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/send",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/send\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `invoices`, operation `send`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.send`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.send"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/void",
+      "kind": "endpoint",
+      "title": "Run void",
+      "summary": "Run void through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/void",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "invoices:void",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/void\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `invoices:void`, `billing.invoices.write`.\n\nResource `invoices`, operation `void`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.void"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work",
+      "kind": "endpoint",
+      "title": "List work",
+      "summary": "List work through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `resourceWork.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/resource-work/resource-work.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/events",
+      "kind": "endpoint",
+      "title": "Create an event",
+      "summary": "Create an event through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/events",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/events\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `events`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `events.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.events"
+        },
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/events/:eventId/alerts",
+      "kind": "endpoint",
+      "title": "List alerts",
+      "summary": "List alerts through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/alerts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/events/:eventId/alerts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

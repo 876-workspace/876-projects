@@ -1,0 +1,133 @@
+{
+  "batchId": "docs-inv-sdk-invoice-modules",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/modules",
+      "kind": "sdk-resource",
+      "title": "Modules",
+      "summary": "The modules resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "modules",
+        "package": "@876/invoice",
+        "methods": [
+          "modules.list",
+          "modules.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`modules` is a resource of `@876/invoice`. Call its methods on the client as `client.modules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `modules.list`\n- `modules.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "modules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/modules.list",
+      "kind": "sdk-method",
+      "title": "List modules",
+      "summary": "List modules with modules.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "modules",
+        "qualifiedName": "modules.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "modules.list(options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmodules.list(options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/modules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/modules.update",
+      "kind": "sdk-method",
+      "title": "Update a module",
+      "summary": "Update a module with modules.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "modules",
+        "qualifiedName": "modules.update",
+        "parameters": [
+          {
+            "name": "moduleKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ enabled: boolean; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "modules.update(moduleKey: string, params: { enabled: boolean; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmodules.update(moduleKey: string, params: { enabled: boolean; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `moduleKey` | `string` | Yes |  |\n| `params` | `{ enabled: boolean; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/modules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,380 @@
+{
+  "batchId": "docs-inv-sdk-invoice-pricelists-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/priceLists",
+      "kind": "sdk-resource",
+      "title": "Price lists",
+      "summary": "The priceLists resource of the 876 Invoice SDK, with 12 methods.",
+      "fields": {
+        "name": "priceLists",
+        "package": "@876/invoice",
+        "methods": [
+          "priceLists.create",
+          "priceLists.update",
+          "priceLists.delete",
+          "priceLists.replaceEntries",
+          "priceLists.exportEntriesCsv",
+          "priceLists.exportCsv",
+          "priceLists.importEntries",
+          "priceLists.retrieve",
+          "priceLists.list",
+          "priceLists.counts",
+          "priceLists.viewFields",
+          "priceLists.resolve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`priceLists` is a resource of `@876/invoice`. Call its methods on the client as `client.priceLists.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `priceLists.create`\n- `priceLists.update`\n- `priceLists.delete`\n- `priceLists.replaceEntries`\n- `priceLists.exportEntriesCsv`\n- `priceLists.exportCsv`\n- `priceLists.importEntries`\n- `priceLists.retrieve`\n- `priceLists.list`\n- `priceLists.counts`\n- `priceLists.viewFields`\n- `priceLists.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "priceLists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.create",
+      "kind": "sdk-method",
+      "title": "Create a price list",
+      "summary": "Create a price list with priceLists.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PriceListCreateInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.create(params: PriceListCreateInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.create(params: PriceListCreateInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PriceListCreateInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.update",
+      "kind": "sdk-method",
+      "title": "Update a price list",
+      "summary": "Update a price list with priceLists.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.update",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ name?: string | undefined; description?: string | null | undefined; isActive?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.update(priceListId: string, params: { name?: string | undefined; description?: string | null | undefined; isActive?: boolean | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.update(priceListId: string, params: { name?: string | undefined; description?: string | null | undefined; isActive?: boolean | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |\n| `params` | `{ name?: string \\| undefined; description?: string \\| null \\| undefined; isActive?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.delete",
+      "kind": "sdk-method",
+      "title": "Delete a price list",
+      "summary": "Delete a price list with priceLists.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.delete",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.delete(priceListId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.delete(priceListId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.replaceEntries",
+      "kind": "sdk-method",
+      "title": "Replace entries",
+      "summary": "Replace entries with priceLists.replaceEntries in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.replaceEntries",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entries",
+            "type": "PriceListEntryInput[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.replaceEntries(priceListId: string, entries: PriceListEntryInput[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.replaceEntries(priceListId: string, entries: PriceListEntryInput[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |\n| `entries` | `PriceListEntryInput[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "replaceEntries"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.exportEntriesCsv",
+      "kind": "sdk-method",
+      "title": "Export entries CSV",
+      "summary": "Export entries CSV with priceLists.exportEntriesCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.exportEntriesCsv",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.exportEntriesCsv(priceListId: string): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.exportEntriesCsv(priceListId: string): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "exportEntriesCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with priceLists.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "priceLists.exportCsv(__0?: any): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.exportCsv(__0?: any): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.importEntries",
+      "kind": "sdk-method",
+      "title": "Import entries",
+      "summary": "Import entries with priceLists.importEntries in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.importEntries",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ rows: PriceListEntryImportRawRow[]; mode?: any; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.importEntries(priceListId: string, params: { rows: PriceListEntryImportRawRow[]; mode?: any; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.importEntries(priceListId: string, params: { rows: PriceListEntryImportRawRow[]; mode?: any; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |\n| `params` | `{ rows: PriceListEntryImportRawRow[]; mode?: any; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "importEntries"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

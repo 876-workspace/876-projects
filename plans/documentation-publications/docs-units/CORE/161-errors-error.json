@@ -1,0 +1,186 @@
+{
+  "batchId": "docs-core-errors-error",
+  "units": [
+    {
+      "unitKey": "error:apps/api/error/bad-request",
+      "kind": "error",
+      "title": "Bad request",
+      "summary": "The request was invalid or malformed.",
+      "fields": {
+        "code": "error/bad-request",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The request was invalid or malformed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/bad-request` · HTTP 400\n\nThe request was invalid or malformed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/bad-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/error/conflict",
+      "kind": "error",
+      "title": "Conflict in error",
+      "summary": "The request conflicts with the current resource state.",
+      "fields": {
+        "code": "error/conflict",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The request conflicts with the current resource state.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/conflict` · HTTP 409\n\nThe request conflicts with the current resource state."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/error/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The requested resource was not found.",
+      "fields": {
+        "code": "error/not-found",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The requested resource was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/not-found` · HTTP 404\n\nThe requested resource was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/error/rate-limited",
+      "kind": "error",
+      "title": "Rate limited",
+      "summary": "Too many requests were made. Please try again later.",
+      "fields": {
+        "code": "error/rate-limited",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many requests were made. Please try again later.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/rate-limited` · HTTP 429\n\nToo many requests were made. Please try again later."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/error/unavailable",
+      "kind": "error",
+      "title": "Unavailable in error",
+      "summary": "The service is temporarily unavailable. Please try again.",
+      "fields": {
+        "code": "error/unavailable",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The service is temporarily unavailable. Please try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/unavailable` · HTTP 503\n\nThe service is temporarily unavailable. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/error/unknown",
+      "kind": "error",
+      "title": "Unknown in error",
+      "summary": "An unexpected error occurred. Please try again.",
+      "fields": {
+        "code": "error/unknown",
+        "namespace": "error",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred. Please try again."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`error/unknown` · HTTP 500\n\nAn unexpected error occurred. Please try again."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/generic.ts",
+          "symbol": "error/unknown"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

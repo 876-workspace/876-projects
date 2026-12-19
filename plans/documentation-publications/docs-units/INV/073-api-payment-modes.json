@@ -1,0 +1,272 @@
+{
+  "batchId": "docs-inv-api-payment-modes",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/payment-modes",
+      "kind": "endpoint",
+      "title": "List payment modes",
+      "summary": "List payment modes through the Invoice app's payment-modes operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/payment-modes",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:read",
+          "billing.payments.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/payment-modes\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:read`, `billing.payments.read`.\n\nResource `payment-modes`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPaymentModes.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-modes.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/payment-modes",
+      "kind": "endpoint",
+      "title": "Create a payment mode",
+      "summary": "Create a payment mode through the Invoice app's payment-modes operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/payment-modes",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "payments:write",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/payment-modes\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:write`, `billing.payments.write`.\n\nResource `payment-modes`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPaymentModes.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-modes.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/payment-modes/:modeId",
+      "kind": "endpoint",
+      "title": "Delete a payment mode",
+      "summary": "Delete a payment mode through the Invoice app's payment-modes operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/payment-modes/:modeId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:write",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/payment-modes/:modeId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:write`, `billing.payments.write`.\n\nResource `payment-modes`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPaymentModes.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-modes.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/payment-modes/:modeId",
+      "kind": "endpoint",
+      "title": "Retrieve a payment mode",
+      "summary": "Retrieve a payment mode through the Invoice app's payment-modes operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/payment-modes/:modeId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "payments:read",
+          "billing.payments.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/payment-modes/:modeId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:read`, `billing.payments.read`.\n\nResource `payment-modes`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPaymentModes.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-modes.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/payment-modes/:modeId",
+      "kind": "endpoint",
+      "title": "Update a payment mode",
+      "summary": "Update a payment mode through the Invoice app's payment-modes operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/payment-modes/:modeId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "payments:write",
+          "billing.payments.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/payment-modes/:modeId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `payments:write`, `billing.payments.write`.\n\nResource `payment-modes`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationPaymentModes.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-modes.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/payments.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

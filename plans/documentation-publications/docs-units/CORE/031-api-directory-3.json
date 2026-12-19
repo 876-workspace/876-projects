@@ -1,0 +1,421 @@
+{
+  "batchId": "docs-core-api-directory-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/DELETE /directory/credit-union-branches/:branch_id",
+      "kind": "endpoint",
+      "title": "Delete credit union branch",
+      "summary": "Deletes a credit union branch.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/directory/credit-union-branches/:branch_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionBranchDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /directory/credit-union-branches/:branch_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `branch_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionBranchDeletedSchema` | Credit union branch deleted. |\n| 404 |  | Credit union branch not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-delete_credit_union_branch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/credit-union-branches/:branch_id",
+      "kind": "endpoint",
+      "title": "Retrieve credit union branch",
+      "summary": "Returns a credit union branch by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/credit-union-branches/:branch_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionBranchSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/credit-union-branches/:branch_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `retrieveDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `branch_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionBranchSchema` | Credit union branch returned. |\n| 404 |  | Credit union branch not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-retrieve_credit_union_branch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/credit-union-branches/:branch_id",
+      "kind": "endpoint",
+      "title": "Update credit union branch",
+      "summary": "Updates a credit union branch.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/credit-union-branches/:branch_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "creditUnionBranchUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionBranchSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/credit-union-branches/:branch_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `creditUnionBranchUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `branch_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionBranchSchema` | Credit union branch updated. |\n| 404 |  | Credit union branch not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-update_credit_union_branch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/credit-unions",
+      "kind": "endpoint",
+      "title": "List credit unions",
+      "summary": "Returns a paginated list of credit unions.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/credit-unions",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(creditUnionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/credit-unions\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `listDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(creditUnionSchema)` | Credit union list returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-list_credit_unions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /directory/credit-unions",
+      "kind": "endpoint",
+      "title": "Create credit union",
+      "summary": "Creates a new credit union.",
+      "fields": {
+        "method": "POST",
+        "path": "/directory/credit-unions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "creditUnionCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "creditUnionSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /directory/credit-unions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `creditUnionCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `creditUnionSchema` | Credit union created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-create_credit_union"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /directory/credit-unions/:credit_union_id",
+      "kind": "endpoint",
+      "title": "Delete credit union",
+      "summary": "Deletes a credit union.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/directory/credit-unions/:credit_union_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "credit_union_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /directory/credit-unions/:credit_union_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `credit_union_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionDeletedSchema` | Credit union deleted. |\n| 404 |  | Credit union not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-delete_credit_union"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/credit-unions/:credit_union_id",
+      "kind": "endpoint",
+      "title": "Retrieve credit union",
+      "summary": "Returns a credit union by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/credit-unions/:credit_union_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "credit_union_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/credit-unions/:credit_union_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `retrieveDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `credit_union_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionSchema` | Credit union returned. |\n| 404 |  | Credit union not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-retrieve_credit_union"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/credit-unions/:credit_union_id",
+      "kind": "endpoint",
+      "title": "Update credit union",
+      "summary": "Updates a credit union.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/credit-unions/:credit_union_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "credit_union_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "creditUnionUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "creditUnionSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/credit-unions/:credit_union_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `creditUnionUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `credit_union_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `creditUnionSchema` | Credit union updated. |\n| 404 |  | Credit union not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/financial.routes.ts",
+          "symbol": "directory-update_credit_union"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

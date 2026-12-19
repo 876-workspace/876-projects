@@ -1,0 +1,270 @@
+{
+  "batchId": "docs-core-api-memberships",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /memberships",
+      "kind": "endpoint",
+      "title": "List memberships",
+      "summary": "Returns a paginated list of memberships.",
+      "fields": {
+        "method": "GET",
+        "path": "/memberships",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(membershipSchema)"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /memberships\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.memberships.read`.\n\nThe query is validated by `listMembershipsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(membershipSchema)` | Memberships returned. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/memberships/memberships.routes.ts",
+          "symbol": "memberships-list_memberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /memberships",
+      "kind": "endpoint",
+      "title": "Create membership",
+      "summary": "Creates a membership linking a user to an organization.",
+      "fields": {
+        "method": "POST",
+        "path": "/memberships",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createMembershipBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "membershipSchema"
+          },
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /memberships\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `createMembershipBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `membershipSchema` | Membership created. |\n| 400 |  |  |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/memberships/memberships.routes.ts",
+          "symbol": "memberships-create_membership"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /memberships/:membership_id",
+      "kind": "endpoint",
+      "title": "Delete membership",
+      "summary": "Deletes a membership.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/memberships/:membership_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('membership'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /memberships/:membership_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.memberships.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `membership_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('membership'), id: z.string(), deleted: z.literal(true), })` | Membership deleted. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/memberships/memberships.routes.ts",
+          "symbol": "memberships-delete_membership"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /memberships/:membership_id",
+      "kind": "endpoint",
+      "title": "Retrieve membership",
+      "summary": "Returns a single membership by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/memberships/:membership_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "membershipSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /memberships/:membership_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `membership_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `membershipSchema` | Membership returned. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/memberships/memberships.routes.ts",
+          "symbol": "memberships-retrieve_membership"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /memberships/:membership_id",
+      "kind": "endpoint",
+      "title": "Update membership",
+      "summary": "Updates a membership's role, status, or WorkOS membership ID.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/memberships/:membership_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateMembershipBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "membershipSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /memberships/:membership_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `updateMembershipBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `membership_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `membershipSchema` | Membership updated. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/memberships/memberships.routes.ts",
+          "symbol": "memberships-update_membership"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

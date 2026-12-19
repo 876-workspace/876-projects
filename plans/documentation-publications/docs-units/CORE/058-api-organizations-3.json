@@ -1,0 +1,442 @@
+{
+  "batchId": "docs-core-api-organizations-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:organization_id",
+      "kind": "endpoint",
+      "title": "Update organization",
+      "summary": "Updates an organization's profile, slug, status, or metadata.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:organization_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "organizationUpdateBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationUpdateResultSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:organization_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `organizationUpdateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationUpdateResultSchema` | Organization updated. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-update_organization"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:organization_id/addresses",
+      "kind": "endpoint",
+      "title": "List the organization’s saved addresses",
+      "summary": "The addresses saved against the organization (never a member’s own), for the \"Address shown to customers\" picker.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:organization_id/addresses",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(organizationSavedAddressSchema)"
+          },
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:organization_id/addresses\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(organizationSavedAddressSchema)` | Addresses returned. |\n| 403 |  | Not an active member. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-list_organization_addresses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:organization_id/addresses",
+      "kind": "endpoint",
+      "title": "Save an address for the organization",
+      "summary": "Saves an address against the organization.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:organization_id/addresses",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "organizationAddressCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "organizationSavedAddressSchema"
+          },
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:organization_id/addresses\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `organizationAddressCreateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `organizationSavedAddressSchema` | Address saved. |\n| 403 |  | The member lacks `org:update`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-create_organization_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:organization_id/billing-admins",
+      "kind": "endpoint",
+      "title": "List billing admins for Billing",
+      "summary": "Active members with a verified account whose role grants `billing:manage`, with their email and name.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:organization_id/billing-admins",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationBillingAdminsSchema"
+          },
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:organization_id/billing-admins\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationBillingAdminsSchema` | Billing admins returned. |\n| 403 |  | Calling app is not Billing. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-list_billing_admins"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:organization_id/document-profile",
+      "kind": "endpoint",
+      "title": "Retrieve seller document profile for Billing",
+      "summary": "Retrieve seller document profile for Billing through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:organization_id/document-profile",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationDocumentProfileSchema"
+          },
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:organization_id/document-profile\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationDocumentProfileSchema` | Seller profile returned. |\n| 403 |  | Calling app is not Billing. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-retrieve_document_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:organization_id/enrollment/complete",
+      "kind": "endpoint",
+      "title": "Complete organization enrollment",
+      "summary": "Records that the organization finished onboarding.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:organization_id/enrollment/complete",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "organizationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:organization_id/enrollment/complete\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationSchema` | Organization returned. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-complete_enrollment"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:organization_id/invites",
+      "kind": "endpoint",
+      "title": "List organization invites",
+      "summary": "List organization invites through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:organization_id/invites",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(inviteTokenSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:organization_id/invites\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`.\n\nThe query is validated by `basePagination.extend({ status: z.enum(INVITE_DIRECTORY_STATUSES).optional().meta({ description: 'Only invites in this s`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(inviteTokenSchema)` | Invites returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-list_organization_invites"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:organization_id/invites",
+      "kind": "endpoint",
+      "title": "Create organization invite",
+      "summary": "Create organization invite through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:organization_id/invites",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "inviteCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "inviteTokenSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:organization_id/invites\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `inviteCreateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `inviteTokenSchema` | Invite created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-create_organization_invite"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

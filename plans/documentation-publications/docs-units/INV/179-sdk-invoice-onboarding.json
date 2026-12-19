@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-inv-sdk-invoice-onboarding",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/onboarding",
+      "kind": "sdk-resource",
+      "title": "Onboarding",
+      "summary": "The onboarding resource of the 876 Invoice SDK, with 1 method.",
+      "fields": {
+        "name": "onboarding",
+        "package": "@876/invoice",
+        "methods": [
+          "onboarding.createOrganization"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`onboarding` is a resource of `@876/invoice`. Call its methods on the client as `client.onboarding.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `onboarding.createOrganization`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "onboarding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/onboarding.createOrganization",
+      "kind": "sdk-method",
+      "title": "Create organization",
+      "summary": "Create organization with onboarding.createOrganization in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.createOrganization",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ name?: string | undefined; country_code?: string | undefined; currency_code?: string | undefined; industry?: string | undefined; timezone?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "onboarding.createOrganization(params?: { name?: string | undefined; country_code?: string | undefined; currency_code?: string | undefined; industry?: string | undefined; timezone?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.createOrganization(params?: { name?: string | undefined; country_code?: string | undefined; currency_code?: string | undefined; industry?: string | undefined; timezone?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ name?: string \\| undefined; country_code?: string \\| undefined; currency_code?: string \\| undefined; industry?: string \\| undefined; timezone?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/onboarding.ts",
+          "symbol": "createOrganization"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

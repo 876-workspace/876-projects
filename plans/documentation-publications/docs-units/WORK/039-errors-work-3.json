@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-work-errors-work-3",
+  "units": [
+    {
+      "unitKey": "error:apps/work-api/work/reminder-not-found",
+      "kind": "error",
+      "title": "Reminder not found",
+      "summary": "Reminder not found.",
+      "fields": {
+        "code": "work/reminder-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Reminder not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/reminder-not-found` · HTTP 404\n\nReminder not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/reminder-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/session-forbidden",
+      "kind": "error",
+      "title": "Session forbidden",
+      "summary": "You do not have permission to perform this Work action.",
+      "fields": {
+        "code": "work/session-forbidden",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You do not have permission to perform this Work action.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/session-forbidden` · HTTP 403\n\nYou do not have permission to perform this Work action."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/session-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-already-running",
+      "kind": "error",
+      "title": "Sync already running",
+      "summary": "This calendar connection is already synchronizing.",
+      "fields": {
+        "code": "work/sync-already-running",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This calendar connection is already synchronizing.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-already-running` · HTTP 409\n\nThis calendar connection is already synchronizing."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-already-running"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-calendar-already-linked",
+      "kind": "error",
+      "title": "Sync calendar already linked",
+      "summary": "That external calendar is already linked.",
+      "fields": {
+        "code": "work/sync-calendar-already-linked",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That external calendar is already linked.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-calendar-already-linked` · HTTP 409\n\nThat external calendar is already linked."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-calendar-already-linked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-calendar-not-found",
+      "kind": "error",
+      "title": "Sync calendar not found",
+      "summary": "External calendar not found.",
+      "fields": {
+        "code": "work/sync-calendar-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "External calendar not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-calendar-not-found` · HTTP 404\n\nExternal calendar not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-calendar-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-connection-not-found",
+      "kind": "error",
+      "title": "Sync connection not found",
+      "summary": "Sync connection not found.",
+      "fields": {
+        "code": "work/sync-connection-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Sync connection not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-connection-not-found` · HTTP 404\n\nSync connection not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-connection-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-mapping-not-found",
+      "kind": "error",
+      "title": "Sync mapping not found",
+      "summary": "Sync mapping not found.",
+      "fields": {
+        "code": "work/sync-mapping-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Sync mapping not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-mapping-not-found` · HTTP 404\n\nSync mapping not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-mapping-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-oauth-invalid-state",
+      "kind": "error",
+      "title": "Sync OAuth invalid state",
+      "summary": "The calendar authorization request is invalid or expired.",
+      "fields": {
+        "code": "work/sync-oauth-invalid-state",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The calendar authorization request is invalid or expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-oauth-invalid-state` · HTTP 400\n\nThe calendar authorization request is invalid or expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-oauth-invalid-state"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

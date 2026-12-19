@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-work-errors-work-2",
+  "units": [
+    {
+      "unitKey": "error:apps/work-api/work/identity-unavailable",
+      "kind": "error",
+      "title": "Identity unavailable",
+      "summary": "The identity service could not verify access. Please retry.",
+      "fields": {
+        "code": "work/identity-unavailable",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The identity service could not verify access. Please retry.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/identity-unavailable` · HTTP 503\n\nThe identity service could not verify access. Please retry."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/identity-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/internal",
+      "kind": "error",
+      "title": "Internal in work",
+      "summary": "Internal server error.",
+      "fields": {
+        "code": "work/internal",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "Internal server error."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/internal` · HTTP 500\n\nInternal server error."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/internal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/invalid-api-key",
+      "kind": "error",
+      "title": "Invalid API key",
+      "summary": "The 876 app API key is invalid.",
+      "fields": {
+        "code": "work/invalid-api-key",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The 876 app API key is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/invalid-api-key` · HTTP 401\n\nThe 876 app API key is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/invalid-api-key"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "Invalid Work request.",
+      "fields": {
+        "code": "work/invalid-request",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Invalid Work request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/invalid-request` · HTTP 422\n\nInvalid Work request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/invalid-response",
+      "kind": "error",
+      "title": "Invalid response",
+      "summary": "Work API returned an invalid response.",
+      "fields": {
+        "code": "work/invalid-response",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "Work API returned an invalid response.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/invalid-response` · HTTP 502\n\nWork API returned an invalid response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/not-configured",
+      "kind": "error",
+      "title": "Not configured",
+      "summary": "Work client is not configured.",
+      "fields": {
+        "code": "work/not-configured",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Work client is not configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/not-configured` · HTTP 503\n\nWork client is not configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Not found.",
+      "fields": {
+        "code": "work/not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/not-found` · HTTP 404\n\nNot found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/recurrence-rule-not-found",
+      "kind": "error",
+      "title": "Recurrence rule not found",
+      "summary": "Recurrence rule not found.",
+      "fields": {
+        "code": "work/recurrence-rule-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Recurrence rule not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/recurrence-rule-not-found` · HTTP 404\n\nRecurrence rule not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/recurrence-rule-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

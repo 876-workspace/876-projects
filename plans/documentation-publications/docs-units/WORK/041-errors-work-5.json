@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-work-errors-work-5",
+  "units": [
+    {
+      "unitKey": "error:apps/work-api/work/tenant-inactive",
+      "kind": "error",
+      "title": "Tenant inactive",
+      "summary": "This organization’s Work workspace is not active.",
+      "fields": {
+        "code": "work/tenant-inactive",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This organization’s Work workspace is not active.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/tenant-inactive` · HTTP 409\n\nThis organization’s Work workspace is not active."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/tenant-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/tenant-not-found",
+      "kind": "error",
+      "title": "Tenant not found",
+      "summary": "This organization has no Work workspace yet.",
+      "fields": {
+        "code": "work/tenant-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This organization has no Work workspace yet.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/tenant-not-found` · HTTP 404\n\nThis organization has no Work workspace yet."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/tenant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/unauthorized",
+      "kind": "error",
+      "title": "Unauthorized in work",
+      "summary": "Unauthorized.",
+      "fields": {
+        "code": "work/unauthorized",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Unauthorized.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/unauthorized` · HTTP 401\n\nUnauthorized."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

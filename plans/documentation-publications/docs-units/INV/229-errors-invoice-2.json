@@ -1,0 +1,57 @@
+{
+  "batchId": "docs-inv-errors-invoice-2",
+  "units": [
+    {
+      "unitKey": "error:apps/invoice/invoice/project-task-has-time",
+      "kind": "error",
+      "title": "Project task has time",
+      "summary": "This task has time.",
+      "fields": {
+        "code": "invoice/project-task-has-time",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This task has time."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/project-task-has-time` · HTTP 409\n\nThis task has time."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/projects/[projectId]/tasks/[taskId]/route.ts",
+          "symbol": "invoice/project-task-has-time"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/unauthorized",
+      "kind": "error",
+      "title": "Unauthorized in invoice",
+      "summary": "Unauthorized.",
+      "fields": {
+        "code": "invoice/unauthorized",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Unauthorized."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/unauthorized` · HTTP 401\n\nUnauthorized."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/app-memberships/[assignmentId]/route.ts",
+          "symbol": "invoice/unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

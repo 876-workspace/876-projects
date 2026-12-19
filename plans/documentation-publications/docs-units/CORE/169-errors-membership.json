@@ -1,0 +1,186 @@
+{
+  "batchId": "docs-core-errors-membership",
+  "units": [
+    {
+      "unitKey": "error:apps/api/membership/duplicate",
+      "kind": "error",
+      "title": "Duplicate in membership",
+      "summary": "This user is already a member of the organization.",
+      "fields": {
+        "code": "membership/duplicate",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This user is already a member of the organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/duplicate` · HTTP 409\n\nThis user is already a member of the organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/membership/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while processing the membership.",
+      "fields": {
+        "code": "membership/internal-error",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while processing the membership."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/internal-error` · HTTP 500\n\nAn unexpected error occurred while processing the membership."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/membership/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No membership exists with the provided identifier.",
+      "fields": {
+        "code": "membership/not-found",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No membership exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/not-found` · HTTP 404\n\nNo membership exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/membership/not-in-organization",
+      "kind": "error",
+      "title": "Not in organization",
+      "summary": "Membership does not belong to this organization.",
+      "fields": {
+        "code": "membership/not-in-organization",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Membership does not belong to this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/not-in-organization` · HTTP 422\n\nMembership does not belong to this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/not-in-organization"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/membership/user-not-enterprise",
+      "kind": "error",
+      "title": "User not enterprise",
+      "summary": "Only enterprise users can belong to organizations.",
+      "fields": {
+        "code": "membership/user-not-enterprise",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Only enterprise users can belong to organizations.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/user-not-enterprise` · HTTP 403\n\nOnly enterprise users can belong to organizations."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/user-not-enterprise"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/membership/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the membership input and try again.",
+      "fields": {
+        "code": "membership/validation-failed",
+        "namespace": "membership",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the membership input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`membership/validation-failed` · HTTP 400\n\nPlease check the membership input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/memberships.ts",
+          "symbol": "membership/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

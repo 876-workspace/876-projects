@@ -1,0 +1,203 @@
+{
+  "batchId": "docs-inv-sdk-invoice-expenses-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.void",
+      "kind": "sdk-method",
+      "title": "Void expenses",
+      "summary": "Void expenses with expenses.void in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.void",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseVoidParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.void(expenseId: string, params: ExpenseVoidParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.void(expenseId: string, params: ExpenseVoidParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseVoidParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.journal",
+      "kind": "sdk-method",
+      "title": "Journal expenses",
+      "summary": "Journal expenses with expenses.journal in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.journal",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.journal(expenseId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.journal(expenseId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "journal"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.addAttachment",
+      "kind": "sdk-method",
+      "title": "Add attachment",
+      "summary": "Add attachment with expenses.addAttachment in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.addAttachment",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseAttachmentCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.addAttachment(expenseId: string, params: ExpenseAttachmentCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.addAttachment(expenseId: string, params: ExpenseAttachmentCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseAttachmentCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "addAttachment"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.removeAttachment",
+      "kind": "sdk-method",
+      "title": "Remove attachment",
+      "summary": "Remove attachment with expenses.removeAttachment in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.removeAttachment",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "attachmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.removeAttachment(expenseId: string, attachmentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.removeAttachment(expenseId: string, attachmentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `attachmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "removeAttachment"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

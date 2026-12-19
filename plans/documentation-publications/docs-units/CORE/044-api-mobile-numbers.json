@@ -1,0 +1,399 @@
+{
+  "batchId": "docs-core-api-mobile-numbers",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /users/me/mobile-numbers",
+      "kind": "endpoint",
+      "title": "List mobile numbers",
+      "summary": "Lists mobile numbers belonging to the authenticated user.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/me/mobile-numbers",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(mobileNumberSchema)"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/me/mobile-numbers\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(mobileNumberSchema)` | Mobile numbers returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-list_mobile_numbers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/me/mobile-numbers",
+      "kind": "endpoint",
+      "title": "Create mobile number",
+      "summary": "Adds an E.164 mobile number to the authenticated user's account.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/me/mobile-numbers",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createMobileNumberBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "mobileNumberSchema"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/me/mobile-numbers\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nThe request body is validated by `createMobileNumberBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `mobileNumberSchema` | Mobile number created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-create_mobile_number"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/me/mobile-numbers/:mobile_number_id",
+      "kind": "endpoint",
+      "title": "Delete mobile number",
+      "summary": "Deletes one of the authenticated user's mobile numbers.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/me/mobile-numbers/:mobile_number_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mobileNumberDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/me/mobile-numbers/:mobile_number_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mobileNumberDeletedSchema` | Mobile number deleted. |\n| 404 |  | Mobile number not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-delete_mobile_number"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/me/mobile-numbers/:mobile_number_id",
+      "kind": "endpoint",
+      "title": "Retrieve mobile number",
+      "summary": "Returns one mobile number belonging to the authenticated user.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/me/mobile-numbers/:mobile_number_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mobileNumberSchema"
+          },
+          "404": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/me/mobile-numbers/:mobile_number_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mobileNumberSchema` | Mobile number returned. |\n| 404 |  | Mobile number not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-retrieve_mobile_number"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /users/me/mobile-numbers/:mobile_number_id",
+      "kind": "endpoint",
+      "title": "Update mobile number",
+      "summary": "Updates metadata for one of the authenticated user's mobile numbers.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/users/me/mobile-numbers/:mobile_number_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateMobileNumberBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mobileNumberSchema"
+          },
+          "404": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /users/me/mobile-numbers/:mobile_number_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nThe request body is validated by `updateMobileNumberBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mobileNumberSchema` | Mobile number updated. |\n| 404 |  | Mobile number not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-update_mobile_number"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/me/mobile-numbers/:mobile_number_id/make-primary",
+      "kind": "endpoint",
+      "title": "Make mobile number primary",
+      "summary": "Makes a verified mobile number the user's primary number.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/me/mobile-numbers/:mobile_number_id/make-primary",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "mobileNumberSchema"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/me/mobile-numbers/:mobile_number_id/make-primary\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mobileNumberSchema` | Primary number updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-make_primary"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/me/mobile-numbers/:mobile_number_id/verifications",
+      "kind": "endpoint",
+      "title": "Send mobile number verification",
+      "summary": "Creates a provider-owned verification challenge for the user's mobile number.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/me/mobile-numbers/:mobile_number_id/verifications",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "createVerificationBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "mobileNumberVerificationSchema"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/me/mobile-numbers/:mobile_number_id/verifications\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nThe request body is validated by `createVerificationBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `mobileNumberVerificationSchema` | Verification sent. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-create_verification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/me/mobile-numbers/:mobile_number_id/verifications/:verification_id/approve",
+      "kind": "endpoint",
+      "title": "Approve mobile number verification",
+      "summary": "Checks a provider-owned code for the authenticated user's mobile number.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/me/mobile-numbers/:mobile_number_id/verifications/:verification_id/approve",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "mobile_number_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "verification_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "approveVerificationBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mobileNumberVerificationSchema"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/me/mobile-numbers/:mobile_number_id/verifications/:verification_id/approve\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nThe request body is validated by `approveVerificationBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mobile_number_id` | path | `string` | Yes |  |\n| `verification_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mobileNumberVerificationSchema` | Verification approved. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/mobile-numbers/mobile-numbers.routes.ts",
+          "symbol": "mobile-numbers-approve_verification"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

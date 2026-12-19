@@ -1,0 +1,101 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documenttemplates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with documentTemplates.setDefault in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.setDefault",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.setDefault(templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.setDefault(templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplates.resolve",
+      "kind": "sdk-method",
+      "title": "Resolve document templates",
+      "summary": "Resolve document templates with documentTemplates.resolve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.resolve",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "DocumentTemplate",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.resolve(documentType: DocumentTemplate, templateId?: string | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.resolve(documentType: DocumentTemplate, templateId?: string | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `DocumentTemplate` | Yes |  |\n| `templateId` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-templates.ts",
+          "symbol": "resolve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

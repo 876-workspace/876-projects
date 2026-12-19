@@ -1,0 +1,389 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestaccess",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestAccess",
+      "kind": "sdk-resource",
+      "title": "Request access",
+      "summary": "The requestAccess resource of the 876 CRM SDK, with 6 methods.",
+      "fields": {
+        "name": "requestAccess",
+        "package": "@876/crm",
+        "methods": [
+          "requestAccess.consumeLimit",
+          "requestAccess.createChallenge",
+          "requestAccess.verifyChallenge",
+          "requestAccess.createConversationToken",
+          "requestAccess.resolveConversation",
+          "requestAccess.addCustomerReply"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestAccess` is a resource of `@876/crm`. Call its methods on the client as `client.requestAccess.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestAccess.consumeLimit`\n- `requestAccess.createChallenge`\n- `requestAccess.verifyChallenge`\n- `requestAccess.createConversationToken`\n- `requestAccess.resolveConversation`\n- `requestAccess.addCustomerReply`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestAccess"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.consumeLimit",
+      "kind": "sdk-method",
+      "title": "Consume limit",
+      "summary": "Consume limit with requestAccess.consumeLimit in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.consumeLimit",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "ConsumeRequestAccessLimitInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.consumeLimit(input: ConsumeRequestAccessLimitInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.consumeLimit(input: ConsumeRequestAccessLimitInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `ConsumeRequestAccessLimitInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "consumeLimit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.createChallenge",
+      "kind": "sdk-method",
+      "title": "Create challenge",
+      "summary": "Create challenge with requestAccess.createChallenge in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.createChallenge",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ scope: string; email: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.createChallenge(organizationId: string, input: { scope: string; email: string; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.createChallenge(organizationId: string, input: { scope: string; email: string; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ scope: string; email: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "createChallenge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.verifyChallenge",
+      "kind": "sdk-method",
+      "title": "Verify challenge",
+      "summary": "Verify challenge with requestAccess.verifyChallenge in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.verifyChallenge",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "challengeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ scope: string; code: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.verifyChallenge(organizationId: string, challengeId: string, input: { scope: string; code: string; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.verifyChallenge(organizationId: string, challengeId: string, input: { scope: string; code: string; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `challengeId` | `string` | Yes |  |\n| `input` | `{ scope: string; code: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "verifyChallenge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.createConversationToken",
+      "kind": "sdk-method",
+      "title": "Create conversation token",
+      "summary": "Create conversation token with requestAccess.createConversationToken in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.createConversationToken",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ email?: string | undefined; contactId?: string | null | undefined; createdBy: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.createConversationToken(organizationId: string, requestId: string, input: { email?: string | undefined; contactId?: string | null | undefined; createdBy: string; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.createConversationToken(organizationId: string, requestId: string, input: { email?: string | undefined; contactId?: string | null | undefined; createdBy: string; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `{ email?: string \\| undefined; contactId?: string \\| null \\| undefined; createdBy: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "createConversationToken"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.resolveConversation",
+      "kind": "sdk-method",
+      "title": "Resolve conversation",
+      "summary": "Resolve conversation with requestAccess.resolveConversation in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.resolveConversation",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.resolveConversation(token: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.resolveConversation(token: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `token` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "resolveConversation"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestAccess.addCustomerReply",
+      "kind": "sdk-method",
+      "title": "Add customer reply",
+      "summary": "Add customer reply with requestAccess.addCustomerReply in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestAccess",
+        "qualifiedName": "requestAccess.addCustomerReply",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ body: string; authorId: string; idempotencyKey?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestAccess.addCustomerReply(organizationId: string, requestId: string, input: { body: string; authorId: string; idempotencyKey?: string | undefined; }, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestAccess.addCustomerReply(organizationId: string, requestId: string, input: { body: string; authorId: string; idempotencyKey?: string | undefined; }, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `{ body: string; authorId: string; idempotencyKey?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-access.ts",
+          "symbol": "addCustomerReply"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

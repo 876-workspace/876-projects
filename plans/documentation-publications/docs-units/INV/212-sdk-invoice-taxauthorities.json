@@ -1,0 +1,168 @@
+{
+  "batchId": "docs-inv-sdk-invoice-taxauthorities",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/taxAuthorities",
+      "kind": "sdk-resource",
+      "title": "Tax authorities",
+      "summary": "The taxAuthorities resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "taxAuthorities",
+        "package": "@876/invoice",
+        "methods": [
+          "taxAuthorities.list",
+          "taxAuthorities.create",
+          "taxAuthorities.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxAuthorities` is a resource of `@876/invoice`. Call its methods on the client as `client.taxAuthorities.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxAuthorities.list`\n- `taxAuthorities.create`\n- `taxAuthorities.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "taxAuthorities"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxAuthorities.list",
+      "kind": "sdk-method",
+      "title": "List tax authorities",
+      "summary": "List tax authorities with taxAuthorities.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.list",
+        "parameters": [],
+        "signature": "taxAuthorities.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxAuthorities.create",
+      "kind": "sdk-method",
+      "title": "Create a tax authority",
+      "summary": "Create a tax authority with taxAuthorities.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxAuthorityCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxAuthorities.create(params: TaxAuthorityCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.create(params: TaxAuthorityCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxAuthorityCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxAuthorities.update",
+      "kind": "sdk-method",
+      "title": "Update a tax authority",
+      "summary": "Update a tax authority with taxAuthorities.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxAuthorityUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxAuthorities.update(id: string, params: TaxAuthorityUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.update(id: string, params: TaxAuthorityUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `TaxAuthorityUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

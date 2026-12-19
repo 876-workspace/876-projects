@@ -1,0 +1,123 @@
+{
+  "batchId": "docs-core-errors-data-access-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/data-access/permission-required",
+      "kind": "error",
+      "title": "Permission required",
+      "summary": "You don't have permission to view this information.",
+      "fields": {
+        "code": "data-access/permission-required",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You don't have permission to view this information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/permission-required` · HTTP 403\n\nYou don't have permission to view this information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/permission-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/purpose-not-allowed",
+      "kind": "error",
+      "title": "Purpose not allowed",
+      "summary": "This information can't be used for that purpose.",
+      "fields": {
+        "code": "data-access/purpose-not-allowed",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This information can't be used for that purpose.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/purpose-not-allowed` · HTTP 403\n\nThis information can't be used for that purpose."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/purpose-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/rate-limited",
+      "kind": "error",
+      "title": "Rate limited",
+      "summary": "You've viewed a lot of protected information recently. Try again later.",
+      "fields": {
+        "code": "data-access/rate-limited",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "You've viewed a lot of protected information recently. Try again later.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/rate-limited` · HTTP 429\n\nYou've viewed a lot of protected information recently. Try again later."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-access/step-up-required",
+      "kind": "error",
+      "title": "Step up required",
+      "summary": "Confirm it's you to continue.",
+      "fields": {
+        "code": "data-access/step-up-required",
+        "namespace": "data-access",
+        "thrownBy": [],
+        "meaning": "Confirm it's you to continue."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-access/step-up-required`\n\nConfirm it's you to continue."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-access.ts",
+          "symbol": "data-access/step-up-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-core-errors-data-sharing",
+  "units": [
+    {
+      "unitKey": "error:apps/api/data-sharing/already-granted",
+      "kind": "error",
+      "title": "Already granted",
+      "summary": "You've already agreed to share this information.",
+      "fields": {
+        "code": "data-sharing/already-granted",
+        "namespace": "data-sharing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "You've already agreed to share this information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-sharing/already-granted` · HTTP 409\n\nYou've already agreed to share this information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-sharing.ts",
+          "symbol": "data-sharing/already-granted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-sharing/not-entitled",
+      "kind": "error",
+      "title": "Not entitled",
+      "summary": "This organization can't request this information through this app.",
+      "fields": {
+        "code": "data-sharing/not-entitled",
+        "namespace": "data-sharing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This organization can't request this information through this app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-sharing/not-entitled` · HTTP 422\n\nThis organization can't request this information through this app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-sharing.ts",
+          "symbol": "data-sharing/not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/data-sharing/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "This sharing agreement wasn't found.",
+      "fields": {
+        "code": "data-sharing/not-found",
+        "namespace": "data-sharing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This sharing agreement wasn't found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`data-sharing/not-found` · HTTP 404\n\nThis sharing agreement wasn't found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/data-sharing.ts",
+          "symbol": "data-sharing/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

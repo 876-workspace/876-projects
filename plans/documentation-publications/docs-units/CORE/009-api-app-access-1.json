@@ -1,0 +1,461 @@
+{
+  "batchId": "docs-core-api-app-access-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/permissions",
+      "kind": "endpoint",
+      "title": "List an app permission catalog",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/permissions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appPermissionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/permissions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appPermissionSchema)` | Permission catalog returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-list_app_permissions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/:app_id/permissions",
+      "kind": "endpoint",
+      "title": "Create an app permission",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/:app_id/permissions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "createAppPermissionBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "appPermissionSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/:app_id/permissions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `createAppPermissionBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `appPermissionSchema` | App permission created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-create_app_permission"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /apps/:app_id/permissions/:permission_id",
+      "kind": "endpoint",
+      "title": "Delete an app permission",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/apps/:app_id/permissions/:permission_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "permission_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appPermissionDeleteSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /apps/:app_id/permissions/:permission_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n| `permission_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appPermissionDeleteSchema` | App permission deleted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-delete_app_permission"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /apps/:app_id/permissions/:permission_id",
+      "kind": "endpoint",
+      "title": "Update an app permission",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/apps/:app_id/permissions/:permission_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "permission_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateAppPermissionBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appPermissionSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /apps/:app_id/permissions/:permission_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `updateAppPermissionBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n| `permission_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appPermissionSchema` | App permission updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-update_app_permission"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/:app_id/permissions/sync",
+      "kind": "endpoint",
+      "title": "Synchronize an app permission catalog",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/:app_id/permissions/sync",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "syncAppPermissionsBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appPermissionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/:app_id/permissions/sync\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `syncAppPermissionsBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appPermissionSchema)` | Permission catalog synchronized. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-sync_app_permissions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/roles",
+      "kind": "endpoint",
+      "title": "List app role templates",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appRoleSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appRoleSchema)` | App role templates returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-list_app_role_templates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/:app_id/roles",
+      "kind": "endpoint",
+      "title": "Create an app role template",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/:app_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "createAppRoleBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "appRoleSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/:app_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `createAppRoleBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `appRoleSchema` | App role template created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-create_app_role_template"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /apps/:app_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Delete an app role template",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/apps/:app_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appRoleDeleteSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /apps/:app_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.app-access.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appRoleDeleteSchema` | App role template deleted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-delete_app_role_template"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

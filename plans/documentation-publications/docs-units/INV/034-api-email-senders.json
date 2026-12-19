@@ -1,0 +1,371 @@
+{
+  "batchId": "docs-inv-api-email-senders",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/email-senders",
+      "kind": "endpoint",
+      "title": "List email senders",
+      "summary": "List email senders through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/email-senders",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/email-senders\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `list`, served by `communications`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.list"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-senders",
+      "kind": "endpoint",
+      "title": "Create an email sender",
+      "summary": "Create an email sender through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-senders",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-senders\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `create`, served by `communications`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.create"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/email-senders/:senderId",
+      "kind": "endpoint",
+      "title": "Delete an email sender",
+      "summary": "Delete an email sender through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/email-senders/:senderId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "senderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/email-senders/:senderId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `delete`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `senderId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.delete"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/email-senders/:senderId",
+      "kind": "endpoint",
+      "title": "Retrieve an email sender",
+      "summary": "Retrieve an email sender through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/email-senders/:senderId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "senderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/email-senders/:senderId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `retrieve`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `senderId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.retrieve"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/email-senders/:senderId",
+      "kind": "endpoint",
+      "title": "Update an email sender",
+      "summary": "Update an email sender through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/email-senders/:senderId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "senderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/email-senders/:senderId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `update`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `senderId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.update"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-senders/:senderId/reply-to-verification",
+      "kind": "endpoint",
+      "title": "Run reply to verification",
+      "summary": "Run reply to verification through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-senders/:senderId/reply-to-verification",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "senderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-senders/:senderId/reply-to-verification\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `replyToVerification`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `senderId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.verifyReplyTo`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.replyToVerification"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-senders/:senderId/verify-reply-to",
+      "kind": "endpoint",
+      "title": "Run verify reply to",
+      "summary": "Run verify reply to through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-senders/:senderId/verify-reply-to",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "senderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-senders/:senderId/verify-reply-to\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `verifyReplyTo`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `senderId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.verifyReplyTo`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.verifyReplyTo"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-senders/managed",
+      "kind": "endpoint",
+      "title": "Run managed",
+      "summary": "Run managed through the Invoice app's email-senders operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-senders/managed",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-senders/managed\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-senders`, operation `managed`, served by `communications`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `senders.ensureManaged`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-senders.managed"
+        },
+        {
+          "path": "apps/communications-api/src/modules/senders/senders.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,360 @@
+{
+  "batchId": "docs-inv-api-price-lists",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/price-lists",
+      "kind": "endpoint",
+      "title": "List price lists",
+      "summary": "List price lists through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/price-lists",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityRead"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/price-lists\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityRead`.\n\nResource `price-lists`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches name. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `active` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `priceLists.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/price-lists",
+      "kind": "endpoint",
+      "title": "Create a price list",
+      "summary": "Create a price list through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/price-lists",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "options.securityWrite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/price-lists\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityWrite`.\n\nResource `price-lists`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `priceLists.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/price-lists/:priceListId",
+      "kind": "endpoint",
+      "title": "Delete a price list",
+      "summary": "Delete a price list through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/price-lists/:priceListId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityDelete ?? options.securityWrite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/price-lists/:priceListId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityDelete ?? options.securityWrite`.\n\nResource `price-lists`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `priceLists.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/price-lists/:priceListId",
+      "kind": "endpoint",
+      "title": "Retrieve a price list",
+      "summary": "Retrieve a price list through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/price-lists/:priceListId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityRead"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/price-lists/:priceListId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityRead`.\n\nResource `price-lists`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `priceLists.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/price-lists/:priceListId",
+      "kind": "endpoint",
+      "title": "Update a price list",
+      "summary": "Update a price list through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/price-lists/:priceListId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "options.securityWrite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/price-lists/:priceListId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityWrite`.\n\nResource `price-lists`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `priceLists.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/price-lists/:priceListId/resolve",
+      "kind": "endpoint",
+      "title": "Run resolve",
+      "summary": "Run resolve through the Invoice app's price-lists operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/price-lists/:priceListId/resolve",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "price-lists:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/price-lists/:priceListId/resolve\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `price-lists:read`.\n\nResource `price-lists`, operation `resolve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `catalog.priceLists.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-lists.resolve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

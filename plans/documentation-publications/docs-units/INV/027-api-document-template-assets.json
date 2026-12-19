@@ -1,0 +1,31 @@
+{
+  "batchId": "docs-inv-api-document-template-assets",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/document-template-assets/uploads",
+      "kind": "endpoint",
+      "title": "Create an upload",
+      "summary": "Create an upload through the Invoice app's document-template-assets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/document-template-assets/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/document-template-assets/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `document-template-assets`, operation `uploads`, served by `storage`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-template-assets.uploads"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
