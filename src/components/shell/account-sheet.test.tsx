@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
+import { useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,25 +24,37 @@ const user = {
   avatar: null,
 }
 
-async function openSheet(
-  extraProps: Partial<Parameters<typeof AccountSheet>[0]> = {}
-) {
-  const actor = userEvent.setup()
-  render(
-    <AccountSheet
-      user={user}
-      userRole="owner"
-      currentOrg={{ id: 'org_1', name: '876 Workspace', slug: '876' }}
-      orgs={[
-        { id: 'org_1', name: '876 Workspace', slug: '876' },
-        { id: 'org_2', name: 'Island Ops', slug: 'island-ops' },
-      ]}
-      showOrgSwitcher
-      notificationCount={3}
-      trigger={<button type="button">Open account</button>}
-      {...extraProps}
-    />
+type SheetProps = Parameters<typeof AccountSheet>[0]
+
+/** The sheet is controlled: the phone shell and Settings hold its state. */
+function Host(extraProps: Partial<SheetProps>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open account
+      </button>
+      <AccountSheet
+        user={user}
+        userRole="owner"
+        currentOrg={{ id: 'org_1', name: '876 Workspace', slug: '876' }}
+        orgs={[
+          { id: 'org_1', name: '876 Workspace', slug: '876' },
+          { id: 'org_2', name: 'Island Ops', slug: 'island-ops' },
+        ]}
+        showOrgSwitcher
+        notificationCount={3}
+        open={open}
+        onOpenChange={setOpen}
+        {...extraProps}
+      />
+    </>
   )
+}
+
+async function openSheet(extraProps: Partial<SheetProps> = {}) {
+  const actor = userEvent.setup()
+  render(<Host {...extraProps} />)
   await actor.click(screen.getByRole('button', { name: 'Open account' }))
   await screen.findByRole('dialog')
   return actor
@@ -123,7 +136,9 @@ describe('AccountSheet', () => {
 
   it('offers a hosted workspace creation link', async () => {
     await openSheet()
-    expect(screen.getByRole('link', { name: 'Create workspace' })).toHaveAttribute('href', '/workspaces/new')
+    expect(
+      screen.getByRole('link', { name: 'Create workspace' })
+    ).toHaveAttribute('href', '/workspaces/new')
   })
 
   it('signs out via POST /api/auth/logout', async () => {

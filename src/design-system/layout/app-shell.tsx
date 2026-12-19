@@ -14,6 +14,11 @@ import {
  * The whole app is one `frame` plane: sidebar and page share it with no
  * divider and no top bar. `SidebarProvider` stays the owner of the expanded or
  * collapsed state, so only the surface around it is Console's.
+ *
+ * On compact the document scrolls (D07), so the browser's address bar can
+ * collapse: the frame, column and row drop their fixed height and clipping,
+ * and the dock and top bar are `position: fixed`. Medium and expanded keep
+ * the fixed frame with `<main>` as the scroller.
  */
 function AppShell({
   defaultOpen = true,
@@ -31,7 +36,8 @@ function AppShell({
         document.cookie = `${CONSOLE_SIDEBAR_COOKIE}=${next}; path=/; max-age=${CONSOLE_SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
       }}
       className={cn(
-        'bg-frame text-fg min-h-dvh md:h-svh md:min-h-0 md:overflow-hidden',
+        'bg-frame text-fg h-svh min-h-0 overflow-hidden',
+        'compact:h-auto compact:min-h-dvh compact:overflow-visible',
         className
       )}
       {...props}
@@ -58,7 +64,8 @@ function AppShellContent({ className, ...props }: ComponentProps<'div'>) {
       data-slot="app-shell-content"
       data-console-ds=""
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col md:h-svh md:overflow-hidden',
+        'flex h-svh min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+        'compact:h-auto compact:overflow-visible',
         className
       )}
       {...props}
@@ -73,7 +80,8 @@ function AppShellBody({ className, ...props }: ComponentProps<'div'>) {
       data-slot="app-shell-body"
       data-console-ds=""
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-row md:overflow-hidden',
+        'flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden',
+        'compact:overflow-visible',
         className
       )}
       {...props}
@@ -82,8 +90,9 @@ function AppShellBody({ className, ...props }: ComponentProps<'div'>) {
 }
 
 /**
- * The scrolling page column. The insets come from the layout tokens: 32 on
- * desktop, 16 on a phone, where the bottom inset also clears the dock.
+ * The page column, and the scroller on medium and expanded. The insets come
+ * from the layout tokens: 32 on desktop, 16 on a phone, where the top is the
+ * top bar's in-flow reserve and the bottom clears the dock.
  */
 function AppShellMain({ className, ...props }: ComponentProps<'main'>) {
   return (
@@ -92,8 +101,9 @@ function AppShellMain({ className, ...props }: ComponentProps<'main'>) {
       data-slot="app-shell-main"
       data-console-ds=""
       className={cn(
-        'min-h-0 min-w-0 flex-1 md:overflow-y-auto',
+        'min-h-0 min-w-0 flex-1 overflow-y-auto',
         'pt-[var(--console-page-pad-top)] pr-[var(--console-page-pad-right)] pb-[var(--console-page-pad-bottom)] pl-[var(--console-page-pad-left)]',
+        'compact:overflow-x-clip compact:overflow-y-visible compact:pt-0 compact:pb-(--console-dock-clearance)',
         className
       )}
       {...props}

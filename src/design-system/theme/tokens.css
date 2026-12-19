@@ -257,6 +257,81 @@
   --console-dock-clearance: calc(
     var(--console-dock-bottom) + var(--console-dock-height) + 16px
   );
+
+  /* Adaptive layer (copied from Console, see adaptive/SOURCE.md). Tokens
+     adaptive.css and phone-screens.css read that Projects lacked. Colours come
+     from existing Projects tokens; sizes are Console values, since Projects
+     has no equivalent. Existing Projects values are unchanged (D04). */
+  --console-topbar-h: var(--console-phone-bar-height);
+  --console-topbar-gutter: 16px;
+  --console-topbar-gap: 8px;
+  --console-topbar-button: 40px;
+  --console-topbar-hit: 44px;
+  --console-topbar-pad: 2px;
+  --console-topbar-title-gap: var(--console-phone-title-gap);
+  --console-topbar-title-size: 15px;
+  --console-topbar-subtitle-size: 12px;
+  --console-topbar-title-pad: 16px;
+  --console-topbar-divider-h: 20px;
+  --console-topbar-rise: 4px;
+  --console-topbar-reserve: calc( env(safe-area-inset-top, 0px) + var(--console-topbar-h) + var(--console-topbar-title-gap) );
+  --console-topbar-reserve-none: calc( env(safe-area-inset-top, 0px) + var(--console-topbar-title-gap) );
+  --console-status-ring: 28px;
+  --console-status-ring-stroke: 3px;
+  --console-chrome-surface: color-mix( in oklab, var(--console-raised) 82%, transparent );
+  --console-chrome-surface-lite: var(--console-raised);
+  --console-chrome-blur: 20px;
+  --console-touch-target: 44px;
+  --console-control-h-touch: 44px;
+  --console-row-h-touch: 56px;
+  --console-overlay-surface: var(--console-raised);
+  --console-overlay-surface-translucent: color-mix( in oklab, var(--console-raised) 82%, transparent );
+  --console-overlay-blur: 20px;
+  --console-overlay-header-h: 56px;
+  --console-overlay-gutter: 16px;
+  --console-overlay-close-size: 40px;
+  --console-overlay-grabber-w: 36px;
+  --console-overlay-grabber-h: 5px;
+  --console-overlay-grabber-top: 8px;
+  --console-overlay-top-gap: 12px;
+  --console-overlay-edge: 24px;
+  --console-overlay-radius: var(--console-radius-modal);
+  --console-overlay-menu-radius: 28px;
+  --console-overlay-menu-row-radius: 14px;
+  --console-overlay-menu-row-h: 48px;
+  --console-overlay-menu-width: 224px;
+  --console-overlay-popover-width: 320px;
+  --console-overlay-dialog-sm: 400px;
+  --console-overlay-dialog-md: 560px;
+  --console-overlay-dialog-lg: 720px;
+  --console-dock-panel-sm: 320px;
+  --console-dock-panel-md: 360px;
+  --console-dock-panel-lg: 480px;
+  --console-keyboard-inset: 0px;
+  --console-header-gap: 16px;
+  --console-header-controls-gap: 12px;
+  --console-header-actions-gap: 8px;
+  --console-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --console-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --console-dock-search-gap: 8px;
+  --console-dock-pad: 4px;
+  --console-more-row-h: 52px;
+  --console-more-icon: 24px;
+  --console-more-label-size: 17px;
+  --console-more-drawer-width: 85%;
+  --console-more-drawer-max: 360px;
+  --console-list-gutter: 16px;
+  --console-list-pill-h: 36px;
+  --console-state-icon: 40px;
+  --console-topbar-bottom: calc(env(safe-area-inset-top, 0px) + var(--console-topbar-h));
+  --console-record-media: 64px;
+  --console-record-hero-gap: 12px;
+  --console-record-quick: 56px;
+  --console-record-quick-icon: 22px;
+  --console-record-quick-gap: 16px;
+  --console-input-font-size: 16px;
+  --console-form-bar-pad: 12px;
+  --console-form-bar-h: 68px;
 }
 
 /* Desktop: Inter, Margin's light display titles, and comfortable density.
@@ -306,6 +381,9 @@
     --console-table-cell-x: 16px;
     --console-modal-width: 480px;
     --console-modal-pad: 20px;
+    --console-overlay-menu-radius: 22px;
+    --console-overlay-menu-row-h: 40px;
+    --console-header-controls-gap: 16px;
   }
 }
 

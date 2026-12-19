@@ -1,0 +1,162 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Console phone screens (below md): list spacing, full-screen records and
+   pill tabs. Matches Invoice. Unlayered, so it wins over component utilities,
+   including the shared @876/ui list, record and tab components Console
+   renders. Wider viewports are untouched.
+   ───────────────────────────────────────────────────────────────────────── */
+@media (max-width: 47.99rem) {
+  /* The page gutter is the only side margin. */
+  :root {
+    --console-page-pad-left: 16px;
+    --console-page-pad-right: 16px;
+  }
+
+  /* ── List pages ───────────────────────────────────────────────────────── */
+  main [data-slot='list-detail-shell'] {
+    --876-shell-gutter: 0px;
+    --876-collection-inset: 0px;
+  }
+
+  /* Title to Filter/Display. */
+  main [data-slot='view-heading-editor']:not([data-state='editing']) {
+    gap: calc(var(--spacing) * 1.125);
+  }
+  main [data-slot='view-heading-trigger'] {
+    min-height: calc(var(--spacing) * 7);
+  }
+
+  /* Filter/Display to the first row. */
+  main [data-slot='collection-toolbar'] {
+    margin-bottom: calc(var(--spacing) * 1.5);
+  }
+
+  /* Rows: no card around them, about 48px for two lines. */
+  main .ds-card:has(> [data-slot='phone-record-list']),
+  main .ds-card:has(> .ds-table-wrap:only-child) {
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  main [data-slot='phone-record-row'] {
+    padding-inline: 0;
+  }
+  /* A ResourceList's phone rows bleed to the screen edge (adaptive.css), so
+     their content takes the page inset back. */
+  main .ds-resource-list-phone .ds-list-row {
+    padding-inline: var(--console-page-pad-left) var(--console-page-pad-right);
+  }
+
+  /* ── An open record is the whole screen ───────────────────────────────── */
+  main [data-slot='list-detail-shell'][data-state='open'] {
+    /* A size container would hold the fixed back button inside itself. */
+    container-type: normal;
+  }
+  main
+    [data-slot='list-detail-shell'][data-state='open']
+    > div
+    > [data-slot='list-detail-list-column'] {
+    display: none;
+  }
+  main
+    [data-slot='list-detail-shell'][data-state='open']
+    > div
+    > [data-slot='list-detail-detail-column'] {
+    margin-top: 0;
+  }
+
+  /* ── Shared @876/ui record card (CRM customers) ───────────────────────── */
+  main [data-slot='detail-card']:not([data-console-ds]) {
+    height: auto;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+  }
+  main
+    [data-slot='detail-card']:not([data-console-ds])
+    :is(
+      [data-slot='detail-card-header'],
+      [data-slot='detail-card-body'],
+      [data-slot='detail-card-id-bar']
+    ) {
+    border-bottom-width: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+  main
+    [data-slot='detail-card']:not([data-console-ds])
+    [data-slot='detail-card-body'] {
+    flex: none;
+    overflow: visible;
+  }
+
+  /* ── Flattened record sections ────────────────────────────────────────── */
+  main .ds-phone-flat {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  main .ds-phone-flat > :is(header, div, footer) {
+    padding-inline: 0;
+    border-bottom-width: 0;
+  }
+
+  /* ── Pill tabs, the section row's chips, on every record ──────────────── */
+  main nav[aria-label='Detail sections'],
+  main [data-slot='detail-card-tabs'] {
+    margin-inline: calc(var(--console-page-pad-left) * -1);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    height: auto;
+  }
+  main nav[aria-label='Detail sections'] {
+    display: flex;
+    width: auto;
+    max-width: none;
+  }
+  main nav[aria-label='Detail sections'],
+  main [data-slot='detail-card-tabs'] > div {
+    gap: 8px;
+    /* Room for the focus ring inside the scroller. */
+    padding: 4px var(--console-page-pad-left);
+  }
+  main [data-slot='detail-card-tabs'] nav {
+    gap: 8px;
+    margin: 0;
+    overflow: visible;
+  }
+  main nav[aria-label='Detail sections'] > a,
+  main [data-slot='detail-card-tab'] {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    margin: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-secondary);
+    box-shadow: none;
+    color: var(--console-fg);
+    font-size: var(--console-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  main nav[aria-label='Detail sections'] > a[aria-current='page'],
+  main [data-slot='detail-card-tab'][aria-current='page'] {
+    background: var(--console-primary);
+    color: var(--console-primary-fg);
+  }
+  main nav[aria-label='Detail sections'] > a:focus-visible,
+  main [data-slot='detail-card-tab']:focus-visible {
+    outline: 2px solid var(--console-focus);
+    outline-offset: 2px;
+  }
+}
