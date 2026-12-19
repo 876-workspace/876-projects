@@ -123,16 +123,14 @@ export function ReleaseUnitView({
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
-          {
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setImpactOpen(true)}
-            >
-              Who this affects
-            </Button>
-          }
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setImpactOpen(true)}
+          >
+            Who this affects
+          </Button>
         </div>
       </>
 

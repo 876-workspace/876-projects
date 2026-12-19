@@ -47,12 +47,11 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
   return (
     <>
       <RecordDetail.Header
-        className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
         media={<MemberAvatar member={member} size="lg" />}
         title={memberName(member)}
         meta={[
           member.status === 'active' ? undefined : (
-            <Badge tone="warning">
+            <Badge key="status" tone="warning">
               <span className="capitalize">{member.status}</span>
             </Badge>
           ),

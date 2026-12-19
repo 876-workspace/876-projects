@@ -75,15 +75,21 @@ export default async function EditAutomationRulePage({ params }: Props) {
           }
           title={rule.data.name}
           meta={[
-            <Link href="/settings/automation" className="hover:text-fg">
+            <Link
+              key="parent"
+              href="/settings/automation"
+              className="hover:text-fg"
+            >
               Automation rules
             </Link>,
             rule.data.enabled ? undefined : (
-              <Badge tone="neutral">Disabled</Badge>
+              <Badge key="status" tone="neutral">
+                Disabled
+              </Badge>
             ),
           ]}
         />
-        <div className="text-body text-fg-body">{'Edit automation rule'}</div>
+        <div className="text-body text-fg-body">Edit automation rule</div>
       </>
       <div className="flex min-w-0 flex-col gap-8">
         <AutomationRuleForm

@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -16,7 +17,7 @@ import {
 import { RecordAutomationButtons } from '@/features/custom-modules/record-automation-buttons'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import { Folder } from '@/components/ui/icons'
+import { Folder, Pencil } from '@/components/ui/icons'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
 import {
   Card,
@@ -28,11 +29,13 @@ import {
 import { Page, PageBack } from '@/design-system/layout/page'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Callout } from '@/design-system/data/callout'
-import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Record' }
 
 type Props = { params: Promise<{ moduleKey: string; recordId: string }> }
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
 
 export default async function RecordDetailPage({ params }: Props) {
   const access = await requireAppAccess({
@@ -100,22 +103,22 @@ export default async function RecordDetailPage({ params }: Props) {
           }
           title={record.data.title}
           meta={[
-            <Link href={base} className="hover:text-fg">
+            <Link key="module" href={base} className="hover:text-fg">
               {bundle.module.pluralName}
             </Link>,
             bundle.module.singularName,
           ]}
+          actions={[
+            {
+              id: 'module-record.edit',
+              kind: 'link',
+              href: `${base}/${encodeURIComponent(record.data.id)}/edit`,
+              label: 'Edit',
+              icon: EDIT_ICON,
+              placement: 'primary',
+            },
+          ]}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          {
-            <Link
-              href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
-              className={buttonVariants({ size: 'sm' })}
-            >
-              Edit
-            </Link>
-          }
-        </div>
       </>
       <div
         className={

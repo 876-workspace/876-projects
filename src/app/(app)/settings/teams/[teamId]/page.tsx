@@ -112,7 +112,7 @@ export default async function TeamMembersPage({
           }
           title={team.name}
           meta={[
-            <Link href="/settings/teams" className="hover:text-fg">
+            <Link key="parent" href="/settings/teams" className="hover:text-fg">
               Teams
             </Link>,
           ]}

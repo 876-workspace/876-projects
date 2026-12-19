@@ -69,23 +69,21 @@ export async function TemplateDetailData({
             meta={[template.key]}
           />
           <div className="flex flex-wrap items-center gap-2">
-            {
-              <>
-                <Link
-                  href={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
-                  className={buttonVariants()}
-                >
-                  Use
-                </Link>
-                <DropdownMenuTrigger
-                  aria-label="More actions"
-                  title="More actions"
-                  className="border-line-strong bg-raised hover:bg-hover focus-visible:outline-info rounded-pill size-control-sm inline-flex cursor-pointer items-center justify-center border focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  <MoreHorizontalIcon aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-              </>
-            }
+            <>
+              <Link
+                href={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
+                className={buttonVariants()}
+              >
+                Use
+              </Link>
+              <DropdownMenuTrigger
+                aria-label="More actions"
+                title="More actions"
+                className="border-line-strong bg-raised hover:bg-hover focus-visible:outline-info rounded-pill size-control-sm inline-flex cursor-pointer items-center justify-center border focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+              </DropdownMenuTrigger>
+            </>
           </div>
         </>
         <DropdownMenuContent align="end">
