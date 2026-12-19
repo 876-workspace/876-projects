@@ -166,6 +166,8 @@ describe('operation registry', () => {
         'docs.archive',
         'docs.delete',
         'docs.restore',
+        'docs_publication.get',
+        'docs_publication.list',
         'document_register.create',
         'document_register.delete',
         'document_register.get',

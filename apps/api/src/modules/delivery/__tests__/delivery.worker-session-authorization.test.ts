@@ -1287,6 +1287,59 @@ describe('delegated hook session authority', () => {
     expect(await authorizeWorkerRequest(spoofed)).toBe(false)
   })
 
+  it('lets a worker read documentation publications only in its granted project', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    for (const read of [
+      { route: '/projects/:projectId/docs/publications', params: {} },
+      {
+        route: '/projects/:projectId/docs/publications/:publicationRef',
+        params: { publicationRef: 'api-reference' },
+      },
+    ]) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'project', ...read.params },
+          body: {},
+        })
+      ).toBe(true)
+      vi.mocked(retrieveProject).mockResolvedValueOnce({
+        data: { id: 'other-project' },
+        error: null,
+      } as never)
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'other-project', ...read.params },
+          body: {},
+        })
+      ).toBe(false)
+    }
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_reader',
+        method: 'GET',
+        route: '/projects/:projectId/docs/publications',
+        params: { projectId: 'project' },
+        body: {},
+      })
+    ).toBe(false)
+  })
+
   it('enforces scopePaths for an implementation worker that has them', async () => {
     verify.mockResolvedValue({
       data: {

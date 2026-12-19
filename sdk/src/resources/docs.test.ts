@@ -16,6 +16,10 @@ import {
   docsSearchResultListSchema,
 } from '../types/docs.js'
 import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
+import {
+  docsPublicationDetailSchema,
+  docsPublicationListSchema,
+} from '../types/docs-publications.js'
 import { createDocsResource } from './docs.js'
 import {
   docsGapsResponseSchema,
@@ -445,6 +449,41 @@ describe('docs bulk archive, restore and delete resource', () => {
         signal,
       },
       docsPageReadsSummarySchema
+    )
+  })
+})
+
+describe('docs publications resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('lists the publications of a Project', async () => {
+    const signal = new AbortController().signal
+    await resource.publications.list('org/1', 'prj_1', { signal })
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/prj_1/docs/publications',
+        signal,
+      },
+      docsPublicationListSchema
+    )
+  })
+  it('retrieves one publication by an encoded id or slug', async () => {
+    await resource.publications.retrieve('org_1', 'prj_1', 'sdk-reference/x')
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/publications/sdk-reference%2Fx',
+        signal: undefined,
+      },
+      docsPublicationDetailSchema
     )
   })
 })
