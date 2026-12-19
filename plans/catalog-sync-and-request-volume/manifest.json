@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797697157,
+  "project": "PROJ",
+  "planId": "wpg_01a28f19a1b974b9a3718f2418402156",
+  "runId": "imprun_01a28f19a6f0739786d4783631157af9",
+  "issueId": "iss_01a28f182b7871e89ac26b6aa6d488b7",
+  "issue": "PROJ-986",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a28f19a1b974b9a3718f2418402156",
+      "action": "created",
+      "base": {
+        "title": "AI catalog sync and Projects request volume",
+        "body": "Issues: PROJ-986, PROJ-987. Branch: `fix/catalog-sync-and-request-volume`. Related 876 plan: `plans/worker-cpu-and-typecheck` (CORE-118..120). Deploy: the orchestrator ships the Projects API and Cloud once after merge.\n\n## Why\n\nCloudflare CPU is ~7,700 CPU-s/day; `876-projects-api` is 60% of it (56,617 requests, 4,535 CPU-s in 24 h). Separately, the hourly AI catalog sync has failed every run since the move to Workers, so new models (Gemini Helium) never appear.\n\n## Phases\n\n| Phase | Brief | Issue | Worker |\n| --- | --- | --- | --- |\n| Phase 1 | briefs/01-catalog-sync-on-workers.md | PROJ-986 | Codex Sol medium |\n| Phase 2 | briefs/02-request-volume.md | PROJ-987 | Codex Sol medium |\n\nPhase 1 is small and lands first; Phase 2 starts after it (shared `apps/api/wrangler.jsonc`).\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a28f182b7871e89ac26b6aa6d488b7",
+      "action": "unchanged"
+    },
+    "briefs/01-catalog-sync-on-workers.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f19afee71adaeb16cca712f7780",
+      "action": "created",
+      "base": {
+        "title": "AI catalog sync on Workers",
+        "objective": null,
+        "body": "## Cause (reproduced 2026-12-19 in local workerd with this Worker's flags)\n\n`apps/api/src/modules/ai-catalog/sources/catalog-fetch.ts` calls `fetch(url, { redirect: 'error', … })`. `apps/api/wrangler.jsonc` has `compatibility_flags: [\"nodejs_compat\", \"global_fetch_strictly_public\"]`, so workerd throws `TypeError: Invalid redirect value … enable the fetch_redirect_error compatibility flag.` Every hourly run logs `ai_catalog_models_dev_fetch_failed_after_prior_success` and `ai_catalog_openrouter_sync_failed` with `{\"err\":{}}` (the Error serialises to `{}`) and `GET /internal/ai-catalog/sync` still returns 200.\n\n## Do\n\n1. Add `fetch_redirect_error` to `apps/api/wrangler.jsonc` compatibility flags. Check every other Worker config in this repo (`apps/*/wrangler.jsonc`) for the same gap where code uses `redirect: 'error'`.\n2. Make these loggers serialise errors (message, name, stack, cause) — fix at the shared logger/serializer if errors log as `{}` generally, else at these call sites.\n3. When every source fails, the sync route must return a non-2xx status (so the scheduler logs it) with a safe error body. Partial success stays 200 and lists failures.\n4. Add a test for each.\n\n## Scope\n\n`apps/api/wrangler.jsonc` (and other wrangler configs only for the same flag), `apps/api/src/modules/ai-catalog/**`, the shared logger serializer if that is where `{}` comes from.\n\n## Verify\n\n`pnpm --filter <api package> test` for touched files and `tsc --noEmit` for the API package. Do not deploy.\n\n## Rules\n\nRead `AGENTS.md`. Do not commit, push, deploy, run migrations or write to any database. No run logs or scratch files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-request-volume.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f19b44173e6aaadbc4bb9e9be90",
+      "action": "created",
+      "base": {
+        "title": "Projects API request volume",
+        "objective": null,
+        "body": "## Evidence (876-projects-api, one hour on 2026-12-19, Workers observability)\n\n| Route | Calls/h | CPU ms |\n| --- | --- | --- |\n| GET /v1/organizations/:org/delivery/agent-sessions/:id | 90 | 10,422 |\n| POST …/agent-sessions/:id/update | 49 | 7,781 |\n| POST …/delivery/machines/:m/execution-requests/claim | 43 | 5,867 |\n| POST …/guidance/resolve | 8 | 5,812 (≈730 ms each) |\n| POST …/runtime/events | 68 | 5,210 |\n| POST …/delivery/ai-catalog/resolve | 83 | 5,155 |\n| POST …/executions/:id/runtime-update | 18 | 2,726 |\n| POST …/delegation-tokens/verify | 28 | 2,212 |\n\nAlso: the web UI fetches `GET …/delivery/ai-catalog/models/:model/prices` once per model (dozens at once on one page load). Each request also costs Core lookups (CORE-120 handles the Core side in the 876 repo).\n\nCallers: `cli/src/daemon/*` (HEARTBEAT_MS 60 s, poll-backoff 5–60 s, commands API_POLL_MS 5 s), `mcp/src/agent-session-tools.ts` (MCP_ACTIVITY_INTERVAL_MS 15 s), CLI hooks that resolve the AI catalog and fetch the agent session on every hook event.\n\n## Target\n\nAt least a 60% cut in projects-api requests and CPU at the same fleet activity, with no loss of live presence correctness (stale detection windows must still hold; adjust server thresholds together with client intervals).\n\n## Do\n\n1. **Hooks and MCP:** stop fetching the agent session and resolving the AI catalog on every hook event. Cache the resolve result locally (on disk, keyed by harness+model, TTL 24 h) and the session state for the life of the process; send updates only when something changed (stage, task list, model), coalescing within a window (≥30 s) except for start/end.\n2. **Daemon polling:** replace fixed 5 s polls (`commands.ts`) with the existing backoff, and claim polling with backoff that resets on activity. Keep one heartbeat per machine per 60 s; do not send per-session heartbeats when a machine heartbeat covers them. If server stale thresholds depend on the old intervals, update them consistently (search for the threshold constants).\n3. **Runtime events:** batch `runtime/events` and `runtime-update` client side (flush every ≤30 s or on end) if the endpoint accepts arrays; if not, add array support server side.\n4. **Prices N+1:** add one batched endpoint (or include prices in the models list response) and make the web UI use it; delete the per-model call path from the UI.\n5. **guidance/resolve at ~730 ms CPU:** profile and fix the cause (caching compiled guidance per org/revision is acceptable).\n6. Report a table of request counts per minute for one idle agent and one active agent, before and after, measured by counting calls in tests or a local run against a fake server.\n\n## Scope\n\n`cli/src/**`, `mcp/src/**`, `sdk/src/**`, `apps/api/src/**` (endpoints above), `apps/web/**` only for the prices change.\n\n## Verify\n\nTests for each behaviour change (coalescing, cache hit, backoff, batch flush on end, batched prices). Package tests and `tsc --noEmit` for every touched package. Do not deploy.\n\n## Rules\n\nRead `AGENTS.md`. Do not commit, push, deploy, run migrations or write to any database. No compatibility shims: replace old call paths. No run logs or scratch files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a28f19a3ff71b982e145448e45b66f",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Status | Worker | Notes |\n| --- | --- | --- | --- |\n| Phase 1 | planned | Sol | |\n| Phase 2 | planned | Sol | after Phase 1 |\n| Deploy | planned | orchestrator | API + Cloud once |\n"
+      }
+    }
+  }
+}
