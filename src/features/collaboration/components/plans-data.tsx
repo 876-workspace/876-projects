@@ -231,7 +231,7 @@ export async function PlansData({
           )}
         </TableBody>
       </Table>
-      <div className="px-card pb-4 pt-2">
+      <div className="px-card pt-2 pb-4">
         <DataTablePagination
           className="w-full"
           ariaLabel="Plans pagination"
@@ -316,7 +316,11 @@ export async function PlanData({
           {
             id: assoc.targetId,
             kind: 'context',
-            label: recordDisplayName(assoc.title, 'Context record', assoc.targetId),
+            label: recordDisplayName(
+              assoc.title,
+              'Context record',
+              assoc.targetId
+            ),
             href: `/projects/${encodeURIComponent(projectId)}/context`,
           },
         ]
@@ -326,7 +330,11 @@ export async function PlanData({
           {
             id: assoc.targetId,
             kind: 'issue',
-            label: recordDisplayName(assoc.title, 'Linked issue', assoc.targetId),
+            label: recordDisplayName(
+              assoc.title,
+              'Linked issue',
+              assoc.targetId
+            ),
             href: `/issues/${encodeURIComponent(assoc.targetId)}`,
           },
         ]
