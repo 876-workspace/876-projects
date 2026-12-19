@@ -7029,6 +7029,9 @@ export type BriefAttemptResult = z.infer<typeof briefAttemptResultSchema>
 export const briefSnapshotSchema = z.object({
   takenAt: z.number(),
   preferences: z.array(resolvedPreferenceSchema),
+  /** Documentation depth and Run gate from the documentation policy when the snapshot was taken (D08). */
+  docsDepth: z.enum(['basic', 'standard', 'extensive']).optional(),
+  docsGate: z.enum(['off', 'contracts', 'all']).optional(),
   decisions: z.array(
     z.object({
       id: z.string(),

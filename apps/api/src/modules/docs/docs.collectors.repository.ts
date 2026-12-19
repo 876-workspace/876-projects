@@ -1,6 +1,7 @@
 import {
   DOCS_TEMPLATES,
   docsProjectProfileSchema,
+  docsSetForPage,
   docsUnitKey,
   errorCatalogSnapshotSchema,
   errorAnnotationSchema,
@@ -17,6 +18,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import { provisionPublicationTx } from './docs.publications.repository.js'
 import {
   resolvePublicationTx,
   type PublicationInput,
@@ -258,6 +260,15 @@ export async function ensureReferenceSection(
           id: generateId('docsPage'),
           tenantId,
           projectId,
+          // Generated reference pages have no unit kind, so the publication
+          // comes from the generator, not the insert trigger (D02).
+          publicationId: (
+            await provisionPublicationTx(tx, {
+              tenantId,
+              projectId,
+              kind: 'api-reference',
+            })
+          ).publication.id,
           key: 'api',
           title: 'API Reference',
           summary: 'Interfaces, schemas and error recovery.',
@@ -285,6 +296,15 @@ export async function ensureReferenceSection(
           id: generateId('docsPage'),
           tenantId,
           projectId,
+          publicationId: (
+            await provisionPublicationTx(tx, {
+              tenantId,
+              projectId,
+              kind:
+                docsSetForPage({ unitKind: null, generator }) ??
+                'api-reference',
+            })
+          ).publication.id,
           key,
           title:
             generator === 'openapi'
@@ -374,9 +394,9 @@ export async function publishReferenceCategory(
       where: { id: pageId },
       data: { publishedRevisionId: revisionId },
     })
-    await tx.docsPublication.create({
+    await tx.docsPageRelease.create({
       data: {
-        id: generateId('docsPublication'),
+        id: generateId('docsPageRelease'),
         tenantId,
         projectId,
         pageId,

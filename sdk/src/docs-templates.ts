@@ -2177,6 +2177,7 @@ export const DOCS_SET_KEYS = [
   'knowledge-base',
   'api-reference',
   'sdk-reference',
+  'error-reference',
   'cli-reference',
   'mcp-tools',
   'configuration',
@@ -2259,8 +2260,8 @@ export const DOCS_SETS: readonly DocsSet[] = [
   {
     key: 'api-reference',
     label: 'API reference',
-    kinds: ['endpoint', 'event', 'data-model', 'error'],
-    generators: ['openapi', 'error-catalog', 'schema'],
+    kinds: ['endpoint', 'event', 'data-model'],
+    generators: ['openapi', 'schema'],
     grouping: 'api-resource',
     reference: true,
   },
@@ -2270,6 +2271,14 @@ export const DOCS_SETS: readonly DocsSet[] = [
     kinds: ['sdk-resource', 'sdk-method', 'symbol'],
     generators: ['typedoc'],
     grouping: 'sdk-resource',
+    reference: true,
+  },
+  {
+    key: 'error-reference',
+    label: 'Error reference',
+    kinds: ['error'],
+    generators: ['error-catalog'],
+    grouping: 'none',
     reference: true,
   },
   {

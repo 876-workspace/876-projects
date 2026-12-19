@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   },
   resolver: { listEntityFreshness: vi.fn() },
   gaps: { computeDocsGaps: vi.fn() },
+  policy: {
+    resolveDocsPolicy: vi.fn(async () => ({ depth: 'standard' })),
+  },
 }))
 
 vi.mock('../../software/index.js', () => mocks.software)
@@ -20,6 +23,7 @@ vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.reconcile.repository.js', () => mocks.reconcile)
 vi.mock('../docs.resolver.repository.js', () => mocks.resolver)
 vi.mock('../docs.gaps.js', () => mocks.gaps)
+vi.mock('../docs.policy.js', () => mocks.policy)
 
 const coverage = await import('../docs.coverage.js')
 
