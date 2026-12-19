@@ -2,7 +2,7 @@ import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { DocumentTextIcon } from '@/components/ui/icons'
 import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { Markdown } from '@/components/ui/components/markdown'
@@ -353,18 +353,20 @@ export async function PlanData({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
-        <DetailHero
-          responsive
-          iconDesktop="hide"
+        <RecordDetail.Header
           className="mb-6"
-          icon={
+          media={
             <IconTile tone="violet" variant="solid" size="xl">
               <DocumentTextIcon aria-hidden="true" />
             </IconTile>
           }
-          eyebrow={planKindLabel(plan.kind)}
           title={plan.title}
-          facts={[
+          back={{
+            href: `/projects/${encodeURIComponent(projectId)}/plans`,
+            label: 'Plans',
+          }}
+          meta={[
+            planKindLabel(plan.kind),
             <DeliveryAuthor
               key="author"
               execution={authorExecution?.data ?? null}
