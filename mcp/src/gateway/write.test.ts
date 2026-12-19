@@ -263,6 +263,136 @@ describe('projects_write', () => {
     expect(update).toHaveBeenCalledTimes(2)
   })
 
+  it('retries a write after the API returns 500 under the same idempotencyKey', async () => {
+    const g = await gateway()
+    let updateCalls = 0
+    g.fetchMock.mockImplementation(async (_input, init) => {
+      if (init?.method !== 'PATCH') {
+        return Response.json({ data: mockIssue, error: null })
+      }
+      updateCalls += 1
+      if (updateCalls === 1) {
+        return Response.json(
+          {
+            data: null,
+            error: {
+              code: 'projects/internal-error',
+              message: 'Something went wrong. Please try again.',
+            },
+          },
+          { status: 500 }
+        )
+      }
+      return Response.json({ data: mockIssue, error: null })
+    })
+    const args = {
+      resource: 'issue',
+      action: 'update',
+      idempotencyKey: 'retry-500',
+      items: [{ ref: 'PROJ-1', input: { priority: 'high' } }],
+    }
+
+    const first = await write(g, args)
+    expect(first.isError).toBe(true)
+    expect(
+      (first.structuredContent as { error: { code: string } }).error.code
+    ).toBe('projects/api-unavailable')
+
+    const retry = await write(g, args)
+    expect(retry.isError).not.toBe(true)
+    expect(updateCalls).toBe(2)
+    expect(textOf(retry)).toContain('issue.update:')
+    expect(textOf(retry)).not.toContain('Already applied')
+  })
+
+  it('replays a successful write when retried with the same idempotencyKey', async () => {
+    const g = await gateway()
+    const update = vi
+      .spyOn(g.operator.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const args = {
+      resource: 'issue',
+      action: 'update',
+      idempotencyKey: 'retry-success',
+      items: [{ ref: 'PROJ-1', input: { priority: 'high' } }],
+    }
+
+    const first = await write(g, args)
+    const retry = await write(g, args)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(retry.isError).not.toBe(true)
+    expect(textOf(retry)).toContain(
+      'Already applied with this idempotencyKey; returning the earlier result.'
+    )
+    expect(textOf(retry).split('\n')[0]).toBe(textOf(first).split('\n')[0])
+  })
+
+  it('replays a validation failure when retried with the same idempotencyKey', async () => {
+    const g = await gateway()
+    const update = vi.spyOn(g.operator.issues, 'update')
+    const args = {
+      resource: 'issue',
+      action: 'update',
+      idempotencyKey: 'retry-validation',
+      items: [{ ref: 'PROJ-1', input: { priority: 'sideways' } }],
+    }
+
+    const first = await write(g, args)
+    const retry = await write(g, args)
+    expect(update).not.toHaveBeenCalled()
+    expect(first.isError).toBe(true)
+    expect(textOf(retry)).toContain(
+      'Already applied with this idempotencyKey; returning the earlier result.'
+    )
+    expect(textOf(retry).split('\n')[0]).toBe(textOf(first).split('\n')[0])
+  })
+
+  it('warns that a same-key retry re-sends a mixed batch that had a retryable failure', async () => {
+    const g = await gateway()
+    const update = vi
+      .spyOn(g.operator.issues, 'update')
+      .mockResolvedValueOnce({ data: mockIssue, error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/api-unavailable', message: 'API is down' },
+      })
+    const result = await write(g, {
+      resource: 'issue',
+      action: 'update',
+      idempotencyKey: 'mixed-retryable',
+      items: [
+        { ref: 'PROJ-1', input: { priority: 'high' } },
+        { ref: 'PROJ-2', input: { priority: 'low' } },
+      ],
+    })
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(textOf(result)).toContain(
+      'Retrying with the same idempotencyKey re-sends the whole batch; retry only the failed items.'
+    )
+  })
+
+  it('does not replay an MCP tool timeout under the same idempotencyKey', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'update')
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'mcp/tool-timeout', message: 'timed out' },
+      })
+      .mockResolvedValueOnce({ data: mockIssue, error: null })
+    const args = {
+      resource: 'issue',
+      action: 'update',
+      idempotencyKey: 'retry-timeout',
+      items: [{ ref: 'PROJ-1', input: { priority: 'high' } }],
+    }
+
+    const first = await write(g, args)
+    const retry = await write(g, args)
+    expect(first.isError).toBe(true)
+    expect(retry.isError).not.toBe(true)
+    expect(textOf(retry)).not.toContain('Already applied')
+  })
+
   it('refuses more than 25 items', async () => {
     const g = await gateway()
     const result = await handleWrite(
