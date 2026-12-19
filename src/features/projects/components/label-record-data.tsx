@@ -4,13 +4,12 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { Callout } from '@/design-system/data/callout'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
-import { buttonVariants } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
+import { createElement } from 'react'
+
+import { Pencil } from '@/components/ui/icons'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { projects } from '@/lib/clients/projects'
 import { DeleteLabel, LabelEditor } from './label-record-actions.js'
 
@@ -42,7 +41,6 @@ export async function LabelRecordData({
   const children = label.isGroup
     ? records.filter((record) => record.parentId === label.id)
     : []
-  const href = `/labels/${encodeURIComponent(label.id)}`
 
   if (mode.kind === 'edit')
     return (
@@ -59,78 +57,98 @@ export async function LabelRecordData({
     )
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{label.name}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <dl className="space-y-3">
-          <div>
-            <dt className="font-medium">Color</dt>
-            <dd className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="size-3 rounded-full"
-                style={{ backgroundColor: label.color }}
-              />
-              {label.color}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium">Description</dt>
-            <dd className="whitespace-pre-wrap">
-              {label.description || 'No description'}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium">
-              {label.isGroup ? 'Labels in this group' : 'Group'}
-            </dt>
-            <dd>
-              {list.error ? (
-                'Group information could not be loaded.'
-              ) : label.isGroup ? (
-                children.length ? (
-                  <ul>
-                    {children.map((child) => (
-                      <li key={child.id}>
-                        <Link
-                          className="text-accent-fg hover:underline"
-                          href={`/labels/${encodeURIComponent(child.id)}`}
-                        >
-                          {child.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+    <RecordDetail.Root>
+      <RecordDetail.Header
+        title={label.name}
+        back={{ href: '/labels', label: 'Labels' }}
+        meta={[label.isGroup ? 'Label group' : (parent?.name ?? null)]}
+        actions={labelRecordActions({ id: label.id, canEdit: mode.canEdit })}
+      />
+      <Card>
+        <CardContent className="space-y-5">
+          <dl className="space-y-3">
+            <div>
+              <dt className="font-medium">Color</dt>
+              <dd className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-3 rounded-full"
+                  style={{ backgroundColor: label.color }}
+                />
+                {label.color}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">Description</dt>
+              <dd className="whitespace-pre-wrap">
+                {label.description || 'No description'}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">
+                {label.isGroup ? 'Labels in this group' : 'Group'}
+              </dt>
+              <dd>
+                {list.error ? (
+                  'Group information could not be loaded.'
+                ) : label.isGroup ? (
+                  children.length ? (
+                    <ul>
+                      {children.map((child) => (
+                        <li key={child.id}>
+                          <Link
+                            className="text-accent-fg hover:underline"
+                            href={`/labels/${encodeURIComponent(child.id)}`}
+                          >
+                            {child.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    'No labels in this group'
+                  )
+                ) : parent ? (
+                  <Link
+                    className="text-accent-fg hover:underline"
+                    href={`/labels/${encodeURIComponent(parent.id)}`}
+                  >
+                    {parent.name}
+                  </Link>
                 ) : (
-                  'No labels in this group'
-                )
-              ) : parent ? (
-                <Link
-                  className="text-accent-fg hover:underline"
-                  href={`/labels/${encodeURIComponent(parent.id)}`}
-                >
-                  {parent.name}
-                </Link>
-              ) : (
-                'No group'
-              )}
-            </dd>
-          </div>
-        </dl>
-        <div className="flex flex-wrap gap-2">
-          {mode.canEdit ? (
-            <Link
-              href={`${href}/edit`}
-              className={buttonVariants({ variant: 'secondary' })}
-            >
-              Edit label
-            </Link>
+                  'No group'
+                )}
+              </dd>
+            </div>
+          </dl>
+          {mode.canDelete ? (
+            <div className="flex flex-wrap gap-2">
+              <DeleteLabel label={label} />
+            </div>
           ) : null}
-          {mode.canDelete ? <DeleteLabel label={label} /> : null}
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </RecordDetail.Root>
   )
+}
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
+
+/** The label record's header actions (D05): Edit, for viewers who may edit. */
+export function labelRecordActions(label: {
+  id: string
+  canEdit: boolean
+}): PageAction[] {
+  if (!label.canEdit) return []
+  return [
+    {
+      id: 'label.edit',
+      kind: 'link',
+      href: `/labels/${encodeURIComponent(label.id)}/edit`,
+      label: 'Edit',
+      icon: EDIT_ICON,
+      placement: 'primary',
+    },
+  ]
 }

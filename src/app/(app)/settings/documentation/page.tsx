@@ -1,5 +1,6 @@
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { PageTitle } from '@/design-system/layout/page'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -20,10 +21,15 @@ export default async function DocumentationSettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Documentation"
-        description="Defaults for every project and the floor projects may not go below. Projects can only make these stricter."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Documentation</PageTitle>
+          <p className="sr-only">
+            Defaults for every project and the floor projects may not go below.
+            Projects can only make these stricter.
+          </p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       {result.error || !result.data ? (
         <Callout
           tone="negative"

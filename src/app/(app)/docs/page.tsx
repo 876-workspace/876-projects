@@ -3,9 +3,9 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { SystemMapData } from '@/features/docs/components/system-map-data'
 import { DocsHubData } from '@/features/docs/components/docs-hub-data'
@@ -27,9 +27,12 @@ export default async function DocsHubPage() {
   const canMaintain = access ? canAccess(access, 'docs.maintain') : false
   return (
     <Page>
-      <ResourceToolbar
-        title="Docs"
-        controls={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Docs</PageTitle>
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          {
           <Link
             href="/glossary"
             className={buttonVariants({ variant: 'outline', size: 'sm' })}
@@ -37,7 +40,8 @@ export default async function DocsHubPage() {
             Shared glossary
           </Link>
         }
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
       <div className="flex flex-col gap-6">
         <Suspense fallback={<Skeleton className="h-40" />}>
           <SystemMapData orgId={orgId} />

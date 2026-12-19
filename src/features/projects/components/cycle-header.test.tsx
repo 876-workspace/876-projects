@@ -6,15 +6,22 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { CycleHeader } from './cycle-header.js'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { PhoneShellHarness } from '@/test/phone-shell-harness'
+
+import { CycleHeader, cycleRecordActions } from './cycle-header.js'
 
 const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
 }))
-vi.mock('next/navigation', () => ({ useRouter: () => mocks }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => mocks,
+  usePathname: () => '/cycles/cyc_1',
+}))
 vi.mock('@/lib/client/cycles', () => ({
   cyclesClient: { delete: mocks.remove },
 }))
@@ -52,11 +59,47 @@ const cycle: Cycle = {
   updatedAt: 1788400000,
 }
 
+function renderHeader(canEdit: boolean) {
+  return render(
+    <PhoneShellHarness config="record">
+      <CycleHeader cycle={cycle} projectName={null} canEdit={canEdit} />
+    </PhoneShellHarness>
+  )
+}
+
+async function openDelete() {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'More actions' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+  return screen.findByRole('alertdialog')
+}
+
+beforeEach(() => {
+  window.innerWidth = 1280
+  window.history.replaceState({ __NA: true }, '')
+})
+
+describe('cycleRecordActions', () => {
+  it('offers Edit and a grouped Delete to editors only', () => {
+    expect(
+      cycleRecordActions({ id: 'cyc_1', canEdit: true }).map((action) => [
+        action.label,
+        action.placement,
+        action.group ?? null,
+      ])
+    ).toEqual([
+      ['Edit', 'primary', null],
+      ['Delete', 'overflow', 'danger'],
+    ])
+    expect(cycleRecordActions({ id: 'cyc_1', canEdit: false })).toEqual([])
+  })
+})
+
 describe('cycle deletion action', () => {
   it('does not offer deletion without edit access', () => {
-    render(<CycleHeader cycle={cycle} projectName={null} canEdit={false} />)
+    renderHeader(false)
     expect(
-      screen.queryByRole('button', { name: 'Delete' })
+      screen.queryByRole('button', { name: 'More actions' })
     ).not.toBeInTheDocument()
   })
 
@@ -65,11 +108,8 @@ describe('cycle deletion action', () => {
       data: { id: cycle.id, deleted: true },
       error: null,
     })
-    render(<CycleHeader cycle={cycle} projectName={null} canEdit />)
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Delete' })[0]!
-    )
-    const dialog = await screen.findByRole('alertdialog')
+    renderHeader(true)
+    const dialog = await openDelete()
     expect(dialog).toHaveTextContent('Move or unassign all Issues')
     expect(mocks.remove).not.toHaveBeenCalled()
     fireEvent.click(
@@ -86,11 +126,8 @@ describe('cycle deletion action', () => {
         message: 'Move or unassign all Issues before deleting this cycle.',
       },
     })
-    render(<CycleHeader cycle={cycle} projectName={null} canEdit />)
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Delete' })[0]!
-    )
-    const dialog = await screen.findByRole('alertdialog')
+    renderHeader(true)
+    const dialog = await openDelete()
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Delete cycle' })
     )

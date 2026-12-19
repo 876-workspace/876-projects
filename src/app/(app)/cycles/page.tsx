@@ -12,7 +12,8 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { Page } from '@/design-system/layout/page'
 import type { CycleSearchParams } from '@/types/planning'
@@ -45,8 +46,8 @@ export default async function CyclesPage({ searchParams }: Props) {
 
   return (
     <Page>
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label="Cycles"
@@ -56,11 +57,13 @@ export default async function CyclesPage({ searchParams }: Props) {
             value={selected.value}
             views={CYCLE_STATUS_OPTIONS}
           />
-        }
-        description="Time-boxed iterations and their progress."
-        primaryLabel="New cycle"
-        primaryHref="/cycles/new"
-      />
+
+          <p className="sr-only">Time-boxed iterations and their progress.</p>
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={[newAction('cycles', '/cycles/new', 'New cycle')]}
+        />
+      </PageHeader.Root>
       <Suspense
         fallback={<DataTableSkeleton columns={CYCLE_SKELETON_COLUMNS} />}
       >

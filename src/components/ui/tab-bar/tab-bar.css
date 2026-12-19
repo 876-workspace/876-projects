@@ -1,0 +1,213 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Icon tab bar and tab pager (@876/ui/tab-bar).
+
+   Every visual value is a --876-tab-bar-* custom property with a neutral
+   default, so an app themes the bar from its own tokens. The --tb-* and
+   --tp-* names are internal: the components read them to lay the bar out.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  [data-slot='icon-tab-bar'] {
+    --tb-h: var(--876-tab-bar-h, 48px);
+    --tb-icon: var(--876-tab-bar-icon, 22px);
+    --tb-pad: var(--876-tab-bar-pad, 8px);
+    --tb-gap: var(--876-tab-bar-gap, 6px);
+    --tb-min: var(--876-tab-bar-min, 36px);
+    --tb-min-label: var(--876-tab-bar-min-label, 48px);
+    --tb-inset: var(--876-tab-bar-inset, 8px);
+    --tb-bleed: var(--876-tab-bar-bleed, 0px);
+    --tb-indicator: var(--876-tab-bar-indicator, 3px);
+    --tb-indicator-color: var(--876-tab-bar-indicator-color, var(--foreground));
+    --tb-fg: var(--876-tab-bar-fg, var(--foreground));
+    --tb-fg-muted: var(--876-tab-bar-fg-muted, var(--muted-foreground));
+    --tb-divider: var(--876-tab-bar-divider, var(--border));
+    --tb-focus: var(--876-tab-bar-focus, var(--ring));
+    --tb-focus-radius: var(--876-tab-bar-focus-radius, 9999px);
+    --tb-label-size: var(--876-tab-bar-label-size, 0.9375rem);
+    --tb-label-weight: var(--876-tab-bar-label-weight, 600);
+    --tb-switch: var(--876-tab-bar-switch, 240ms);
+    --tb-fade: var(--876-tab-bar-fade, 120ms);
+    --tb-ease: var(--876-tab-bar-ease, cubic-bezier(0.16, 1, 0.3, 1));
+    display: block;
+    margin-inline: calc(-1 * var(--tb-bleed));
+  }
+
+  [data-slot='icon-tab-scroller'] {
+    padding-inline: var(--tb-inset);
+    box-shadow: inset 0 -1px 0 var(--tb-divider);
+  }
+  [data-slot='icon-tab-scroller'][data-overflow='true'] {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  [data-slot='icon-tab-scroller'][data-overflow='true']::-webkit-scrollbar {
+    display: none;
+  }
+
+  [data-slot='icon-tab-list'] {
+    position: relative;
+    display: flex;
+    height: var(--tb-h);
+  }
+
+  [data-slot='icon-tab'] {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding-inline: var(--tb-pad);
+    border: 0;
+    background: transparent;
+    color: var(--tb-fg-muted);
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      width var(--tb-switch) var(--tb-ease),
+      color var(--tb-switch) var(--tb-ease);
+  }
+  [data-slot='icon-tab'][data-state='active'] {
+    flex: 0 0 auto;
+    color: var(--tb-fg);
+  }
+  [data-slot='icon-tab-list'][data-measured='true'] [data-slot='icon-tab'] {
+    flex: none;
+  }
+  [data-slot='icon-tab']:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--tb-focus);
+    border-radius: var(--tb-focus-radius);
+  }
+  /* Before the row is measured (first paint), the active tab draws its own
+     underline. */
+  [data-slot='icon-tab-list']:not([data-measured='true'])
+    [data-slot='icon-tab'][data-state='active']::after {
+    position: absolute;
+    right: var(--tb-pad);
+    bottom: 0;
+    left: var(--tb-pad);
+    height: var(--tb-indicator);
+    border-radius: 9999px;
+    background: var(--tb-indicator-color);
+    content: '';
+  }
+
+  [data-slot='icon-tab-content'] {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+  }
+  [data-slot='icon-tab'] .icon-tab-icon {
+    width: var(--tb-icon);
+    height: var(--tb-icon);
+    flex: none;
+  }
+
+  [data-slot='icon-tab-label'],
+  [data-slot='icon-tab-label-text'] {
+    font-size: var(--tb-label-size);
+    font-weight: var(--tb-label-weight);
+    white-space: nowrap;
+  }
+  [data-slot='icon-tab-label'] {
+    display: block;
+    min-width: 0;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+  }
+  [data-slot='icon-tab-list']:not([data-measured='true'])
+    [data-slot='icon-tab'][data-state='active']
+    [data-slot='icon-tab-label'] {
+    max-width: none;
+    margin-inline-start: var(--tb-gap);
+    opacity: 1;
+  }
+  [data-slot='icon-tab-list'][data-measured='true']
+    [data-slot='icon-tab-label'] {
+    max-width: calc(var(--tab-reveal, 0) * var(--tab-label-room, 0px));
+    margin-inline-start: calc(var(--tab-reveal, 0) * var(--tb-gap));
+    opacity: var(--tab-reveal, 0);
+    transition:
+      max-width var(--tb-switch) var(--tb-ease),
+      margin var(--tb-switch) var(--tb-ease),
+      opacity var(--tb-switch) var(--tb-ease);
+  }
+
+  [data-slot='icon-tab-indicator'] {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: var(--tb-indicator);
+    border-radius: 9999px;
+    background: var(--tb-indicator-color);
+    pointer-events: none;
+    transition:
+      transform var(--tb-switch) var(--tb-ease),
+      width var(--tb-switch) var(--tb-ease);
+  }
+
+  [data-slot='icon-tab-list'][data-dragging='true']
+    :is(
+      [data-slot='icon-tab'],
+      [data-slot='icon-tab-label'],
+      [data-slot='icon-tab-indicator']
+    ) {
+    transition: none;
+  }
+
+  [data-slot='icon-tab-measure'] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* The pager: clips sideways only, so sticky content inside still sticks. */
+  [data-slot='tab-pager'] {
+    --tp-switch: var(--876-tab-bar-switch, 240ms);
+    --tp-fade: var(--876-tab-bar-fade, 120ms);
+    --tp-ease: var(--876-tab-bar-ease, cubic-bezier(0.16, 1, 0.3, 1));
+    position: relative;
+    min-width: 0;
+    overflow-x: clip;
+  }
+  [data-slot='tab-pager'][data-swipe='true'] {
+    touch-action: pan-y pinch-zoom;
+  }
+  [data-slot='tab-pager'][data-dragging='true'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  [data-slot='tab-pager-panel'] {
+    min-width: 0;
+  }
+  [data-slot='tab-pager'] > [data-slot='tab-pager-ghost'] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  /* Reduced motion: no width or slide animation; labels and panels
+     cross-fade. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot='icon-tab-bar'] {
+      --tb-switch: 0ms;
+    }
+    [data-slot='tab-pager'] {
+      --tp-switch: 0ms;
+    }
+    [data-slot='icon-tab-list'][data-measured='true']
+      [data-slot='icon-tab-label'] {
+      transition: opacity var(--tb-fade) ease-out;
+    }
+  }
+}

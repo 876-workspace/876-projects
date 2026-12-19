@@ -7,7 +7,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
@@ -157,10 +157,12 @@ export default async function ProjectDecisionsPage({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="mt-4">
-        <ResourceToolbar
-          titleView={titleView}
-          description="Review architecture and design choices proposed by agents."
-        />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            {titleView}
+            <p className="sr-only">Review architecture and design choices proposed by agents.</p>
+          </PageHeader.Title>
+        </PageHeader.Root>
         <DecisionInboxView
           projectId={projectId}
           proposed={proposed.data.data}

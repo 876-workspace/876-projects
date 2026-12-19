@@ -1,7 +1,6 @@
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Suspense } from 'react'
+import { createElement, Suspense } from 'react'
 import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -19,9 +18,11 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
-import { buttonVariants } from '@/design-system/primitives/button'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
+import { CheckCircle } from '@/components/ui/icons'
 
 export const metadata: Metadata = { title: 'My time' }
 
@@ -36,6 +37,16 @@ const TIME_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string; entry?: string }>
+}
+
+/** The approvals queue, a secondary action beside Add entry. */
+const APPROVALS_ACTION: PageAction = {
+  id: 'time.approvals',
+  kind: 'link',
+  href: '/time/approvals',
+  label: 'Approvals',
+  icon: createElement(CheckCircle, { 'aria-hidden': true }),
+  placement: 'secondary',
 }
 
 export default async function TimePage({ searchParams }: Props) {
@@ -53,30 +64,34 @@ export default async function TimePage({ searchParams }: Props) {
 
   return (
     <Page>
-      <ResourceToolbar
-        title="My time"
-        description="Entries and timesheets for the selected week."
-        controls={
-          canEdit ? (
-            <Link
-              href="/time/approvals"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Approvals
-            </Link>
-          ) : undefined
-        }
-        primaryLabel={canEdit ? 'Add entry' : undefined}
-        primaryHref={
-          canEdit
-            ? `/time?from=${period.from}&to=${period.to}&entry=new`
-            : undefined
-        }
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>My time</PageTitle>
+          <p className="sr-only">
+            Entries and timesheets for the selected week.
+          </p>
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={
+            canEdit
+              ? [
+                  newAction(
+                    'time',
+                    `/time?from=${period.from}&to=${period.to}&entry=new`,
+                    'Add entry'
+                  ),
+                  APPROVALS_ACTION,
+                ]
+              : []
+          }
+        />
+      </PageHeader.Root>
       <div className="mb-4">
         <TimePeriodNav period={period} current={current} />
       </div>
-      <Suspense fallback={<DataTableSkeleton columns={TIME_SKELETON_COLUMNS} />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={TIME_SKELETON_COLUMNS} />}
+      >
         <MyTimeData
           orgId={orgId}
           userId={userId}

@@ -9,9 +9,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { Card, CardContent } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Execution reports' }
 
@@ -28,10 +28,12 @@ export default async function DeliveryReportLibraryPage({
       <ReportBreadcrumb current="Execution reports" />
       <Suspense
         fallback={
-          <ResourceToolbar
-            title="Execution reports"
-            description="Submission history across all dates, newest first."
-          />
+          <PageHeader.Root>
+            <PageHeader.Title>
+              <PageTitle>Execution reports</PageTitle>
+              <p className="sr-only">Submission history across all dates, newest first.</p>
+            </PageHeader.Title>
+          </PageHeader.Root>
         }
       >
         <ReportLibraryFilters orgId={orgId} searchParams={searchParams} />

@@ -6,18 +6,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import {
-  Page,
-  PageBack,
-  PageDescription,
-  PageHeader,
-  PageTitle,
-} from '@/design-system/layout/page'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DecisionRecordView } from '@/features/decisions/decision-record-view'
 import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
 import { Callout } from '@/design-system/data/callout'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 
 export async function generateMetadata({
   params,
@@ -87,10 +82,16 @@ export default async function ProjectDecisionPage({
         }}
       />
       <ProjectTabs projectId={projectId} />
-      <PageHeader>
-        <PageTitle>{`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}</PageTitle>
-        <PageDescription>{`${projectResult.data.name} decision record`}</PageDescription>
-      </PageHeader>
+      <RecordDetail.Header
+        title={`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}
+        name={decision.data.title}
+        subtitle={decision.data.displayId ?? undefined}
+        back={{
+          href: `/projects/${encodeURIComponent(projectId)}/decisions`,
+          label: 'Decisions',
+        }}
+        meta={[`${projectResult.data.name} decision record`]}
+      />
       <div>
         <DecisionRecordView
           projectId={projectId}

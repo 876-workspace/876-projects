@@ -15,9 +15,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Triage' }
 type Props = { searchParams: Promise<{ team?: string }> }
@@ -44,8 +44,8 @@ export default async function TriagePage({ searchParams }: Props) {
   return (
     <Page>
       {teams.length > 1 && team ? (
-        <ResourceToolbar
-          titleView={
+        <PageHeader.Root>
+          <PageHeader.Title>
             <ViewHeading
               label="Triage"
               paramKey="team"
@@ -59,14 +59,21 @@ export default async function TriagePage({ searchParams }: Props) {
                 href: `/triage?team=${encodeURIComponent(item.id)}`,
               }))}
             />
-          }
-          description="Review new items for your Teams, oldest first."
-        />
+
+            <p className="sr-only">
+              Review new items for your Teams, oldest first.
+            </p>
+          </PageHeader.Title>
+        </PageHeader.Root>
       ) : (
-        <ResourceToolbar
-          title="Triage"
-          description="Review new items for your Teams, oldest first."
-        />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>Triage</PageTitle>
+            <p className="sr-only">
+              Review new items for your Teams, oldest first.
+            </p>
+          </PageHeader.Title>
+        </PageHeader.Root>
       )}
 
       {!actorMembershipId ? (

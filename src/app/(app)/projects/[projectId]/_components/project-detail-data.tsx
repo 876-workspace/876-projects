@@ -17,7 +17,8 @@ import type { ProjectMetrics } from '@/features/projects/overview/headline-grid'
 
 import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
 import { ProjectTabsData } from './project-tabs.js'
-import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
+import { ProjectAppearance } from '@/features/projects/components/project-appearance'
+import { projectRecordActions } from '../_lib/project-actions'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 
@@ -212,10 +213,11 @@ export async function ProjectDetailData({
         initiatives={
           <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
         }
-        actions={
+        actions={projectRecordActions({ id: project.id, canEdit })}
+        controls={
           <>
             <SubscribeButton subjectType="project" subjectId={project.id} />
-            {canEdit ? <ProjectActionsMenu project={project} /> : null}
+            {canEdit ? <ProjectAppearance project={project} /> : null}
           </>
         }
       />

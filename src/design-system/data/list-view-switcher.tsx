@@ -329,7 +329,7 @@ export function useStoredListView(
 }
 
 /**
- * Shares a single stored list-view state between a page's `ResourceToolbar`
+ * Shares a single stored list-view state between a page's `PageHeader`
  * (`ListViewSwitcher`) and its streamed `<Suspense>` body without adding URL
  * query parameters.
  */

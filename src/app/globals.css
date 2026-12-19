@@ -8,6 +8,8 @@
 @import '../design-system/theme/bridge.css';
 @import '../design-system/theme/components.css';
 @import '../design-system/theme/phone.css';
+@import '../design-system/theme/phone-screens.css';
+@import '../design-system/theme/adaptive.css';
 @import '../design-system/theme/sidebar.css';
 
 /* Content sources so Tailwind generates every utility used here. */

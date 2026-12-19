@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useState } from 'react'
 
 import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
 import {
@@ -12,13 +12,7 @@ import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
 import { request } from '@/lib/client/request'
 
-import {
-  BottomSheet,
-  BottomSheetContent,
-  BottomSheetDescription,
-  BottomSheetTitle,
-  BottomSheetTrigger,
-} from './bottom-sheet.js'
+import { Overlay } from '@/design-system/adaptive/overlay/overlay'
 import {
   GroupedList,
   GroupedListRow,
@@ -62,7 +56,8 @@ export function AccountSheet({
   showOrgSwitcher = false,
   showAppSwitcher = false,
   notificationCount = 0,
-  trigger,
+  open,
+  onOpenChange,
   onNavigate,
 }: {
   user: SidebarUserMenuUser
@@ -74,12 +69,11 @@ export function AccountSheet({
   showOrgSwitcher?: boolean
   showAppSwitcher?: boolean
   notificationCount?: number
-  /** The element that opens the sheet, such as the account row. */
-  trigger: ReactElement
+  open: boolean
+  onOpenChange: (open: boolean) => void
   /** Called when a row navigates away, so the host can close itself too. */
   onNavigate?: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null)
   const [orgsExpanded, setOrgsExpanded] = useState(false)
@@ -117,7 +111,7 @@ export function AccountSheet({
   }
 
   const follow = () => {
-    setOpen(false)
+    onOpenChange(false)
     onNavigate?.()
   }
 
@@ -125,144 +119,141 @@ export function AccountSheet({
   const canSwitchApps = showAppSwitcher && apps.length > 0
 
   return (
-    <BottomSheet
+    <Overlay
+      id="shell.account"
+      intent="inspector"
+      // The account sheet belongs to the phone shell and is a sheet at every
+      // width it can be opened at; never a docked panel.
+      presentationOverride={{ medium: 'sheet', expanded: 'sheet' }}
+      detents={[1]}
       open={open}
       onOpenChange={(next) => {
-        setOpen(next)
+        onOpenChange(next)
         if (!next) setOrgsExpanded(false)
       }}
+      title={user.name || user.email}
     >
-      <BottomSheetTrigger render={trigger} />
-      <BottomSheetContent
-        full
-        closeClassName="bg-on-tone/20 text-on-tone hover:bg-on-tone/30"
-        className="pb-[calc(var(--console-safe-bottom)+24px)]"
+      <header
+        data-slot="account-sheet-header"
+        className="ds-account-header text-on-tone rounded-card flex flex-col items-center gap-1 px-6 pt-8 pb-10 text-center"
       >
-        <header
-          data-slot="account-sheet-header"
-          className="ds-account-header text-on-tone flex flex-col items-center gap-1 px-6 pt-12 pb-10 text-center"
-        >
-          <Avatar className="ring-on-tone/40 mb-2 size-20 ring-2 after:border-0">
-            {user.avatar ? <AvatarImage src={user.avatar} alt="" /> : null}
-            <AvatarFallback className="bg-on-tone/20 text-on-tone text-[28px] font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <BottomSheetTitle className="text-on-tone text-[22px] font-bold">
-            {user.name || user.email}
-          </BottomSheetTitle>
-          {userRole ? (
-            <p className="text-small text-on-tone/90 font-medium capitalize">
-              {userRole}
-            </p>
-          ) : null}
-          <BottomSheetDescription className="text-body text-on-tone/80">
-            {user.email}
-          </BottomSheetDescription>
-          {profileUrl ? (
-            <a
-              href={profileUrl}
-              className="text-small rounded-pill focus-visible:outline-info bg-on-tone/20 text-on-tone mt-3 inline-flex h-11 items-center px-5 font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              Edit profile
-            </a>
-          ) : null}
-        </header>
+        <Avatar className="ring-on-tone/40 mb-2 size-20 ring-2 after:border-0">
+          {user.avatar ? <AvatarImage src={user.avatar} alt="" /> : null}
+          <AvatarFallback className="bg-on-tone/20 text-on-tone text-[28px] font-semibold">
+            {initials}
+          </AvatarFallback>
+        </Avatar>
+        {userRole ? (
+          <p className="text-small text-on-tone/90 font-medium capitalize">
+            {userRole}
+          </p>
+        ) : null}
+        <p className="text-body text-on-tone/80">{user.email}</p>
+        {profileUrl ? (
+          <a
+            href={profileUrl}
+            className="text-small rounded-pill focus-visible:outline-info bg-on-tone/20 text-on-tone mt-3 inline-flex h-11 items-center px-5 font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Edit profile
+          </a>
+        ) : null}
+      </header>
 
-        <GroupedList className="-mt-4 px-4">
-          {showThemeSwitcher ? (
-            <GroupedListSection label="Appearance">
-              <li className="p-2">
-                <ThemeToggle showIcons={false} />
-              </li>
-            </GroupedListSection>
-          ) : null}
+      <GroupedList className="-mt-4">
+        {showThemeSwitcher ? (
+          <GroupedListSection label="Appearance">
+            <li className="p-2">
+              <ThemeToggle showIcons={false} />
+            </li>
+          </GroupedListSection>
+        ) : null}
 
-          <GroupedListSection>
-            {currentOrg ? (
-              <GroupedListRow
-                icon={<DestinationTile destination="organization" />}
-                title="Organization"
-                value={currentOrg.name ?? 'Organization'}
-                chevron={canSwitchOrgs}
-                onClick={
-                  canSwitchOrgs
-                    ? () => setOrgsExpanded((expanded) => !expanded)
-                    : undefined
-                }
-              />
-            ) : null}
-            {canSwitchOrgs && orgsExpanded
-              ? orgs.map((org) => {
-                  const isCurrent = org.id === currentOrg?.id
-                  return (
-                    <GroupedListRow
-                      key={org.id}
-                      title={org.name ?? 'Organization'}
-                      value={
-                        switchingOrgId === org.id
-                          ? 'Switching…'
-                          : isCurrent
-                            ? 'Current'
-                            : undefined
-                      }
-                      current={isCurrent}
-                      disabled={Boolean(switchingOrgId)}
-                      chevron={false}
-                      onClick={() => void selectOrg(org.id)}
-                    />
-                  )
-                })
-              : null}
-            {showOrgSwitcher ? (
-              <GroupedListRow title="Create workspace" href="/workspaces/new" onClick={follow} />
-            ) : null}
+        <GroupedListSection>
+          {currentOrg ? (
             <GroupedListRow
-              icon={<DestinationTile destination="notifications" />}
-              title="Notifications"
-              href="/settings/notifications"
-              badge={notificationCount > 0 ? notificationCount : undefined}
-              badgeLabel={
-                notificationCount > 0
-                  ? `${notificationCount} unread`
+              icon={<DestinationTile destination="organization" />}
+              title="Organization"
+              value={currentOrg.name ?? 'Organization'}
+              chevron={canSwitchOrgs}
+              onClick={
+                canSwitchOrgs
+                  ? () => setOrgsExpanded((expanded) => !expanded)
                   : undefined
               }
-              onClick={follow}
             />
-            <GroupedListRow
-              icon={<DestinationTile destination="install" />}
-              title="Install app"
-              href="/install"
-              onClick={follow}
-            />
-          </GroupedListSection>
-
-          {canSwitchApps ? (
-            <GroupedListSection label="Apps">
-              {apps.map((app) => (
-                <GroupedListRow
-                  key={app.url}
-                  icon={<DestinationTile destination="apps" />}
-                  title={app.name}
-                  value={app.current ? 'Current' : undefined}
-                  href={app.url}
-                  current={app.current}
-                  onClick={follow}
-                />
-              ))}
-            </GroupedListSection>
           ) : null}
-
-          <GroupedListSection>
+          {canSwitchOrgs && orgsExpanded
+            ? orgs.map((org) => {
+                const isCurrent = org.id === currentOrg?.id
+                return (
+                  <GroupedListRow
+                    key={org.id}
+                    title={org.name ?? 'Organization'}
+                    value={
+                      switchingOrgId === org.id
+                        ? 'Switching…'
+                        : isCurrent
+                          ? 'Current'
+                          : undefined
+                    }
+                    current={isCurrent}
+                    disabled={Boolean(switchingOrgId)}
+                    chevron={false}
+                    onClick={() => void selectOrg(org.id)}
+                  />
+                )
+              })
+            : null}
+          {showOrgSwitcher ? (
             <GroupedListRow
-              title={pending ? 'Signing out…' : 'Sign out'}
-              destructive
-              disabled={pending}
-              onClick={() => void signOut()}
+              title="Create workspace"
+              href="/workspaces/new"
+              onClick={follow}
             />
+          ) : null}
+          <GroupedListRow
+            icon={<DestinationTile destination="notifications" />}
+            title="Notifications"
+            href="/settings/notifications"
+            badge={notificationCount > 0 ? notificationCount : undefined}
+            badgeLabel={
+              notificationCount > 0 ? `${notificationCount} unread` : undefined
+            }
+            onClick={follow}
+          />
+          <GroupedListRow
+            icon={<DestinationTile destination="install" />}
+            title="Install app"
+            href="/install"
+            onClick={follow}
+          />
+        </GroupedListSection>
+
+        {canSwitchApps ? (
+          <GroupedListSection label="Apps">
+            {apps.map((app) => (
+              <GroupedListRow
+                key={app.url}
+                icon={<DestinationTile destination="apps" />}
+                title={app.name}
+                value={app.current ? 'Current' : undefined}
+                href={app.url}
+                current={app.current}
+                onClick={follow}
+              />
+            ))}
           </GroupedListSection>
-        </GroupedList>
-      </BottomSheetContent>
-    </BottomSheet>
+        ) : null}
+
+        <GroupedListSection>
+          <GroupedListRow
+            title={pending ? 'Signing out…' : 'Sign out'}
+            destructive
+            disabled={pending}
+            onClick={() => void signOut()}
+          />
+        </GroupedListSection>
+      </GroupedList>
+    </Overlay>
   )
 }

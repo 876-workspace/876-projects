@@ -1,5 +1,7 @@
 'use client'
 
+import { FormActions } from '@/design-system/adaptive/form/form-actions'
+import { useUnsavedChanges } from '@/design-system/adaptive/form/use-unsaved-changes'
 import { toggleLabelSelection } from '../label-groups.js'
 import { LabelGroupPicker } from './label-group-picker.js'
 
@@ -52,7 +54,6 @@ import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
-import { Button } from '@/design-system/primitives/button'
 import { Textarea } from '@/design-system/forms/textarea'
 
 type MemberOption = { userId: string; label: string }
@@ -270,6 +271,7 @@ function IssueForm({
   layout = null,
 }: Props) {
   const router = useRouter()
+  const unsaved = useUnsavedChanges()
   const editing = Boolean(issue)
   const unavailableFields = new Set<keyof IssueUpdatePatch>(
     unavailableOptions.flatMap<keyof IssueUpdatePatch>(
@@ -625,6 +627,7 @@ function IssueForm({
 
     showScheduleWarning(result.data)
     showDependencyWarning(result.data)
+    unsaved.markClean()
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }
@@ -771,13 +774,19 @@ function IssueForm({
 
     showScheduleWarning(result.data)
     showDependencyWarning(result.data)
+    unsaved.markClean()
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }
 
   if (useLayout && layout) {
     return (
-      <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+      <form
+        onSubmit={onSubmit}
+        {...unsaved.formProps}
+        className="max-w-2xl space-y-4"
+      >
+        {unsaved.prompt}
         {unavailableNotice}
         {error ? (
           <Callout
@@ -932,30 +941,23 @@ function IssueForm({
             placeholder="A short, plain-language summary."
           />
         </FormRow>
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => router.back()}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? editing
-                ? 'Saving…'
-                : 'Creating…'
-              : editing
-                ? 'Save changes'
-                : 'Create issue'}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={() => unsaved.requestLeave(() => router.back())}
+          submitLabel={editing ? 'Save changes' : 'Create issue'}
+          pendingLabel={editing ? 'Saving…' : 'Creating…'}
+          pending={pending}
+        />
       </form>
     )
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+    <form
+      onSubmit={onSubmit}
+      {...unsaved.formProps}
+      className="max-w-2xl space-y-4"
+    >
+      {unsaved.prompt}
       {unavailableNotice}
       {error ? (
         <Callout
@@ -1288,20 +1290,13 @@ function IssueForm({
           }
         />
       ))}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!title.trim() || pending}>
-          {pending
-            ? editing
-              ? 'Saving…'
-              : 'Creating…'
-            : editing
-              ? 'Save changes'
-              : 'Create issue'}
-        </Button>
-      </div>
+      <FormActions
+        onCancel={() => unsaved.requestLeave(() => router.back())}
+        submitLabel={editing ? 'Save changes' : 'Create issue'}
+        pendingLabel={editing ? 'Saving…' : 'Creating…'}
+        pending={pending}
+        disabled={!title.trim()}
+      />
     </form>
   )
 }

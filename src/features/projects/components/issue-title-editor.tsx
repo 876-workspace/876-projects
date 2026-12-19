@@ -8,7 +8,6 @@ import { Pencil } from '@/components/ui/icons'
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
-import { PageTitle } from '@/design-system/layout/page'
 
 export function IssueTitleEditor({
   issue,
@@ -70,7 +69,7 @@ export function IssueTitleEditor({
 
   if (editing)
     return (
-      <div className="flex min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 flex-col gap-1">
         <Input
           aria-label="Issue title"
           aria-invalid={titleError || undefined}
@@ -94,22 +93,22 @@ export function IssueTitleEditor({
           className="text-lg font-medium"
         />
         {titleError ? (
-          <p role="alert" className="text-bad text-caption">
+          <span role="alert" className="text-bad text-caption">
             Enter a title.
-          </p>
+          </span>
         ) : null}
-      </div>
+      </span>
     )
 
   return (
-    <div className="flex min-w-0 items-start gap-1">
-      <PageTitle
+    <span className="flex min-w-0 items-start gap-1">
+      <span
         title={issue.title}
         onClick={startEditing}
         className="line-clamp-3 cursor-text"
       >
         {issue.title}
-      </PageTitle>
+      </span>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -120,6 +119,6 @@ export function IssueTitleEditor({
       >
         <Pencil aria-hidden="true" />
       </Button>
-    </div>
+    </span>
   )
 }

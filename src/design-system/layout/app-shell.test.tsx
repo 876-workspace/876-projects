@@ -35,7 +35,7 @@ describe('AppShell phone layout contract', () => {
     vi.unstubAllGlobals()
   })
 
-  it('keeps document scrolling on phones and scopes h-svh overflow lock to desktop', () => {
+  it('scrolls the document on compact and keeps the fixed frame above it', () => {
     const { container } = render(
       <AppShell>
         <AppShellContent>
@@ -51,43 +51,54 @@ describe('AppShell phone layout contract', () => {
     const body = container.querySelector('[data-slot="app-shell-body"]')!
     const main = container.querySelector('[data-slot="app-shell-main"]')!
 
-    // On phone (< md) the window scrolls so iOS Safari can collapse chrome and
-    // fixed bottom bars sit above the home indicator instead of floating in a
-    // 100svh overflow-hidden box.
-    expect(wrapper).toHaveClass('min-h-dvh', 'md:h-svh', 'md:overflow-hidden')
-    expect(wrapper).not.toHaveClass('h-svh', 'overflow-hidden')
-
-    expect(content).toHaveClass('md:h-svh', 'md:overflow-hidden')
-    expect(content).not.toHaveClass('h-svh', 'overflow-hidden')
-
-    expect(body).toHaveClass('md:overflow-hidden')
-    expect(body).not.toHaveClass('overflow-hidden')
-
-    expect(main).toHaveClass('md:overflow-y-auto')
-    expect(main).not.toHaveClass('overflow-y-auto')
+    // On compact the window scrolls (Console D07) so iOS Safari can collapse
+    // its chrome; the top bar and dock are position: fixed. Medium and
+    // expanded keep the fixed frame with <main> as the scroller.
+    expect(wrapper).toHaveClass(
+      'h-svh',
+      'overflow-hidden',
+      'compact:h-auto',
+      'compact:min-h-dvh',
+      'compact:overflow-visible'
+    )
+    expect(content).toHaveClass(
+      'h-svh',
+      'overflow-hidden',
+      'compact:h-auto',
+      'compact:overflow-visible'
+    )
+    expect(body).toHaveClass('overflow-hidden', 'compact:overflow-visible')
+    expect(main).toHaveClass(
+      'overflow-y-auto',
+      'compact:overflow-y-visible',
+      // The top bar's reserve sits in flow; the bottom clears the dock.
+      'compact:pt-0',
+      'compact:pb-(--console-dock-clearance)'
+    )
   })
 
-  it('keeps phone.css from coercing main into a scroll container and strips native button chrome inside PageTitle', () => {
+  it('leaves the page column to AppShellMain and strips native button chrome inside PageTitle', () => {
     const phoneCss = readFileSync(
       resolve(process.cwd(), 'src/design-system/theme/phone.css'),
       'utf8'
     )
-    expect(phoneCss).toContain('overflow-x: clip;')
-    expect(phoneCss).not.toMatch(
-      /\[data-console-main\]\s*\{[^}]*overflow-x:\s*hidden/
-    )
+    expect(phoneCss).not.toContain('[data-console-main]')
     expect(phoneCss).toContain("[data-slot='page-title'] button")
     expect(phoneCss).toContain('appearance: none;')
   })
 
-  it('mounts MobileDock outside AppShellMain in Shell', () => {
+  it('renders the phone shell at the top of AppShellMain, before the page', () => {
     const shellSource = readFileSync(
       resolve(process.cwd(), 'src/components/shell/shell.tsx'),
       'utf8'
     )
+    const mainOpen = shellSource.indexOf('<AppShellMain>')
+    const phoneShell = shellSource.indexOf('<PhoneShell')
+    const children = shellSource.indexOf('{children}', phoneShell)
     const mainClose = shellSource.indexOf('</AppShellMain>')
-    const dockPos = shellSource.indexOf('<MobileDock')
-    expect(mainClose).toBeGreaterThan(-1)
-    expect(dockPos).toBeGreaterThan(mainClose)
+    expect(mainOpen).toBeGreaterThan(-1)
+    expect(phoneShell).toBeGreaterThan(mainOpen)
+    expect(children).toBeGreaterThan(phoneShell)
+    expect(mainClose).toBeGreaterThan(children)
   })
 })

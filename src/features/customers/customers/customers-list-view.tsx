@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 import type { CustomerSummaryDto } from '@876/projects/customers'
@@ -36,8 +36,9 @@ export function CustomersListView({
     <div className="space-y-6" data-testid="customers-list-view">
       <CustomersSubnav active="customers" />
 
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          
           <ViewHeading
             titleDropdown
             label="Customers"
@@ -47,9 +48,10 @@ export function CustomersListView({
             value={statusValue}
             views={CUSTOMER_STATUS_VIEWS}
           />
-        }
-        description={`${customers.length} ${customers.length === 1 ? 'customer' : 'customers'}`}
-      />
+        
+          <p className="sr-only">{`${customers.length} ${customers.length === 1 ? 'customer' : 'customers'}`}</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
 
       <form
         method="get"

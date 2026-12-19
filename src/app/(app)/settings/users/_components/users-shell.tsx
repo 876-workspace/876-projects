@@ -21,7 +21,7 @@ import {
   ListMenuButton,
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import type { TableDensity } from '@/design-system/data/table-density'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -185,8 +185,9 @@ export function UsersShell({
     <UsersToolbarContext.Provider value={contextValue}>
       <div className="flex min-w-0 flex-col">
         <div className={open ? 'hidden lg:block' : undefined}>
-          <ResourceToolbar
-            titleView={
+          <PageHeader.Root>
+            <PageHeader.Title>
+              
               <ViewHeading
                 titleDropdown
                 label="Users"
@@ -196,8 +197,10 @@ export function UsersShell({
                 value={status}
                 views={USER_STATUS_OPTIONS}
               />
-            }
-            controls={
+            
+            </PageHeader.Title>
+            <PageHeader.Controls>
+              {
               <>
                 <ListFilterMenu
                   label="Filter"
@@ -289,12 +292,13 @@ export function UsersShell({
                 ) : null}
               </>
             }
-            filters={
+              {
               chips.length > 0 ? (
                 <ActiveFilterChips chips={chips} clearHref={clearHref} />
               ) : undefined
             }
-          />
+            </PageHeader.Controls>
+          </PageHeader.Root>
         </div>
         <div
           className={

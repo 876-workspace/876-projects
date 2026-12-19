@@ -1,4 +1,5 @@
 'use client'
+import { useReloadOnChunkError } from '@/design-system/adaptive/pwa/chunk-reload'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
 
@@ -12,6 +13,8 @@ export default function ErrorBoundary({
   error: Error & { digest?: string }
   retry: () => void
 }) {
+  // After a deploy, an open tab can ask for chunks that no longer exist.
+  useReloadOnChunkError(error)
   return (
     <Page>
       <div className="flex max-w-xl flex-col gap-3 py-12">

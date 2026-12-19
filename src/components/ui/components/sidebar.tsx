@@ -5,7 +5,7 @@ import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cva, type VariantProps } from 'class-variance-authority'
 
-import { useIsMobile } from '../hooks/use-mobile.js'
+import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { cn } from '../lib/utils.js'
 import { Button } from './button.js'
 import { Input } from './input.js'
@@ -62,7 +62,7 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  const isMobile = useIsMobile()
+  const isMobile = useIsCompact()
   const [openMobile, setOpenMobile] = React.useState(false)
 
   // This is the internal state of the sidebar.

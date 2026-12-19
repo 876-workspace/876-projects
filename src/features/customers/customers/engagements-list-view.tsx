@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 import type {
@@ -62,8 +62,9 @@ export function EngagementsListView({
     <div className="space-y-6" data-testid="engagements-list-view">
       <CustomersSubnav active="engagements" />
 
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          
           <ViewHeading
             titleDropdown
             label="Engagements"
@@ -73,9 +74,10 @@ export function EngagementsListView({
             value={statusValue}
             views={ENGAGEMENT_STATUS_VIEWS}
           />
-        }
-        description={`${engagements.length} ${engagements.length === 1 ? 'engagement' : 'engagements'}`}
-      />
+        
+          <p className="sr-only">{`${engagements.length} ${engagements.length === 1 ? 'engagement' : 'engagements'}`}</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
 
       <form
         method="get"

@@ -14,7 +14,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 import { ProjectsWebhookEndpointList } from './_components/webhook-endpoint-list.js'
 
@@ -29,12 +31,13 @@ export default async function WebhooksPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Webhooks"
-        description="Signed https endpoints that receive project events. Rotate a secret when it may have leaked — the new value is shown once."
-        primaryLabel="New endpoint"
-        primaryHref="/settings/webhooks/new"
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Webhooks</PageTitle>
+          <p className="sr-only">Signed https endpoints that receive project events. Rotate a secret when it may have leaked — the new value is shown once.</p>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={[newAction('settings.webhooks', "/settings/webhooks/new", "New endpoint")]} />
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-4">
         {result.error ? (
           <Callout

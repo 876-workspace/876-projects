@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { Badge } from '@/design-system/primitives/badge'
 import { TeamCreateForm } from './_components/team-create-form.js'
@@ -57,8 +57,9 @@ export default async function TeamsSettingsPage({ searchParams }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          
           <ViewHeading
             titleDropdown
             label="Teams"
@@ -68,9 +69,10 @@ export default async function TeamsSettingsPage({ searchParams }: Props) {
             value={selected.value}
             views={TEAM_STATUS_VIEWS}
           />
-        }
-        description="Create and manage the groups that own work across your organization."
-      />
+        
+          <p className="sr-only">Create and manage the groups that own work across your organization.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-4">
         {!membershipId ? (
           <Callout

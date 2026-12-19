@@ -92,7 +92,8 @@ it('drops the full usage link while usage dashboards are off', () => {
 
 it('opens the popover from the ring on desktop', async () => {
   const { UsageSheet } = await import('./usage-sheet')
-  const { UsageRing } = await import('./usage-ring')
+  const anchor = { current: document.createElement('button') }
+  document.body.append(anchor.current)
   render(
     <UsageSheet
       summary={USAGE_FIXTURES.allFresh}
@@ -100,7 +101,7 @@ it('opens the popover from the ring on desktop', async () => {
       timeZone="UTC"
       open
       onOpenChange={() => {}}
-      trigger={<UsageRing summary={USAGE_FIXTURES.allFresh} />}
+      anchor={anchor}
     />
   )
   expect(await screen.findByTestId('usage-sheet-body')).toBeTruthy()

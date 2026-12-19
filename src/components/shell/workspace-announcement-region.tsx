@@ -79,5 +79,13 @@ export function WorkspaceAnnouncementRegion() {
     }
   }, [])
 
-  return <AnnouncementRegion announcements={toShellAnnouncements(rows, now)} />
+  // The update toast (UpdatePrompt) and the offline banner (OfflineBanner)
+  // replace the region's own update and offline bars.
+  return (
+    <AnnouncementRegion
+      announcements={toShellAnnouncements(rows, now)}
+      watchUpdates={false}
+      watchConnectivity={false}
+    />
+  )
 }

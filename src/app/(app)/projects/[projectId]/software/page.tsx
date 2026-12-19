@@ -8,9 +8,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { SoftwareTree } from '@/features/software/components/software-tree'
@@ -55,7 +55,11 @@ async function SoftwareHeader({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="mt-4">
-        <ResourceToolbar title="Software" />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>Software</PageTitle>
+          </PageHeader.Title>
+        </PageHeader.Root>
         {result.error || !result.data ? (
           <Callout
             tone="negative"

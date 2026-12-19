@@ -5,8 +5,8 @@ import {
 import { serviceNotificationToUi } from '@/lib/notification-mappers'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 import { NotificationsManager } from './_components/notifications-manager.js'
 
@@ -26,7 +26,11 @@ export default async function NotificationsPage() {
 
   return (
     <Page>
-      <ResourceToolbar title="Notifications" />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Notifications</PageTitle>
+        </PageHeader.Title>
+      </PageHeader.Root>
       {result.error ? (
         <Callout
           tone="negative"
