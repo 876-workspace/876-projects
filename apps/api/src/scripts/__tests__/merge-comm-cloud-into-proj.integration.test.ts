@@ -358,9 +358,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           createdAt: now,
         },
       })
-      await prisma.docsPublication.create({
+      await prisma.docsPageRelease.create({
         data: {
-          id: generateId('docsPublication'),
+          id: generateId('docsPageRelease'),
           tenantId,
           projectId: cloudId,
           pageId: cloudPageId,

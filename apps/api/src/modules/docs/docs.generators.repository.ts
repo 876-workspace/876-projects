@@ -423,9 +423,9 @@ export async function refreshSection(
         where: { id: page.id },
         data: { publishedRevisionId: revisionId, updatedAt: input.updatedAt },
       })
-      await tx.docsPublication.create({
+      await tx.docsPageRelease.create({
         data: {
-          id: generateId('docsPublication'),
+          id: generateId('docsPageRelease'),
           tenantId: input.tenantId,
           projectId: input.projectId,
           pageId: page.id,

@@ -572,7 +572,7 @@ export async function mergeCommCloudIntoProj(
               where: { tenantId: tenant.id, pageId: page.id },
               data: { visibility: 'internal', projectId: target.id },
             })
-            await tx.docsPublication.updateMany({
+            await tx.docsPageRelease.updateMany({
               where: { tenantId: tenant.id, pageId: page.id },
               data: { visibility: 'internal', projectId: target.id },
             })
@@ -618,7 +618,7 @@ export async function mergeCommCloudIntoProj(
           where: { tenantId: tenant.id, projectId: source.id },
           data: { projectId: target.id },
         })
-        await tx.docsPublication.updateMany({
+        await tx.docsPageRelease.updateMany({
           where: { tenantId: tenant.id, projectId: source.id },
           data: { projectId: target.id },
         })

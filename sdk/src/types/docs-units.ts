@@ -285,7 +285,7 @@ export const docsWriteUnitsResultSchema = z.object({
       unitKey: z.string(),
       pageId: z.string(),
       revisionId: z.string(),
-      status: z.enum(['published', 'awaiting-approval']),
+      status: z.enum(['published', 'awaiting-approval', 'draft']),
       missingFields: z.array(z.string()).default([]),
       findings: z.array(docsUnitFindingSchema).default([]),
     })

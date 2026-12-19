@@ -22,6 +22,10 @@ model DocsPage {
   unitStatus          String?   @map("unit_status")
   archivedAt          DateTime? @map("archived_at")
   archivedBy          String?   @map("archived_by")
+  // The publication (typed book of pages) the page belongs to (D02). Every
+  // page has one; an insert without it is placed by the database trigger
+  // from its unit kind, or in the knowledge base.
+  publicationId       String    @default(dbgenerated()) @map("publication_id")
   // Plans live in projects_plans (modules/plans). DocsPage carries no
   // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
   // restricts rows to documentation modes only. Issue/run ownership comes
@@ -32,12 +36,13 @@ model DocsPage {
   tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project             Project              @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   entity              SoftwareEntity?      @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: SetNull)
+  publication         DocsPublication      @relation(fields: [tenantId, publicationId], references: [tenantId, id], onDelete: NoAction)
   parent              DocsPage?            @relation("DocsPageTree", fields: [tenantId, parentPageId], references: [tenantId, id], onDelete: SetNull)
   children            DocsPage[]           @relation("DocsPageTree")
   sections            DocsSection[]
   revisions           DocsRevision[]
   aliases             DocsAlias[]
-  publications        DocsPublication[]
+  releases            DocsPageRelease[]
   searchDocuments     DocsSearchDocument[]
   links               DocsPageLink[]
   docsBaselineEntries DocsBaselineEntry[]
@@ -50,6 +55,7 @@ model DocsPage {
   @@index([tenantId, projectId, archivedAt])
   @@index([tenantId, entityId])
   @@index([tenantId, parentPageId])
+  @@index([tenantId, publicationId])
   @@map("projects_docs_pages")
 }
 
@@ -392,7 +398,8 @@ model DocsAlias {
 
 
 
-model DocsPublication {
+/// One publish event for one page revision (D03: renamed from DocsPublication).
+model DocsPageRelease {
   id              String  @id
   tenantId        String  @map("tenant_id")
   projectId       String  @map("project_id")
@@ -410,6 +417,40 @@ model DocsPublication {
 
   @@index([tenantId, projectId, pageId, publishedAt])
   @@index([tenantId, pageId])
+  @@map("projects_docs_page_releases")
+}
+
+/// A publication: a named, typed book of pages inside a project (D02), such
+/// as "876 Projects API reference". The subject entity lets one project hold
+/// one publication of a kind per SDK package or API service.
+model DocsPublication {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  projectId       String  @map("project_id")
+  /// A doc set key (DOCS_SET_KEYS), including `error-reference`.
+  kind            String
+  title           String
+  slug            String
+  description     String?
+  subjectEntityId String? @map("subject_entity_id")
+  visibility      String  @default("internal")
+  profile         String  @default("stripe")
+  position        Int     @default(0)
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project         @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  subjectEntity SoftwareEntity? @relation(fields: [tenantId, subjectEntityId], references: [tenantId, id], onDelete: SetNull)
+  pages         DocsPage[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, slug])
+  // NULLS NOT DISTINCT in the migration: one publication per kind and subject,
+  // and one per kind without a subject.
+  @@unique([tenantId, projectId, kind, subjectEntityId])
+  @@index([tenantId, projectId, position])
+  @@index([tenantId, subjectEntityId])
   @@map("projects_docs_publications")
 }
 
