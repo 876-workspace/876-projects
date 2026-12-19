@@ -1,4 +1,11 @@
 export * from './software.routes.js'
+export {
+  contractBindingIdentity,
+  upsertContractEntities,
+  type ContractEntitiesResult,
+  type ContractEntityInput,
+  type ContractRelationType,
+} from './software.contract-entities.js'
 export { createKnowledgeRouter } from './knowledge.routes.js'
 export {
   canReadSharedScope,
@@ -36,6 +43,7 @@ export {
   upsert as upsertSoftwareEntity,
   confirmRepositoryChangeObservation,
   createEntity,
+  countEntitiesByKind,
   createRepositoryChangeWithPaths,
   findEntityById,
   findEntityByKey,

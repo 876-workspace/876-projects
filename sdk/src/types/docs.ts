@@ -353,6 +353,19 @@ export const docsCoverageSchema = z.strictObject({
   entries: z.array(docsCoverageEntrySchema),
   backfillQueue: z.array(docsCoverageEntrySchema),
   truncated: z.boolean(),
+  /**
+   * Entities per kind: `total` counts every live entity of the kind, `listed`
+   * the ones in `entries`. `listed < total` marks that kind as truncated.
+   */
+  byKind: z
+    .record(
+      z.string(),
+      z.strictObject({
+        total: z.number().int().nonnegative(),
+        listed: z.number().int().nonnegative(),
+      })
+    )
+    .default({}),
   unboundPages: z.number().int().nonnegative().default(0),
   conceptualAdvisories: z
     .array(
