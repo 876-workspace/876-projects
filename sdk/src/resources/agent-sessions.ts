@@ -83,7 +83,7 @@ const identitySchema: z.ZodType<AgentSessionIdentity> = z
 const runtimeSummarySchema: z.ZodType<AgentSessionRuntime> = z
   .object({
     source: openEnum<
-      'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'none'
+      'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'rex' | 'none'
     >(),
     observerHealth: openEnum<ObserverHealth>().nullable().default(null),
     openTurnStartedAt: z.string().nullable().default(null),
