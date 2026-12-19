@@ -29,6 +29,16 @@ The launcher has been unreliable in the places it had the final say:
 
 Rex does process start, supervision, exit reporting, live terminals, multi-host access (`rex -S <host>`), and an agent skill and hook (`rex skill`). Every block carries `REX_BLOCK` in its environment, so any session can be tied to its block.
 
+## Phase 1 findings that shape the design
+
+- Exits arrive within 4 to 6 ms with codes (signals as `-1` plus `signal: killed`). Start returns in about 70 ms.
+- No event replay or cursor; with `--keep-open` the exit stays readable through `rex wait` and `process.last_exit`.
+- Restarting the Rex server kills every worker and restores blocks as fresh shells under the same ids (D15).
+- Creation JSON has no pid; `rex block call process` gives it.
+- `--env` writes values in plaintext to Rex's snapshot; the env-file route leaves nothing (D05).
+- A worker's systemd scope with `OOMPolicy=continue` works inside a block; the OOM shows as exit 137 (D06).
+- Licence: running Rex on our own machines, commercially, is allowed; redistributing it is not. Whether Projects driving Rex counts as a competing product under the EULA is for the owner to judge.
+
 ## Principles
 
 1. Checks advise; they never hold. Facts that cannot go stale (model exists, account logged in) fail fast. Estimates (quota, memory) are shown with their age and never block. The only hard stop is live memory below the crash floor, read at that moment, and `--force` overrides it (D12).
@@ -74,8 +84,8 @@ Phase numbers are fixed once imported, so the documentation phase keeps number 8
 
 | Phase | Issue | Brief | Starts after |
 | --- | --- | --- | --- |
-| Phase 1: Rex behaviour trial on powerhouse | PROJ-991 | `01-rex-behaviour-trial.md` | running since 2026-12-19 |
-| Phase 2: Rex runtime source in the SDK and API | PROJ-992 | `02-rex-runtime-source.md` | now |
+| Phase 1: Rex behaviour trial on powerhouse | PROJ-991 | `01-rex-behaviour-trial.md` | done 2026-12-19: Go with changes (`reports/01-rex-behaviour-trial.md`) |
+| Phase 2: Rex runtime source in the SDK and API | PROJ-992 | `02-rex-runtime-source.md` | in review, raheemja/876-projects#121 |
 | Phase 3: Launch recipes from Projects | PROJ-993 | `03-read-only-rex-observer.md` | Phase 2 |
 | Phase 4: Rex launches and the event forwarder | PROJ-994 | `04-workers-in-rex-blocks.md` | Phases 1, 3; PROJ-999 |
 | Phase 5: Recovery after forwarder, Rex and host restarts | PROJ-995 | `05-rex-worker-recovery.md` | Phase 4 |
@@ -105,6 +115,7 @@ Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase
 | D12 | Checks advise and never hold | agreed (owner, 2026-12-19) |
 | D13 | Worktrees are opt-in | agreed (owner, 2026-12-19) |
 | D14 | T3 users run the same recipe through T3; machines without either run it in a shell | agreed |
+| D15 | A Rex server restart is worker loss | agreed (Phase 1 evidence) |
 
 ## Success measures
 

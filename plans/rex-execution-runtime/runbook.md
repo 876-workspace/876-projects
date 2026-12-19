@@ -5,8 +5,8 @@ Before each launch: read the usage with its age (`eight76 usage`), `eight76 flee
 
 | Phase | Brief | Issue | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- | --- |
-| Phase 1 | 01-rex-behaviour-trial | PROJ-991 | claude3 Sonnet high, powerhouse | now | running since 18:06 UTC 2026-12-19 (agex_01a28f7ab70b75e9b68db5ecc6c2c771) |
-| Phase 2 | 02-rex-runtime-source | PROJ-992 | claude3 Sonnet high (owner, 2026-12-19) | now | launch failed twice offline (PROJ-1005, PROJ-1006); retry when the API is steady |
+| Phase 1 | 01-rex-behaviour-trial | PROJ-991 | claude3 Sonnet high, powerhouse | now | done: Go with changes; report in `reports/` |
+| Phase 2 | 02-rex-runtime-source | PROJ-992 | claude3 Sonnet high (owner, 2026-12-19) | now | in review: raheemja/876-projects#121 (scoped tests pass) |
 | Phase 3 | 03-read-only-rex-observer | PROJ-993 | Codex Sol high | Phase 2; PROJ-989 merged | waiting |
 | Phase 4 | 04-workers-in-rex-blocks | PROJ-994 | Codex Sol high | Phases 1, 3; PROJ-999 | waiting |
 | Phase 5 | 05-rex-worker-recovery | PROJ-995 | Codex Sol high | Phase 4 | waiting; D07 open |

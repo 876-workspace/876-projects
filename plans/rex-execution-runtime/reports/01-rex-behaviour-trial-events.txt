@@ -1,0 +1,60 @@
+1797703815.567901293 s_exit0.json   8b8ab4 child_exited {"exit_code":0}
+1797703815.574731309 s_exit0.json   8b8ab4 block_closed
+1797703815.639975773 s_exit2.json   7d3418 child_exited {"exit_code":2,"error":"exit status 2"}
+1797703815.646783229 s_exit2.json   7d3418 block_closed
+1797703815.710415780 s_exit3.json   d0c94a child_exited {"exit_code":3,"error":"exit status 3"}
+1797703815.717120234 s_exit3.json   d0c94a block_closed
+1797703826.656208753 ?              7c1159 child_exited {"exit_code":127,"error":"exit status 127"}
+1797703828.724478924 ?              e88f4f child_exited {"exit_code":2,"error":"exit status 2"}
+1797703828.730937653 ?              e88f4f block_closed
+1797703829.823291241 ?              fac232 child_exited {"exit_code":3,"error":"exit status 3"}
+1797703829.830937354 ?              fac232 block_closed
+1797703842.901444385 s5.json        23f5eb child_exited {"exit_code":-1,"error":"signal: killed"}
+1797703842.907543427 s5.json        23f5eb block_closed
+1797703855.980779993 s6a.json       0b7df8 child_exited {"exit_code":3,"error":"exit status 3"}
+1797703855.987741452 s6a.json       0b7df8 block_closed
+1797703856.043986616 s6b.json       5ee683 child_exited {"exit_code":0}
+1797703856.051117078 s6b.json       5ee683 block_closed
+1797703894.116286584 ?              d08a61 program_status_changed {"id":"","record":{"state":"working","updated_at":"2026-12-19T18:11:34.112767713Z","owner":{"pid":2084712,"name":"bash"}},"reason":"report"}
+1797703895.735222095 ?              d08a61 program_status_changed {"id":"","record":{"state":"blocked","kind":"permission","updated_at":"2026-12-19T18:11:35.732880929Z","owner":{"pid":2084712,"name":"bash"}},"reason"
+1797703896.141765939 ?              d08a61 program_status_changed {"id":"","record":{"state":"idle","updated_at":"2026-12-19T18:11:36.138607436Z","owner":{"pid":2084712,"name":"bash"}},"reason":"report"}
+1797703896.544958957 ?              d08a61 program_status_changed {"id":"","record":{"state":"done","updated_at":"2026-12-19T18:11:36.542459307Z","owner":{"pid":2084712,"name":"bash"}},"reason":"report"}
+1797703898.165365737 ?              d08a61 program_status_removed {"ids":[""],"reason":"clear"}
+1797703899.974489970 ?              d08a61 child_exited {"exit_code":0}
+1797703899.979359347 ?              d08a61 block_closed
+1797703913.412963234 ?              36753e program_status_changed {"id":"","record":{"state":"error","updated_at":"2026-12-19T18:11:53.392700869Z","owner":{"pid":2086145,"name":"bash"}},"reason":"report"}
+1797703916.409163388 ?              36753e program_status_changed {"id":"","record":{"state":"working","progress":40,"updated_at":"2026-12-19T18:11:56.406431653Z","owner":{"pid":2086145,"name":"bash"}},"reason":"repo
+1797703918.419628043 ?              36753e program_status_changed {"id":"build","record":{"id":"build","state":"working","updated_at":"2026-12-19T18:11:58.416055412Z","owner":{"pid":2086145,"name":"bash"}},"reason":"
+1797703919.422973453 ?              36753e program_status_changed {"id":"","record":{"state":"working","app":"cargo","effective_app":"cargo","updated_at":"2026-12-19T18:11:59.419964753Z","owner":{"pid":2086145,"name"
+1797703921.432209364 ?              36753e program_status_changed {"id":"","record":{"state":"working","updated_at":"2026-12-19T18:12:01.428908378Z","owner":{"pid":2086145,"name":"bash"}},"reason":"report"}
+1797703922.435738058 ?              36753e program_status_changed {"id":"","record":{"state":"blocked","kind":"auth","updated_at":"2026-12-19T18:12:02.433232848Z","owner":{"pid":2086145,"name":"bash"}},"reason":"repo
+1797703923.440066088 ?              36753e program_status_changed {"id":"","record":{"state":"blocked","kind":"question","updated_at":"2026-12-19T18:12:03.437574518Z","owner":{"pid":2086145,"name":"bash"}},"reason":"
+1797703924.445555301 ?              36753e program_status_removed {"ids":["","build"],"reason":"clear"}
+1797703926.450720330 ?              36753e child_exited {"exit_code":0}
+1797703926.457505866 ?              36753e block_closed
+1797703941.793031919 s8.json        05d229 child_exited {"exit_code":7,"error":"exit status 7"}
+1797703941.800916597 s8.json        05d229 block_closed
+1797704061.080280743 s11.json       04c235 child_exited {"exit_code":0}
+1797704061.087303483 s11.json       04c235 block_closed
+1797704072.675028803 s11b.json      ce6993 child_exited {"exit_code":5,"error":"exit status 5"}
+1797704072.681620335 s11b.json      ce6993 block_closed
+1797704117.371033053 s12a.json      0d3d1f child_exited {"exit_code":-1,"error":"signal: terminated"}
+1797704117.376795729 s12a.json      0d3d1f block_closed
+1797704172.370248674 s13.json       296a51 child_exited {"exit_code":-1,"error":"signal: terminated"}
+1797704314.613299580 s14.json       947189 child_exited {"exit_code":0}
+1797704314.619155498 s14.json       947189 block_closed
+1797704344.546675158 ?              9c382b child_exited {"exit_code":0}
+1797704344.553264651 ?              9c382b block_closed
+1797704344.632549770 ?              71fed6 child_exited {"exit_code":0}
+1797704344.639430268 ?              71fed6 block_closed
+1797704344.701390398 ?              6372eb child_exited {"exit_code":0}
+1797704344.707894889 ?              6372eb block_closed
+1797704344.767884378 ?              0231bb child_exited {"exit_code":0}
+1797704344.774985641 ?              0231bb block_closed
+1797704344.839510222 ?              178e56 child_exited {"exit_code":0}
+1797704344.846370241 ?              178e56 block_closed
+1797704344.908407452 ?              9cedd8 child_exited {"exit_code":0}
+1797704344.914945463 ?              9cedd8 block_closed
+1797704376.797017264 s13d.json      f92765 child_exited {"exit_code":137,"error":"exit status 137"}
+1797704406.396707818 s8b.json       a667e9 child_exited {"exit_code":4,"error":"exit status 4"}
+1797704408.657621127 s8b.json       a667e9 block_closed
