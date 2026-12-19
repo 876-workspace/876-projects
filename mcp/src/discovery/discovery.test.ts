@@ -193,6 +193,7 @@ describe('runDiscovery', () => {
       type: 6,
       'sdk-resource': 2,
       'sdk-method': 5,
+      error: 8,
     })
     expect(
       result.packages.find((pkg) => pkg.path === 'packages/utils')
@@ -205,6 +206,10 @@ describe('runDiscovery', () => {
         {
           type: 'implements',
           toKey: 'endpoint:services/api/GET /v1/issues/:issueId',
+        },
+        {
+          type: 'raises',
+          toKey: 'error:services/api/acme/issue-not-found',
         },
       ],
     })
@@ -247,10 +252,15 @@ describe('runDiscovery', () => {
         sourceRoots: [],
         excludedPaths: ['apps'],
         openapiFiles: [],
+        errorPrefixes: [],
         sdkOverrides: { 'packages/utils': 'sdk' },
       },
     })
-    expect(noExpress.adapters).toEqual(['typescript-sdk', 'nextjs-routes'])
+    expect(noExpress.adapters).toEqual([
+      'typescript-sdk',
+      'nextjs-routes',
+      'errors',
+    ])
     expect(noExpress.counts['api-endpoint']).toBeUndefined()
     expect(
       noExpress.packages.find((pkg) => pkg.path === 'packages/utils')
