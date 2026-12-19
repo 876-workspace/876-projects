@@ -78,6 +78,10 @@ export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(300),
 })
 
+export const publicationParamsSchema = projectParamsSchema.extend({
+  publicationRef: z.string().trim().min(1).max(200),
+})
+
 export const setMenuParamsSchema = projectParamsSchema.extend({
   setKey: z.string().trim().min(1).max(60),
 })

@@ -426,7 +426,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         'unchanged',
       ])
       expect(
-        await prisma.docsPublication.count({ where: { pageId: created.id } })
+        await prisma.docsPageRelease.count({ where: { pageId: created.id } })
       ).toBe(2)
     })
 
@@ -503,7 +503,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         version: 2,
       })
       expect(
-        await prisma.docsPublication.count({ where: { pageId: created.id } })
+        await prisma.docsPageRelease.count({ where: { pageId: created.id } })
       ).toBe(1)
     })
 

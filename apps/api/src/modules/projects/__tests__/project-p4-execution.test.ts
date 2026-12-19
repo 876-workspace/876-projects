@@ -76,6 +76,11 @@ vi.mock('../../docs/docs.progress.js', () => ({
     { publishedRevisionId: current ? { not: null } : null },
   ],
 }))
+vi.mock('../../docs/docs.policy.js', () => ({
+  resolveDocsPolicy: vi.fn(async () => ({
+    publishing: { requireReview: false },
+  })),
+}))
 vi.mock('../../preferences/index.js', () => ({
   resolveForProject: vi.fn(async () => []),
 }))

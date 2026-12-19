@@ -163,6 +163,48 @@ export const softwareVocabulary = {
       'Use for a package other code imports through its exports, such as an SDK or shared UI kit. Document its public surface as sdk-resource and sdk-method pages. When it is the typed client of one Service or one Application, record that with a consumes relation. A folder that only one application imports internally is a Code Module.',
     notToBeConfusedWith: ['Code Module', 'Application', 'Service'],
   },
+  'api-endpoint': {
+    label: { singular: 'API Endpoint', plural: 'API Endpoints' },
+    definition: 'One HTTP operation, a method and a path, that a service answers.',
+    agentDefinition:
+      'Created from source by a contract adapter, one per route, keyed like its endpoint page. Group endpoints under their API Resource; never create one by hand for an operation the code does not serve.',
+    notToBeConfusedWith: ['API Resource', 'SDK Method'],
+  },
+  sdk: {
+    label: { singular: 'SDK', plural: 'SDKs' },
+    definition: 'The public client surface of one package, in one language.',
+    agentDefinition:
+      'Created from source by a contract adapter for each published SDK entry point. Its SDK Resources are its parts; the Package that ships it stays a Package.',
+    notToBeConfusedWith: ['Package', 'SDK Resource'],
+  },
+  'sdk-resource': {
+    label: { singular: 'SDK Resource', plural: 'SDK Resources' },
+    definition: 'A named group of SDK methods, such as client.issues.',
+    agentDefinition:
+      'Created from source by a contract adapter, one per resource namespace of an SDK, keyed like its sdk-resource page.',
+    notToBeConfusedWith: ['API Resource', 'SDK Method'],
+  },
+  'sdk-method': {
+    label: { singular: 'SDK Method', plural: 'SDK Methods' },
+    definition: 'One callable method of an SDK resource.',
+    agentDefinition:
+      'Created from source by a contract adapter, keyed like its sdk-method page. Relate it to the API Endpoint it calls with implements, to the errors it can raise with raises, and to its input and output types with uses-type.',
+    notToBeConfusedWith: ['API Endpoint', 'SDK Resource'],
+  },
+  type: {
+    label: { singular: 'Public Type', plural: 'Public Types' },
+    definition: 'A type that callers of an API or SDK see in its contract.',
+    agentDefinition:
+      'Created from source by a contract adapter for exported types that appear in a request, response or method signature. Internal types are not entities.',
+    notToBeConfusedWith: ['Data Model'],
+  },
+  error: {
+    label: { singular: 'Error Code', plural: 'Error Codes' },
+    definition: 'One error code a caller can receive, with its meaning.',
+    agentDefinition:
+      'Created from source by a contract adapter from the error catalog, keyed like its error page. Relate endpoints and methods that return it with raises.',
+    notToBeConfusedWith: ['Business Rule'],
+  },
 } satisfies Record<SoftwareEntityKind, SoftwareKindDefinition>
 
 export const SOFTWARE_KIND_FAMILIES = [
@@ -194,6 +236,12 @@ const KIND_FAMILY = {
   capability: 'product',
   setting: 'behaviour',
   lifecycle: 'behaviour',
+  'api-endpoint': 'contracts',
+  sdk: 'contracts',
+  'sdk-resource': 'contracts',
+  'sdk-method': 'contracts',
+  type: 'contracts',
+  error: 'contracts',
 } satisfies Record<SoftwareEntityKind, SoftwareKindFamily>
 
 export function softwareKindFamily(
@@ -256,6 +304,14 @@ export const softwareRelationVocabulary = {
   verifies: { definition: 'A proves B, such as a test for a rule.' },
   documents: { definition: 'A explains B for readers.' },
   replaces: { definition: 'A takes over from B, which is retired.' },
+  raises: {
+    definition:
+      'The API Endpoint or SDK Method A can return the Error Code B.',
+  },
+  'uses-type': {
+    definition:
+      'The API Endpoint or SDK Method A takes or returns the Public Type B.',
+  },
 } satisfies Record<SoftwareRelationType, { definition: string }>
 
 export const SOFTWARE_WORD_TRANSLATIONS: readonly {

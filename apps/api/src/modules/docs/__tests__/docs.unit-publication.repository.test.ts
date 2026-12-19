@@ -28,6 +28,11 @@ const mocks = vi.hoisted(() => ({
       findUniqueOrThrow: vi.fn(async () => ({ entityId: null })),
     },
     docsSection: { findMany: vi.fn(async () => []) },
+    execution: {
+      findFirst: vi.fn(async (): Promise<{ runId: string } | null> => ({
+        runId: 'run_1',
+      })),
+    },
     docsRevision: {
       findMany: vi.fn(),
       update: vi.fn(),
@@ -108,6 +113,8 @@ type Draft = {
   pageId: string
   state: string
   awaitingApproval: boolean
+  runId?: string | null
+  executionId?: string | null
 }
 let revisions: Draft[]
 beforeEach(() => {
@@ -276,4 +283,56 @@ it('rejects unit publication targeting an archived pageRef or archived createPag
     })
   ).rejects.toThrow(/archived/i)
   expect(mocks.apply).not.toHaveBeenCalled()
+})
+
+function writeDraftOnly(approvalEnabled: boolean, executionId: string | null) {
+  const input = { batchId: 'draft-batch', source, patches }
+  return publishBatch('org', 'tenant', 'project', input, 'fingerprint', {
+    approvalEnabled,
+    draftOnly: true,
+    executionId,
+    prepare: async () => input,
+    finalize: async () => ({ published: [] }),
+  })
+}
+
+it('keeps a draft-only batch as Run drafts without publishing', async () => {
+  await writeDraftOnly(false, 'exec_1')
+  expect(mocks.publish).not.toHaveBeenCalled()
+  expect(mocks.tx.execution.findFirst).toHaveBeenCalledWith({
+    where: { tenantId: 'tenant', id: 'exec_1' },
+    select: { runId: true },
+  })
+  expect(revisions).toHaveLength(2)
+  for (const revision of revisions) {
+    expect(revision).toMatchObject({
+      state: 'draft',
+      awaitingApproval: false,
+      runId: 'run_1',
+      executionId: 'exec_1',
+    })
+  }
+})
+
+it('marks draft-only revisions awaiting approval when approval is on', async () => {
+  await writeDraftOnly(true, 'exec_1')
+  expect(mocks.publish).not.toHaveBeenCalled()
+  for (const revision of revisions)
+    expect(revision).toMatchObject({
+      state: 'draft',
+      awaitingApproval: true,
+      runId: 'run_1',
+    })
+})
+
+it('refuses a draft-only batch whose execution has no Run', async () => {
+  mocks.tx.execution.findFirst.mockResolvedValueOnce(null)
+  await expect(writeDraftOnly(false, 'exec_missing')).rejects.toThrow(
+    'Draft documentation needs a Run; start your session on the Run first.'
+  )
+  await expect(writeDraftOnly(false, null)).rejects.toThrow(
+    'Draft documentation needs a Run'
+  )
+  expect(mocks.apply).not.toHaveBeenCalled()
+  expect(mocks.publish).not.toHaveBeenCalled()
 })

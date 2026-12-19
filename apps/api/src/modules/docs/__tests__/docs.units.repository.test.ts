@@ -414,3 +414,94 @@ it('rejects writing into an archived unit page while still storing other units i
     )
   ).toBe(false)
 })
+
+function stagePerUnit() {
+  vi.mocked(publishBatch).mockImplementationOnce(
+    async (_org, _tenant, _project, _input, _fp, hooks) => {
+      await hooks.prepare(tx as never)
+      return hooks.finalize(
+        tx as never,
+        stagedKeys.map((unitKey, index) => ({
+          pageId: `page_for_${unitKey}`,
+          revisionId: `rev_${index + 1}`,
+        }))
+      )
+    }
+  )
+}
+let stagedKeys: string[] = []
+
+it('returns draft receipts and passes draftOnly with the execution to publishBatch', async () => {
+  stubPages()
+  stagedKeys = [goodUnit.unitKey]
+  stagePerUnit()
+  const result = await writeBatch(
+    'org_1',
+    'tenant_1',
+    'proj_1',
+    { batchId: 'batch_draft', executionId: 'exec_impl', units: [goodUnit] },
+    { draftOnly: true }
+  )
+  const hooks = vi.mocked(publishBatch).mock.calls[0]![5]
+  expect(hooks).toMatchObject({
+    approvalEnabled: false,
+    draftOnly: true,
+    executionId: 'exec_impl',
+  })
+  expect(result.published).toEqual([
+    expect.objectContaining({
+      unitKey: goodUnit.unitKey,
+      pageId: `page_for_${goodUnit.unitKey}`,
+      revisionId: 'rev_1',
+      status: 'draft',
+    }),
+  ])
+  // The page update never moves the published revision for a draft.
+  for (const [call] of tx.docsPage.update.mock.calls)
+    expect(call.data.publishedRevisionId ?? null).toBeNull()
+})
+
+it('keeps orchestrator writes published when draftOnly is not set', async () => {
+  stubPages()
+  stagedKeys = [goodUnit.unitKey]
+  stagePerUnit()
+  const result = await writeBatch('org_1', 'tenant_1', 'proj_1', {
+    batchId: 'batch_published',
+    units: [goodUnit],
+  })
+  expect(vi.mocked(publishBatch).mock.calls[0]![5]).toMatchObject({
+    draftOnly: false,
+  })
+  expect(result.published[0]!.status).toBe('published')
+})
+
+it('CRM Requests regression: a propose-only documentation worker writing 8 units gets 8 draft receipts', async () => {
+  stubPages()
+  const units = Array.from({ length: 8 }, (_, index) => ({
+    ...goodUnit,
+    unitKey: `concept:apps/crm/requests-${index + 1}`,
+    title: `How request step ${index + 1} works`,
+    sources: [
+      { path: `apps/crm/src/requests/step-${index + 1}.ts`, hash: 'abc' },
+    ],
+  }))
+  stagedKeys = units.map((unit) => unit.unitKey)
+  stagePerUnit()
+  const result = await writeBatch(
+    'org_1',
+    'tenant_1',
+    'proj_crm',
+    { batchId: 'crm-requests', executionId: 'exec_crm_docs', units },
+    { draftOnly: true }
+  )
+  expect(result.errors).toEqual([])
+  expect(result.published).toHaveLength(8)
+  expect(result.published.every((receipt) => receipt.status === 'draft')).toBe(
+    true
+  )
+  expect(
+    result.published.every(
+      (receipt) => receipt.pageId && receipt.revisionId && receipt.unitKey
+    )
+  ).toBe(true)
+})

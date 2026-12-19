@@ -5,10 +5,11 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../projects/index.js', () => ({
   resolveProject: vi.fn(async () => ({ id: 'p' })),
 }))
+const policyMock = vi.hoisted(() => ({ resolveDocsPolicy: vi.fn() }))
+vi.mock('../docs.policy.js', () => policyMock)
 vi.mock('../../preferences/index.js', () => ({
   resolveForProject: vi.fn(async () => []),
 }))
-import * as preferences from '../../preferences/index.js'
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: vi.fn(async () => []),
   resolutionsForRun: vi.fn(async () => new Map()),
@@ -34,6 +35,7 @@ vi.mock('../../delivery/delivery.decision-references.js', () => ({
   listForTarget: vi.fn(async () => ({ data: [], error: null })),
 }))
 import { DOCS_MESSAGES } from '@876/projects/contracts'
+import { effectiveDocsPolicy } from './docs.policy.fixture.js'
 import * as repository from '../docs.units.repository.js'
 import { prisma } from '../../../db/index.js'
 import { resolveChangeRepository } from '../../delivery/delivery.attribution.js'
@@ -45,7 +47,10 @@ import {
   writeUnits,
 } from '../docs.units.js'
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  policyMock.resolveDocsPolicy.mockResolvedValue(effectiveDocsPolicy())
+})
 it('requires action on a page whose source was removed', async () => {
   vi.mocked(repository.checkState).mockResolvedValue({
     profile: null,
@@ -427,21 +432,10 @@ it('recovers gracefully with empty arrays when decision lookup fails', async () 
   expect(result.data?.staleFromDecisions).toEqual([])
 })
 
-it('returns depth basic and no path requirement when project docs.depth is basic, and templates by depth', async () => {
-  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
-    {
-      key: 'docs.depth',
-      value: 'basic',
-      default: 'standard',
-      effectiveScopeType: 'project',
-      effectiveScopeId: 'p',
-      locked: false,
-      lockedBy: null,
-      revision: 1,
-      agentLabel: 'docs depth',
-      display: 'basic',
-    },
-  ] as never)
+it('returns depth basic and no path requirement when the project policy depth is basic, and templates by depth', async () => {
+  policyMock.resolveDocsPolicy.mockResolvedValueOnce(
+    effectiveDocsPolicy({ depth: 'basic' })
+  )
   vi.mocked(repository.checkState).mockResolvedValue({
     profile: {
       ...profile,
@@ -485,20 +479,9 @@ it('returns depth basic and no path requirement when project docs.depth is basic
   expect(result.data?.requirements).toEqual([])
 
   // When a feature-issue requirement is open at basic depth, its compact template uses basic depth
-  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
-    {
-      key: 'docs.depth',
-      value: 'basic',
-      default: 'standard',
-      effectiveScopeType: 'project',
-      effectiveScopeId: 'p',
-      locked: false,
-      lockedBy: null,
-      revision: 1,
-      agentLabel: 'docs depth',
-      display: 'basic',
-    },
-  ] as never)
+  policyMock.resolveDocsPolicy.mockResolvedValueOnce(
+    effectiveDocsPolicy({ depth: 'basic' })
+  )
   vi.mocked(requirementsRepository.runIsFeature).mockResolvedValueOnce(true)
   const featureRes = await checkUnits('o', 'p', {
     runId: 'run_feat',
