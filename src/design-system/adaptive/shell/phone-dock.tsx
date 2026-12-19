@@ -91,7 +91,7 @@ export function PhoneDock({
       inert={hidden || undefined}
       className="ds-dock-bar"
     >
-      <nav aria-label="Console navigation" className="ds-dock">
+      <nav aria-label="Projects navigation" className="ds-dock">
         {tabs.map((tab) => {
           const count = tab.badge ?? 0
           return (

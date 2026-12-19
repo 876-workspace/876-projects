@@ -1,6 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PhoneShellHarness } from '@/test/phone-shell-harness'
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/',
+}))
+
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   context: vi.fn(),
@@ -30,7 +37,7 @@ beforeEach(() => {
 
 describe('Delivery Run route', () => {
   it('checks module and permission before rendering session-scoped data', async () => {
-    render(await Page(props))
+    render(<PhoneShellHarness>{await Page(props)}</PhoneShellHarness>)
     expect(mocks.access).toHaveBeenCalledWith({
       module: 'delivery',
       permission: 'delivery.view',

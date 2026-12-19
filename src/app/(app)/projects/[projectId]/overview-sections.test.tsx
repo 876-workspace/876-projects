@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ refresh: vi.fn(), provenance: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: m.refresh }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: m.refresh }), usePathname: () => '/projects/prj_1' }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: async () => ({ subject: { userId: 'user_1' }, permissions: [] }),
   requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'user_1' }),
@@ -19,6 +19,7 @@ vi.mock('../../goals/[goalId]/_components/goal-detail-data.js', () => ({
   GoalDetailData: () => <p>Goal details still loaded</p>,
 }))
 
+import { PhoneShellHarness } from '@/test/phone-shell-harness'
 import ProjectDetailPage from './page'
 import GoalDetailPage from '../../goals/[goalId]/page'
 
@@ -33,7 +34,7 @@ afterEach(() => {
 
 describe('detail overview section recovery', () => {
   it('keeps Project overview and its back link when provenance throws', async () => {
-    render(await ProjectDetailPage({ params: Promise.resolve({ projectId: 'prj_1' }) }))
+    render(<PhoneShellHarness>{await ProjectDetailPage({ params: Promise.resolve({ projectId: 'prj_1' }) })}</PhoneShellHarness>)
     expect(screen.getByRole('link', { name: 'Back to Projects' })).toHaveAttribute('href', '/projects')
     expect(screen.getByText('Project details still loaded')).toBeVisible()
     expect(screen.getByRole('alert')).toHaveTextContent('Project history could not be loaded')
