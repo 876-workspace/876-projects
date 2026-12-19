@@ -40,6 +40,7 @@ export const DOCS_UNIT_KINDS = [
   'integration',
   'sdk-resource',
   'sdk-method',
+  'type',
   'metric',
   'analytics-report',
   'ui-surface',
@@ -83,6 +84,7 @@ export const DOCS_UNIT_ENTITY_SHAPE: Record<
   integration: { creates: { kind: 'integration', profile: 'generic' } },
   'sdk-resource': { creates: { kind: 'api-resource', profile: 'sdk-library' } },
   'sdk-method': { attachesTo: 'sdk-resource' },
+  type: { attachesTo: 'owner' },
   metric: { attachesTo: 'owner' },
   'analytics-report': { attachesTo: 'owner' },
   'ui-surface': { creates: { kind: 'ui-surface', profile: 'ui-surface' } },
@@ -305,7 +307,23 @@ const FIELD_SECTIONS: Partial<Record<DocsUnitKind, Record<string, string>>> = {
     object: 'The object',
     events: 'Methods',
   },
-  'sdk-method': { resource: 'Usage', signature: 'Usage', since: 'Usage' },
+  'sdk-method': {
+    resource: 'Usage',
+    signature: 'Usage',
+    since: 'Usage',
+    qualifiedName: 'Usage',
+    delivery: 'Returns',
+    endpoint: 'Usage',
+  },
+  type: {
+    name: 'Definition',
+    package: 'Definition',
+    typeKind: 'Definition',
+    definition: 'Definition',
+    properties: 'Properties',
+    members: 'Members',
+    discriminator: 'Members',
+  },
   metric: {
     key: 'Definition',
     category: 'Definition',
@@ -1760,10 +1778,82 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'Package version that introduced it, or "unknown".',
         { label: 'Available since' },
       ],
+      qualifiedName: [
+        'string',
+        'standard',
+        'Optional. The name a consumer calls, from the client, such as client.issues.list.',
+        { label: 'Call', optional: true },
+      ],
+      delivery: [
+        "'object'|'envelope'|'thrown-error'|'discriminated-result'",
+        'standard',
+        'Optional. How the result arrives: the object itself, a data and error envelope, a thrown error on failure, or a discriminated result.',
+        { label: 'How the result arrives', optional: true },
+      ],
+      endpoint: [
+        'string',
+        'standard',
+        'Optional. Unit key of the API endpoint page this method calls.',
+        { label: 'Endpoint', optional: true },
+      ],
     },
     ['Usage', 'Parameters', 'Returns', 'Errors', 'Examples'],
     {
       purpose: 'A consumer can call the method correctly from this page alone.',
+    }
+  ),
+  type: defineDocsTemplate(
+    'type',
+    'Stripe API objects / TypeDoc',
+    'reference',
+    {
+      name: [
+        'string',
+        'standard',
+        'The exported type name, as consumers import it.',
+        { label: 'Name' },
+      ],
+      package: [
+        'string',
+        'standard',
+        'The import path consumers use.',
+        { label: 'Package' },
+      ],
+      typeKind: [
+        "'interface'|'alias'|'enum'|'union'|'class'",
+        'standard',
+        'What kind of type it is.',
+        { label: 'Kind' },
+      ],
+      definition: [
+        'string',
+        'standard',
+        'The type as written, shortened when long.',
+        { label: 'Definition' },
+      ],
+      properties: [
+        '{name,type,required,nullable,description}[]',
+        'standard',
+        'Every property with its exact type, whether it is optional and whether it can be null.',
+        { label: 'Properties' },
+      ],
+      members: [
+        '{value,description}[]',
+        'standard',
+        'Each enum value or union variant and what it means.',
+        { label: 'Members' },
+      ],
+      discriminator: [
+        'string',
+        'standard',
+        'Optional. The property whose value tells the variants of a union apart.',
+        { label: 'Discriminator', optional: true },
+      ],
+    },
+    ['Definition', 'Properties', 'Members'],
+    {
+      purpose:
+        'A consumer understands every value of the type, and the types it refers to, from this page alone.',
     }
   ),
   'ui-surface': defineDocsTemplate(
@@ -2197,7 +2287,7 @@ export const CONTRACT_ENTITY_UNIT_KIND: Record<
   sdk: null,
   'sdk-resource': 'sdk-resource',
   'sdk-method': 'sdk-method',
-  type: null,
+  type: 'type',
   error: 'error',
 }
 
@@ -2418,6 +2508,145 @@ export function apiIntroduction(
   })
 }
 
+/** The set-up pages of an SDK reference publication, in order (D04, D05). */
+export const SDK_SETUP_SECTIONS = [
+  { key: 'introduction', title: 'Introduction' },
+  { key: 'installation', title: 'Installation' },
+  { key: 'client-setup', title: 'Client set-up and authentication' },
+  { key: 'configuration', title: 'Configuration' },
+  { key: 'error-handling', title: 'Error handling' },
+  { key: 'typescript', title: 'TypeScript support' },
+  { key: 'pagination', title: 'Pagination' },
+  { key: 'compatibility', title: 'Compatibility' },
+] as const
+export type SdkSetupSectionKey = (typeof SDK_SETUP_SECTIONS)[number]['key']
+
+/** How an SDK method's result arrives, as its return type says (D05). */
+export const SDK_RESULT_DELIVERIES = [
+  'object',
+  'envelope',
+  'thrown-error',
+  'discriminated-result',
+] as const
+export type SdkResultDelivery = (typeof SDK_RESULT_DELIVERIES)[number]
+
+/**
+ * The delivery a return type shows: a `{ data, error }` envelope, a union
+ * told apart by `ok`, `success` or `status`, or the object itself (a failure
+ * then arrives as a thrown error). Null for `void` or an unknown type.
+ */
+export function sdkResultDelivery(
+  returns: string | null
+): SdkResultDelivery | null {
+  const type = (returns ?? '').replace(/\s+/g, ' ').trim()
+  if (!type || /^(?:Promise<)?\s*(?:void|unknown|any)\s*>?$/.test(type))
+    return null
+  if (/\bdata\??:/.test(type) && /\berror\??:/.test(type)) return 'envelope'
+  if (
+    /\|/.test(type) &&
+    /\b(?:ok|success|status|type|kind)\s*:\s*(?:true|false|'|")/.test(type)
+  )
+    return 'discriminated-result'
+  return 'object'
+}
+
+/** The name a consumer calls: `client.issues.list` from `issues.list`. */
+export function sdkQualifiedName(
+  client: string | null,
+  method: string
+): string {
+  return `${client ?? 'client'}.${method}`
+}
+
+/** What discovery knows about one SDK, for its set-up pages. */
+export interface SdkSetupEvidence {
+  packageName: string | null
+  packageVersion: string | null
+  client: string | null
+  entries: readonly string[]
+  methodCount: number
+  resourceNames: readonly string[]
+  typeCount: number
+  deliveries: Readonly<Partial<Record<SdkResultDelivery, number>>>
+  /** Methods with a parameter named like a page cursor or limit. */
+  pagingMethods: readonly string[]
+  errorCount: number
+}
+
+export interface SdkSetupSection {
+  key: SdkSetupSectionKey
+  title: string
+  status: ApiIntroductionStatus
+  facts: string[]
+}
+
+/**
+ * The set-up sections of an SDK reference, filled only from evidence. Client
+ * options (timeouts, retries, base URL) and compatibility are never
+ * inferred, so they stay `not-documented` until a page covers them.
+ */
+export function sdkSetup(evidence: SdkSetupEvidence): SdkSetupSection[] {
+  const plural = (count: number, word: string) =>
+    `${count} ${word}${count === 1 ? '' : 's'}`
+  const deliveries = Object.entries(evidence.deliveries).filter(
+    ([, count]) => (count ?? 0) > 0
+  ) as [SdkResultDelivery, number][]
+  const deliveryText: Record<SdkResultDelivery, string> = {
+    object: 'return the object and throw on failure',
+    envelope: 'return a data and error envelope',
+    'thrown-error': 'throw an error on failure',
+    'discriminated-result': 'return a result you tell apart by its status',
+  }
+  const facts: Record<SdkSetupSectionKey, string[]> = {
+    introduction:
+      evidence.methodCount > 0
+        ? [
+            `${evidence.packageName ?? 'The SDK'} has ${plural(evidence.methodCount, 'method')}${evidence.resourceNames.length ? ` across ${plural(evidence.resourceNames.length, 'resource')}` : ''}.`,
+          ]
+        : [],
+    installation: evidence.packageName
+      ? [
+          `Install ${evidence.packageName}${evidence.packageVersion ? ` (version ${evidence.packageVersion})` : ''} with your package manager.`,
+        ]
+      : [],
+    'client-setup': evidence.client
+      ? [`Create the client from the export ${evidence.client}.`]
+      : [],
+    configuration: [],
+    'error-handling': [
+      ...deliveries.map(
+        ([delivery, count]) =>
+          `${plural(count, 'method')} ${deliveryText[delivery]}.`
+      ),
+      ...(evidence.errorCount > 0
+        ? [
+            `Error codes are listed in the error reference (${plural(evidence.errorCount, 'code')}).`,
+          ]
+        : []),
+    ],
+    typescript:
+      evidence.typeCount > 0
+        ? [`The package exports ${plural(evidence.typeCount, 'type')}.`]
+        : [],
+    pagination: evidence.pagingMethods.length
+      ? [
+          `${plural(evidence.pagingMethods.length, 'method')} take a page cursor or limit.`,
+        ]
+      : [],
+    compatibility: [],
+  }
+  return SDK_SETUP_SECTIONS.map((section) => ({
+    key: section.key,
+    title: section.title,
+    status: facts[section.key].length
+      ? 'documented'
+      : section.key === 'pagination' && evidence.methodCount > 0
+        ? 'not-supported'
+        : 'not-documented',
+    facts: facts[section.key],
+  }))
+}
+
 /** The doc sets a reader sees, in reading order (D27). */
 export const DOCS_SET_KEYS = [
   'overview',
@@ -2517,7 +2746,7 @@ export const DOCS_SETS: readonly DocsSet[] = [
   {
     key: 'sdk-reference',
     label: 'SDK reference',
-    kinds: ['sdk-resource', 'sdk-method', 'symbol'],
+    kinds: ['sdk-resource', 'sdk-method', 'type', 'symbol'],
     generators: ['typedoc'],
     grouping: 'sdk-resource',
     reference: true,

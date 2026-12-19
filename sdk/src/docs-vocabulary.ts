@@ -124,6 +124,7 @@ export const DOCS_KIND_LABELS: Record<DocsUnitKind, string> = {
   error: 'Error',
   'sdk-resource': 'SDK resource',
   'sdk-method': 'SDK method',
+  type: 'Type',
   symbol: 'Function or type',
   'cli-command': 'CLI command',
   config: 'Configuration',

@@ -1,5 +1,8 @@
 import Link from 'next/link'
-import type { DocsApiIntroductionSection } from '@876/projects/contracts'
+import type {
+  DocsApiIntroductionSection,
+  DocsSdkSetupSection,
+} from '@876/projects/contracts'
 
 const STATUS_TEXT = {
   'not-documented': 'Not documented yet',
@@ -14,30 +17,38 @@ const STATUS_TEXT = {
 export function DocsApiIntroduction({
   sections,
   pagesBase,
+  heading = 'Introduction',
+  idPrefix = 'intro',
 }: {
-  sections: readonly DocsApiIntroductionSection[]
+  sections: readonly (DocsApiIntroductionSection | DocsSdkSetupSection)[]
   pagesBase: string
+  /** "Set up" on an SDK reference (D05). */
+  heading?: string
+  idPrefix?: string
 }) {
   return (
     <section
-      aria-labelledby="api-introduction"
+      aria-labelledby={`${idPrefix}-sections`}
       className="mt-6 max-w-[76ch]"
-      data-testid="docs-api-introduction"
+      data-testid={`docs-${idPrefix}-sections`}
     >
-      <h2 id="api-introduction" className="text-fg text-body font-semibold">
-        Introduction
+      <h2
+        id={`${idPrefix}-sections`}
+        className="text-fg text-body font-semibold"
+      >
+        {heading}
       </h2>
       <div className="mt-3 flex flex-col gap-5">
         {sections.map((section) => (
           <section
             key={section.key}
-            id={`intro-${section.key}`}
-            aria-labelledby={`intro-${section.key}-heading`}
+            id={`${idPrefix}-${section.key}`}
+            aria-labelledby={`${idPrefix}-${section.key}-heading`}
             data-intro-status={section.status}
             className="scroll-mt-24"
           >
             <h3
-              id={`intro-${section.key}-heading`}
+              id={`${idPrefix}-${section.key}-heading`}
               className="text-fg text-small font-semibold"
             >
               {section.pageKey ? (

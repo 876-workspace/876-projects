@@ -36,7 +36,11 @@ import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
 import * as catalogRepository from './docs.catalog.repository.js'
-import { endpointContract } from './docs.reference-contracts.js'
+import {
+  endpointContract,
+  sdkMethodContract,
+  typeContract,
+} from './docs.reference-contracts.js'
 import {
   buildCatalog,
   buildSetMenu,
@@ -681,6 +685,11 @@ export async function retrieveDetail(
           contract: await endpointContract(tenant.id, project.id, full.unitKey),
         }
       : {}),
+    ...(full.unitKind === 'sdk-method' && full.unitKey
+      ? { sdk: await sdkMethodContract(tenant.id, project.id, full.unitKey) }
+      : full.unitKind === 'type' && full.unitKey
+        ? { sdk: await typeContract(tenant.id, project.id, full.unitKey) }
+        : {}),
   }
   return {
     data: scopedPageDetail(detail, readScope),

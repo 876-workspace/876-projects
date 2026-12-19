@@ -1,9 +1,17 @@
 import {
   API_INTRODUCTION_SECTIONS,
   apiIntroduction,
+  sdkQualifiedName,
+  sdkResultDelivery,
+  sdkSetup,
   type ApiIntroductionEvidence,
   type DocsApiIntroductionSection,
   type DocsEndpointContract,
+  type DocsPublicationDetail,
+  type DocsSdkContract,
+  type DocsSdkSetupSection,
+  type SdkResultDelivery,
+  type SdkSetupEvidence,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 
@@ -238,3 +246,399 @@ export function introductionWithPages(
 export const API_INTRODUCTION_KEYS = API_INTRODUCTION_SECTIONS.map(
   (section) => section.key
 )
+
+/** `<prefix>:<container>/<name>` → container (Phase 4 keys). */
+export function keyContainer(key: string): string {
+  const body = key.slice(key.indexOf(':') + 1)
+  const slash = body.lastIndexOf('/')
+  return slash < 0 ? '.' : body.slice(0, slash) || '.'
+}
+
+const TYPE_NAME = /\b[A-Z][A-Za-z0-9_]*\b/g
+const BUILT_IN = new Set([
+  'Promise',
+  'Array',
+  'Record',
+  'Partial',
+  'Readonly',
+  'Pick',
+  'Omit',
+  'Required',
+  'Date',
+  'Map',
+  'Set',
+  'ReadonlyArray',
+  'AbortSignal',
+])
+
+/** The first exported type a type string names, among the known ones. */
+export function namedType(
+  type: string | null | undefined,
+  known: ReadonlyMap<string, string>
+): string | null {
+  for (const match of (type ?? '').matchAll(TYPE_NAME)) {
+    const name = match[0]
+    if (!BUILT_IN.has(name) && known.has(name)) return known.get(name)!
+  }
+  return null
+}
+
+/** Page keys of the pages bound to these unit keys. */
+async function pageKeysByUnitKey(
+  tenantId: string,
+  projectId: string,
+  unitKeys: readonly string[]
+): Promise<Map<string, string>> {
+  if (unitKeys.length === 0) return new Map()
+  const rows = await prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      unitKey: { in: [...unitKeys] },
+      archivedAt: null,
+    },
+    select: { key: true, unitKey: true },
+  })
+  return new Map(
+    rows.flatMap((row) => (row.unitKey ? [[row.unitKey, row.key]] : []))
+  )
+}
+
+/** Type name → type page key, for the types of one SDK container. */
+async function typePages(
+  tenantId: string,
+  projectId: string,
+  container: string
+): Promise<Map<string, string>> {
+  const types = await prisma.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId,
+      kind: 'type',
+      key: { startsWith: `type:${container}/` },
+      ...LIVE,
+    },
+    select: { key: true, name: true },
+  })
+  const pages = await pageKeysByUnitKey(
+    tenantId,
+    projectId,
+    types.map((type) => type.key)
+  )
+  return new Map(
+    types.flatMap((type) => {
+      const page = pages.get(type.key)
+      return page ? [[type.name, page]] : []
+    })
+  )
+}
+
+function parameterList(details: Json) {
+  const list = details.parameters
+  if (!Array.isArray(list)) return []
+  return list.flatMap((entry) => {
+    const row = record(entry)
+    const name = text(row?.name)
+    if (!name) return []
+    return [
+      {
+        name,
+        type: text(row?.type) ?? 'unknown',
+        required: row?.required !== false,
+        default: text(row?.default),
+      },
+    ]
+  })
+}
+
+/**
+ * The contract behind an SDK method page (D05): signature, parameters and
+ * return type linked to written type pages, how the result arrives, the
+ * endpoint it `implements` and the codes that endpoint raises.
+ */
+export async function sdkMethodContract(
+  tenantId: string,
+  projectId: string,
+  unitKey: string
+): Promise<DocsSdkContract | null> {
+  const entity = await prisma.softwareEntity.findFirst({
+    where: { tenantId, projectId, key: unitKey, kind: 'sdk-method', ...LIVE },
+    select: { id: true, key: true, name: true, attributes: true },
+  })
+  if (!entity) return null
+  const container = keyContainer(entity.key)
+  const details = entityDetails(entity.attributes)
+  const [sdk, types, relations] = await Promise.all([
+    prisma.softwareEntity.findFirst({
+      where: {
+        tenantId,
+        projectId,
+        kind: 'sdk',
+        key: { startsWith: `sdk:${container}/` },
+        ...LIVE,
+      },
+      select: { attributes: true },
+    }),
+    typePages(tenantId, projectId, container),
+    prisma.softwareEntityRelation.findMany({
+      where: { tenantId, fromEntityId: entity.id, type: 'implements' },
+      select: {
+        toEntity: {
+          select: {
+            id: true,
+            key: true,
+            kind: true,
+            attributes: true,
+            lifecycle: true,
+          },
+        },
+      },
+    }),
+  ])
+  const target = relations
+    .map((relation) => relation.toEntity)
+    .find((to) => to.kind === 'api-endpoint' && to.lifecycle !== 'removed')
+  const endpointDetails = target ? entityDetails(target.attributes) : {}
+  const [endpointContractRow, endpointPages] = target
+    ? await Promise.all([
+        endpointContract(tenantId, projectId, target.key),
+        pageKeysByUnitKey(tenantId, projectId, [target.key]),
+      ])
+    : [null, new Map<string, string>()]
+  const returns = text(details.returns)
+  const client = sdk ? text(entityDetails(sdk.attributes).client) : null
+  return {
+    kind: 'sdk-method',
+    entityKey: entity.key,
+    qualifiedName: sdkQualifiedName(client, entity.name),
+    signature: text(details.signature),
+    parameters: parameterList(details).map((parameter) => ({
+      ...parameter,
+      typePageKey: namedType(parameter.type, types),
+    })),
+    returns: {
+      type: returns,
+      typePageKey: namedType(returns, types),
+      delivery: sdkResultDelivery(returns),
+    },
+    endpoint: target
+      ? {
+          entityKey: target.key,
+          method: text(endpointDetails.method),
+          path: text(endpointDetails.path),
+          pageKey: endpointPages.get(target.key) ?? null,
+        }
+      : null,
+    raises: endpointContractRow?.raises ?? [],
+  }
+}
+
+const LITERAL = /^\s*(?:'[^']*'|"[^"]*"|true|false|\d+)\s*$/
+
+/**
+ * The contract behind a type page (D05): properties with optionality and
+ * nullability, enum or union members, and the discriminator when every
+ * variant of a union sets the same property to a literal.
+ */
+export async function typeContract(
+  tenantId: string,
+  projectId: string,
+  unitKey: string
+): Promise<DocsSdkContract | null> {
+  const entity = await prisma.softwareEntity.findFirst({
+    where: { tenantId, projectId, key: unitKey, kind: 'type', ...LIVE },
+    select: { key: true, name: true, attributes: true },
+  })
+  if (!entity) return null
+  const details = entityDetails(entity.attributes)
+  const types = await typePages(tenantId, projectId, keyContainer(entity.key))
+  const properties = Array.isArray(details.properties)
+    ? details.properties.flatMap((entry) => {
+        const row = record(entry)
+        const name = text(row?.name)
+        if (!name) return []
+        const type = text(row?.type) ?? 'unknown'
+        return [
+          {
+            name,
+            type,
+            required: row?.required !== false,
+            nullable: /\bnull\b/.test(type),
+            typePageKey: namedType(type, types),
+          },
+        ]
+      })
+    : []
+  const members = Array.isArray(details.members)
+    ? details.members.flatMap((value) =>
+        typeof value === 'string' && value.trim()
+          ? [{ value: value.trim(), typePageKey: namedType(value, types) }]
+          : []
+      )
+    : []
+  return {
+    kind: 'type',
+    entityKey: entity.key,
+    name: entity.name,
+    typeKind: text(details.kind),
+    properties,
+    members,
+    discriminator: unionDiscriminator(members.map((member) => member.value)),
+  }
+}
+
+/**
+ * The property every object variant of a union sets to its own literal,
+ * such as `status` in `{ status: 'ok'; … } | { status: 'error'; … }`.
+ */
+export function unionDiscriminator(variants: readonly string[]): string | null {
+  if (variants.length < 2) return null
+  const literalKeys = variants.map((variant) => {
+    const keys = new Set<string>()
+    const body = variant.trim().replace(/^\{|\}$/g, '')
+    for (const part of body.split(/[;,](?![^{]*\})/)) {
+      const [name, ...rest] = part.split(':')
+      const key = name?.trim().replace(/\?$/, '')
+      if (key && LITERAL.test(rest.join(':'))) keys.add(key)
+    }
+    return keys
+  })
+  const [first, ...others] = literalKeys
+  for (const key of first ?? [])
+    if (others.every((keys) => keys.has(key))) return key
+  return null
+}
+
+const PAGE_PARAMETER =
+  /^(?:cursor|limit|page|pageSize|startingAfter|after|before)$/i
+
+/** What discovery stored about the SDKs of a project, for set-up pages. */
+export async function sdkSetupEvidence(
+  tenantId: string,
+  projectId: string,
+  subjectContainer: string | null
+): Promise<SdkSetupEvidence> {
+  const scoped = (kind: string) => ({
+    tenantId,
+    projectId,
+    kind,
+    ...(subjectContainer
+      ? { key: { startsWith: `${kind}:${subjectContainer}/` } }
+      : {}),
+    ...LIVE,
+  })
+  const [sdk, resources, methods, typeCount, errorCount] = await Promise.all([
+    prisma.softwareEntity.findFirst({
+      where: scoped('sdk'),
+      select: { name: true, attributes: true },
+    }),
+    prisma.softwareEntity.findMany({
+      where: scoped('sdk-resource'),
+      select: { name: true },
+    }),
+    prisma.softwareEntity.findMany({
+      where: scoped('sdk-method'),
+      select: { name: true, attributes: true },
+    }),
+    prisma.softwareEntity.count({ where: scoped('type') }),
+    prisma.softwareEntity.count({
+      where: { tenantId, projectId, kind: 'error', ...LIVE },
+    }),
+  ])
+  const sdkDetails = sdk ? entityDetails(sdk.attributes) : {}
+  const deliveries: Partial<Record<SdkResultDelivery, number>> = {}
+  const paging: string[] = []
+  for (const method of methods) {
+    const details = entityDetails(method.attributes)
+    const delivery = sdkResultDelivery(text(details.returns))
+    if (delivery) deliveries[delivery] = (deliveries[delivery] ?? 0) + 1
+    if (parameterList(details).some((p) => PAGE_PARAMETER.test(p.name)))
+      paging.push(method.name)
+  }
+  return {
+    packageName: text(sdkDetails.package) ?? sdk?.name ?? null,
+    packageVersion: text(sdkDetails.version),
+    client: text(sdkDetails.client),
+    entries: Array.isArray(sdkDetails.entries)
+      ? sdkDetails.entries.filter((e): e is string => typeof e === 'string')
+      : [],
+    methodCount: methods.length,
+    resourceNames: resources.map((resource) => resource.name).sort(),
+    typeCount,
+    deliveries,
+    pagingMethods: paging.sort(),
+    errorCount,
+  }
+}
+
+/** SDK set-up sections, each pointing at a written page that covers it. */
+export function setupWithPages(
+  evidence: SdkSetupEvidence,
+  pages: readonly { key: string; title: string }[]
+): DocsSdkSetupSection[] {
+  const byTitle = new Map(
+    pages.map((page) => [page.title.trim().toLowerCase(), page.key])
+  )
+  const bySlug = new Map(
+    pages.map((page) => [page.key.split('/').pop()!.toLowerCase(), page.key])
+  )
+  return sdkSetup(evidence).map((section) => ({
+    ...section,
+    pageKey:
+      bySlug.get(section.key) ??
+      byTitle.get(section.title.toLowerCase()) ??
+      null,
+  }))
+}
+
+/**
+ * Endpoints no SDK method `implements` (D05), less those whose discovery
+ * details record an SDK exclusion reason (`sdkExclusion`).
+ */
+export async function uncoveredEndpoints(
+  tenantId: string,
+  projectId: string
+): Promise<NonNullable<DocsPublicationDetail['uncoveredEndpoints']>> {
+  const endpoints = await prisma.softwareEntity.findMany({
+    where: { tenantId, projectId, kind: 'api-endpoint', ...LIVE },
+    select: { id: true, key: true, attributes: true },
+  })
+  if (endpoints.length === 0) return []
+  const implemented = new Set(
+    (
+      await prisma.softwareEntityRelation.findMany({
+        where: {
+          tenantId,
+          type: 'implements',
+          toEntityId: { in: endpoints.map((endpoint) => endpoint.id) },
+        },
+        select: { toEntityId: true },
+      })
+    ).map((relation) => relation.toEntityId)
+  )
+  const open = endpoints.filter((endpoint) => {
+    if (implemented.has(endpoint.id)) return false
+    const details = entityDetails(endpoint.attributes)
+    return !text(details.sdkExclusion)
+  })
+  const pages = await pageKeysByUnitKey(
+    tenantId,
+    projectId,
+    open.map((endpoint) => endpoint.key)
+  )
+  return open
+    .map((endpoint) => {
+      const details = entityDetails(endpoint.attributes)
+      return {
+        entityKey: endpoint.key,
+        method: text(details.method),
+        path: text(details.path),
+        pageKey: pages.get(endpoint.key) ?? null,
+      }
+    })
+    .sort(
+      (a, b) =>
+        (a.path ?? '').localeCompare(b.path ?? '') ||
+        (a.method ?? '').localeCompare(b.method ?? '')
+    )
+}

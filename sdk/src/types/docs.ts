@@ -580,6 +580,75 @@ export const docsEndpointContractSchema = z.strictObject({
 })
 export type DocsEndpointContract = z.infer<typeof docsEndpointContractSchema>
 
+const docsTypeLinkSchema = z.string().nullable()
+
+/**
+ * The discovered contract behind an SDK method or type page (D05): the
+ * signature, parameters and return type with links to type pages, how the
+ * result arrives, and the endpoint the method calls.
+ */
+export const docsSdkContractSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('sdk-method'),
+    entityKey: z.string(),
+    qualifiedName: z.string(),
+    signature: z.string().nullable(),
+    parameters: z.array(
+      z.strictObject({
+        name: z.string(),
+        type: z.string(),
+        required: z.boolean(),
+        default: z.string().nullable(),
+        /** Page key of the parameter's type page, when one is written. */
+        typePageKey: docsTypeLinkSchema,
+      })
+    ),
+    returns: z.strictObject({
+      type: z.string().nullable(),
+      typePageKey: docsTypeLinkSchema,
+      delivery: z
+        .enum(['object', 'envelope', 'thrown-error', 'discriminated-result'])
+        .nullable(),
+    }),
+    endpoint: z
+      .strictObject({
+        entityKey: z.string(),
+        method: z.string().nullable(),
+        path: z.string().nullable(),
+        pageKey: z.string().nullable(),
+      })
+      .nullable(),
+    raises: z.array(
+      z.strictObject({
+        code: z.string(),
+        status: z.number().int().nullable(),
+        message: z.string().nullable(),
+      })
+    ),
+  }),
+  z.strictObject({
+    kind: z.literal('type'),
+    entityKey: z.string(),
+    name: z.string(),
+    typeKind: z.string().nullable(),
+    properties: z.array(
+      z.strictObject({
+        name: z.string(),
+        type: z.string(),
+        required: z.boolean(),
+        nullable: z.boolean(),
+        typePageKey: docsTypeLinkSchema,
+      })
+    ),
+    members: z.array(
+      z.strictObject({ value: z.string(), typePageKey: docsTypeLinkSchema })
+    ),
+    /** The property every variant of a union sets to its own literal. */
+    discriminator: z.string().nullable(),
+  }),
+])
+export type DocsSdkContract = z.infer<typeof docsSdkContractSchema>
+
 export const docsPageDetailSchema = z.strictObject({
   approval: z.strictObject({
     awaiting: z.boolean(),
@@ -602,6 +671,7 @@ export const docsPageDetailSchema = z.strictObject({
   sections: z.array(docsSectionSchema),
   parents: z.array(docsNavPageSchema),
   contract: docsEndpointContractSchema.nullable().optional(),
+  sdk: docsSdkContractSchema.nullable().optional(),
 })
 export type DocsPageDetail = z.infer<typeof docsPageDetailSchema>
 
