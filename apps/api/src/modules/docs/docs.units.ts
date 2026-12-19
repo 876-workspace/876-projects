@@ -509,7 +509,8 @@ export async function checkUnits(
 export async function writeUnits(
   organizationId: string,
   projectRef: string,
-  input: DocsWriteUnitsInput
+  input: DocsWriteUnitsInput,
+  options: { draftOnly?: boolean } = {}
 ) {
   const resolved = await scope(organizationId, projectRef)
   if (!resolved.data) return resolved
@@ -526,7 +527,8 @@ export async function writeUnits(
         organizationId,
         resolved.data.tenantId,
         resolved.data.projectId,
-        input
+        input,
+        { draftOnly: options.draftOnly === true }
       ),
       error: null,
     }
