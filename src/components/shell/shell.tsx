@@ -181,23 +181,6 @@ export async function Shell({
               <AppShellContent>
                 <InteractionPreferencesProvider settings={interaction}>
                   <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
-                  {canTrackTime || showUsageRing ? (
-                    <div
-                      className={cn(
-                        'flex items-center justify-end gap-2 px-3 py-1',
-                        !canTrackTime && 'compact:hidden'
-                      )}
-                    >
-                      {showUsageRing ? (
-                        <RegularOnly>
-                          <UsageControl />
-                        </RegularOnly>
-                      ) : null}
-                      {canTrackTime ? (
-                        <GlobalTimer key={JSON.stringify([orgId, userId])} />
-                      ) : null}
-                    </div>
-                  ) : null}
                   <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
                   <QuickCreateIssueHost
                     orgId={orgId}
@@ -210,6 +193,28 @@ export async function Shell({
                         inspector. */}
                     <DockHost>
                       <AppShellMain>
+                        {canTrackTime || showUsageRing ? (
+                          <div
+                            className={cn(
+                              'ds-float-strip',
+                              !canTrackTime && 'compact:hidden'
+                            )}
+                            data-timer={canTrackTime ? '' : undefined}
+                          >
+                            <div className="ds-float-strip-inner">
+                              {showUsageRing ? (
+                                <RegularOnly>
+                                  <UsageControl />
+                                </RegularOnly>
+                              ) : null}
+                              {canTrackTime ? (
+                                <GlobalTimer
+                                  key={JSON.stringify([orgId, userId])}
+                                />
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
                         {/* The phone shell: the top bar and its in-flow
                             reserve, the dock and More. */}
                         <PhoneShell

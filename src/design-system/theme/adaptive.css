@@ -535,6 +535,44 @@ html[data-perf='lite'] {
   .ds-page-header-controls:empty {
     display: none;
   }
+
+  /* Desktop usage ring and timer: they float at the top right of the page
+     column and take no height. The header's own actions stop short of them. */
+  .ds-float-strip {
+    position: relative;
+    z-index: 5;
+    height: 0;
+  }
+  .ds-float-strip-inner {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  :is(main, [data-slot='app-shell-main']):has(> .ds-float-strip)
+    .ds-page-header {
+    padding-inline-end: var(--console-header-float-reserve);
+  }
+  :is(main, [data-slot='app-shell-main']):has(> .ds-float-strip[data-timer])
+    .ds-page-header {
+    padding-inline-end: var(--console-header-float-reserve-timer);
+  }
+  html[data-size='compact'] .ds-float-strip {
+    height: auto;
+  }
+  html[data-size='compact'] .ds-float-strip-inner {
+    position: static;
+    padding: 0.25rem 0.75rem;
+    justify-content: flex-end;
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(> .ds-float-strip)
+    .ds-page-header {
+    padding-inline-end: 0;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -557,6 +595,19 @@ html[data-perf='lite'] {
   html[data-size='compact'] .ds-topbar-space[data-reserve='bar'] {
     height: var(--console-topbar-reserve);
   }
+  /* A root list with no back button: the actions capsule floats over the
+     title row instead of taking a row of its own. The title is vertically
+     centred on it and stops short of it. */
+  html[data-size='compact'] .ds-topbar-space[data-reserve='float'] {
+    height: var(--console-topbar-reserve-none);
+  }
+  html[data-size='compact']
+    :is(main, [data-slot='app-shell-main']):has(
+      > .ds-topbar-space[data-reserve='float']
+    )
+    :is(.ds-page-header-title, [data-slot='page-title']) {
+    padding-inline-end: var(--console-topbar-float-reserve);
+  }
 
   /* [‹]  [ title / subtitle ]  [ status │ ⋯ + ] */
   html[data-size='compact'] .ds-topbar {
@@ -569,8 +620,8 @@ html[data-perf='lite'] {
     grid-template-columns: minmax(auto, 1fr) minmax(0, auto) minmax(auto, 1fr);
     align-items: center;
     column-gap: var(--console-topbar-gap);
-    height: calc(env(safe-area-inset-top, 0px) + var(--console-topbar-h));
-    padding: env(safe-area-inset-top, 0px) var(--console-topbar-gutter) 0;
+    height: calc(var(--console-safe-top) + var(--console-topbar-h));
+    padding: var(--console-safe-top) var(--console-topbar-gutter) 0;
     pointer-events: none;
   }
   .ds-topbar > .ds-topbar-back {

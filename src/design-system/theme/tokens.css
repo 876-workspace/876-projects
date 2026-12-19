@@ -203,7 +203,7 @@
      row (back button or actions capsule) adds that row above the title; see
      phone.css. */
   --console-page-pad-top: calc(
-    env(safe-area-inset-top, 0px) + var(--console-phone-title-gap)
+    var(--console-safe-top) + var(--console-phone-title-gap)
   );
   --console-page-pad-right: 16px;
   --console-page-pad-bottom: 96px;
@@ -224,7 +224,19 @@
 
   /* layout: phone top row (back button, actions capsule), as in iOS: one
      compact row just under the status bar, the large title right below it. */
-  --console-phone-bar-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  /* The status-bar inset every phone top edge reads. An installed (standalone)
+     phone adds a little extra so the top does not look cramped under the
+     status bar; one value, set in the standalone block at the end. */
+  --console-safe-top-extra: 0px;
+  --console-safe-top: calc(
+    env(safe-area-inset-top, 0px) + var(--console-safe-top-extra)
+  );
+  --console-phone-bar-top: calc(var(--console-safe-top) + 4px);
+  /* Width the floating actions capsule covers at the right of the title row. */
+  --console-topbar-float-reserve: 128px;
+  /* Width the desktop usage ring and timer cover at the right of the title row. */
+  --console-header-float-reserve: 40px;
+  --console-header-float-reserve-timer: 160px;
   --console-phone-bar-height: 48px;
   --console-phone-title-gap: 8px;
   --console-phone-bar-clearance: calc(
@@ -274,8 +286,8 @@
   --console-topbar-title-pad: 16px;
   --console-topbar-divider-h: 20px;
   --console-topbar-rise: 4px;
-  --console-topbar-reserve: calc( env(safe-area-inset-top, 0px) + var(--console-topbar-h) + var(--console-topbar-title-gap) );
-  --console-topbar-reserve-none: calc( env(safe-area-inset-top, 0px) + var(--console-topbar-title-gap) );
+  --console-topbar-reserve: calc( var(--console-safe-top) + var(--console-topbar-h) + var(--console-topbar-title-gap) );
+  --console-topbar-reserve-none: calc( var(--console-safe-top) + var(--console-topbar-title-gap) );
   --console-status-ring: 28px;
   --console-status-ring-stroke: 3px;
   --console-chrome-surface: color-mix( in oklab, var(--console-raised) 82%, transparent );
@@ -323,7 +335,7 @@
   --console-list-gutter: 16px;
   --console-list-pill-h: 36px;
   --console-state-icon: 40px;
-  --console-topbar-bottom: calc(env(safe-area-inset-top, 0px) + var(--console-topbar-h));
+  --console-topbar-bottom: calc(var(--console-safe-top) + var(--console-topbar-h));
   --console-record-media: 64px;
   --console-record-hero-gap: 12px;
   --console-record-quick: 56px;
@@ -479,4 +491,10 @@
   --console-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.6);
   --console-shadow-dock:
     0 2px 8px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.55);
+}
+
+@media (display-mode: standalone) {
+  html[data-size='compact'] {
+    --console-safe-top-extra: 4px;
+  }
 }
