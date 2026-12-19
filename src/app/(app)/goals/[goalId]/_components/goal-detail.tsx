@@ -25,13 +25,13 @@ import {
 } from './goal-insights'
 import type { ReactNode } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { goalRecordActions } from '../_lib/goal-actions'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { Badge } from '@/design-system/primitives/badge'
 import { CheckCircle, FlagIcon, Minus } from '@/components/ui/icons'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
 import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
 import { personLabel } from '@/lib/people/display'
 import { buttonVariants } from '@/design-system/primitives/button'
@@ -108,73 +108,49 @@ export function GoalDetailView({
     : issues.length
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
+    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
+      <RecordDetail.Header
+        media={
           <IconTile tone="blue" variant="solid" size="xl">
             <FlagIcon aria-hidden="true" />
           </IconTile>
         }
-        eyebrow={
-          <>
-            <Link href="/goals" className="hover:text-fg">
-              Goals
-            </Link>
-            {' / '}
-            <span className="font-mono">
-              {projectKey} · {goal.key}
-            </span>
-          </>
-        }
         title={goal.name}
-        status={
-          <Badge tone={statusTone(goal.status)}>
-            {goal.status === 'completed'
+        subtitle={`${projectKey} · ${goal.key}`}
+        back={{ href: '/goals', label: 'Goals' }}
+        status={{
+          label:
+            goal.status === 'completed'
               ? 'Completed'
               : goal.status === 'canceled'
                 ? 'Canceled'
-                : 'Open'}
-          </Badge>
-        }
-        description={
-          goal.summary || goal.description ? (
-            <div className="space-y-1.5">
-              {goal.summary ? (
-                <p className="text-fg text-small leading-6">{goal.summary}</p>
-              ) : null}
-              {goal.description ? (
-                <p className="text-body text-fg-muted">{goal.description}</p>
-              ) : null}
-            </div>
-          ) : undefined
-        }
-        actions={
-          follow || visibilityToggle || cloneHref || editHref ? (
-            <>
-              {follow}
-              {visibilityToggle}
-              {cloneHref ? (
-                <Link
-                  href={cloneHref}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  Clone
-                </Link>
-              ) : null}
-              {editHref ? (
-                <Link
-                  href={editHref}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  Edit
-                </Link>
-              ) : null}
-            </>
-          ) : undefined
-        }
+                : 'Open',
+          tone: statusTone(goal.status),
+        }}
+        meta={[
+          <span key="key" className="font-mono">
+            {projectKey} · {goal.key}
+          </span>,
+          projectName,
+        ]}
+        actions={goalRecordActions({ editHref, cloneHref })}
       />
+      {follow || visibilityToggle ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {follow}
+          {visibilityToggle}
+        </div>
+      ) : null}
+      {goal.summary || goal.description ? (
+        <div className="space-y-1.5">
+          {goal.summary ? (
+            <p className="text-fg text-small leading-6">{goal.summary}</p>
+          ) : null}
+          {goal.description ? (
+            <p className="text-body text-fg-muted">{goal.description}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4">
@@ -424,7 +400,12 @@ export function GoalDetailView({
               This issue is not in this goal.
             </p>
           ) : null}
-          <IssueHeader issue={previewIssue} issuesHref="/issues" />
+          <p className="text-fg-muted text-caption font-mono">
+            {previewIssue.identifier}
+          </p>
+          <h3 className="text-heading text-fg mt-1 break-words">
+            {previewIssue.title}
+          </h3>
           <div className="mt-6">
             <IssueOverview issue={previewIssue} />
           </div>
@@ -436,6 +417,6 @@ export function GoalDetailView({
           </Link>
         </aside>
       ) : null}
-    </div>
+    </RecordDetail.Root>
   )
 }

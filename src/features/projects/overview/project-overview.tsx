@@ -14,8 +14,8 @@ import type {
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { Badge } from '@/design-system/primitives/badge'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
 import { projectStatusTone } from '@/features/projects/status-tones'
 import { ProjectMark } from '@/features/projects/project-mark'
@@ -94,8 +94,10 @@ export type ProjectOverviewProps = {
   metrics?: ProjectMetrics
   /** Ready Issues that unblock the most work. */
   nextIssues?: NextIssuesState
-  /** Follow and the actions menu, supplied by the server page. */
-  actions?: ReactNode
+  /** The record's header actions, built on the server after its checks. */
+  actions?: readonly PageAction[]
+  /** Inline controls under the header (Follow), and client islands. */
+  controls?: ReactNode
   /** Section tabs shown directly beneath the project header. */
   tabs?: ReactNode
   /** Linked initiatives shown beneath the section tabs. */
@@ -255,42 +257,43 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-3">
-        <DetailHero
-          responsive
-          iconDesktop="hide"
-          icon={<ProjectMark name={project.name} identity={project.identity} />}
-          eyebrow={project.key}
-          titleSlot={
+        <RecordDetail.Header
+          media={
+            <ProjectMark name={project.name} identity={project.identity} />
+          }
+          title={
             <ProjectNameEditor
               project={project}
               canEdit={canEdit}
               mutation={mutation}
             />
           }
-          status={
-            <Badge tone={projectStatusTone(project.status)}>
-              {formatProjectStatus(project.status)}
-            </Badge>
-          }
-          description={
-            <SummaryEditor
-              key={`${mutation.generation}:${project.revision}`}
-              project={project}
-              canEdit={canEdit}
-              mutation={mutation}
-            />
-          }
-          facts={[
+          name={project.name}
+          subtitle={project.key}
+          back={{ href: '/projects', label: 'Projects' }}
+          status={{
+            label: formatProjectStatus(project.status),
+            tone: projectStatusTone(project.status),
+          }}
+          meta={[
+            project.key,
             `Lead: ${leadName}`,
             `Target: ${formatPrecisionDate(project.targetDate, project.targetDatePrecision)}`,
           ]}
-          actions={
-            props.actions ? (
-              <div className="flex items-center gap-2">{props.actions}</div>
-            ) : undefined
-          }
+          actions={props.actions}
+        />
+        {props.controls ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {props.controls}
+          </div>
+        ) : null}
+        <SummaryEditor
+          key={`${mutation.generation}:${project.revision}`}
+          project={project}
+          canEdit={canEdit}
+          mutation={mutation}
         />
         {props.tabs}
         {props.initiatives}
@@ -422,6 +425,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         </div>
       </div>
       {drilldown.dialog}
-    </div>
+    </RecordDetail.Root>
   )
 }

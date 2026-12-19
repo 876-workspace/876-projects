@@ -19,7 +19,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { Callout } from '@/design-system/data/callout'
-import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -161,7 +161,6 @@ export default async function ProjectReleaseDetailPage({
       />
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <PageTitle>Release</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleaseDetailData
           orgId={orgId}

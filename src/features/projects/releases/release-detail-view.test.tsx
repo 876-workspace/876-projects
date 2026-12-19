@@ -152,19 +152,24 @@ describe('ReleaseDetailView', () => {
     const { rerender } = render(
       <ReleaseDetailView projectId="prj_1" release={draft} />
     )
-    expect(screen.queryByText('Edit release')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit' })
+    ).not.toBeInTheDocument()
 
     rerender(
       <ReleaseDetailView projectId="prj_1" release={draft} canManageRelease />
     )
-    expect(
-      screen.getAllByText('Edit release')[0]?.closest('a')
-    ).toHaveAttribute('href', '/projects/prj_1/releases/rel_2/edit')
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/releases/rel_2/edit'
+    )
 
     rerender(
       <ReleaseDetailView projectId="prj_1" release={RELEASE} canManageRelease />
     )
-    expect(screen.queryByText('Edit release')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit' })
+    ).not.toBeInTheDocument()
   })
 
   it('renders sections, migrations notice, hotfix badge, BOM sources, verify command copy, and notes tabs', async () => {

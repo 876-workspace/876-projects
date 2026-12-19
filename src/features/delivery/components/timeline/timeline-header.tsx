@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { CostBasis } from '@876/projects/contracts'
 import { ChevronRight, Clock, Hash, Sparkles, Users } from '@/components/ui/icons'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
+import { PageChrome } from '@/design-system/adaptive/shell/page-chrome'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
@@ -45,6 +46,7 @@ export type TimelineHeaderProps = {
 /**
  * Title row and metadata strip shared by Run detail and Execution detail
  * (reference frame f01.png on Console PageHeader / PageTitle / Badge tokens).
+ * It declares the phone's `record` top bar; the page's `PageBack` gives back.
  */
 export function TimelineHeader({
   breadcrumbs,
@@ -73,6 +75,7 @@ export function TimelineHeader({
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+      <PageChrome config="record" title={title} />
       <PageHeader actions={actions}>
         <nav
           aria-label="Breadcrumb"

@@ -1,25 +1,27 @@
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
-import { ArrowLeft, ClipboardList, Pencil } from '@/components/ui/icons'
+import { ClipboardList } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { IssueTitleEditor } from '@/features/projects/components/issue-title-editor'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Badge } from '@/design-system/primitives/badge'
-import { PageTitle } from '@/design-system/layout/page'
 import { issueStatusTone } from '@/features/projects/status-tones'
 import { claimsSummary } from '@/features/fleet/issue-claim-label'
-import { buttonVariants } from '@/design-system/primitives/button'
+
+import { issueRecordActions } from '../_lib/issue-actions'
+
+/** Who holds the issue's live claims now (a server render reads the clock once). */
+function currentClaims(claims: Issue['claims']) {
+  return claimsSummary(claims, Math.floor(Date.now() / 1000))
+}
 
 export type IssueHeaderProps = {
   issue: Issue
-  editHref?: string
-  actions?: ReactNode
-  mobileActions?: ReactNode
-  mobileOverflow?: ReactNode
-  detailsTrigger?: ReactNode
+  /** Inline controls under the header: status, favourite, reminders, agents. */
+  controls?: ReactNode
   parentIssue?: Issue | null
   issuesHref?: string
   canEdit?: boolean
@@ -27,69 +29,49 @@ export type IssueHeaderProps = {
 }
 
 /**
- * Projects-native issue header: Console DetailHero card on phone and
- * clean desktop record header with breadcrumb, title editor, and actions.
+ * The issue record's header (`RecordDetail.Header`): identity, status, one
+ * meta row and Edit as a descriptor, which phones show in the `record` top
+ * bar. The issue's inline controls follow in one row at every size.
  */
 export function IssueHeader({
   issue,
-  editHref,
-  actions,
-  mobileActions,
-  mobileOverflow,
-  detailsTrigger,
+  controls,
   parentIssue,
   issuesHref = '/issues',
   canEdit = false,
   revision = issue.revision,
 }: IssueHeaderProps) {
+  const claimedBy = currentClaims(issue.claims)
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex h-8 items-center justify-between sm:hidden">
-        <Link
-          href={issuesHref}
-          className="text-fg-muted hover:text-fg text-small inline-flex items-center gap-1"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Issues
-        </Link>
-        {mobileOverflow}
-      </div>
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
+    <>
+      <RecordDetail.Header
+        media={
           <IconTile tone="blue" variant="solid" size="xl">
             <ClipboardList aria-hidden="true" />
           </IconTile>
         }
-        eyebrow={
-          <span className="max-sm:hidden">
-            <Link href={issuesHref} className="hover:text-fg">
-              Issues
-            </Link>
-            {' / '}
-            <span className="font-mono">{issue.identifier}</span>
-          </span>
-        }
-        titleSlot={
+        title={
           canEdit ? (
             <IssueTitleEditor issue={issue} revision={revision} />
           ) : (
-            <PageTitle title={issue.title} className="line-clamp-3">
-              {issue.title}
-            </PageTitle>
+            <span className="line-clamp-3">{issue.title}</span>
           )
         }
+        name={issue.title}
+        subtitle={issue.identifier}
+        back={{
+          href: issuesHref,
+          label: issuesHref === '/issues' ? 'Issues' : 'Back',
+        }}
         status={
-          issue.state?.name ? (
-            <Badge
-              tone={issueStatusTone(issue.state.category ?? issue.status)}
-            >
-              {issue.state.name}
-            </Badge>
-          ) : undefined
+          issue.state?.name
+            ? {
+                label: issue.state.name,
+                tone: issueStatusTone(issue.state.category ?? issue.status),
+              }
+            : null
         }
-        facts={[
+        meta={[
           <span key="id" className="font-mono">
             {issue.identifier}
           </span>,
@@ -109,64 +91,31 @@ export function IssueHeader({
             </Badge>
           ) : null,
           issue.type?.name ?? issue.typeKey,
-          claimsSummary(issue.claims, Math.floor(Date.now() / 1000)) ? (
+          claimedBy ? (
             <Badge key="claim" variant="dot" tone="info">
-              Claimed by{' '}
-              {claimsSummary(issue.claims, Math.floor(Date.now() / 1000))}
+              Claimed by {claimedBy}
             </Badge>
           ) : null,
           parentIssue ? (
             <Link
               key="parent"
               href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
-              className="text-fg-muted hidden max-w-[28ch] truncate hover:underline sm:inline"
+              className="text-fg-muted max-w-[28ch] truncate hover:underline"
             >
               Parent <span className="font-mono">{parentIssue.identifier}</span>
             </Link>
           ) : null,
         ]}
-        actions={
-          (actions ?? editHref) ? (
-            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-              {actions}
-              {editHref ? (
-                <Link
-                  href={editHref}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  <Pencil aria-hidden="true" />
-                  Edit
-                </Link>
-              ) : null}
-            </div>
-          ) : undefined
-        }
+        actions={issueRecordActions({ identifier: issue.identifier, canEdit })}
       />
-      {detailsTrigger || mobileActions ? (
-        <div className="flex flex-wrap items-center gap-1.5 min-[901px]:hidden">
-          {mobileActions ? (
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:hidden">
-              {mobileActions}
-              {editHref ? (
-                <Link
-                  href={editHref}
-                  aria-label="Edit issue"
-                  title="Edit issue"
-                  className={buttonVariants({
-                    variant: 'secondary',
-                    size: 'icon',
-                  })}
-                >
-                  <Pencil aria-hidden="true" />
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
-          {detailsTrigger ? (
-            <span className="ml-auto">{detailsTrigger}</span>
-          ) : null}
+      {controls ? (
+        <div
+          data-slot="issue-controls"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {controls}
         </div>
       ) : null}
-    </div>
+    </>
   )
 }
