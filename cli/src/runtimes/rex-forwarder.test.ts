@@ -4,6 +4,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Outbox, type QueuedOp } from '../daemon/outbox.js'
 import { RexForwarder } from './rex-forwarder.js'
+import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
+
+vi.mock('../daemon/usage-failure.js', () => ({ learnRexQuotaFailure: vi.fn(async () => {}) }))
 import {
   RexServerRestarted,
   type RexBlock,
@@ -125,6 +128,15 @@ describe('Rex forwarder', () => {
     ])
     await restarted.recordLaunch(ref, 'agex_example', 123)
     expect(await s.queued()).toHaveLength(2)
+  })
+
+  it('passes terminal evidence to quota learning before closing the block', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile()
+    const exit = { exit_code: 3, error: 'RESOURCE_EXHAUSTED (code 429): Quota reached. Resets in 2h' }
+    await s.forwarder.event({ type: 'exit', ref, exit })
+    expect(learnRexQuotaFailure).toHaveBeenCalledWith('agex_example', 'machine', exit, 1_800_000_000)
+    expect(s.client.close).toHaveBeenCalledWith(ref)
   })
 
   it('adopts by label, ignores other blocks, and queues runtime-only activity and one exit', async () => {

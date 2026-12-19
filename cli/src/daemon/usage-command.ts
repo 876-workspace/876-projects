@@ -13,6 +13,7 @@ import { parseHarnessEnd } from './quota-parsers.js'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 import { quotaCheckIn, type FleetStatus } from '@876/projects'
+import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
 import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
@@ -50,8 +51,8 @@ export async function commandUsage(
         ).catch(() => null)
       : null
     if (!refresh && !local && remote) {
-      const quota = quotaCheckIn(remote.accounts ?? [], deps.now, remote.suspendedRoutes ?? [])
-      out.log(json ? JSON.stringify(quota, null, 2) : quota.text)
+      const fleetContext = buildFleetContext(remote, deps.now)
+      out.log(json ? JSON.stringify({ ...quotaCheckIn(remote.accounts ?? [], deps.now, remote.suspendedRoutes ?? []), fleetContext }, null, 2) : formatFleetContext(fleetContext))
       return 0
     }
     if (!refresh && !local && !remote)
@@ -70,7 +71,24 @@ export async function commandUsage(
     })
     if (refresh && !remote && !json)
       out.log('The server is unreachable; this refresh can only confirm local readings.')
-    out.log(json ? JSON.stringify(snapshot, null, 2) : formatUsageSnapshot(snapshot))
+    const fleetContext: FleetContext = {
+      ...buildFleetContext(remote, deps.now),
+      generatedAt: snapshot.generatedAt,
+      accounts: snapshot.accounts.map((account) => ({
+        account: account.account, accountRef: account.accountRef, harness: account.harness,
+        machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
+        state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
+        error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
+        windows: account.windows.map((window) => ({
+          harness: window.harnessKey, bucket: window.bucket, window: window.windowKind, model: window.scopeModel,
+          state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
+          ageSeconds: window.ageSeconds, resetsAt: window.resetsAt,
+          collectorHealth: account.collectorHealth, error: window.reason ?? account.lastError?.message ?? account.lastError?.reason ?? (window.freshness !== 'fresh' ? 'stale reading' : null),
+        })),
+        failures: account.quotaRefusals,
+      })),
+    }
+    out.log(json ? JSON.stringify({ ...snapshot, fleetContext }, null, 2) : `${formatUsageSnapshot(snapshot)}\n${formatFleetContext(fleetContext)}`)
     return 0
   }
   const values: Record<string, string> = {}

@@ -109,6 +109,15 @@ describe('usage snapshots', () => {
     expect(lease).not.toHaveBeenCalled()
   })
 
+  it('keeps a learned quota refusal through reset despite a low reader percentage', async () => {
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', usedPercent: 1, observedAt: 1500 }] })
+    const refusal: AgentRouteHealth = { id: 'refusal', scopeKey: 'refusal', harnessKey: 'agy', accountRef: 'agy1', model: null, bucket: 'gemini', status: 'suspended', reason: 'quota', resetAt: 2000, detail: 'Quota reached', observedAt: 1400, observedByExecutionId: 'agex_quota', createdAt: 1400, updatedAt: 1400 }
+    await deps.ledger.recordRoute(refusal)
+    const { snapshot, readings } = await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true })
+    expect(snapshot.accounts[0]).toMatchObject({ quota: 'exhausted', windows: [{ quota: 'exhausted', usedPercent: 100 }] })
+    expect(readings).toEqual([])
+  })
+
   it('reads a spent account on every cycle and marks it available as soon as the provider does', async () => {
     await deps.ledger.record([row])
     reader.mockResolvedValueOnce({ status: 'read', rows: [{ ...row, observedAt: 1100 }] })

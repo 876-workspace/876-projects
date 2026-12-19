@@ -1,3 +1,4 @@
+import { buildFleetContext } from '@876/agent-runtime'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   agentLine,
@@ -282,12 +283,12 @@ export async function fleetCheckIn(
     })
     if (!result.error) {
       const quota = quotaCheckIn(result.data.accounts ?? [])
-      return { machines: machinesSummary(result.data), quota }
+      return { machines: machinesSummary(result.data), quota, fleetContext: buildFleetContext(result.data) }
     }
   } catch {
     // Fleet information is advisory for both context and delegation.
   }
-  return { machines: 'Machines: unavailable', quota: quotaCheckIn([]) }
+  return { machines: 'Machines: unavailable', quota: quotaCheckIn([]), fleetContext: buildFleetContext(null) }
 }
 
 export async function fleetSummary(client: ProjectsOperatorClient, organizationId: string): Promise<string> {
@@ -315,6 +316,7 @@ export function createFleetReader(
     return recent.read
   }
   return {
+    async context() { return buildFleetContext(await fleet()) },
     async quota() {
       const data = await fleet()
       return data ? quotaCheckIn(data.accounts ?? []) : quotaCheckIn([])

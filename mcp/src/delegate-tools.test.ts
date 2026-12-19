@@ -124,6 +124,7 @@ describe('MCP delegate tools', () => {
       expect(structured.taskId).toBe('agex_child_456')
       expect(structured.status).toBe('starting')
       expect(structured.workState).toBe('working')
+      expect(result.structuredContent).toMatchObject({ fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
 
       expect(daemonCallMock).toHaveBeenCalledWith(
         'delegation.start',

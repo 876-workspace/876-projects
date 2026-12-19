@@ -1,3 +1,4 @@
+import { buildFleetContext, formatFleetContext } from '@876/agent-runtime'
 import {
   readProjectManifest,
   repoContractFromManifest,
@@ -571,6 +572,10 @@ async function buildContext(
   )
   if (fleetText !== undefined) textParts.push(`## Fleet\n${fleetText}`)
   if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
+  const fleetContext = role !== 'worker'
+    ? await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
+    : undefined
+  if (fleetContext) textParts.push(formatFleetContext(fleetContext))
   const text = textParts.join('\n\n')
   const structuredEntries: Array<[string, { text: string; data: unknown }]> =
     blocks.map(({ name, built: b }, index) => [
@@ -588,7 +593,7 @@ async function buildContext(
   return withFirstLine(
     {
       content: [{ type: 'text', text }, ...appended],
-      structuredContent: Object.fromEntries(structuredEntries),
+      structuredContent: { ...Object.fromEntries(structuredEntries), ...(fleetContext ? { fleetContext } : {}) },
     },
     firstLine
   )

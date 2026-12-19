@@ -59,6 +59,7 @@ describe('eight76 wait --fleet', () => {
     expect(await code).toBe(0)
     expect(logs).toHaveLength(1)
     expect(logs[0]).toContain('machine.offline')
+    expect(logs[0]).toContain('Fleet context')
   })
 
   it('routine memory samples never wake it, and it times out quietly', async () => {
@@ -67,7 +68,7 @@ describe('eight76 wait --fleet', () => {
       ['--timeout', '180000']
     )
     expect(await code).toBe(2)
-    expect(logs).toEqual(['No fleet events before the timeout.'])
+    expect(logs[0]).toContain('No fleet events before the timeout.\nFleet context')
     expect(reads()).toBeGreaterThanOrEqual(3)
   })
 
@@ -77,6 +78,6 @@ describe('eight76 wait --fleet', () => {
       ['--on', 'claim', '--timeout', '120000']
     )
     expect(await code).toBe(2)
-    expect(logs).toEqual(['No fleet events before the timeout.'])
+    expect(logs[0]).toContain('No fleet events before the timeout.\nFleet context')
   })
 })

@@ -49,6 +49,7 @@ it('forwards a since-now cutoff on wait and returns only the next event', async 
     2000
   )
   expect(JSON.parse(log.mock.calls[0]![0])).toMatchObject({
+    fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) },
     executionId: 'exec_fresh',
   })
 })

@@ -1,3 +1,4 @@
+import { readFleetContext, formatFleetContext } from './fleet-context.js'
 import {
   cursorOf,
   detectFleetEvents,
@@ -71,6 +72,7 @@ export async function commandWaitFleet(
     deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const now = deps.now ?? Date.now
   const started = now()
+  const context = () => resolveDelegationApi(env.homeDir).catch(() => null).then((api) => readFleetContext(api))
   let cursor: FleetDigestCursor | null = null
   for (;;) {
     const digest = await read().catch(() => null)
@@ -82,10 +84,11 @@ export async function commandWaitFleet(
             wanted.some((kind) => event.kind.startsWith(`${kind}.`))
         )
         if (events.length > 0) {
+          const fleetContext = await context()
           out.log(
             args.includes('--json')
-              ? JSON.stringify({ revision: digest.revision, events })
-              : events.map((event) => `${event.kind}: ${event.line}`).join('\n')
+              ? JSON.stringify({ revision: digest.revision, events, fleetContext })
+              : [...events.map((event) => `${event.kind}: ${event.line}`), formatFleetContext(fleetContext)].join('\n')
           )
           return 0
         }
@@ -94,7 +97,8 @@ export async function commandWaitFleet(
     }
     const left = timeoutMs - (now() - started)
     if (left <= 0) {
-      out.log('No fleet events before the timeout.')
+      const fleetContext = await context()
+      out.log(args.includes('--json') ? JSON.stringify({ timedOut: true, fleetContext }) : `No fleet events before the timeout.\n${formatFleetContext(fleetContext)}`)
       return 2
     }
     await sleep(Math.min(deps.intervalMs ?? FLEET_WATCH_INTERVAL_MS, left))

@@ -1,3 +1,4 @@
+import { formatFleetContext } from '@876/agent-runtime'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
@@ -624,13 +625,14 @@ export function registerDelegateTools(
           status: 'queued',
           summary,
         }
-        const { machines, quota } = await fleetCheckIn(
+        const { machines, quota, fleetContext } = await fleetCheckIn(
           client,
           config.organizationId
         )
-        return toolSuccess([summary, machines, quota.text].join('\n'), {
+        return toolSuccess([summary, machines, quota.text, formatFleetContext(fleetContext)].join('\n'), {
           ...resultStatus,
           quota,
+          fleetContext,
         })
       }
 
@@ -701,7 +703,7 @@ export function registerDelegateTools(
         input.mode === 'wait'
           ? pendingQuestionLines(currentStatus).join('\n')
           : ''
-      const { machines, quota } = await fleetCheckIn(
+      const { machines, quota, fleetContext } = await fleetCheckIn(
         client,
         config.organizationId
       )
@@ -721,12 +723,14 @@ export function registerDelegateTools(
           ...(startResult.warnings ?? []),
           machines,
           quota.text,
+          formatFleetContext(fleetContext),
         ]
           .filter(Boolean)
           .join('\n'),
         {
           ...currentStatus,
           quota,
+          fleetContext,
           ...(placement ? { placement } : {}),
           ...(startResult.warnings?.length
             ? { warnings: startResult.warnings }

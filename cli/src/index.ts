@@ -103,3 +103,4 @@ export type {
   CollectedSoftwareCatalog,
   SoftwareSyncDeps,
 } from './software-sync.js'
+export { buildFleetContext, readFleetContext, formatFleetContext, type FleetContext } from './fleet-context.js'
