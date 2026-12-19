@@ -276,6 +276,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
               harness: route.harness, model: route.model, accountRef: resolved.accountRef,
               account: resolved.label, confidence: resolved.confidence, env,
               apiKeyEnv: resolved.instance?.apiKeyEnv,
+              usageSource: resolved.instance?.usageSource,
               t3InstanceId: route.runtime === 't3' ? resolved.instance?.t3InstanceId : undefined,
             }, { ...deps, now: startedAt, timeoutMs, signal }).catch(() => ({ status: 'failed' as const }))
         if (!options.signal?.aborted) {

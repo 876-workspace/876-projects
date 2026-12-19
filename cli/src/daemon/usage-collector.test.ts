@@ -204,6 +204,147 @@ describe('turn-free usage readers', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
+  it('reads gateway credits for a codex subject without using the app-server', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T15:00:00Z') / 1000)
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          total_used: '0.04',
+          token_pass: {
+            granted: '5',
+            remaining: '4.96',
+            resets_at: '2026-12-19T21:00:00Z',
+            window: {
+              limit: '1',
+              used: '0.04',
+              resets_at: '2026-12-19T23:00:00Z',
+            },
+          },
+        }),
+        { status: 200 }
+      )
+    )
+    const result = await readHarnessUsage(
+      {
+        harness: 'codex',
+        accountRef: 'deepseek',
+        model: '',
+        usageSource: 'vercel-ai-gateway',
+        apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+        env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
+      },
+      { ...deps, now: observedAt, fetch: fetchMock as typeof fetch }
+    )
+    expect(result).toMatchObject({
+      status: 'read',
+      detectedPlan: {
+        label: 'AI Gateway credit grant',
+        source: 'vercel-gateway',
+      },
+      rows: [
+        expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'daily' }),
+        expect.objectContaining({ rawId: 'vercel-gateway:pass', windowKind: 'monthly' }),
+        expect.objectContaining({ rawId: 'vercel-gateway:balance', windowKind: 'balance' }),
+      ],
+    })
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('returns auth-required for a gateway subject with a missing key or 401', async () => {
+    const subject = {
+      harness: 'codex',
+      accountRef: 'deepseek',
+      model: '',
+      usageSource: 'vercel-ai-gateway' as const,
+      apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+      env: {},
+    }
+    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    expect(
+      await readHarnessUsage(subject, { ...deps, fetch: fetchMock as typeof fetch })
+    ).toEqual({ status: 'auth-required' })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    expect(
+      await readHarnessUsage(
+        { ...subject, env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' } },
+        { ...deps, fetch: fetchMock as typeof fetch }
+      )
+    ).toEqual({ status: 'auth-required' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('labels a five-hour gateway pass as Token Pass', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/credits')) {
+        return new Response(
+          JSON.stringify({
+            total_used: '0.04',
+            token_pass: {
+              granted: '20',
+              remaining: '19.96',
+              plan: 'Token Pass',
+              window: { limit: '1', used: '0.04', duration: '5h' },
+            },
+          }),
+          { status: 200 }
+        )
+      }
+      return new Response('forbidden', { status: 403 })
+    })
+    const result = await readHarnessUsage(
+      {
+        harness: 'codex',
+        accountRef: 'deepseek',
+        model: '',
+        usageSource: 'vercel-ai-gateway',
+        apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+        env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
+      },
+      { ...deps, fetch: fetchMock as typeof fetch }
+    )
+    expect(result).toMatchObject({
+      status: 'read',
+      detectedPlan: { label: 'Token Pass', source: 'vercel-gateway' },
+    })
+  })
+
+  it('labels a declared high-allowance pass without a short window as Token Pass Plus', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/credits')) {
+        return new Response(
+          JSON.stringify({
+            total_used: '0.04',
+            token_pass: {
+              granted: '200',
+              remaining: '199.96',
+              tier: 'token_pass_plus',
+              window: { limit: '40', used: '0.04' },
+            },
+          }),
+          { status: 200 }
+        )
+      }
+      return new Response('forbidden', { status: 403 })
+    })
+    const result = await readHarnessUsage(
+      {
+        harness: 'codex',
+        accountRef: 'deepseek',
+        model: '',
+        usageSource: 'vercel-ai-gateway',
+        apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+        env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
+      },
+      { ...deps, fetch: fetchMock as typeof fetch }
+    )
+    expect(result).toMatchObject({
+      status: 'read',
+      detectedPlan: { label: 'Token Pass Plus', source: 'vercel-gateway' },
+    })
+  })
+
   it('returns detectedPlan for Codex rateLimits planType and Antigravity tier, omitting unknown values', async () => {
     vi.mocked(deps.run).mockResolvedValueOnce(
       output(
@@ -270,4 +411,37 @@ describe('turn-free usage readers', () => {
     const unknownAgy = await readHarnessUsage(subject, deps)
     expect(unknownAgy).not.toHaveProperty('detectedPlan')
   })
+
+  it('derives the gateway window from a response span rather than a reset guess', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        '{"balance":"0","token_pass":{"granted":"5","remaining":"4.9451796392","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":"2026-12-20T00:02:59.423Z","started_at":"2026-12-19T19:02:59.423Z","used":"0.0548203608"}},"total_used":"0.0548203608"}',
+        { status: 200 }
+      )
+    )
+    const result = await readHarnessUsage(
+      {
+        harness: 'codex',
+        accountRef: 'deepseek',
+        model: '',
+        usageSource: 'vercel-ai-gateway',
+        apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+        env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
+      },
+      { ...deps, now: observedAt, fetch: fetchMock as typeof fetch }
+    )
+    expect(result).toMatchObject({
+      status: 'read',
+      rows: expect.arrayContaining([
+        expect.objectContaining({
+          rawId: 'vercel-gateway:window',
+          windowKind: 'five_hour',
+          windowMinutes: 300,
+        }),
+      ]),
+    })
+    expect(deps.run).not.toHaveBeenCalled()
+  })
 })
+

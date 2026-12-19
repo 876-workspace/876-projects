@@ -109,6 +109,7 @@ export const localInstanceEntrySchema = z.strictObject({
   configDir: z.string().min(1).max(500).nullable().optional(),
   env: z.record(z.string(), z.string()).optional(),
   apiKeyEnv: z.string().min(1).max(120).nullable().optional(),
+  usageSource: z.enum(['vercel-ai-gateway']).optional(),
   t3InstanceId: z.string().min(1).max(200).nullable().optional(),
   confidence: z.enum(LIMIT_CONFIDENCES).optional(),
   runtime: z.enum(['process', 't3', 'rex']).optional(),

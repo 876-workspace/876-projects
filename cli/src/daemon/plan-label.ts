@@ -1,6 +1,6 @@
 export type DetectedPlan = {
   label: string
-  source: 'claude-profile' | 'codex-rollout' | 'agy-quota'
+  source: 'claude-profile' | 'codex-rollout' | 'agy-quota' | 'vercel-gateway'
 }
 
 const CLAUDE_PLAN_BY_ORG_TYPE: Record<string, string> = {
@@ -50,6 +50,7 @@ const DETECTED_PLAN_SOURCES = new Set<DetectedPlan['source']>([
   'claude-profile',
   'codex-rollout',
   'agy-quota',
+  'vercel-gateway',
 ])
 
 export function isKnownPlanLabel(value: unknown): value is string {

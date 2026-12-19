@@ -63,6 +63,33 @@ describe('parseHarnessEnd', () => {
     expect(parsed.evidence).toContain('usage limit')
   })
 
+  it('classifies a gateway 429 as quota instead of auth', () => {
+    const parsed = parseHarnessEnd(
+      input(
+        'codex',
+        'deepseek-ai/DeepSeek-V4.1-Flash',
+        'ERROR: AI Gateway returned HTTP 429: Token Pass 5-hour window used up. Resets at 2026-11-15T03:30:00Z.'
+      )
+    )
+    expect(parsed).toMatchObject({
+      class: 'quota',
+      bucket: 'codex',
+      resetsAt: at('2026-11-15T03:30:00Z'),
+    })
+    expect(parsed.evidence).toContain('HTTP 429')
+  })
+
+  it('classifies a gateway 403 as quota', () => {
+    const parsed = parseHarnessEnd(
+      input(
+        'codex',
+        'deepseek-ai/DeepSeek-V4.1-Flash',
+        'ERROR: AI Gateway returned HTTP 403: Token Pass monthly allowance exhausted.'
+      )
+    )
+    expect(parsed).toMatchObject({ class: 'quota', bucket: 'codex' })
+  })
+
   it('reads an agy exit 3 AGY_ERROR with a relative reset', () => {
     const parsed = parseHarnessEnd(
       input(

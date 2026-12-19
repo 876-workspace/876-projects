@@ -193,6 +193,28 @@ describe('fleetAccountReadiness', () => {
     expect(fleetAccountReadiness(value, [], NOW).state).toBe('ready')
   })
 
+  it('marks an account out for an exhausted daily USD window until its reset', () => {
+    const value = account({
+      windows: [
+        reading({
+          bucket: 'vercel-gateway',
+          windowKind: 'daily',
+          windowMinutes: 1440,
+          unit: 'usd',
+          used: 1,
+          limit: 1,
+          usedPercent: 100,
+          state: 'exhausted',
+          resetsAt: NOW + 1800,
+        }),
+      ],
+    })
+    expect(fleetAccountReadiness(value, [], NOW)).toMatchObject({
+      state: 'limit-reached',
+      opensAt: NOW + 1800,
+    })
+  })
+
   it('is signed out when a route refused for auth or every read needs a sign-in', () => {
     expect(fleetAccountReadiness(account(), [route()], NOW)).toMatchObject({
       state: 'signed-out',

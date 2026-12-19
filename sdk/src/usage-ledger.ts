@@ -198,6 +198,19 @@ function formatLimitNumber(value: number): string {
     : value.toFixed(2).replace(/\.?0+$/, '')
 }
 
+function formatUsdAmount(value: number): string {
+  return `$${value.toFixed(2)}`
+}
+
+function formatUtcWindowTime(unixSeconds: number): string {
+  const date = new Date(unixSeconds * 1000)
+  return `${String(date.getUTCHours()).padStart(2, '0')}:${String(date.getUTCMinutes()).padStart(2, '0')} UTC`
+}
+
+function formatUtcWindowDate(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toISOString().slice(0, 10)
+}
+
 /** Format a remaining duration in seconds concisely (e.g. `45s`, `12m`, `3h20m`, `2d4h`). */
 export function formatResetDuration(seconds: number): string {
   const clamped = Math.max(0, Math.round(seconds))
@@ -215,10 +228,40 @@ export function formatResetDuration(seconds: number): string {
 
 /** Format a window's consumed amount/limit or percentage for status summaries. */
 export function formatLimitQuantity(
-  reading: Pick<UsageLimitReading, 'used' | 'limit' | 'unit' | 'usedPercent'>
+  reading: Pick<
+    UsageLimitReading,
+    'used' | 'limit' | 'unit' | 'usedPercent' | 'windowKind' | 'resetsAt'
+  >
 ): string {
   if (reading.unit === 'percent' && reading.usedPercent !== null) {
     return `${formatLimitNumber(reading.usedPercent)}% used`
+  }
+  if (reading.unit === 'usd') {
+    if (reading.windowKind === 'credits' || reading.windowKind === 'monthly') {
+      const left =
+        reading.used !== null && reading.limit !== null
+          ? reading.limit - reading.used
+          : null
+      if (left !== null && reading.limit !== null) {
+        const reset =
+          reading.resetsAt !== null
+            ? `, resets ${formatUtcWindowDate(reading.resetsAt)}`
+            : ''
+        return `${formatUsdAmount(left)} of ${formatUsdAmount(reading.limit)} pass left${reset}`
+      }
+    }
+    if (reading.used !== null && reading.limit !== null) {
+      const reset =
+        reading.resetsAt !== null
+          ? `, resets ${
+              reading.windowKind === 'daily'
+                ? formatUtcWindowTime(reading.resetsAt)
+                : formatUtcWindowDate(reading.resetsAt)
+            }`
+          : ''
+      const suffix = reading.windowKind === 'daily' ? ' today' : ''
+      return `${formatUsdAmount(reading.used)} of ${formatUsdAmount(reading.limit)}${suffix}${reset}`
+    }
   }
   const unitSuffix = reading.unit ? ` ${reading.unit}` : ''
   if (reading.used !== null && reading.limit !== null) {
