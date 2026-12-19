@@ -1,0 +1,102 @@
+{
+  "batchId": "docs-crm-api-relationship-health-rules",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/relationship-health-rules",
+      "kind": "endpoint",
+      "title": "List relationship health rules",
+      "summary": "List relationship health rules through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/relationship-health-rules",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/relationship-health-rules\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-health/relationship-health.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/relationship-health-rules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/PUT /v1/organizations/:organizationId/relationship-health-rules/:ruleKey",
+      "kind": "endpoint",
+      "title": "Replace a relationship health rule",
+      "summary": "Replace a relationship health rule through the CRM API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/relationship-health-rules/:ruleKey",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ruleKey",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/relationship-health-rules/:ruleKey\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `ruleKey` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/relationship-health/relationship-health.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/relationship-health-rules/:ruleKey"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

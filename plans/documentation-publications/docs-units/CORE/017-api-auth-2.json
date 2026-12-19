@@ -1,0 +1,370 @@
+{
+  "batchId": "docs-core-api-auth-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /auth/me/devices",
+      "kind": "endpoint",
+      "title": "List my devices",
+      "summary": "Returns the devices the authenticated account has signed in from.",
+      "fields": {
+        "method": "GET",
+        "path": "/auth/me/devices",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(myDeviceResponseSchema)"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth/me/devices\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(myDeviceResponseSchema)` | Devices returned. |\n| 401 |  | No active session. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-list_my_devices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /auth/me/mfa",
+      "kind": "endpoint",
+      "title": "Remove my authenticator",
+      "summary": "Removes the authenticator.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/auth/me/mfa",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mfaStatusResponseSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /auth/me/mfa\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaStatusResponseSchema` | Authenticator removed. |\n| 404 |  | `auth/mfa-not-set-up`. |\n| 409 |  | `auth/mfa-removal-blocked`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-remove_my_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /auth/me/mfa",
+      "kind": "endpoint",
+      "title": "Get my authenticator",
+      "summary": "Whether the signed-in person has an authenticator app, and whether they may remove it (not while an app they sign in to requires MFA).",
+      "fields": {
+        "method": "GET",
+        "path": "/auth/me/mfa",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mfaStatusResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth/me/mfa\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaStatusResponseSchema` | Authenticator status. |\n| 401 |  | No active session. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-get_my_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/me/mfa",
+      "kind": "endpoint",
+      "title": "Set up an authenticator",
+      "summary": "Starts setting up or replacing the authenticator: returns a QR code and a key to enter by hand.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/me/mfa",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "mfaEnrollmentResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/me/mfa\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaEnrollmentResponseSchema` | Factor to scan. |\n| 401 |  | No active session. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-enroll_my_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/me/mfa/confirm",
+      "kind": "endpoint",
+      "title": "Confirm an authenticator",
+      "summary": "Confirms the new authenticator with a code from it.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/me/mfa/confirm",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "confirmMfaBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mfaStatusResponseSchema"
+          },
+          "401": {},
+          "429": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/me/mfa/confirm\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `confirmMfaBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaStatusResponseSchema` | Authenticator set up. |\n| 401 |  | `auth/invalid-code`, or no active session. |\n| 429 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-confirm_my_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /auth/me/sessions",
+      "kind": "endpoint",
+      "title": "List my sessions",
+      "summary": "Returns the authenticated account's active sessions, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/auth/me/sessions",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(mySessionResponseSchema)"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth/me/sessions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(mySessionResponseSchema)` | Sessions returned. |\n| 401 |  | No active session. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-list_my_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /auth/me/sessions/:session_id",
+      "kind": "endpoint",
+      "title": "Revoke one of my sessions",
+      "summary": "Signs the authenticated account out of one of its own sessions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/auth/me/sessions/:session_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "mySessionDeletedSchema"
+          },
+          "401": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /auth/me/sessions/:session_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.auth.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `session_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mySessionDeletedSchema` | Session revoked. |\n| 401 |  | No active session. |\n| 404 |  | Session not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-revoke_my_session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/mfa/enrollment-link/redeem",
+      "kind": "endpoint",
+      "title": "Redeem an authenticator enrollment link",
+      "summary": "Spends the single-use link an administrator emailed after resetting an authenticator, and opens enrollment for 15 minutes.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/mfa/enrollment-link/redeem",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "redeemEnrollmentLinkBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "redeemEnrollmentLinkResponseSchema"
+          },
+          "410": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/mfa/enrollment-link/redeem\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `redeemEnrollmentLinkBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `redeemEnrollmentLinkResponseSchema` | Enrollment is open. |\n| 410 |  | `auth/enrollment-link-invalid`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-redeem_mfa_enrollment_link"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

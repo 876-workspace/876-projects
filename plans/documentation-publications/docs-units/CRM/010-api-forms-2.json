@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-crm-api-forms-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/forms/:id/submissions",
+      "kind": "endpoint",
+      "title": "Create a submission",
+      "summary": "Create a submission through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/forms/:id/submissions",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/forms/:id/submissions\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/forms/:id/submissions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

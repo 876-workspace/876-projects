@@ -1,0 +1,200 @@
+{
+  "batchId": "docs-sto-sdk-files",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/files",
+      "kind": "sdk-resource",
+      "title": "Files",
+      "summary": "The files resource of the 876 Storage SDK, with 3 methods.",
+      "fields": {
+        "name": "files",
+        "package": "@876/storage",
+        "methods": [
+          "files.retrieve",
+          "files.createReadUrl",
+          "files.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`files` is a resource of `@876/storage`. Call its methods on the client as `client.files.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `files.retrieve`\n- `files.createReadUrl`\n- `files.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "files"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/files.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a file",
+      "summary": "Retrieve a file with files.retrieve in the 876 Storage SDK.",
+      "fields": {
+        "resource": "files",
+        "qualifiedName": "files.retrieve",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "files.retrieve(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./GET /v1/files/{file_id}",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfiles.retrieve(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `file_id}` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/files.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/files.createReadUrl",
+      "kind": "sdk-method",
+      "title": "Create read URL",
+      "summary": "Create read URL with files.createReadUrl in the 876 Storage SDK.",
+      "fields": {
+        "resource": "files",
+        "qualifiedName": "files.createReadUrl",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "files.createReadUrl(fileId: string, caller: z.infer<any>, params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/files/{file_id}/read-url",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfiles.createReadUrl(fileId: string, caller: z.infer<any>, params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `{file_id}/read-url` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |\n| `params` | `z.infer<any>` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/files.ts",
+          "symbol": "createReadUrl"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/files.delete",
+      "kind": "sdk-method",
+      "title": "Delete a file",
+      "summary": "Delete a file with files.delete in the 876 Storage SDK.",
+      "fields": {
+        "resource": "files",
+        "qualifiedName": "files.delete",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "files.delete(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./DELETE /v1/files/{file_id}",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfiles.delete(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `s/{file_id}` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/files.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

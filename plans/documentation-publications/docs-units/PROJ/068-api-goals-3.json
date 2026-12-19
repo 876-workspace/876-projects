@@ -1,0 +1,485 @@
+{
+  "batchId": "docs-proj-api-goals-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/goals/:id/events",
+      "kind": "endpoint",
+      "title": "List events",
+      "summary": "List events through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/goals/:id/events",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/goal-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/goals/:id/events\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/goals/:id/events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/goals/:id/exit-criteria",
+      "kind": "endpoint",
+      "title": "Run exit criteria",
+      "summary": "Run exit criteria through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/goals/:id/exit-criteria",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/goal-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/goals/:id/exit-criteria\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/goals/:id/exit-criteria"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId",
+      "kind": "endpoint",
+      "title": "Delete an exit criteria",
+      "summary": "Delete an exit criteria through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "criterionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/goal-criterion-not-found",
+          "projects/goal-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n| `criterionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-criterion-not-found`\n- `projects/goal-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId",
+      "kind": "endpoint",
+      "title": "Update an exit criteria",
+      "summary": "Update an exit criteria through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "criterionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/goal-criterion-not-found",
+          "projects/goal-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n| `criterionId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-criterion-not-found`\n- `projects/goal-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/goals/:id/planning",
+      "kind": "endpoint",
+      "title": "List planning",
+      "summary": "List planning through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/goals/:id/planning",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/goal-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/goals/:id/planning\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/goals/:id/planning"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/goals/:id/sections",
+      "kind": "endpoint",
+      "title": "Create a section",
+      "summary": "Create a section through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/goals/:id/sections",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/goal-not-found",
+          "projects/goal-section-key-taken",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/goals/:id/sections\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/goal-section-key-taken`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/goals/:id/sections"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId",
+      "kind": "endpoint",
+      "title": "Delete a section",
+      "summary": "Delete a section through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/goals/:id/sections/:sectionId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "sectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/goal-not-found",
+          "projects/goal-section-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n| `sectionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/goal-section-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId",
+      "kind": "endpoint",
+      "title": "Update a section",
+      "summary": "Update a section through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/goals/:id/sections/:sectionId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "sectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/goal-not-found",
+          "projects/goal-section-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n| `sectionId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/goal-section-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/work-structure.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

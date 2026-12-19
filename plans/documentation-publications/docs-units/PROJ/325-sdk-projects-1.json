@@ -1,0 +1,425 @@
+{
+  "batchId": "docs-proj-sdk-projects-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/projects",
+      "kind": "sdk-resource",
+      "title": "Projects",
+      "summary": "The projects resource of the 876 Projects SDK, with 21 methods.",
+      "fields": {
+        "name": "projects",
+        "package": "@876/projects",
+        "methods": [
+          "projects.previewMilestonePromotion",
+          "projects.getMilestonePromotion",
+          "projects.getMilestoneOrigin",
+          "projects.promoteMilestone",
+          "projects.retryMilestonePromotion",
+          "projects.backfillIdentities",
+          "projects.list",
+          "projects.create",
+          "projects.retrieve",
+          "projects.readLogo",
+          "projects.update",
+          "projects.delete",
+          "projects.clone",
+          "projects.saveAsTemplate",
+          "projects.overview",
+          "projects.portfolio",
+          "projects.activityUnion",
+          "projects.docsReadiness",
+          "projects.docsPageProvenance",
+          "projects.runs",
+          "projects.verification"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projects` is a resource of `@876/projects`. Call its methods on the client as `client.projects.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projects.previewMilestonePromotion`\n- `projects.getMilestonePromotion`\n- `projects.getMilestoneOrigin`\n- `projects.promoteMilestone`\n- `projects.retryMilestonePromotion`\n- `projects.backfillIdentities`\n- `projects.list`\n- `projects.create`\n- `projects.retrieve`\n- `projects.readLogo`\n- `projects.update`\n- `projects.delete`\n- `projects.clone`\n- `projects.saveAsTemplate`\n- `projects.overview`\n- `projects.portfolio`\n- `projects.activityUnion`\n- `projects.docsReadiness`\n- `projects.docsPageProvenance`\n- `projects.runs`\n- `projects.verification`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "projects"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.previewMilestonePromotion",
+      "kind": "sdk-method",
+      "title": "Preview milestone promotion",
+      "summary": "Preview milestone promotion with projects.previewMilestonePromotion in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.previewMilestonePromotion",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "goalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.previewMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ snapshot: string; sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; team: { id: string; name: string; } | null; visibility: \"private\" | \"organization\"; description: string | null; startDate: number | null; targetDate: number | null; initiatives: { id: string; name: string; }[]; issues: { id: string; identifier: string; title: string; status: string; related: boolean; hasChildren: boolean; reason: string | null; }[]; hasMore: boolean; receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>",
+        "returns": {
+          "type": "Result<{ snapshot: string; sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; team: { id: string; name: string; } | null; visibility: \"private\" | \"organization\"; description: string | null; startDate: number | null; targetDate: number | null; initiatives: { id: string; name: string; }[]; issues: { id: string; identifier: string; title: string; status: string; related: boolean; hasChildren: boolean; reason: string | null; }[]; hasMore: boolean; receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.previewMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ snapshot: string; sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; team: { id: string; name: string; } | null; visibility: \"private\" | \"organization\"; description: string | null; startDate: number | null; targetDate: number | null; initiatives: { id: string; name: string; }[]; issues: { id: string; identifier: string; title: string; status: string; related: boolean; hasChildren: boolean; reason: string | null; }[]; hasMore: boolean; receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `goalId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ snapshot: string; sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; team: { id: string; name: string; } | null; visibility: \"private\" | \"organization\"; description: string | null; startDate: number | null; targetDate: number | null; initiatives: { id: string; name: string; }[]; issues: { id: string; identifier: string; title: string; status: string; related: boolean; hasChildren: boolean; reason: string | null; }[]; hasMore: boolean; receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "previewMilestonePromotion"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.getMilestonePromotion",
+      "kind": "sdk-method",
+      "title": "Get milestone promotion",
+      "summary": "Get milestone promotion with projects.getMilestonePromotion in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.getMilestonePromotion",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "goalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.getMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>",
+        "returns": {
+          "type": "Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.getMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `goalId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "getMilestonePromotion"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.getMilestoneOrigin",
+      "kind": "sdk-method",
+      "title": "Get milestone origin",
+      "summary": "Get milestone origin with projects.getMilestoneOrigin in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.getMilestoneOrigin",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.getMilestoneOrigin(organizationId: string, projectId: string): Promise<Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>",
+        "returns": {
+          "type": "Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.getMilestoneOrigin(organizationId: string, projectId: string): Promise<Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ receipt: { sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; } | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "getMilestoneOrigin"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.promoteMilestone",
+      "kind": "sdk-method",
+      "title": "Promote milestone",
+      "summary": "Promote milestone with projects.promoteMilestone in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.promoteMilestone",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "goalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ snapshot: string; name: string; key: string; description: string | null; startDate: number | null; targetDate: number | null; selectedIssueIds: string[]; initiativeIds: string[]; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.promoteMilestone(organizationId: string, goalId: string, input: { snapshot: string; name: string; key: string; description: string | null; startDate: number | null; targetDate: number | null; selectedIssueIds: string[]; initiativeIds: string[]; }): Promise<Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.promoteMilestone(organizationId: string, goalId: string, input: { snapshot: string; name: string; key: string; description: string | null; startDate: number | null; targetDate: number | null; selectedIssueIds: string[]; initiativeIds: string[]; }): Promise<Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `goalId` | `string` | Yes |  |\n| `input` | `{ snapshot: string; name: string; key: string; description: string \\| null; startDate: number \\| null; targetDate: number \\| null; selectedIssueIds: string[]; initiativeIds: string[]; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "promoteMilestone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.retryMilestonePromotion",
+      "kind": "sdk-method",
+      "title": "Retry milestone promotion",
+      "summary": "Retry milestone promotion with projects.retryMilestonePromotion in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.retryMilestonePromotion",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "goalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.retryMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.retryMilestonePromotion(organizationId: string, goalId: string): Promise<Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `goalId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ sourceGoal: { id: string; key: string; name: string; }; sourceProject: { id: string; key: string; name: string; }; project: { id: string; key: string; name: string; }; issues: { id: string; originalIdentifier: string; currentIdentifier: string | null; status: \"pending\" | \"blocked\" | \"moved\"; note: string | null; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "retryMilestonePromotion"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.backfillIdentities",
+      "kind": "sdk-method",
+      "title": "Backfill identities",
+      "summary": "Backfill identities with projects.backfillIdentities in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.backfillIdentities",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ limit?: number | undefined; startingAfter?: string | undefined; apply?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.backfillIdentities(organizationId: string, input?: { limit?: number | undefined; startingAfter?: string | undefined; apply?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"project-identity-backfill\"; updated: number; wouldUpdate: number; unchanged: number; skipped: number; nextCursor: string | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"project-identity-backfill\"; updated: number; wouldUpdate: number; unchanged: number; skipped: number; nextCursor: string | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.backfillIdentities(organizationId: string, input?: { limit?: number | undefined; startingAfter?: string | undefined; apply?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"project-identity-backfill\"; updated: number; wouldUpdate: number; unchanged: number; skipped: number; nextCursor: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ limit?: number \\| undefined; startingAfter?: string \\| undefined; apply?: boolean \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"project-identity-backfill\"; updated: number; wouldUpdate: number; unchanged: number; skipped: number; nextCursor: string | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "backfillIdentities"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.list",
+      "kind": "sdk-method",
+      "title": "List projects",
+      "summary": "List projects with projects.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListProjectsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.list(organizationId: string, query?: ListProjectsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }[]; has_more: boolean; total_count: number | null;…",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }[]; has_more: boolean; total_count: number | null; url: st…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.list(organizationId: string, query?: ListProjectsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }[]; has_more: boolean; total_count: number | null;…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListProjectsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }[]; has_more: boolean; total_count: number | null; url: st…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

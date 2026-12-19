@@ -340,7 +340,7 @@ describe('tracking v2 non-blocking completion', () => {
       )
     ).toBeNull()
   })
-  it('leaves completion unblocked when docs.gate is unset (default off) even with an open contract requirement', () => {
+  it('blocks on contracts when no policy is resolved: the default is required, never off (D08)', () => {
     const s = state({
       run: {
         id: 'run',
@@ -354,8 +354,62 @@ describe('tracking v2 non-blocking completion', () => {
         },
       },
     })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-    expect(resolveResultCompletionBlockers(s, 'completed')).toEqual([])
+    expect(resolveHardCompletionBlockers(s)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
+  })
+  it('holds completion under required for a changed contract with no docs draft, and not once an exception clears it (D10)', () => {
+    const debt = (ids: string[]) => ({
+      blocked: ids.length,
+      oldestBlockedAt: null,
+      contract: ids.length,
+      tier1Unresolved: ids,
+      behaviourUnresolved: [],
+      gate: 'contracts' as const,
+    })
+    const held = state({
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: debt(['sdk-method:packages/sdk/issues.create']),
+      },
+    })
+    expect(resolveHardCompletionBlockers(held)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['sdk-method:packages/sdk/issues.create'],
+      },
+    ])
+    // docsDebtForRun empties the list when an exception is recorded.
+    const released = state({
+      run: { id: 'run', strategy: 'direct', docsDebt: debt([]) },
+    })
+    expect(resolveHardCompletionBlockers(released)).toEqual([])
+  })
+  it('leaves completion unblocked when the resolved policy gate is off (advisory) or Docs is off', () => {
+    const run = {
+      id: 'run',
+      strategy: 'direct',
+      docsDebt: {
+        blocked: 1,
+        oldestBlockedAt: null,
+        contract: 1,
+        tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+        behaviourUnresolved: [],
+        gate: 'off' as const,
+      },
+    }
+    const advisory = state({ run })
+    expect(resolveHardCompletionBlockers(advisory)).toEqual([])
+    expect(resolveResultCompletionBlockers(advisory, 'completed')).toEqual([])
+    const docsOff = state({
+      docsEnabled: false,
+      run: { ...run, docsDebt: { ...run.docsDebt, gate: 'contracts' as const } },
+    })
+    expect(resolveHardCompletionBlockers(docsOff)).toEqual([])
   })
   it('blocks completion with docs-gate-contracts when docs.gate is contracts and a contract requirement is open', () => {
     const s = state({
@@ -471,33 +525,37 @@ describe('tracking v2 non-blocking completion', () => {
       expect(resolveResultCompletionBlockers(open, result)).toEqual([])
     }
   )
-  it('reads the Run snapshotted docs.gate first and falls back to the effective preference', () => {
+  it('lets a gate pinned on the Run tighten the policy gate but never weaken it', () => {
     const debt = {
       blocked: 1,
       oldestBlockedAt: null,
       contract: 1,
       tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
     }
-    const snapshottedOff = state({
-      preferences: [{ key: 'docs.gate', value: 'all' }],
+    const pinnedOff = state({
       run: {
         id: 'run',
         strategy: 'direct',
         preferences: [{ key: 'docs.gate', value: 'off' }],
-        docsDebt: debt,
+        docsDebt: { ...debt, gate: 'contracts' as const },
       },
     })
-    expect(resolveHardCompletionBlockers(snapshottedOff)).toEqual([])
+    expect(resolveHardCompletionBlockers(pinnedOff)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
 
-    const fallbackContracts = state({
-      preferences: [{ key: 'docs.gate', value: 'contracts' }],
+    const pinnedContracts = state({
       run: {
         id: 'run',
         strategy: 'direct',
-        docsDebt: debt,
+        preferences: [{ key: 'docs.gate', value: 'contracts' }],
+        docsDebt: { ...debt, gate: 'off' as const },
       },
     })
-    expect(resolveHardCompletionBlockers(fallbackContracts)).toEqual([
+    expect(resolveHardCompletionBlockers(pinnedContracts)).toEqual([
       {
         kind: 'docs-gate-contracts',
         ids: ['http-route:endpoint:apps/api/invoices'],

@@ -1,0 +1,397 @@
+{
+  "batchId": "docs-inv-api-timesheets",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/timesheets",
+      "kind": "endpoint",
+      "title": "List timesheets",
+      "summary": "List timesheets through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/timesheets",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "workerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireTime('time.view')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/timesheets\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.view')`.\n\nResource `timesheets`, operation `list`, served by `time`.\n\nPagination: cursor."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `workerId` | query |  | No |  |\n| `status` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `cursor` | query |  | No |  |\n| `beforeCursor` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.list"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/timesheets/route.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timesheets",
+      "kind": "endpoint",
+      "title": "Create a timesheet",
+      "summary": "Create a timesheet through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timesheets",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.log')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timesheets\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.log')`.\n\nResource `timesheets`, operation `create`, served by `time`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.create"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/timesheets/:timesheetId",
+      "kind": "endpoint",
+      "title": "Retrieve a timesheet",
+      "summary": "Retrieve a timesheet through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/timesheets/:timesheetId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timesheetId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireTime('time.view')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/timesheets/:timesheetId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.view')`.\n\nResource `timesheets`, operation `retrieve`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timesheetId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.retrieve"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timesheets/:timesheetId/approve",
+      "kind": "endpoint",
+      "title": "Run approve",
+      "summary": "Run approve through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timesheets/:timesheetId/approve",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timesheetId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.approve')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timesheets/:timesheetId/approve\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.approve')`.\n\nResource `timesheets`, operation `approve`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timesheetId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.approve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.approve"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timesheets/:timesheetId/recall",
+      "kind": "endpoint",
+      "title": "Run recall",
+      "summary": "Run recall through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timesheets/:timesheetId/recall",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timesheetId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.log')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timesheets/:timesheetId/recall\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.log')`.\n\nResource `timesheets`, operation `recall`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timesheetId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.recall`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.recall"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timesheets/:timesheetId/reject",
+      "kind": "endpoint",
+      "title": "Run reject",
+      "summary": "Run reject through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timesheets/:timesheetId/reject",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timesheetId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.approve')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timesheets/:timesheetId/reject\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.approve')`.\n\nResource `timesheets`, operation `reject`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timesheetId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.reject`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.reject"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timesheets/:timesheetId/submit",
+      "kind": "endpoint",
+      "title": "Run submit",
+      "summary": "Run submit through the Invoice app's timesheets operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timesheets/:timesheetId/submit",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "timesheetId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.log')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timesheets/:timesheetId/submit\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.log')`.\n\nResource `timesheets`, operation `submit`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `timesheetId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timesheets.submit`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timesheets.submit"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

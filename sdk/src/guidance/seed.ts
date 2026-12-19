@@ -55,7 +55,7 @@ Workers with Projects access update, report and end their own Execution. A worke
 
 ## Docs
 
-Docs are a normal finishing step. Before closing tracked implementation, run the \`docs.check\` workflow then the \`docs.write\` workflow over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them; the three repository files owned in Git and synced one-way via \`eight76 knowledge sync\` are \`.agents/adr/\`, \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: the guidance \`projects/progressive-docs\` (projects_read resource guidance).
+Docs are part of implementation. Before changing code, run the \`docs.check\` workflow with your paths; in the same Run, draft every contract you add or change (endpoint, SDK method, public type, error code, event, configuration) with the \`docs.write\` workflow, following the template \`docs.check\` returns. \`docs.write\` provisions a missing publication. When \`docs.write\` fails, save the units under \`.876/docs-drafts/<runId>/\` and name that path in the report; \`eight76 run finalize\` retries them. Under a required or strict documentation policy, Issue completion waits until each required change has a draft, unless someone who maintains Docs records an exception; merged code stays merged. Keep documentation in 876 unless the project allows repository docs or the user asks for them; the three repository files owned in Git and synced one-way via \`eight76 knowledge sync\` are \`.agents/adr/\`, \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: the guidance \`projects/progressive-docs\` (projects_read resource guidance).
 
 ## Preferences
 
@@ -483,7 +483,7 @@ When the delivery is merged, run eight76 run finalize: it completes the Run, imp
 
 ## After the delivery
 
-The last phase of every plan is documentation. A Gemini writer reads the merged code first and the plan only for names and decisions, writes the pages in the Stripe formula, and publishes them to the owning project with the docs.write workflow. Docs never go into the repository, except for the three Git-owned knowledge paths synced one-way via \`eight76 knowledge sync\`: \`.agents/adr/\` (short Decisions that pass the three tests: hard to reverse, surprising without context, real trade-off), \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`.
+Documentation is part of implementation, not a last phase. Each worker drafts the docs for the contracts it adds or changes in the same Run, with the docs.check and docs.write workflows; drafts publish after merge. A dedicated docs worker is only for a backfill of pages that existed before the delivery. Docs never go into the repository, except for the three Git-owned knowledge paths synced one-way via \`eight76 knowledge sync\`: \`.agents/adr/\` (short Decisions that pass the three tests: hard to reverse, surprising without context, real trade-off), \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`.
 
 Promote lasting choices from \`plans/<slug>/decisions/\` into \`.agents/adr/NNNN-slug.md\` (a title plus one short paragraph of one to three sentences, with optional \`Considered options\` and \`Consequences\`) and leave routine delivery choices in the Plan. Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
   },
@@ -626,7 +626,8 @@ const cards = [
       'Read what is known before you start, document what you change, check before you finish.',
     rules: [
       'Before you plan or change code, call projects_context for your paths and read the pages it lists.',
-      'After you change code, call the docs.check workflow with the changed paths and publish each required page with the docs.write workflow.',
+      'Call the docs.check workflow with your paths; draft each contract you change with the docs.write workflow in the same Run.',
+      'Report drafted pages and unresolved required changes.',
       'Start every feature, workflow, rule and overview page in plain words.',
       'Mark what you could not confirm as inferred. Never state a guess as a fact.',
       'Before you finish, call the docs.check workflow again until nothing is open.',

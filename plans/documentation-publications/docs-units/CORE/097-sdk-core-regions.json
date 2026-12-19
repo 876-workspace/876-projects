@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-core-sdk-core-regions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/regions",
+      "kind": "sdk-resource",
+      "title": "Regions",
+      "summary": "The regions resource of the 876 Core platform SDK, with 1 method.",
+      "fields": {
+        "name": "regions",
+        "package": "@876/core",
+        "methods": [
+          "regions.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`regions` is a resource of `@876/core`. Call its methods on the client as `client.regions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `regions.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "regions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/regions.list",
+      "kind": "sdk-method",
+      "title": "List regions",
+      "summary": "List regions with regions.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "regions",
+        "qualifiedName": "regions.list",
+        "parameters": [
+          {
+            "name": "countryCode",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "regions.list(countryCode: string): Promise<LookupResult<PlatformRegion[]>>",
+        "returns": {
+          "type": "LookupResult<PlatformRegion[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregions.list(countryCode: string): Promise<LookupResult<PlatformRegion[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `countryCode` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformRegion[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

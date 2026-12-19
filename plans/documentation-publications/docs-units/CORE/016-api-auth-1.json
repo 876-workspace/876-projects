@@ -1,0 +1,350 @@
+{
+  "batchId": "docs-core-api-auth-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/callback",
+      "kind": "endpoint",
+      "title": "WorkOS OAuth callback",
+      "summary": "Exchanges an OAuth authorization code for a session, or for the next sign-in step (`auth_challenge`, A18).",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/callback",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "callbackBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "400": {},
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/callback\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `callbackBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step (A18). |\n| 400 |  |  |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-callback"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/challenges/email-verification",
+      "kind": "endpoint",
+      "title": "Verify the email code",
+      "summary": "Continues an `email_verification` challenge with the code the person received.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/challenges/email-verification",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "emailVerificationChallengeBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "401": {},
+          "429": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/challenges/email-verification\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `emailVerificationChallengeBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step. |\n| 401 |  |  |\n| 429 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-continue_email_verification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/challenges/mfa",
+      "kind": "endpoint",
+      "title": "Enter an authenticator code",
+      "summary": "Continues an `mfa_challenge` or `mfa_enrollment` with an authenticator code (D15).",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/challenges/mfa",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "mfaChallengeBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "401": {},
+          "429": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/challenges/mfa\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `mfaChallengeBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step. |\n| 401 |  |  |\n| 429 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-continue_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/challenges/organization",
+      "kind": "endpoint",
+      "title": "Choose an organization",
+      "summary": "Continues an `organization_selection` challenge with one of the organizations it offered.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/challenges/organization",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "organizationChallengeBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/challenges/organization\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `organizationChallengeBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step. |\n| 400 |  | Not one of the organizations offered. |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-continue_organization_selection"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/login",
+      "kind": "endpoint",
+      "title": "Password login",
+      "summary": "Signs in a user with an email address (or username) and password.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/login",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "loginBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "401": {},
+          "403": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/login\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `loginBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step (`auth_challenge`). |\n| 401 |  |  |\n| 403 |  |  |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-login"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/logout",
+      "kind": "endpoint",
+      "title": "Sign out",
+      "summary": "Signs out (D17).",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "logoutBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "emptyResponseSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/logout\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `logoutBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `emptyResponseSchema` | Signed out. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-logout"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/magic-otp/send",
+      "kind": "endpoint",
+      "title": "Send magic OTP",
+      "summary": "Sends a 6-digit sign-in code to the account behind an email or username.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/magic-otp/send",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "emailCodeSendBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "emailCodeSentResponseSchema"
+          },
+          "400": {},
+          "403": {},
+          "429": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/magic-otp/send\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `emailCodeSendBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `emailCodeSentResponseSchema` | The same answer whether or not the account exists. |\n| 400 |  |  |\n| 403 |  |  |\n| 429 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-send_magic_otp"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/magic-otp/verify",
+      "kind": "endpoint",
+      "title": "Verify magic OTP",
+      "summary": "Verifies a magic-auth OTP code and establishes an authenticated session.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/magic-otp/verify",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "emailCodeVerifyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/magic-otp/verify\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `emailCodeVerifyBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Signed in, or the next step. |\n| 400 |  |  |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-verify_magic_otp"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

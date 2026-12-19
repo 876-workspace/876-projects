@@ -1,0 +1,425 @@
+{
+  "batchId": "docs-bill-sdk-quotes-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.delete",
+      "kind": "sdk-method",
+      "title": "Delete a quote",
+      "summary": "Delete a quote with quotes.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.delete",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.delete(quoteId: string, options?: RequestOptions | undefined): Promise<Result<DeletedQuote>>",
+        "returns": {
+          "type": "Result<DeletedQuote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.delete(quoteId: string, options?: RequestOptions | undefined): Promise<Result<DeletedQuote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedQuote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.send",
+      "kind": "sdk-method",
+      "title": "Send quotes",
+      "summary": "Send quotes with quotes.send in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.send",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.send(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.send(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "send"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.prepareEmail",
+      "kind": "sdk-method",
+      "title": "Prepare email",
+      "summary": "Prepare email with quotes.prepareEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.prepareEmail",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.prepareEmail(quoteId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>",
+        "returns": {
+          "type": "Result<DocumentEmailComposition>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.prepareEmail(quoteId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailComposition>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "prepareEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.sendEmail",
+      "kind": "sdk-method",
+      "title": "Send email",
+      "summary": "Send email with quotes.sendEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.sendEmail",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "DocumentEmailSendOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.sendEmail(quoteId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>",
+        "returns": {
+          "type": "Result<DocumentEmailDelivery>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.sendEmail(quoteId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |\n| `options` | `DocumentEmailSendOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailDelivery>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "sendEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.accept",
+      "kind": "sdk-method",
+      "title": "Accept quotes",
+      "summary": "Accept quotes with quotes.accept in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.accept",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.accept(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.accept(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "accept"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.decline",
+      "kind": "sdk-method",
+      "title": "Decline quotes",
+      "summary": "Decline quotes with quotes.decline in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.decline",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.decline(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.decline(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "decline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.cancel",
+      "kind": "sdk-method",
+      "title": "Cancel a quote",
+      "summary": "Cancel a quote with quotes.cancel in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.cancel",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.cancel(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.cancel(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "cancel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.expire",
+      "kind": "sdk-method",
+      "title": "Expire quotes",
+      "summary": "Expire quotes with quotes.expire in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.expire",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.expire(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.expire(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "expire"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

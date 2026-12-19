@@ -1,0 +1,83 @@
+{
+  "batchId": "docs-work-api-v1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/internal/notifications/run",
+      "kind": "endpoint",
+      "title": "Run run",
+      "summary": "Run run through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/internal/notifications/run",
+        "auth": "The scheduler's secret.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/internal/notifications/run\n```\n\nWho can call it: The scheduler's secret."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/notification-outbox/notification-outbox.routes.ts",
+          "symbol": "POST /v1/internal/notifications/run"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/internal/sync/run",
+      "kind": "endpoint",
+      "title": "Run run",
+      "summary": "Run run through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/internal/sync/run",
+        "auth": "The scheduler's secret.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/internal/sync/run\n```\n\nWho can call it: The scheduler's secret."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-scheduler.routes.ts",
+          "symbol": "POST /v1/internal/sync/run"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/tenants",
+      "kind": "endpoint",
+      "title": "Create a tenant",
+      "summary": "Create a tenant through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/tenants",
+        "auth": "An operator credential from an internal 876 service.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/tenants\n```\n\nWho can call it: An operator credential from an internal 876 service."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/tenants/tenants.routes.ts",
+          "symbol": "POST /v1/tenants"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

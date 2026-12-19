@@ -1,0 +1,355 @@
+{
+  "batchId": "docs-proj-sdk-rates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/rates",
+      "kind": "sdk-resource",
+      "title": "Rates",
+      "summary": "The rates resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "rates",
+        "package": "@876/projects",
+        "methods": [
+          "rates.list",
+          "rates.create",
+          "rates.retrieve",
+          "rates.update",
+          "rates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`rates` is a resource of `@876/projects`. Call its methods on the client as `client.rates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `rates.list`\n- `rates.create`\n- `rates.retrieve`\n- `rates.update`\n- `rates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/rates.list",
+      "kind": "sdk-method",
+      "title": "List rates",
+      "summary": "List rates with rates.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "rates",
+        "qualifiedName": "rates.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "rates.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrates.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/rates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/rates.create",
+      "kind": "sdk-method",
+      "title": "Create a rate",
+      "summary": "Create a rate with rates.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "rates",
+        "qualifiedName": "rates.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateRateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "rates.create(organizationId: string, projectId: string, input: CreateRateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrates.create(organizationId: string, projectId: string, input: CreateRateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateRateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/rates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/rates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a rate",
+      "summary": "Retrieve a rate with rates.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "rates",
+        "qualifiedName": "rates.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "rates.retrieve(organizationId: string, projectId: string, rateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrates.retrieve(organizationId: string, projectId: string, rateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/rates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/rates.update",
+      "kind": "sdk-method",
+      "title": "Update a rate",
+      "summary": "Update a rate with rates.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "rates",
+        "qualifiedName": "rates.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateRateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "rates.update(organizationId: string, projectId: string, rateId: string, input: UpdateRateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrates.update(organizationId: string, projectId: string, rateId: string, input: UpdateRateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `input` | `UpdateRateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.rate\"; id: string; tenantId: string; projectId: string | null; userId: string | null; scope: \"project\" | \"user\" | \"project-user\"; billRateMinor: number; costRateMinor: number; currency: string; effectiveFrom: number | null; effectiveTo: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/rates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/rates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a rate",
+      "summary": "Delete a rate with rates.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "rates",
+        "qualifiedName": "rates.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "rates.delete(organizationId: string, projectId: string, rateId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrates.delete(organizationId: string, projectId: string, rateId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/rates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

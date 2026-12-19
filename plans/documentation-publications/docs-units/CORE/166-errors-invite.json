@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-core-errors-invite",
+  "units": [
+    {
+      "unitKey": "error:apps/api/invite/app-not-found",
+      "kind": "error",
+      "title": "App not found",
+      "summary": "App not found.",
+      "fields": {
+        "code": "invite/app-not-found",
+        "namespace": "invite",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invite/app-not-found` · HTTP 404\n\nApp not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/invites.ts",
+          "symbol": "invite/app-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/invite/email-mismatch",
+      "kind": "error",
+      "title": "Email mismatch",
+      "summary": "The email address does not match the invite.",
+      "fields": {
+        "code": "invite/email-mismatch",
+        "namespace": "invite",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The email address does not match the invite.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invite/email-mismatch` · HTTP 403\n\nThe email address does not match the invite."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/invites.ts",
+          "symbol": "invite/email-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/invite/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Invite not found.",
+      "fields": {
+        "code": "invite/not-found",
+        "namespace": "invite",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Invite not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invite/not-found` · HTTP 404\n\nInvite not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/invites.ts",
+          "symbol": "invite/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/invite/user-not-found",
+      "kind": "error",
+      "title": "User not found",
+      "summary": "User not found.",
+      "fields": {
+        "code": "invite/user-not-found",
+        "namespace": "invite",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "User not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invite/user-not-found` · HTTP 404\n\nUser not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/invites.ts",
+          "symbol": "invite/user-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

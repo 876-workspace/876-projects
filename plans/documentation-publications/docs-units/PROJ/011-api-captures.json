@@ -1,0 +1,404 @@
+{
+  "batchId": "docs-proj-api-captures",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/captures",
+      "kind": "endpoint",
+      "title": "List captures",
+      "summary": "List captures through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/captures",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/captures\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/captures"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/captures",
+      "kind": "endpoint",
+      "title": "Create a capture",
+      "summary": "Create a capture through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/captures",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/captures\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/captures"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/captures/:captureId",
+      "kind": "endpoint",
+      "title": "Delete a capture",
+      "summary": "Delete a capture through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/captures/:captureId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/capture-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/captures/:captureId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `captureId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/capture-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/captures/:captureId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/captures/:captureId",
+      "kind": "endpoint",
+      "title": "Update a capture",
+      "summary": "Update a capture through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/captures/:captureId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/capture-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/captures/:captureId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `captureId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/capture-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/captures/:captureId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/captures/:captureId/discard",
+      "kind": "endpoint",
+      "title": "Run discard",
+      "summary": "Run discard through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/captures/:captureId/discard",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/capture-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/captures/:captureId/discard\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `captureId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/capture-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/captures/:captureId/discard"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/captures/:captureId/plan",
+      "kind": "endpoint",
+      "title": "Run plan",
+      "summary": "Run plan through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/captures/:captureId/plan",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/artifact-not-found",
+          "projects/artifact-version-not-found",
+          "projects/execution-not-found",
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/planning-incomplete",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/captures/:captureId/plan\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `captureId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/artifact-not-found`\n- `projects/artifact-version-not-found`\n- `projects/execution-not-found`\n- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/planning-incomplete`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/captures/:captureId/plan"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/captures/:captureId/promote",
+      "kind": "endpoint",
+      "title": "Run promote",
+      "summary": "Run promote through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/captures/:captureId/promote",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/capture-already-promoted",
+          "projects/capture-not-found",
+          "projects/custom-field-not-found",
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/invalid-request",
+          "projects/issue-draft-conflict",
+          "projects/issue-draft-not-found",
+          "projects/issue-identifier-conflict",
+          "projects/issue-not-found",
+          "projects/issue-parent-cycle",
+          "projects/issue-parent-not-found",
+          "projects/issue-parent-self",
+          "projects/issue-parent-team-mismatch",
+          "projects/issue-parent-type-invalid",
+          "projects/issue-update-conflict",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/required-custom-field-missing",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/captures/:captureId/promote\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `captureId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/capture-already-promoted`\n- `projects/capture-not-found`\n- `projects/custom-field-not-found`\n- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/invalid-request`\n- `projects/issue-draft-conflict`\n- `projects/issue-draft-not-found`\n- `projects/issue-identifier-conflict`\n- `projects/issue-not-found`\n- `projects/issue-parent-cycle`\n- `projects/issue-parent-not-found`\n- `projects/issue-parent-self`\n- `projects/issue-parent-team-mismatch`\n- `projects/issue-parent-type-invalid`\n- `projects/issue-update-conflict`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/required-custom-field-missing`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/captures/captures.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/captures/:captureId/promote"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

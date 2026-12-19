@@ -1,0 +1,503 @@
+{
+  "batchId": "docs-proj-sdk-docs-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/docs.patch",
+      "kind": "sdk-method",
+      "title": "Patch docs",
+      "summary": "Patch docs with docs.patch in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.patch",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ operation: \"patch\"; sections: { key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; provenance?: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; } | null | undefined; remove?: boolean | undefined; sectionId?: string | null | undefined; contentFormat?: \"markdown\" | \"richdoc\" | undefined; expectedVersion?: number | null | undefined; }[]; draftedBy: { kind: \"user\" | \"execution\"; id: string | null; }; expectedStructureVersion?: number | undefined; parentPageId?: string | null | undefined; coveredEntityIds?: string[] | undefined; pageRef?: string | null | undefined; createPage?: { key: string; title: string; summary: string; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; entityId?: string | null | undefined; visibility?: \"internal\" | \"customer\" | undefined; parentPageId?: string | null | undefined; navigationOrder?: number | null | undefined; } | null | undefined; reason?: string | null | undefined; runId?: string | null | undefined; executionId?: string | null | undefined; branch?: string | null | undefined; pullRequestUrl?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.patch(organizationId: string, projectId: string, input: { operation: \"patch\"; sections: { key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; provenance?: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; } | null | undefined; remove?: boolean | undefined; sectionId?: string | null | undefined; contentFormat?: \"markdown\" | \"richdoc\" | undefined; expectedVersion?: number | null | undefined; }[]; draftedBy: { kind: \"user\" | \"execution\"; id: string | null; }; expectedStructureVersion?: number | undefined; parentPageId?: string | null | undefined; coveredEntityIds?: string[] | undefined; pageRef?: string | null | undefined; createPage?: { key: string; title: string; summary: string; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; entityId?: string | null | undefined; visibility?: \"internal\" | \"customer\" | undefined; parentPageId?: string | null | undefined; navigationOrder?: number | null | undefined; } | null | undefined; reason?: string | null | undefined; runId?: string | null | undefined; executionId?: string | null | undefined; branch?: string | null | undefined; pullRequestUrl?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-apply\"; operation: \"patch\"; pageId: string; pageKey: string; pageCreated: boolean; revisionId: string; revisionState: \"draft\"; sections: { key: string; sectionId: string | null; version: number; }[]; warnings: { key: string; code: string; message: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-apply\"; operation: \"patch\"; pageId: string; pageKey: string; pageCreated: boolean; revisionId: string; revisionState: \"draft\"; sections: { key: string; sectionId: string | null; version: number; }[]; warnings: { key: string; code: string; message: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.patch(organizationId: string, projectId: string, input: { operation: \"patch\"; sections: { key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; provenance?: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; } | null | undefined; remove?: boolean | undefined; sectionId?: string | null | undefined; contentFormat?: \"markdown\" | \"richdoc\" | undefined; expectedVersion?: number | null | undefined; }[]; draftedBy: { kind: \"user\" | \"execution\"; id: string | null; }; expectedStructureVersion?: number | undefined; parentPageId?: string | null | undefined; coveredEntityIds?: string[] | undefined; pageRef?: string | null | undefined; createPage?: { key: string; title: string; summary: string; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; entityId?: string | null | undefined; visibility?: \"internal\" | \"customer\" | undefined; parentPageId?: string | null | undefined; navigationOrder?: number | null | undefined; } | null | undefined; reason?: string | null | undefined; runId?: string | null | undefined; executionId?: string | null | undefined; branch?: string | null | undefined; pullRequestUrl?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-apply\"; operation: \"patch\"; pageId: string; pageKey: string; pageCreated: boolean; revisionId: string; revisionState: \"draft\"; sections: { key: string; sectionId: string | null; version: number; }[]; warnings: { key: string; code: string; message: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ operation: \"patch\"; sections: { key: string; title: string; order: number; owner: \"authored\" \\| \"generated-openapi\" \\| \"generated-typedoc\" \\| \"generated-storybook\" \\| \"generated-schema\" \\| \"generated-cli\" \\| \"generated-tool-registry\" \\| \"generated-job-registry\" \\| \"hybrid\"; bodyMarkdown: string \\| null; provenance?: { origin: \"generated\" \\| \"code-derived\" \\| \"user-stated\" \\| \"agent-inferred\"; trust: \"provider-verified\" \\| \"client-observed\" \\| \"agent-attested\"; sources: { sourceId?: string \\| undefined; path?: string \\| undefined; symbol?: string \\| undefined; revision?: string \\| null \\| undefined; }[]; verifiedAt: number; decision?: string \\| undefined; exampleOrigin?: \"request\" \\| \"test\" \\| \"fixture\" \\| \"usage\" \\| \"agent-created\" \\| undefined; scope?: \"orientation\" \\| \"area\" \\| undefined; reviewState?: \"unreviewed\" \\| \"reviewed\" \\| undefined; } \\| null \\| undefined; remove?: boolean \\| undefined; sectionId?: string \\| null \\| undefined; contentFormat?: \"markdown\" \\| \"richdoc\" \\| undefined; expectedVersion?: number \\| null \\| undefined; }[]; draftedBy: { kind: \"user\" \\| \"execution\"; id: string \\| null; }; expectedStructureVersion?: number \\| undefined; parentPageId?: string \\| null \\| undefined; coveredEntityIds?: string[] \\| undefined; pageRef?: string \\| null \\| undefined; createPage?: { key: string; title: string; summary: string; mode: \"reference\" \\| \"architecture\" \\| \"runbook\" \\| \"overview\" \\| \"how-to\" \\| \"tutorial\" \\| \"explanation\"; audience: \"internal\" \\| \"user\" \\| \"developer\" \\| \"operator\" \\| \"administrator\"; entityId?: string \\| null \\| undefined; visibility?: \"internal\" \\| \"customer\" \\| undefined; parentPageId?: string \\| null \\| undefined; navigationOrder?: number \\| null \\| undefined; } \\| null \\| undefined; reason?: string \\| null \\| undefined; runId?: string \\| null \\| undefined; executionId?: string \\| null \\| undefined; branch?: string \\| null \\| undefined; pullRequestUrl?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-apply\"; operation: \"patch\"; pageId: string; pageKey: string; pageCreated: boolean; revisionId: string; revisionState: \"draft\"; sections: { key: string; sectionId: string | null; version: number; }[]; warnings: { key: string; code: string; message: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "patch"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.archivePages",
+      "kind": "sdk-method",
+      "title": "Archive pages",
+      "summary": "Archive pages with docs.archivePages in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.archivePages",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ pageIds: string[]; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.archivePages(organizationId: string, projectId: string, input: { pageIds: string[]; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>",
+        "returns": {
+          "type": "Result<{ updated: string[]; missing: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.archivePages(organizationId: string, projectId: string, input: { pageIds: string[]; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ pageIds: string[]; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ updated: string[]; missing: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "archivePages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.restorePages",
+      "kind": "sdk-method",
+      "title": "Restore pages",
+      "summary": "Restore pages with docs.restorePages in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.restorePages",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ pageIds: string[]; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.restorePages(organizationId: string, projectId: string, input: { pageIds: string[]; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>",
+        "returns": {
+          "type": "Result<{ updated: string[]; missing: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.restorePages(organizationId: string, projectId: string, input: { pageIds: string[]; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ pageIds: string[]; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ updated: string[]; missing: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "restorePages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.deletePages",
+      "kind": "sdk-method",
+      "title": "Delete pages",
+      "summary": "Delete pages with docs.deletePages in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.deletePages",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ pageIds: string[]; confirm: true; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.deletePages(organizationId: string, projectId: string, input: { pageIds: string[]; confirm: true; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>",
+        "returns": {
+          "type": "Result<{ updated: string[]; missing: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.deletePages(organizationId: string, projectId: string, input: { pageIds: string[]; confirm: true; }, options?: RequestOptions): Promise<Result<{ updated: string[]; missing: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ pageIds: string[]; confirm: true; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ updated: string[]; missing: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "deletePages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.coverage",
+      "kind": "sdk-method",
+      "title": "Coverage docs",
+      "summary": "Coverage docs with docs.coverage in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.coverage",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.coverage(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-coverage\"; counts: { total: number; 'needs-review': number; 'possibly-stale': number; stub: number; outline: number; documented: number; }; entries: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; backfillQueue: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; truncated: boolean; byKind: Record<string, { total: number; listed: number; }>; unboundPages: number; conceptualAdvisories: { id: string; key: string; title: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-coverage\"; counts: { total: number; 'needs-review': number; 'possibly-stale': number; stub: number; outline: number; documented: number; }; entries: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; backfillQueue: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; truncated: boolean; byKind: Record<string, { total: number; listed: number; }>; unboundPages: number; conceptualAdvisories: { id: string; key: string; title: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.coverage(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-coverage\"; counts: { total: number; 'needs-review': number; 'possibly-stale': number; stub: number; outline: number; documented: number; }; entries: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; backfillQueue: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; truncated: boolean; byKind: Record<string, { total: number; listed: number; }>; unboundPages: number; conceptualAdvisories: { id: string; key: string; title: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-coverage\"; counts: { total: number; 'needs-review': number; 'possibly-stale': number; stub: number; outline: number; documented: number; }; entries: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; backfillQueue: { entityId: string; entityKey: string; entityName: string; kind: string; state: \"stub\" | \"outline\" | \"documented\" | \"needs-review\" | \"possibly-stale\"; pageId: string | null; hasPublishedRevision: boolean; totals?: { missing: number; stub: number; stale: number; incomplete: number; ok: number; } | undefined; }[]; truncated: boolean; byKind: Record<string, { total: number; listed: number; }>; unboundPages: number; conceptualAdvisories: { id: string; key: string; title: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "coverage"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.contractCoverage",
+      "kind": "sdk-method",
+      "title": "Contract coverage",
+      "summary": "Contract coverage with docs.contractCoverage in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.contractCoverage",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ view?: \"undocumented-endpoints\" | \"undocumented-sdk-methods\" | \"outdated-pages\" | \"missing-error-references\" | \"awaiting-publication\" | undefined; publication?: string | undefined; kind?: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; state?: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\" | undefined; limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.contractCoverage(organizationId: string, projectId: string, query?: { view?: \"undocumented-endpoints\" | \"undocumented-sdk-methods\" | \"outdated-pages\" | \"missing-error-references\" | \"awaiting-publication\" | undefined; publication?: string | undefined; kind?: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; state?: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\" | undefined; limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-contract-coverage\"; totals: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; byPublication: { publication: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byKind: { kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byResource: { publication: string; resource: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; entries: { entityKey: string; name: string; kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; publication: string; resource: string | null; state: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\"; pageKey: string | null; }[]; hasMore: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-contract-coverage\"; totals: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; byPublication: { publication: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byKind: { kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byResource: { publication: string; resource: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; entries: { entityKey: string; name: string; kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; publication: string; resource: string | null; state: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\"; pageKey: string | null; }[]; hasMore: boolean; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.contractCoverage(organizationId: string, projectId: string, query?: { view?: \"undocumented-endpoints\" | \"undocumented-sdk-methods\" | \"outdated-pages\" | \"missing-error-references\" | \"awaiting-publication\" | undefined; publication?: string | undefined; kind?: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; state?: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\" | undefined; limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-contract-coverage\"; totals: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; byPublication: { publication: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byKind: { kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byResource: { publication: string; resource: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; entries: { entityKey: string; name: string; kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; publication: string; resource: string | null; state: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\"; pageKey: string | null; }[]; hasMore: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `{ view?: \"undocumented-endpoints\" \\| \"undocumented-sdk-methods\" \\| \"outdated-pages\" \\| \"missing-error-references\" \\| \"awaiting-publication\" \\| undefined; publication?: string \\| undefined; kind?: \"type\" \\| \"error\" \\| \"api-endpoint\" \\| \"sdk-resource\" \\| \"sdk-method\" \\| undefined; state?: \"partial\" \\| \"current\" \\| \"missing\" \\| \"outdated\" \\| \"unverified\" \\| \"excluded\" \\| undefined; limit?: number \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-contract-coverage\"; totals: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; byPublication: { publication: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byKind: { kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; byResource: { publication: string; resource: string; counts: Record<\"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\", number>; }[]; entries: { entityKey: string; name: string; kind: \"type\" | \"error\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; publication: string; resource: string | null; state: \"partial\" | \"current\" | \"missing\" | \"outdated\" | \"unverified\" | \"excluded\"; pageKey: string | null; }[]; hasMore: boolean; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "contractCoverage"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.catalog",
+      "kind": "sdk-method",
+      "title": "Catalog docs",
+      "summary": "Catalog docs with docs.catalog in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.catalog",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.catalog(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-catalog\"; project: { id: string; key: string; name: string; description: string | null; }; products: { entityId: string; key: string; name: string; kind: \"application\" | \"package\" | \"service\"; summary: string | null; overviewPageKey: string | null; sets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; }[]; projectSets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; projectOverviewPageKey: string | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-catalog\"; project: { id: string; key: string; name: string; description: string | null; }; products: { entityId: string; key: string; name: string; kind: \"application\" | \"package\" | \"service\"; summary: string | null; overviewPageKey: string | null; sets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; }[]; projectSets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; projectOverviewPageKey: string | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.catalog(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-catalog\"; project: { id: string; key: string; name: string; description: string | null; }; products: { entityId: string; key: string; name: string; kind: \"application\" | \"package\" | \"service\"; summary: string | null; overviewPageKey: string | null; sets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; }[]; projectSets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; projectOverviewPageKey: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-catalog\"; project: { id: string; key: string; name: string; description: string | null; }; products: { entityId: string; key: string; name: string; kind: \"application\" | \"package\" | \"service\"; summary: string | null; overviewPageKey: string | null; sets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; }[]; projectSets: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; pageCount: number; reference: boolean; }[]; projectOverviewPageKey: string | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "catalog"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.setMenu",
+      "kind": "sdk-method",
+      "title": "Set menu",
+      "summary": "Set menu with docs.setMenu in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.setMenu",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "setKey",
+            "type": "\"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ product?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.setMenu(organizationId: string, projectId: string, setKey: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\", query?: { product?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-set\"; product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; groups: { key: string; title: string; items: { pageId: string; pageKey: string; title: string; summary: string | null; anchor: string | null; operation: \"object\" | \"list\" | \"search\" | \"create\" | \"retrieve\" | \"update\" | \"delete\" | null; method: string | null; depth: number; label?: string | undefined; audience?: \"internal\" | \"public\" | null | undefined; review?: \"audience\" | \"label\" | null | undefined; archivedAt?: string | null | undefined; }[]; category?: string | null | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-set\"; product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; groups: { key: string; title: string; items: { pageId: string; pageKey: string; title: string; summary: string | null; anchor: string | null; operation: \"object\" | \"list\" | \"search\" | \"create\" | \"retrieve\" | \"update\" | \"delete\" | null; method: string | null; depth: number; label?: string | undefined; audience?: \"internal\" | \"public\" | null | undefined; review?: \"audience\" | \"label\" | null | undefined; archivedAt?: string | null | undefined; }[]; category?: string | null | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.setMenu(organizationId: string, projectId: string, setKey: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\", query?: { product?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-set\"; product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; groups: { key: string; title: string; items: { pageId: string; pageKey: string; title: string; summary: string | null; anchor: string | null; operation: \"object\" | \"list\" | \"search\" | \"create\" | \"retrieve\" | \"update\" | \"delete\" | null; method: string | null; depth: number; label?: string | undefined; audience?: \"internal\" | \"public\" | null | undefined; review?: \"audience\" | \"label\" | null | undefined; archivedAt?: string | null | undefined; }[]; category?: string | null | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `setKey` | `\"metrics\" \\| \"overview\" \\| \"mcp-tools\" \\| \"get-started\" \\| \"guides\" \\| \"knowledge-base\" \\| \"api-reference\" \\| \"sdk-reference\" \\| \"error-reference\" \\| \"cli-reference\" \\| \"configuration\" \\| \"changelog\" \\| \"internals\"` | Yes |  |\n| `query` | `{ product?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-set\"; product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; groups: { key: string; title: string; items: { pageId: string; pageKey: string; title: string; summary: string | null; anchor: string | null; operation: \"object\" | \"list\" | \"search\" | \"create\" | \"retrieve\" | \"update\" | \"delete\" | null; method: string | null; depth: number; label?: string | undefined; audience?: \"internal\" | \"public\" | null | undefined; review?: \"audience\" | \"label\" | null | undefined; archivedAt?: string | null | undefined; }[]; category?: string | null | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "setMenu"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-bankdirectory",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankDirectory",
+      "kind": "sdk-resource",
+      "title": "Bank directory",
+      "summary": "The bankDirectory resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "bankDirectory",
+        "package": "@876/billing",
+        "methods": [
+          "bankDirectory.listBanks",
+          "bankDirectory.listBranches",
+          "bankDirectory.listBranchesByIds"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankDirectory` is a resource of `@876/billing`. Call its methods on the client as `client.bankDirectory.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankDirectory.listBanks`\n- `bankDirectory.listBranches`\n- `bankDirectory.listBranchesByIds`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "bankDirectory"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDirectory.listBanks",
+      "kind": "sdk-method",
+      "title": "List banks",
+      "summary": "List banks with bankDirectory.listBanks in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDirectory",
+        "qualifiedName": "bankDirectory.listBanks",
+        "parameters": [
+          {
+            "name": "countryCode",
+            "type": "string",
+            "required": false,
+            "default": "'JM'"
+          },
+          {
+            "name": "options",
+            "type": "(RequestOptions & { ids?: string[] | undefined; }) | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDirectory.listBanks(countryCode?: string, options?: (RequestOptions & { ids?: string[] | undefined; }) | undefined): Promise<Result<BankDirectoryBankList>>",
+        "returns": {
+          "type": "Result<BankDirectoryBankList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDirectory.listBanks(countryCode?: string, options?: (RequestOptions & { ids?: string[] | undefined; }) | undefined): Promise<Result<BankDirectoryBankList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `countryCode` | `string` | No | `'JM'` |\n| `options` | `(RequestOptions & { ids?: string[] \\| undefined; }) \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDirectoryBankList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-directory.ts",
+          "symbol": "listBanks"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDirectory.listBranches",
+      "kind": "sdk-method",
+      "title": "List branches",
+      "summary": "List branches with bankDirectory.listBranches in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDirectory",
+        "qualifiedName": "bankDirectory.listBranches",
+        "parameters": [
+          {
+            "name": "bankId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "(RequestOptions & { ids?: string[] | undefined; }) | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDirectory.listBranches(bankId: string, options?: (RequestOptions & { ids?: string[] | undefined; }) | undefined): Promise<Result<BankDirectoryBranchList>>",
+        "returns": {
+          "type": "Result<BankDirectoryBranchList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDirectory.listBranches(bankId: string, options?: (RequestOptions & { ids?: string[] | undefined; }) | undefined): Promise<Result<BankDirectoryBranchList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `bankId` | `string` | Yes |  |\n| `options` | `(RequestOptions & { ids?: string[] \\| undefined; }) \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDirectoryBranchList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-directory.ts",
+          "symbol": "listBranches"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDirectory.listBranchesByIds",
+      "kind": "sdk-method",
+      "title": "List branches by ids",
+      "summary": "List branches by ids with bankDirectory.listBranchesByIds in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDirectory",
+        "qualifiedName": "bankDirectory.listBranchesByIds",
+        "parameters": [
+          {
+            "name": "ids",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDirectory.listBranchesByIds(ids: string[], options?: RequestOptions | undefined): Promise<Result<BankDirectoryBranchList>>",
+        "returns": {
+          "type": "Result<BankDirectoryBranchList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDirectory.listBranchesByIds(ids: string[], options?: RequestOptions | undefined): Promise<Result<BankDirectoryBranchList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ids` | `string[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDirectoryBranchList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-directory.ts",
+          "symbol": "listBranchesByIds"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

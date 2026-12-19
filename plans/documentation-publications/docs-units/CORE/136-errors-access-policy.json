@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-core-errors-access-policy",
+  "units": [
+    {
+      "unitKey": "error:apps/api/access-policy/group-archived",
+      "kind": "error",
+      "title": "Group archived",
+      "summary": "The policy target group is archived and confers no access.",
+      "fields": {
+        "code": "access-policy/group-archived",
+        "namespace": "access-policy",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The policy target group is archived and confers no access.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-policy/group-archived` · HTTP 409\n\nThe policy target group is archived and confers no access."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-policies.ts",
+          "symbol": "access-policy/group-archived"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-policy/invalid-rule",
+      "kind": "error",
+      "title": "Invalid rule",
+      "summary": "The access policy rule is invalid.",
+      "fields": {
+        "code": "access-policy/invalid-rule",
+        "namespace": "access-policy",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The access policy rule is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-policy/invalid-rule` · HTTP 400\n\nThe access policy rule is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-policies.ts",
+          "symbol": "access-policy/invalid-rule"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-policy/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Access policy not found.",
+      "fields": {
+        "code": "access-policy/not-found",
+        "namespace": "access-policy",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Access policy not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-policy/not-found` · HTTP 404\n\nAccess policy not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-policies.ts",
+          "symbol": "access-policy/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

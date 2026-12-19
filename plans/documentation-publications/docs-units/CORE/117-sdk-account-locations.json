@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-core-sdk-account-locations",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/locations",
+      "kind": "sdk-resource",
+      "title": "Locations",
+      "summary": "The locations resource of the 876 Core account SDK, with 5 methods.",
+      "fields": {
+        "name": "locations",
+        "package": "@876/account",
+        "methods": [
+          "locations.create",
+          "locations.list",
+          "locations.retrieve",
+          "locations.update",
+          "locations.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`locations` is a resource of `@876/account`. Call its methods on the client as `client.locations.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `locations.create`\n- `locations.list`\n- `locations.retrieve`\n- `locations.update`\n- `locations.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "locations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/locations.create",
+      "kind": "sdk-method",
+      "title": "Create a location",
+      "summary": "Create a location with locations.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "locations",
+        "qualifiedName": "locations.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "locations.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlocations.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/locations.list",
+      "kind": "sdk-method",
+      "title": "List locations",
+      "summary": "List locations with locations.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "locations",
+        "qualifiedName": "locations.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "locations.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlocations.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/locations.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a location",
+      "summary": "Retrieve a location with locations.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "locations",
+        "qualifiedName": "locations.retrieve",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "locations.retrieve(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlocations.retrieve(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `locationId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/locations.update",
+      "kind": "sdk-method",
+      "title": "Update a location",
+      "summary": "Update a location with locations.update in the 876 Core account SDK.",
+      "fields": {
+        "resource": "locations",
+        "qualifiedName": "locations.update",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "locations.update(orgId: string, locationId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlocations.update(orgId: string, locationId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `locationId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/locations.delete",
+      "kind": "sdk-method",
+      "title": "Delete a location",
+      "summary": "Delete a location with locations.delete in the 876 Core account SDK.",
+      "fields": {
+        "resource": "locations",
+        "qualifiedName": "locations.delete",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "locations.delete(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlocations.delete(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `locationId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

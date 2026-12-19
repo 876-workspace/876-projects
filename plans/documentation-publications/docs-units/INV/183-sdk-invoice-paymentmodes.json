@@ -1,0 +1,260 @@
+{
+  "batchId": "docs-inv-sdk-invoice-paymentmodes",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/paymentModes",
+      "kind": "sdk-resource",
+      "title": "Payment modes",
+      "summary": "The paymentModes resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "paymentModes",
+        "package": "@876/invoice",
+        "methods": [
+          "paymentModes.list",
+          "paymentModes.retrieve",
+          "paymentModes.create",
+          "paymentModes.update",
+          "paymentModes.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentModes` is a resource of `@876/invoice`. Call its methods on the client as `client.paymentModes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentModes.list`\n- `paymentModes.retrieve`\n- `paymentModes.create`\n- `paymentModes.update`\n- `paymentModes.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "paymentModes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentModes.list",
+      "kind": "sdk-method",
+      "title": "List payment modes",
+      "summary": "List payment modes with paymentModes.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.list",
+        "parameters": [],
+        "signature": "paymentModes.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-modes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentModes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment mode",
+      "summary": "Retrieve a payment mode with paymentModes.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-modes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentModes.create",
+      "kind": "sdk-method",
+      "title": "Create a payment mode",
+      "summary": "Create a payment mode with paymentModes.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.create",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "PaymentModeCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.create(body: PaymentModeCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.create(body: PaymentModeCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `PaymentModeCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-modes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentModes.update",
+      "kind": "sdk-method",
+      "title": "Update a payment mode",
+      "summary": "Update a payment mode with paymentModes.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "PaymentModeUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.update(id: string, body: PaymentModeUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.update(id: string, body: PaymentModeUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `body` | `PaymentModeUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-modes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentModes.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment mode",
+      "summary": "Delete a payment mode with paymentModes.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-modes.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

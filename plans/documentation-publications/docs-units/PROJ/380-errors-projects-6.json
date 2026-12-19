@@ -1,0 +1,371 @@
+{
+  "batchId": "docs-proj-errors-projects-6",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/capability-unavailable",
+      "kind": "error",
+      "title": "Capability unavailable",
+      "summary": "{capability} is not available in this edition of 876 Projects.",
+      "fields": {
+        "code": "projects/capability-unavailable",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize",
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures/:captureId/finalize"
+        ],
+        "status": 403,
+        "meaning": "{capability} is not available in this edition of 876 Projects.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures/:captureId/finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/capability-unavailable` · HTTP 403\n\n{capability} is not available in this edition of 876 Projects."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize`\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures/:captureId/finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/capability-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/capacity-not-found",
+      "kind": "error",
+      "title": "Capacity not found",
+      "summary": "The member capacity could not be found.",
+      "fields": {
+        "code": "projects/capacity-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/capacity/:capacityId",
+          "PATCH /v1/organizations/:organizationId/capacity/:capacityId"
+        ],
+        "status": 404,
+        "meaning": "The member capacity could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/capacity/:capacityId.",
+          "Returned by PATCH /v1/organizations/:organizationId/capacity/:capacityId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/capacity-not-found` · HTTP 404\n\nThe member capacity could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/capacity/:capacityId`\n- `PATCH /v1/organizations/:organizationId/capacity/:capacityId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/capacity-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/capacity-overlap",
+      "kind": "error",
+      "title": "Capacity overlap",
+      "summary": "This member already has capacity covering that period.",
+      "fields": {
+        "code": "projects/capacity-overlap",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/capacity",
+          "PATCH /v1/organizations/:organizationId/capacity/:capacityId"
+        ],
+        "status": 409,
+        "meaning": "This member already has capacity covering that period.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/capacity.",
+          "Returned by PATCH /v1/organizations/:organizationId/capacity/:capacityId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/capacity-overlap` · HTTP 409\n\nThis member already has capacity covering that period."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/capacity`\n- `PATCH /v1/organizations/:organizationId/capacity/:capacityId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/capacity-overlap"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/capture-already-promoted",
+      "kind": "error",
+      "title": "Capture already promoted",
+      "summary": "This capture has already been promoted.",
+      "fields": {
+        "code": "projects/capture-already-promoted",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote"
+        ],
+        "status": 409,
+        "meaning": "This capture has already been promoted.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/capture-already-promoted` · HTTP 409\n\nThis capture has already been promoted."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/capture-already-promoted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/capture-not-found",
+      "kind": "error",
+      "title": "Capture not found",
+      "summary": "The capture could not be found.",
+      "fields": {
+        "code": "projects/capture-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/captures/:captureId",
+          "PATCH /v1/organizations/:organizationId/captures/:captureId",
+          "POST /v1/organizations/:organizationId/captures/:captureId/discard",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote"
+        ],
+        "status": 404,
+        "meaning": "The capture could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/captures/:captureId.",
+          "Returned by PATCH /v1/organizations/:organizationId/captures/:captureId.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/discard.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/capture-not-found` · HTTP 404\n\nThe capture could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/captures/:captureId`\n- `PATCH /v1/organizations/:organizationId/captures/:captureId`\n- `POST /v1/organizations/:organizationId/captures/:captureId/discard`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/capture-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/cleanup-receipt-not-found",
+      "kind": "error",
+      "title": "Cleanup receipt not found",
+      "summary": "The cleanup receipt could not be found.",
+      "fields": {
+        "code": "projects/cleanup-receipt-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/cleanup-receipts/:receiptId",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/cleanup-receipt",
+          "GET /v1/organizations/:organizationId/runs/delivery/cleanup-receipts/:receiptId",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/cleanup-receipt"
+        ],
+        "status": 404,
+        "meaning": "The cleanup receipt could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/cleanup-receipts/:receiptId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/cleanup-receipt.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/cleanup-receipts/:receiptId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/cleanup-receipt."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/cleanup-receipt-not-found` · HTTP 404\n\nThe cleanup receipt could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/cleanup-receipts/:receiptId`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/cleanup-receipt`\n- `GET /v1/organizations/:organizationId/runs/delivery/cleanup-receipts/:receiptId`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/cleanup-receipt`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/cleanup-receipt-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/client-grant-exists",
+      "kind": "error",
+      "title": "Client grant exists",
+      "summary": "This project is already shared with that user.",
+      "fields": {
+        "code": "projects/client-grant-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/client-grants"
+        ],
+        "status": 409,
+        "meaning": "This project is already shared with that user.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/client-grants."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/client-grant-exists` · HTTP 409\n\nThis project is already shared with that user."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/client-grants`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/client-grant-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/client-grant-not-found",
+      "kind": "error",
+      "title": "Client grant not found",
+      "summary": "This project is not shared with that user.",
+      "fields": {
+        "code": "projects/client-grant-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "GET /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId/revoke"
+        ],
+        "status": 404,
+        "meaning": "This project is not shared with that user.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId/revoke."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/client-grant-not-found` · HTTP 404\n\nThis project is not shared with that user."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `GET /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/client-grants/:grantId/revoke`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/client-grant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

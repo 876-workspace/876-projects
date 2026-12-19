@@ -1,0 +1,369 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailtemplates-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/emailTemplates",
+      "kind": "sdk-resource",
+      "title": "Email templates",
+      "summary": "The emailTemplates resource of the 876 Invoice SDK, with 12 methods.",
+      "fields": {
+        "name": "emailTemplates",
+        "package": "@876/invoice",
+        "methods": [
+          "emailTemplates.list",
+          "emailTemplates.retrieve",
+          "emailTemplates.resolve",
+          "emailTemplates.render",
+          "emailTemplates.create",
+          "emailTemplates.update",
+          "emailTemplates.delete",
+          "emailTemplates.clone",
+          "emailTemplates.reset",
+          "emailTemplates.preview",
+          "emailTemplates.previewDraft",
+          "emailTemplates.test"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`emailTemplates` is a resource of `@876/invoice`. Call its methods on the client as `client.emailTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `emailTemplates.list`\n- `emailTemplates.retrieve`\n- `emailTemplates.resolve`\n- `emailTemplates.render`\n- `emailTemplates.create`\n- `emailTemplates.update`\n- `emailTemplates.delete`\n- `emailTemplates.clone`\n- `emailTemplates.reset`\n- `emailTemplates.preview`\n- `emailTemplates.previewDraft`\n- `emailTemplates.test`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "emailTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.list",
+      "kind": "sdk-method",
+      "title": "List email templates",
+      "summary": "List email templates with emailTemplates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.list",
+        "parameters": [],
+        "signature": "emailTemplates.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an email template",
+      "summary": "Retrieve an email template with emailTemplates.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.retrieve",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.retrieve(templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.retrieve(templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.resolve",
+      "kind": "sdk-method",
+      "title": "Resolve email templates",
+      "summary": "Resolve email templates with emailTemplates.resolve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.resolve",
+        "parameters": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.resolve(category: string, templateId?: string | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.resolve(category: string, templateId?: string | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `category` | `string` | Yes |  |\n| `templateId` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "resolve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.render",
+      "kind": "sdk-method",
+      "title": "Render email templates",
+      "summary": "Render email templates with emailTemplates.render in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.render",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ variables: Record<string, string | number | boolean>; accentColor?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.render(templateId: string, params: { variables: Record<string, string | number | boolean>; accentColor?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.render(templateId: string, params: { variables: Record<string, string | number | boolean>; accentColor?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `{ variables: Record<string, string \\| number \\| boolean>; accentColor?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "render"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create an email template",
+      "summary": "Create an email template with emailTemplates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ name: string; category: string; subject: string; html: string; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.create(params: { name: string; category: string; subject: string; html: string; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.create(params: { name: string; category: string; subject: string; html: string; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ name: string; category: string; subject: string; html: string; senderId?: string \\| null \\| undefined; defaultCc?: string \\| null \\| undefined; defaultBcc?: string \\| null \\| undefined; isDefault?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update an email template",
+      "summary": "Update an email template with emailTemplates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.update",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ name?: string | undefined; subject?: string | undefined; html?: string | undefined; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; isActive?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.update(templateId: string, params: { name?: string | undefined; subject?: string | undefined; html?: string | undefined; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; isActive?: boolean | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.update(templateId: string, params: { name?: string | undefined; subject?: string | undefined; html?: string | undefined; senderId?: string | null | undefined; defaultCc?: string | null | undefined; defaultBcc?: string | null | undefined; isDefault?: boolean | undefined; isActive?: boolean | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `{ name?: string \\| undefined; subject?: string \\| undefined; html?: string \\| undefined; senderId?: string \\| null \\| undefined; defaultCc?: string \\| null \\| undefined; defaultBcc?: string \\| null \\| undefined; isDefault?: boolean \\| undefined; isActive?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an email template",
+      "summary": "Delete an email template with emailTemplates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.delete",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.delete(templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.delete(templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

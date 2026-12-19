@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-core-sdk-account-subscriptions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/subscriptions",
+      "kind": "sdk-resource",
+      "title": "Subscriptions",
+      "summary": "The subscriptions resource of the 876 Core account SDK, with 2 methods.",
+      "fields": {
+        "name": "subscriptions",
+        "package": "@876/account",
+        "methods": [
+          "subscriptions.list",
+          "subscriptions.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`subscriptions` is a resource of `@876/account`. Call its methods on the client as `client.subscriptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `subscriptions.list`\n- `subscriptions.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/subscriptions.list",
+      "kind": "sdk-method",
+      "title": "List subscriptions",
+      "summary": "List subscriptions with subscriptions.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/subscriptions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a subscription",
+      "summary": "Retrieve a subscription with subscriptions.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.retrieve",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.retrieve(params: { organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.retrieve(params: { organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ organizationId: string; appId: string; } \\| { organizationId: string; appSlug: string; }` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

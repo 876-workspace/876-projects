@@ -1,0 +1,168 @@
+{
+  "batchId": "docs-inv-sdk-invoice-taxexemptions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/taxExemptions",
+      "kind": "sdk-resource",
+      "title": "Tax exemptions",
+      "summary": "The taxExemptions resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "taxExemptions",
+        "package": "@876/invoice",
+        "methods": [
+          "taxExemptions.list",
+          "taxExemptions.create",
+          "taxExemptions.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxExemptions` is a resource of `@876/invoice`. Call its methods on the client as `client.taxExemptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxExemptions.list`\n- `taxExemptions.create`\n- `taxExemptions.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "taxExemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxExemptions.list",
+      "kind": "sdk-method",
+      "title": "List tax exemptions",
+      "summary": "List tax exemptions with taxExemptions.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.list",
+        "parameters": [],
+        "signature": "taxExemptions.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxExemptions.create",
+      "kind": "sdk-method",
+      "title": "Create a tax exemption",
+      "summary": "Create a tax exemption with taxExemptions.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxExemptionCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxExemptions.create(params: TaxExemptionCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.create(params: TaxExemptionCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxExemptionCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxExemptions.update",
+      "kind": "sdk-method",
+      "title": "Update a tax exemption",
+      "summary": "Update a tax exemption with taxExemptions.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxExemptionUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxExemptions.update(id: string, params: TaxExemptionUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.update(id: string, params: TaxExemptionUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `TaxExemptionUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-work-sdk-work-recurrencerules",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/recurrenceRules",
+      "kind": "sdk-resource",
+      "title": "Recurrence rules",
+      "summary": "The recurrenceRules resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "recurrenceRules",
+        "package": "@876/work",
+        "methods": [
+          "recurrenceRules.list",
+          "recurrenceRules.retrieve",
+          "recurrenceRules.create",
+          "recurrenceRules.update",
+          "recurrenceRules.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`recurrenceRules` is a resource of `@876/work`. Call its methods on the client as `client.recurrenceRules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `recurrenceRules.list`\n- `recurrenceRules.retrieve`\n- `recurrenceRules.create`\n- `recurrenceRules.update`\n- `recurrenceRules.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "recurrenceRules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/recurrenceRules.list",
+      "kind": "sdk-method",
+      "title": "List recurrence rules",
+      "summary": "List recurrence rules with recurrenceRules.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "recurrenceRules",
+        "qualifiedName": "recurrenceRules.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurrenceRules.list(organizationId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurrenceRules.list(organizationId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/recurrence-rules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/recurrenceRules.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a recurrence rule",
+      "summary": "Retrieve a recurrence rule with recurrenceRules.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "recurrenceRules",
+        "qualifiedName": "recurrenceRules.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurrenceRules.retrieve(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurrenceRules.retrieve(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `ruleId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/recurrence-rules.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/recurrenceRules.create",
+      "kind": "sdk-method",
+      "title": "Create a recurrence rule",
+      "summary": "Create a recurrence rule with recurrenceRules.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "recurrenceRules",
+        "qualifiedName": "recurrenceRules.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurrenceRules.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurrenceRules.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/recurrence-rules.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/recurrenceRules.update",
+      "kind": "sdk-method",
+      "title": "Update a recurrence rule",
+      "summary": "Update a recurrence rule with recurrenceRules.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "recurrenceRules",
+        "qualifiedName": "recurrenceRules.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurrenceRules.update(organizationId: string, ruleId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurrenceRules.update(organizationId: string, ruleId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `ruleId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/recurrence-rules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/recurrenceRules.delete",
+      "kind": "sdk-method",
+      "title": "Delete a recurrence rule",
+      "summary": "Delete a recurrence rule with recurrenceRules.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "recurrenceRules",
+        "qualifiedName": "recurrenceRules.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurrenceRules.delete(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurrenceRules.delete(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `ruleId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/recurrence-rules.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

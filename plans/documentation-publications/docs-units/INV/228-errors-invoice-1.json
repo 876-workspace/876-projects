@@ -1,0 +1,205 @@
+{
+  "batchId": "docs-inv-errors-invoice-1",
+  "units": [
+    {
+      "unitKey": "error:apps/invoice/invoice/access-unavailable",
+      "kind": "error",
+      "title": "Access unavailable",
+      "summary": "Access could not be verified. Try again.",
+      "fields": {
+        "code": "invoice/access-unavailable",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Access could not be verified. Try again."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/access-unavailable` · HTTP 503\n\nAccess could not be verified. Try again."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/invites/[inviteId]/link/route.ts",
+          "symbol": "invoice/access-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/forbidden",
+      "kind": "error",
+      "title": "Forbidden in invoice",
+      "summary": "You do not have permission to invite finance members.",
+      "fields": {
+        "code": "invoice/forbidden",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "meaning": "You do not have permission to invite finance members."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/forbidden`\n\nYou do not have permission to invite finance members."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/invites/[inviteId]/link/route.ts",
+          "symbol": "invoice/forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/identity-unavailable",
+      "kind": "error",
+      "title": "Identity unavailable",
+      "summary": "The invoice/identity-unavailable error of the Invoice API.",
+      "fields": {
+        "code": "invoice/identity-unavailable",
+        "namespace": "invoice",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/identity-unavailable`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/auth/api-session.ts",
+          "symbol": "invoice/identity-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/invalid-import",
+      "kind": "error",
+      "title": "Invalid import",
+      "summary": "Add between 1 and 2,000 customer rows.",
+      "fields": {
+        "code": "invoice/invalid-import",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "meaning": "Add between 1 and 2,000 customer rows."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/invalid-import`\n\nAdd between 1 and 2,000 customer rows."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/customers/import/route.ts",
+          "symbol": "invoice/invalid-import"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "Invalid query.",
+      "fields": {
+        "code": "invoice/invalid-request",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Invalid query."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/invalid-request` · HTTP 400\n\nInvalid query."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/app-memberships/[assignmentId]/route.ts",
+          "symbol": "invoice/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/module-disabled",
+      "kind": "error",
+      "title": "Module disabled",
+      "summary": "This module is unavailable on your plan.",
+      "fields": {
+        "code": "invoice/module-disabled",
+        "namespace": "invoice",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This module is unavailable on your plan."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/module-disabled` · HTTP 403\n\nThis module is unavailable on your plan."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/modules/[moduleKey]/route.ts",
+          "symbol": "invoice/module-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/organization-forbidden",
+      "kind": "error",
+      "title": "Organization forbidden",
+      "summary": "The invoice/organization-forbidden error of the Invoice API.",
+      "fields": {
+        "code": "invoice/organization-forbidden",
+        "namespace": "invoice",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/organization-forbidden`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/auth/api-session.ts",
+          "symbol": "invoice/organization-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/invoice/invoice/project-currency-locked",
+      "kind": "error",
+      "title": "Project currency locked",
+      "summary": "The invoice/project-currency-locked error of the Invoice API.",
+      "fields": {
+        "code": "invoice/project-currency-locked",
+        "namespace": "invoice",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/project-currency-locked`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/projects/[projectId]/route.ts",
+          "symbol": "invoice/project-currency-locked"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

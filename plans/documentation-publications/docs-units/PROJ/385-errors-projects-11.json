@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-11",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-approval-hash-mismatch",
+      "kind": "error",
+      "title": "Customers approval hash mismatch",
+      "summary": "The subject has changed since this approval was requested.",
+      "fields": {
+        "code": "projects/customers-approval-hash-mismatch",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The subject has changed since this approval was requested.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-approval-hash-mismatch` · HTTP 409\n\nThe subject has changed since this approval was requested."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-approval-hash-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-approval-not-allowed",
+      "kind": "error",
+      "title": "Customers approval not allowed",
+      "summary": "This credential is not allowed to decide this approval.",
+      "fields": {
+        "code": "projects/customers-approval-not-allowed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This credential is not allowed to decide this approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-approval-not-allowed` · HTTP 403\n\nThis credential is not allowed to decide this approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-approval-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-approval-not-found",
+      "kind": "error",
+      "title": "Customers approval not found",
+      "summary": "The approval record could not be found.",
+      "fields": {
+        "code": "projects/customers-approval-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The approval record could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-approval-not-found` · HTTP 404\n\nThe approval record could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-approval-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-approval-subject-not-found",
+      "kind": "error",
+      "title": "Customers approval subject not found",
+      "summary": "The approval subject could not be found.",
+      "fields": {
+        "code": "projects/customers-approval-subject-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The approval subject could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-approval-subject-not-found` · HTTP 404\n\nThe approval subject could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-approval-subject-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-baseline-immutable",
+      "kind": "error",
+      "title": "Customers baseline immutable",
+      "summary": "An approved scope baseline is immutable and cannot be modified.",
+      "fields": {
+        "code": "projects/customers-baseline-immutable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An approved scope baseline is immutable and cannot be modified.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-baseline-immutable` · HTTP 409\n\nAn approved scope baseline is immutable and cannot be modified."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-baseline-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-baseline-not-found",
+      "kind": "error",
+      "title": "Customers baseline not found",
+      "summary": "The scope baseline could not be found.",
+      "fields": {
+        "code": "projects/customers-baseline-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The scope baseline could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-baseline-not-found` · HTTP 404\n\nThe scope baseline could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-baseline-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-baseline-required",
+      "kind": "error",
+      "title": "Customers baseline required",
+      "summary": "An engagement cannot become active without an approved scope baseline.",
+      "fields": {
+        "code": "projects/customers-baseline-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An engagement cannot become active without an approved scope baseline.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-baseline-required` · HTTP 422\n\nAn engagement cannot become active without an approved scope baseline."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-baseline-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-billing-customer-not-found",
+      "kind": "error",
+      "title": "Customers billing customer not found",
+      "summary": "The Billing customer could not be found.",
+      "fields": {
+        "code": "projects/customers-billing-customer-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Billing customer could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-billing-customer-not-found` · HTTP 404\n\nThe Billing customer could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-billing-customer-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

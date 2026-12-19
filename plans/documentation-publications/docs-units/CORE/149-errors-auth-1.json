@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-auth-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/account-banned",
+      "kind": "error",
+      "title": "Account banned",
+      "summary": "This account has been banned. Please contact support for assistance.",
+      "fields": {
+        "code": "auth/account-banned",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account has been banned. Please contact support for assistance.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/account-banned` · HTTP 403\n\nThis account has been banned. Please contact support for assistance."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/account-banned"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/account-inactive",
+      "kind": "error",
+      "title": "Account inactive",
+      "summary": "This account is inactive. Please contact support to reactivate it.",
+      "fields": {
+        "code": "auth/account-inactive",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account is inactive. Please contact support to reactivate it.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/account-inactive` · HTTP 403\n\nThis account is inactive. Please contact support to reactivate it."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/account-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/account-on-hold",
+      "kind": "error",
+      "title": "Account on hold",
+      "summary": "This account is on hold. Please contact support for assistance.",
+      "fields": {
+        "code": "auth/account-on-hold",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account is on hold. Please contact support for assistance.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/account-on-hold` · HTTP 403\n\nThis account is on hold. Please contact support for assistance."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/account-on-hold"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/account-suspended",
+      "kind": "error",
+      "title": "Account suspended",
+      "summary": "This account has been suspended. Please contact support for more information.",
+      "fields": {
+        "code": "auth/account-suspended",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account has been suspended. Please contact support for more information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/account-suspended` · HTTP 403\n\nThis account has been suspended. Please contact support for more information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/account-suspended"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/app-unavailable",
+      "kind": "error",
+      "title": "App unavailable",
+      "summary": "This app isn't available right now.",
+      "fields": {
+        "code": "auth/app-unavailable",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This app isn't available right now.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/app-unavailable` · HTTP 403\n\nThis app isn't available right now."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/app-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/client-not-configured",
+      "kind": "error",
+      "title": "Client not configured",
+      "summary": "Authentication is not configured for this environment.",
+      "fields": {
+        "code": "auth/client-not-configured",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "Authentication is not configured for this environment."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/client-not-configured` · HTTP 500\n\nAuthentication is not configured for this environment."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/client-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/code-expired",
+      "kind": "error",
+      "title": "Code expired",
+      "summary": "This verification code has expired. Please request a new code.",
+      "fields": {
+        "code": "auth/code-expired",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "This verification code has expired. Please request a new code.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/code-expired` · HTTP 400\n\nThis verification code has expired. Please request a new code."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/code-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/device-mismatch",
+      "kind": "error",
+      "title": "Device mismatch",
+      "summary": "This request came from a different device than the session. Please sign in again.",
+      "fields": {
+        "code": "auth/device-mismatch",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This request came from a different device than the session. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/device-mismatch` · HTTP 403\n\nThis request came from a different device than the session. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/device-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

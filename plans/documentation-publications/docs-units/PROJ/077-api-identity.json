@@ -1,0 +1,37 @@
+{
+  "batchId": "docs-proj-api-identity",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /identity/session",
+      "kind": "endpoint",
+      "title": "List session",
+      "summary": "List session through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/identity/session",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /identity/session\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/session.routes.ts",
+          "symbol": "GET /identity/session"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-api-key-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/api-key/invalid-grant",
+      "kind": "error",
+      "title": "Invalid grant",
+      "summary": "The requested API key grant is invalid.",
+      "fields": {
+        "code": "api-key/invalid-grant",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The requested API key grant is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/invalid-grant` · HTTP 400\n\nThe requested API key grant is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/invalid-grant"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/ip-not-allowed",
+      "kind": "error",
+      "title": "Ip not allowed",
+      "summary": "This IP address is not allowed to use the API key.",
+      "fields": {
+        "code": "api-key/ip-not-allowed",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This IP address is not allowed to use the API key.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/ip-not-allowed` · HTTP 403\n\nThis IP address is not allowed to use the API key."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/ip-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/missing",
+      "kind": "error",
+      "title": "Missing in API key",
+      "summary": "An API key is required.",
+      "fields": {
+        "code": "api-key/missing",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "An API key is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/missing` · HTTP 401\n\nAn API key is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No API key exists with the provided identifier.",
+      "fields": {
+        "code": "api-key/not-found",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No API key exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/not-found` · HTTP 404\n\nNo API key exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/revoked",
+      "kind": "error",
+      "title": "Revoked in API key",
+      "summary": "This API key has been revoked. Please generate a new key.",
+      "fields": {
+        "code": "api-key/revoked",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This API key has been revoked. Please generate a new key.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/revoked` · HTTP 403\n\nThis API key has been revoked. Please generate a new key."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/revoked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/revoked-terminal",
+      "kind": "error",
+      "title": "Revoked terminal",
+      "summary": "A revoked API key cannot be changed or rolled.",
+      "fields": {
+        "code": "api-key/revoked-terminal",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A revoked API key cannot be changed or rolled.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/revoked-terminal` · HTTP 409\n\nA revoked API key cannot be changed or rolled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/revoked-terminal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the API key input and try again.",
+      "fields": {
+        "code": "api-key/validation-failed",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the API key input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/validation-failed` · HTTP 400\n\nPlease check the API key input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/wrong-environment",
+      "kind": "error",
+      "title": "Wrong environment",
+      "summary": "This API key belongs to a different environment.",
+      "fields": {
+        "code": "api-key/wrong-environment",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "This API key belongs to a different environment.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/wrong-environment` · HTTP 401\n\nThis API key belongs to a different environment."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/wrong-environment"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

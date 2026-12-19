@@ -1,0 +1,326 @@
+{
+  "batchId": "docs-inv-sdk-invoice-recurringinvoices-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.create",
+      "kind": "sdk-method",
+      "title": "Create a recurring invoice",
+      "summary": "Create a recurring invoice with recurringInvoices.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RecurringInvoiceCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.create(params: RecurringInvoiceCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.create(params: RecurringInvoiceCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RecurringInvoiceCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.update",
+      "kind": "sdk-method",
+      "title": "Update a recurring invoice",
+      "summary": "Update a recurring invoice with recurringInvoices.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.update",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RecurringInvoiceUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.update(recurringInvoiceId: string, params: RecurringInvoiceUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.update(recurringInvoiceId: string, params: RecurringInvoiceUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |\n| `params` | `RecurringInvoiceUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.pause",
+      "kind": "sdk-method",
+      "title": "Pause recurring invoices",
+      "summary": "Pause recurring invoices with recurringInvoices.pause in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.pause",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.pause(recurringInvoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.pause(recurringInvoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "pause"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.resume",
+      "kind": "sdk-method",
+      "title": "Resume recurring invoices",
+      "summary": "Resume recurring invoices with recurringInvoices.resume in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.resume",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.resume(recurringInvoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.resume(recurringInvoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "resume"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.stop",
+      "kind": "sdk-method",
+      "title": "Stop recurring invoices",
+      "summary": "Stop recurring invoices with recurringInvoices.stop in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.stop",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.stop(recurringInvoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.stop(recurringInvoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "stop"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.restore",
+      "kind": "sdk-method",
+      "title": "Restore a recurring invoice",
+      "summary": "Restore a recurring invoice with recurringInvoices.restore in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.restore",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.restore(recurringInvoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.restore(recurringInvoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/recurringInvoices.delete",
+      "kind": "sdk-method",
+      "title": "Delete a recurring invoice",
+      "summary": "Delete a recurring invoice with recurringInvoices.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "recurringInvoices",
+        "qualifiedName": "recurringInvoices.delete",
+        "parameters": [
+          {
+            "name": "recurringInvoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "recurringInvoices.delete(recurringInvoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrecurringInvoices.delete(recurringInvoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `recurringInvoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/recurring-invoices.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

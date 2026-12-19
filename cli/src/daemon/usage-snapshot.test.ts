@@ -24,6 +24,7 @@ describe('usage snapshots', () => {
   const reader = vi.fn<NonNullable<UsageReaderDeps['reader']>>()
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), '876-usage-snapshot-'))
+    vi.stubEnv('PROJECTS_DAEMON_DIR', join(home, 'runtime'))
     deps = {
       host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
       ledger: new UsageLedger({ homeDir: home }),
@@ -33,7 +34,10 @@ describe('usage snapshots', () => {
     routes = { gemini: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } }
     state = new Map()
   })
-  afterEach(() => rm(home, { recursive: true, force: true }))
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await rm(home, { recursive: true, force: true })
+  })
 
   it('clears only missing windows from a complete read and retains the clear on an older replay', async () => {
     const old = { ...row, state: 'available' as const }
@@ -130,8 +134,8 @@ describe('usage snapshots', () => {
     const { snapshot } = await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1300 })
     expect(reader).toHaveBeenCalledOnce()
     expect(snapshot.accounts[0]).toMatchObject({
-      quota: 'available', freshness: 'fresh', collectorHealth: 'failing', authentication: 'unknown',
-      windows: [expect.objectContaining({ state: 'needs-verification', quota: 'unknown' }), expect.objectContaining({ quota: 'available' })],
+      quota: 'unknown', freshness: 'fresh', collectorHealth: 'failing', authentication: 'unknown',
+      windows: [expect.objectContaining({ state: 'needs-verification', quota: 'unknown' }), expect.objectContaining({ quota: 'unknown', status: 'unreadable' })],
     })
     expect(formatUsageSnapshot(snapshot)).toContain('gemini/weekly: needs verification')
     expect(formatUsageSnapshot(snapshot)).not.toContain('100% used')
@@ -159,6 +163,48 @@ describe('usage snapshots', () => {
     reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: now, resetsAt: 90_000 }] })
     const recovered = await at(now)
     expect(recovered.snapshot.accounts[0]).toMatchObject({ lastError: null, windows: [{ status: 'fresh', reason: null }] })
+  })
+
+  it('never shows a failing reader as available, and says why, since when and until when', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'failed', message: 'The reader did not finish within 15s' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', collectorHealth: 'failing',
+      lastError: { reason: 'reader-failed', at: 1100, message: 'The reader did not finish within 15s' },
+      lastSuccessAt: 1000, nextRetryAt: 1400,
+      windows: [{ quota: 'unknown', status: 'unreadable' }],
+    })
+    const text = formatUsageSnapshot(snapshot)
+    expect(text).toContain('quota unknown')
+    expect(text).toContain('last error reader-failed: The reader did not finish within 15s (1970-01-01T00:18:20.000Z)')
+    expect(text).toContain('last success 1970-01-01T00:16:40.000Z')
+    expect(text).toContain('next retry 1970-01-01T00:23:20.000Z')
+  })
+
+  it('shows a signed-out account as unknown with an auth-required reason', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'auth-required' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', authentication: 'auth-required', lastError: { reason: 'auth-required', at: 1100 },
+    })
+    expect(formatUsageSnapshot(snapshot)).toContain('last error auth-required')
+  })
+
+  it('keeps a spent window exhausted while its reset is ahead, even when the reader fails', async () => {
+    await deps.ledger.record([{ ...row, state: 'exhausted', usedPercent: 100, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'failed', message: 'boom' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({ quota: 'exhausted', lastError: { reason: 'reader-failed' } })
+  })
+
+  it('shows why stored readings are unreadable when no reader has run in this process', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000, unreadableReason: 'auth-required', unreadableAt: 1100 }])
+    const { snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1200, signal: AbortSignal.abort() })
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', lastError: { reason: 'auth-required', at: 1100 }, lastSuccessAt: 1000, nextRetryAt: null,
+    })
   })
 
   it('retries a signed-out account every 15 minutes', async () => {
@@ -234,18 +280,22 @@ describe('usage snapshots', () => {
     expect(snapshot.accounts).toMatchObject([{ harness: 'codex' }])
   })
 
-  it('reports each window fresh under two collection intervals and stale after', async () => {
+  it('reports each window fresh through three collection intervals and stale after', async () => {
     await deps.ledger.record([
       { ...row, state: 'available', resetsAt: 90_000, observedAt: 1000 },
       { ...row, windowKind: 'five_hour', state: 'available', resetsAt: 90_000, observedAt: 1500 },
     ])
     const { snapshot } = await collectUsageSnapshot(deps, { routes: {}, now: () => 1600 })
     expect(snapshot.accounts).toEqual([])
-    const view = await collectUsageSnapshot(deps, {
-      routes, now: () => 1600, readerState: new Map(), runtimeDir: join(home, 'runtime'),
+    const viewAt = (now: number) => collectUsageSnapshot(deps, {
+      routes, now: () => now, readerState: new Map(), runtimeDir: join(home, 'runtime'),
       signal: AbortSignal.abort(),
     })
-    expect(view.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
+    const atBoundary = await viewAt(1900)
+    expect(atBoundary.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
+      .toEqual([['weekly', 'fresh'], ['five_hour', 'fresh']])
+    const afterBoundary = await viewAt(1901)
+    expect(afterBoundary.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
       .toEqual([['weekly', 'stale'], ['five_hour', 'fresh']])
   })
 

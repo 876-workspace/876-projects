@@ -1,0 +1,240 @@
+{
+  "batchId": "docs-sto-errors-storage-2",
+  "units": [
+    {
+      "unitKey": "error:apps/storage-api/storage/mime-not-allowed",
+      "kind": "error",
+      "title": "Mime not allowed",
+      "summary": "This file type is not allowed for this upload.",
+      "fields": {
+        "code": "storage/mime-not-allowed",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 415,
+        "meaning": "This file type is not allowed for this upload."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/mime-not-allowed` · HTTP 415\n\nThis file type is not allowed for this upload."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/mime-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/object-changed",
+      "kind": "error",
+      "title": "Object changed",
+      "summary": "The stored object has changed.",
+      "fields": {
+        "code": "storage/object-changed",
+        "namespace": "storage",
+        "thrownBy": [
+          "POST /v1/files/{file_id}/verify-agreement"
+        ],
+        "status": 409,
+        "meaning": "The stored object has changed.",
+        "causes": [
+          "Returned by POST /v1/files/{file_id}/verify-agreement."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/object-changed` · HTTP 409\n\nThe stored object has changed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/files/{file_id}/verify-agreement`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/object-changed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/provider-error",
+      "kind": "error",
+      "title": "Provider error",
+      "summary": "The storage provider could not complete the request.",
+      "fields": {
+        "code": "storage/provider-error",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The storage provider could not complete the request."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/provider-error` · HTTP 502\n\nThe storage provider could not complete the request."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/provider-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/quota-exceeded",
+      "kind": "error",
+      "title": "Quota exceeded",
+      "summary": "This upload would exceed the available storage quota.",
+      "fields": {
+        "code": "storage/quota-exceeded",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This upload would exceed the available storage quota."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/quota-exceeded` · HTTP 409\n\nThis upload would exceed the available storage quota."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/quota-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/quota-not-found",
+      "kind": "error",
+      "title": "Quota not found",
+      "summary": "No storage quota exists for that subject.",
+      "fields": {
+        "code": "storage/quota-not-found",
+        "namespace": "storage",
+        "thrownBy": [
+          "GET /v1/quotas/{subject_type}/{subject_id}"
+        ],
+        "status": 404,
+        "meaning": "No storage quota exists for that subject.",
+        "causes": [
+          "Returned by GET /v1/quotas/{subject_type}/{subject_id}."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/quota-not-found` · HTTP 404\n\nNo storage quota exists for that subject."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/quotas/{subject_type}/{subject_id}`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/quota-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/quota-suspended",
+      "kind": "error",
+      "title": "Quota suspended",
+      "summary": "Storage uploads for this subject are suspended.",
+      "fields": {
+        "code": "storage/quota-suspended",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Storage uploads for this subject are suspended."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/quota-suspended` · HTTP 403\n\nStorage uploads for this subject are suspended."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/quota-suspended"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/reconciliation-report-not-found",
+      "kind": "error",
+      "title": "Reconciliation report not found",
+      "summary": "No reconciliation report has been recorded yet.",
+      "fields": {
+        "code": "storage/reconciliation-report-not-found",
+        "namespace": "storage",
+        "thrownBy": [
+          "GET /v1/admin/reconciliation/latest"
+        ],
+        "status": 404,
+        "meaning": "No reconciliation report has been recorded yet.",
+        "causes": [
+          "Returned by GET /v1/admin/reconciliation/latest."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/reconciliation-report-not-found` · HTTP 404\n\nNo reconciliation report has been recorded yet."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/admin/reconciliation/latest`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/reconciliation-report-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/resource-link-not-found",
+      "kind": "error",
+      "title": "Resource link not found",
+      "summary": "The resource link was not found.",
+      "fields": {
+        "code": "storage/resource-link-not-found",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The resource link was not found."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/resource-link-not-found` · HTTP 404\n\nThe resource link was not found."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/resource-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

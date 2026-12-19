@@ -1,0 +1,31 @@
+{
+  "batchId": "docs-inv-api-payment-mode-images",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/payment-mode-images/uploads",
+      "kind": "endpoint",
+      "title": "Create an upload",
+      "summary": "Create an upload through the Invoice app's payment-mode-images operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/payment-mode-images/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/payment-mode-images/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `payment-mode-images`, operation `uploads`, served by `storage`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-mode-images.uploads"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

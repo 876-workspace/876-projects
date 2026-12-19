@@ -1,0 +1,220 @@
+{
+  "batchId": "docs-core-api-organizations-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/search",
+      "kind": "endpoint",
+      "title": "Search organizations",
+      "summary": "Searches organizations by name or slug.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/search",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(organizationSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/search\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.read`.\n\nThe query is validated by `searchOrganizationsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(organizationSchema)` | Search results returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-search_organizations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/setup",
+      "kind": "endpoint",
+      "title": "Complete organization enrollment setup",
+      "summary": "Complete organization enrollment setup through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/setup",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "orgSetupBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/setup\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `orgSetupBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationSchema` | Organization setup completed. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-setup_organization"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/support-email/confirm",
+      "kind": "endpoint",
+      "title": "Confirm a support email",
+      "summary": "Confirms the support email the emailed link was sent to.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/support-email/confirm",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "supportEmailConfirmBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "supportEmailConfirmationSchema"
+          },
+          "400": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/support-email/confirm\n```\n\nWho can call it: No credential: the route is public.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `supportEmailConfirmBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `supportEmailConfirmationSchema` | Support email confirmed. |\n| 400 |  | The link has expired or was already used. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-confirm_support_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/view-counts",
+      "kind": "endpoint",
+      "title": "Count organization views",
+      "summary": "Counts organizations per standard view (`views`, at most 20), or per value of `group` for the current view, filter and search.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.read`.\n\nThe query is validated by `organizationViewCountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Counts per standard view, or per group. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-count_organization_views"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/view-fields",
+      "kind": "endpoint",
+      "title": "List organization view fields",
+      "summary": "Returns the fields an organizations view may filter, sort and group on.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Fields an organizations view may filter and sort on. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/organizations.routes.ts",
+          "symbol": "organizations-list_organization_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

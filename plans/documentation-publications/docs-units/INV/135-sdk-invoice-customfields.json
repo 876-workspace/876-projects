@@ -1,0 +1,369 @@
+{
+  "batchId": "docs-inv-sdk-invoice-customfields",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/customFields",
+      "kind": "sdk-resource",
+      "title": "Custom fields",
+      "summary": "The customFields resource of the 876 Invoice SDK, with 7 methods.",
+      "fields": {
+        "name": "customFields",
+        "package": "@876/invoice",
+        "methods": [
+          "customFields.list",
+          "customFields.retrieve",
+          "customFields.create",
+          "customFields.update",
+          "customFields.delete",
+          "customFields.restore",
+          "customFields.reorder"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFields` is a resource of `@876/invoice`. Call its methods on the client as `client.customFields.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFields.list`\n- `customFields.retrieve`\n- `customFields.create`\n- `customFields.update`\n- `customFields.delete`\n- `customFields.restore`\n- `customFields.reorder`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "customFields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.list",
+      "kind": "sdk-method",
+      "title": "List custom fields",
+      "summary": "List custom fields with customFields.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.list",
+        "parameters": [
+          {
+            "name": "resource",
+            "type": "CustomFieldResource",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "{ state: \"deleted\"; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.list(resource: CustomFieldResource, options?: { state: \"deleted\"; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.list(resource: CustomFieldResource, options?: { state: \"deleted\"; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `resource` | `CustomFieldResource` | Yes |  |\n| `options` | `{ state: \"deleted\"; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a custom field",
+      "summary": "Retrieve a custom field with customFields.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.create",
+      "kind": "sdk-method",
+      "title": "Create a custom field",
+      "summary": "Create a custom field with customFields.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.create(params: CustomFieldCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.create(params: CustomFieldCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.update",
+      "kind": "sdk-method",
+      "title": "Update a custom field",
+      "summary": "Update a custom field with customFields.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomFieldUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.update(id: string, params: CustomFieldUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.update(id: string, params: CustomFieldUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `CustomFieldUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.delete",
+      "kind": "sdk-method",
+      "title": "Delete a custom field",
+      "summary": "Delete a custom field with customFields.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.restore",
+      "kind": "sdk-method",
+      "title": "Restore a custom field",
+      "summary": "Restore a custom field with customFields.restore in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.restore",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.restore(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.restore(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFields.reorder",
+      "kind": "sdk-method",
+      "title": "Reorder custom fields",
+      "summary": "Reorder custom fields with customFields.reorder in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.reorder",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldReorderParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFields.reorder(params: CustomFieldReorderParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.reorder(params: CustomFieldReorderParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldReorderParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "reorder"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

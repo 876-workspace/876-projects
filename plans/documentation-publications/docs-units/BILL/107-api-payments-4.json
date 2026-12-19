@@ -1,0 +1,938 @@
+{
+  "batchId": "docs-bill-api-payments-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payments/modes",
+      "kind": "endpoint",
+      "title": "List payment modes",
+      "summary": "Returns all workspace payment modes ordered with the default mode first, including both built-in system modes and custom modes.",
+      "fields": {
+        "method": "GET",
+        "path": "/payments/modes",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentModeList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payments/modes\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_payments_modes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payments/modes",
+      "kind": "endpoint",
+      "title": "Create a payment mode",
+      "summary": "Creates a new custom payment mode in the authorized Billing workspace and optionally promotes it to the workspace default.",
+      "fields": {
+        "method": "POST",
+        "path": "/payments/modes",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentModeCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payments/modes\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Unique display label for this workspace settlement method; shown on payment forms and receipts. |\n| `isDefault` | `boolean` | No | When true, promotes this mode to the workspace default and clears the default flag on the previous default mode. |\n| `defaultDepositAccountId` | `string \\| null` | No | Opaque identifier of the active money account that payments through this mode are deposited into when the payment names none; null for no default. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_payments_modes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /payments/modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Delete a payment mode",
+      "summary": "Removes a custom payment mode that is not a built-in system mode and is not referenced by existing payments or refunds.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/payments/modes/{modeId}",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentModeDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /payments/modes/{modeId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_payments_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payments/modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Retrieve a payment mode",
+      "summary": "Fetches one payment mode by identifier from the authorized Billing workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/payments/modes/{modeId}",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payments/modes/{modeId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_payments_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /payments/modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Update a payment mode",
+      "summary": "Updates the display name, default status, active status, or paired Storage logo file on an existing workspace payment mode.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/payments/modes/{modeId}",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentModeUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /payments/modes/{modeId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Replacement display label for the payment mode; must remain unique in the workspace. |\n| `isDefault` | `boolean` | No | When set to true, makes this mode the default selection for new payments. |\n| `isActive` | `boolean` | No | Controls whether staff can select this mode on new payments; set false to retire it without changing history. |\n| `defaultDepositAccountId` | `string \\| null` | No | Active money account that payments through this mode are deposited into when the payment names none; send null to clear it. |\n| `imageFileId` | `string \\| null` | No | Canonical Storage file identifier for the mode icon, sent together with imageUrl, or null with imageUrl null to clear. |\n| `imageUrl` | `string \\| null` | No | HTTPS display URL matching imageFileId, or null together with imageFileId null when clearing the icon. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_payments_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payments/view-counts",
+      "kind": "endpoint",
+      "title": "Count payments by view",
+      "summary": "Counts payments received in each requested standard view or by group value for the selected view.",
+      "fields": {
+        "method": "GET",
+        "path": "/payments/view-counts",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "views",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "view_counts",
+                        "description": "Identifies counts by view.",
+                        "examples": [
+                          "view_counts"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string",
+                              "description": "Reference identifying the counted selection.",
+                              "examples": [
+                                "system:active"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each requested view.",
+                        "examples": [
+                          [
+                            {
+                              "view": "system:active",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "group_counts",
+                        "description": "Identifies counts by group.",
+                        "examples": [
+                          "group_counts"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "Field used to group records.",
+                        "examples": [
+                          "status"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Group value, or null for an empty value.",
+                              "examples": [
+                                "DRAFT"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records in this group.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each group value.",
+                        "examples": [
+                          [
+                            {
+                              "value": "DRAFT",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "group",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payments/view-counts\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `views` | query | `string` | No | Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND. |\n| `group` | query | `string` | No | Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Payment view counts |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_payments_view_counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payments/view-fields",
+      "kind": "endpoint",
+      "title": "List payment view fields",
+      "summary": "Lists field metadata available for payments received views in the workspace, including accepted value types, options and grouping support where configured.",
+      "fields": {
+        "method": "GET",
+        "path": "/payments/view-fields",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payments/view-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Payment view fields |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_payments_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /refunds",
+      "kind": "endpoint",
+      "title": "List refunds",
+      "summary": "Returns issued customer refunds in the authorized Billing workspace, newest first, with linked customer, payment, credit note, payment mode, and deposit…",
+      "fields": {
+        "method": "GET",
+        "path": "/refunds",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Return only refunds paid to this customer."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "type": "\"payment\" | \"credit_note\"",
+            "required": false,
+            "default": null,
+            "description": "Return only refunds funded by a payment (`payment`) or by a credit note (`credit_note`)."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Return only refunds in this ISO 4217 currency."
+          },
+          {
+            "name": "refundedFrom",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Inclusive lower bound on the refund payout date in Unix epoch seconds."
+          },
+          {
+            "name": "refundedTo",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Inclusive upper bound on the refund payout date in Unix epoch seconds."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RefundList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /refunds\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `customerId` | query | `string` | No | Return only refunds paid to this customer. |\n| `source` | query | `\"payment\" \\| \"credit_note\"` | No | Return only refunds funded by a payment (`payment`) or by a credit note (`credit_note`). |\n| `currency` | query | `string` | No | Return only refunds in this ISO 4217 currency. |\n| `refundedFrom` | query | `integer` | No | Inclusive lower bound on the refund payout date in Unix epoch seconds. |\n| `refundedTo` | query | `integer` | No | Inclusive upper bound on the refund payout date in Unix epoch seconds. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_refunds"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

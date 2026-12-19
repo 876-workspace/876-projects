@@ -1,0 +1,447 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestlabels",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestLabels",
+      "kind": "sdk-resource",
+      "title": "Request labels",
+      "summary": "The requestLabels resource of the 876 CRM SDK, with 7 methods.",
+      "fields": {
+        "name": "requestLabels",
+        "package": "@876/crm",
+        "methods": [
+          "requestLabels.list",
+          "requestLabels.retrieve",
+          "requestLabels.create",
+          "requestLabels.update",
+          "requestLabels.delete",
+          "requestLabels.listForRequest",
+          "requestLabels.replaceForRequest"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestLabels` is a resource of `@876/crm`. Call its methods on the client as `client.requestLabels.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestLabels.list`\n- `requestLabels.retrieve`\n- `requestLabels.create`\n- `requestLabels.update`\n- `requestLabels.delete`\n- `requestLabels.listForRequest`\n- `requestLabels.replaceForRequest`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestLabels"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.list",
+      "kind": "sdk-method",
+      "title": "List request labels",
+      "summary": "List request labels with requestLabels.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ListRequestLabelsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.list(organizationId: string, options?: ListRequestLabelsQuery & RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.list(organizationId: string, options?: ListRequestLabelsQuery & RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `ListRequestLabelsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a request label",
+      "summary": "Retrieve a request label with requestLabels.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.create",
+      "kind": "sdk-method",
+      "title": "Create a request label",
+      "summary": "Create a request label with requestLabels.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateRequestLabelInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.create(organizationId: string, input: CreateRequestLabelInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.create(organizationId: string, input: CreateRequestLabelInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateRequestLabelInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.update",
+      "kind": "sdk-method",
+      "title": "Update a request label",
+      "summary": "Update a request label with requestLabels.update in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateRequestLabelInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.update(organizationId: string, id: string, input: UpdateRequestLabelInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.update(organizationId: string, id: string, input: UpdateRequestLabelInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateRequestLabelInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.delete",
+      "kind": "sdk-method",
+      "title": "Delete a request label",
+      "summary": "Delete a request label with requestLabels.delete in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.listForRequest",
+      "kind": "sdk-method",
+      "title": "List for request",
+      "summary": "List for request with requestLabels.listForRequest in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.listForRequest",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.listForRequest(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.listForRequest(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "listForRequest"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestLabels.replaceForRequest",
+      "kind": "sdk-method",
+      "title": "Replace for request",
+      "summary": "Replace for request with requestLabels.replaceForRequest in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestLabels",
+        "qualifiedName": "requestLabels.replaceForRequest",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ReplaceRequestLabelsInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestLabels.replaceForRequest(organizationId: string, requestId: string, input: ReplaceRequestLabelsInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestLabels.replaceForRequest(organizationId: string, requestId: string, input: ReplaceRequestLabelsInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `ReplaceRequestLabelsInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-labels.ts",
+          "symbol": "replaceForRequest"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

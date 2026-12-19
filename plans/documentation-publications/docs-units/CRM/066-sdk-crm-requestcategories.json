@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestcategories",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestCategories",
+      "kind": "sdk-resource",
+      "title": "Request categories",
+      "summary": "The requestCategories resource of the 876 CRM SDK, with 5 methods.",
+      "fields": {
+        "name": "requestCategories",
+        "package": "@876/crm",
+        "methods": [
+          "requestCategories.list",
+          "requestCategories.retrieve",
+          "requestCategories.create",
+          "requestCategories.update",
+          "requestCategories.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestCategories` is a resource of `@876/crm`. Call its methods on the client as `client.requestCategories.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestCategories.list`\n- `requestCategories.retrieve`\n- `requestCategories.create`\n- `requestCategories.update`\n- `requestCategories.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestCategories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestCategories.list",
+      "kind": "sdk-method",
+      "title": "List request categories",
+      "summary": "List request categories with requestCategories.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestCategories",
+        "qualifiedName": "requestCategories.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestCategories.list(organizationId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestCategories.list(organizationId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-categories.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestCategories.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a request category",
+      "summary": "Retrieve a request category with requestCategories.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestCategories",
+        "qualifiedName": "requestCategories.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestCategories.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestCategories.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-categories.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestCategories.create",
+      "kind": "sdk-method",
+      "title": "Create a request category",
+      "summary": "Create a request category with requestCategories.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestCategories",
+        "qualifiedName": "requestCategories.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateKeyedRequestCategoryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestCategories.create(organizationId: string, input: CreateKeyedRequestCategoryInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestCategories.create(organizationId: string, input: CreateKeyedRequestCategoryInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateKeyedRequestCategoryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-categories.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestCategories.update",
+      "kind": "sdk-method",
+      "title": "Update a request category",
+      "summary": "Update a request category with requestCategories.update in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestCategories",
+        "qualifiedName": "requestCategories.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "Partial<Omit<CreateRequestCategoryInput, \"createdBy\">>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestCategories.update(organizationId: string, id: string, input: Partial<Omit<CreateRequestCategoryInput, \"createdBy\">>, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestCategories.update(organizationId: string, id: string, input: Partial<Omit<CreateRequestCategoryInput, \"createdBy\">>, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `Partial<Omit<CreateRequestCategoryInput, \"createdBy\">>` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-categories.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestCategories.delete",
+      "kind": "sdk-method",
+      "title": "Delete a request category",
+      "summary": "Delete a request category with requestCategories.delete in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestCategories",
+        "qualifiedName": "requestCategories.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DeleteRequestCategoryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestCategories.delete(organizationId: string, id: string, input: DeleteRequestCategoryInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestCategories.delete(organizationId: string, id: string, input: DeleteRequestCategoryInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `DeleteRequestCategoryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-categories.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

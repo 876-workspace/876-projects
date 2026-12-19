@@ -1,0 +1,200 @@
+{
+  "batchId": "docs-inv-api-document-template-selections",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/document-template-selections/:documentType/:resourceId",
+      "kind": "endpoint",
+      "title": "Delete a document template selection",
+      "summary": "Delete a document template selection through the Invoice app's document-template-selections operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/document-template-selections/:documentType/:resourceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "registerDocumentPair.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/document-template-selections/:documentType/:resourceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `registerDocumentPair.write`.\n\nResource `document-template-selections`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplateSelections.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-template-selections.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/document-template-selections/:documentType/:resourceId",
+      "kind": "endpoint",
+      "title": "Retrieve a document template selection",
+      "summary": "Retrieve a document template selection through the Invoice app's document-template-selections operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/document-template-selections/:documentType/:resourceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "registerDocumentPair.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/document-template-selections/:documentType/:resourceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `registerDocumentPair.read`.\n\nResource `document-template-selections`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplateSelections.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-template-selections.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PUT /api/document-template-selections/:documentType/:resourceId",
+      "kind": "endpoint",
+      "title": "Replace a document template selection",
+      "summary": "Replace a document template selection through the Invoice app's document-template-selections operations.",
+      "fields": {
+        "method": "PUT",
+        "path": "/api/document-template-selections/:documentType/:resourceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "registerDocumentPair.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /api/document-template-selections/:documentType/:resourceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `registerDocumentPair.write`.\n\nResource `document-template-selections`, operation `replace`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplateSelections.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-template-selections.replace"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

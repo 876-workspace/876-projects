@@ -1,0 +1,481 @@
+{
+  "batchId": "docs-bill-api-payment-intents",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /organizations/{organizationId}/payment-intents",
+      "kind": "endpoint",
+      "title": "List payment intents",
+      "summary": "Returns payment collection intents in the organization, optionally filtered by customer identifier, lifecycle status, and page size.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/{organizationId}/payment-intents",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier filtering intents to a single customer."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"REQUIRES_PAYMENT_METHOD\" | \"REQUIRES_CONFIRMATION\" | \"REQUIRES_ACTION\" | \"PROCESSING\" | \"REQUIRES_CAPTURE\" | \"SUCCEEDED\" | \"CANCELED\"",
+            "required": false,
+            "default": null,
+            "description": "Optional intent lifecycle status filter:\n- `REQUIRES_PAYMENT_METHOD`: Created without a usable payment method attached yet.\n- `REQUIRES_CONFIRMATION`: Payment method attached; awaiting explicit confirm call to attempt authorization.\n- `REQUIRES_ACTION`: Awaiting customer authentication or redirect step to finish authorization.\n- `PROCESSING`: Submitted to the payment network and awaiting asynchronous settlement.\n- `REQUIRES_CAPTURE`: Funds authorized and held; awaiting manual capture call to settle.\n- `SUCCEEDED`: Full amount captured and recorded as settled.\n- `CANCELED`: Canceled before completion; any hold has been released."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of payment intents returned in one page, from 1 through 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntentList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/{organizationId}/payment-intents\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n| `customerId` | query | `string` | No | Optional customer identifier filtering intents to a single customer. |\n| `status` | query | `\"REQUIRES_PAYMENT_METHOD\" \\| \"REQUIRES_CONFIRMATION\" \\| \"REQUIRES_ACTION\" \\| \"PROCESSING\" \\| \"REQUIRES_CAPTURE\" \\| \"SUCCEEDED\" \\| \"CANCELED\"` | No | Optional intent lifecycle status filter: - `REQUIRES_PAYMENT_METHOD`: Created without a usable payment method attached yet. - `REQUIRES_CONFIRMATION`: Payment method attached; awaiting explicit confirm call to attempt authorization. - `REQUIRES_ACTION`: Awaiting customer authentication or redirect step to finish authorization. - `PROCESSING`: Submitted to the payment network and awaiting asynchronous settlement. - `REQUIRES_CAPTURE`: Funds authorized and held; awaiting manual capture call to settle. - `SUCCEEDED`: Full amount captured and recorded as settled. - `CANCELED`: Canceled before completion; any hold has been released. |\n| `limit` | query | `integer` | No | Maximum number of payment intents returned in one page, from 1 through 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_organizations_organizationId_payment_intents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-intents",
+      "kind": "endpoint",
+      "title": "Create a payment intent",
+      "summary": "Creates a stateful payment collection intent in minor units for a customer, optionally linking an invoice, subscription, or saved payment method.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-intents",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentIntentCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-intents\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes | Opaque identifier of the customer to charge. |\n| `amount` | `integer` | Yes | Positive collection target in smallest currency units (integer or digit string coerced to bigint). |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code for the charge; normalized to uppercase. |\n| `paymentMethodId` | `string` | No | Optional saved payment method identifier to attach immediately on creation. |\n| `invoiceId` | `string` | No | Optional invoice identifier that this intent is collecting payment for. |\n| `subscriptionId` | `string` | No | Optional subscription identifier associated with this collection attempt. |\n| `captureMethod` | `\"AUTOMATIC\" \\| \"MANUAL\"` | No | Controls when authorized funds are captured: - `AUTOMATIC`: Captures authorized funds immediately upon confirmation. - `MANUAL`: Places an authorization hold that must be captured separately. |\n| `confirmationMethod` | `\"AUTOMATIC\" \\| \"MANUAL\"` | No | Controls how confirmation is triggered: - `AUTOMATIC`: Allows automatic confirmation as soon as a payment method is ready. - `MANUAL`: Requires explicit server-side confirmation before attempting collection. |\n| `paymentMethodTypes` | `string[]` | No | Allowed payment method type keys permitted to settle this intent. |\n| `description` | `string` | No | Human-readable narration displayed in billing history and provider dashboards. |\n| `receiptEmail` | `string` | No | Email address that receives the automatic payment confirmation receipt. |\n| `metadata` | `object` | No | Optional arbitrary key-value attributes stored on the intent for reconciliation. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_intents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /organizations/{organizationId}/payment-intents/{paymentIntentId}",
+      "kind": "endpoint",
+      "title": "Retrieve a payment intent",
+      "summary": "Fetches the current state, authorization totals, attempt counters, and gateway references of one payment intent.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/{organizationId}/payment-intents/{paymentIntentId}",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          },
+          {
+            "name": "paymentIntentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the payment collection intent."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/{organizationId}/payment-intents/{paymentIntentId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n| `paymentIntentId` | path | `string` | Yes | Opaque identifier of the payment collection intent. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_organizations_organizationId_payment_intents_paymentIntentId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-intents/{paymentIntentId}/cancel",
+      "kind": "endpoint",
+      "title": "Cancel a payment intent",
+      "summary": "Cancels an uncompleted payment intent, releasing any pending provider authorization hold and recording an optional cancellation reason.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-intents/{paymentIntentId}/cancel",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          },
+          {
+            "name": "paymentIntentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the payment collection intent."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentIntentCancelBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-intents/{paymentIntentId}/cancel\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n| `paymentIntentId` | path | `string` | Yes | Opaque identifier of the payment collection intent. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `cancellationReason` | `string` | No | Optional plain-English reason recorded when canceling the payment intent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_cancel"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-intents/{paymentIntentId}/capture",
+      "kind": "endpoint",
+      "title": "Capture a payment intent",
+      "summary": "Captures previously authorized funds held on a manual-capture payment intent and transitions it to SUCCEEDED.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-intents/{paymentIntentId}/capture",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          },
+          {
+            "name": "paymentIntentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the payment collection intent."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-intents/{paymentIntentId}/capture\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n| `paymentIntentId` | path | `string` | Yes | Opaque identifier of the payment collection intent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_capture"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-intents/{paymentIntentId}/confirm",
+      "kind": "endpoint",
+      "title": "Confirm a payment intent",
+      "summary": "Submits a payment intent with an attached payment method for gateway authorization and, when captureMethod is AUTOMATIC, settles the funds.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-intents/{paymentIntentId}/confirm",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment intents."
+          },
+          {
+            "name": "paymentIntentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the payment collection intent."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentIntent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-intents/{paymentIntentId}/confirm\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment intents. |\n| `paymentIntentId` | path | `string` | Yes | Opaque identifier of the payment collection intent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_confirm"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

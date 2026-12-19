@@ -1,0 +1,400 @@
+{
+  "batchId": "docs-inv-api-items",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/items",
+      "kind": "endpoint",
+      "title": "List items",
+      "summary": "List items through the Invoice app's items operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/items",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches name, sku, skuNormalized, description, aliases.value, variant names and SKUs, variant option values."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityRead",
+          "billing.items.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/items\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityRead`, `billing.items.read`.\n\nResource `items`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches name, sku, skuNormalized, description, aliases.value, variant names and SKUs, variant option values. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/items",
+      "kind": "endpoint",
+      "title": "Create an item",
+      "summary": "Create an item through the Invoice app's items operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/items",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "options.securityWrite",
+          "billing.items.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/items\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityWrite`, `billing.items.write`.\n\nResource `items`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/items/:itemId",
+      "kind": "endpoint",
+      "title": "Delete an item",
+      "summary": "Delete an item through the Invoice app's items operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/items/:itemId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityDelete ?? options.securityWrite",
+          "billing.items.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/items/:itemId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityDelete ?? options.securityWrite`, `billing.items.write`.\n\nResource `items`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/items/:itemId",
+      "kind": "endpoint",
+      "title": "Retrieve an item",
+      "summary": "Retrieve an item through the Invoice app's items operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/items/:itemId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "options.securityRead",
+          "billing.items.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/items/:itemId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityRead`, `billing.items.read`.\n\nResource `items`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/items/:itemId",
+      "kind": "endpoint",
+      "title": "Update an item",
+      "summary": "Update an item through the Invoice app's items operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/items/:itemId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "options.securityWrite",
+          "billing.items.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/items/:itemId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `options.securityWrite`, `billing.items.write`.\n\nResource `items`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/items/:itemId/sales-summary",
+      "kind": "endpoint",
+      "title": "List sales summary",
+      "summary": "List sales summary through the Invoice app's items operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/items/:itemId/sales-summary",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "reports:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/items/:itemId/sales-summary\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:read`, `billing.invoices.read`.\n\nResource `items`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationItems.salesSummary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/items/import",
+      "kind": "endpoint",
+      "title": "Run import",
+      "summary": "Run import through the Invoice app's items operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/items/import",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "catalog:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/items/import\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `catalog:write`.\n\nResource `items`, operation `import`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `items.import`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "items.import"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

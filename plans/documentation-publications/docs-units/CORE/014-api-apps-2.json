@@ -1,0 +1,416 @@
+{
+  "batchId": "docs-core-api-apps-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/features/view-fields",
+      "kind": "endpoint",
+      "title": "List feature flag view fields",
+      "summary": "List feature flag view fields through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/features/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/features/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Feature flag view fields. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_feature_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/:app_id/reset-to-definition",
+      "kind": "endpoint",
+      "title": "Reset app fields to its definition",
+      "summary": "Sets the named Console-owned fields of a first-party app back to the values its definition seeds: `name` and `security_tier`.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/:app_id/reset-to-definition",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "resetToDefinitionBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appSchema"
+          },
+          "400": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/:app_id/reset-to-definition\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.write`.\n\nThe request body is validated by `resetToDefinitionBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSchema` | App reset. |\n| 400 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-reset_to_definition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/subscribers",
+      "kind": "endpoint",
+      "title": "List app subscribers",
+      "summary": "List app subscribers through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/subscribers",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(subscriptionSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/subscribers\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `listSubscribersQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(subscriptionSchema)` | Subscribers returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_subscribers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/subscribers/view-counts",
+      "kind": "endpoint",
+      "title": "Count app subscriber views",
+      "summary": "Count app subscriber views through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/subscribers/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/subscribers/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `subscriberViewCountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Counts per view or group. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-count_subscriber_views"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/subscribers/view-fields",
+      "kind": "endpoint",
+      "title": "List app subscriber view fields",
+      "summary": "List app subscriber view fields through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/subscribers/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/subscribers/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Subscriber view fields returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_subscriber_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/subscriptions",
+      "kind": "endpoint",
+      "title": "List subscriptions for an app",
+      "summary": "Returns every organization's access/subscription record for this app, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/subscriptions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(z.object({}))"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/subscriptions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(z.object({}))` | Subscriptions returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_app_subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/current",
+      "kind": "endpoint",
+      "title": "Retrieve current app",
+      "summary": "Returns the registered app associated with the API key used on the request.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/current",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/current\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.apps.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSchema` | Current app returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-retrieve_current_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/definitions/sync",
+      "kind": "endpoint",
+      "title": "Sync first-party apps from code",
+      "summary": "Brings every first-party app row in line with its definition in `@876/core/applications`.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/definitions/sync",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "syncDefinitionsBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "definitionsSyncResultSchema"
+          },
+          "409": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/definitions/sync\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.write`.\n\nThe request body is validated by `syncDefinitionsBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `definitionsSyncResultSchema` | Definitions compared and, unless a dry run, applied. |\n| 409 |  |  |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-sync_definitions"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,302 @@
+{
+  "batchId": "docs-proj-sdk-issuetemplates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an issue template",
+      "summary": "Delete an issue template with issueTemplates.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.delete(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.delete(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.listVersions",
+      "kind": "sdk-method",
+      "title": "List versions",
+      "summary": "List versions with issueTemplates.listVersions in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.listVersions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.listVersions(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project-template-version\"; id: string; templateId: string; version: number; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.project-template-version\"; id: string; templateId: string; version: number; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.listVersions(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project-template-version\"; id: string; templateId: string; version: number; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.project-template-version\"; id: string; templateId: string; version: number; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "listVersions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.createIssue",
+      "kind": "sdk-method",
+      "title": "Create issue",
+      "summary": "Create issue with issueTemplates.createIssue in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.createIssue",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateIssueFromTemplateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.createIssue(organizationId: string, templateId: string, input: CreateIssueFromTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.createIssue(organizationId: string, templateId: string, input: CreateIssueFromTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `input` | `CreateIssueFromTemplateInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "createIssue"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.getTeamDefaults",
+      "kind": "sdk-method",
+      "title": "Get team defaults",
+      "summary": "Get team defaults with issueTemplates.getTeamDefaults in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.getTeamDefaults",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.getTeamDefaults(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.getTeamDefaults(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "getTeamDefaults"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.putTeamDefaults",
+      "kind": "sdk-method",
+      "title": "Put team defaults",
+      "summary": "Put team defaults with issueTemplates.putTeamDefaults in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.putTeamDefaults",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateTeamIssueTemplateDefaultsInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.putTeamDefaults(organizationId: string, teamId: string, input: UpdateTeamIssueTemplateDefaultsInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.putTeamDefaults(organizationId: string, teamId: string, input: UpdateTeamIssueTemplateDefaultsInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `UpdateTeamIssueTemplateDefaultsInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team-issue-template-defaults\"; teamId: string; enabled: boolean; memberTemplateId: string | null; nonMemberTemplateId: string | null; updatedAt: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "putTeamDefaults"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

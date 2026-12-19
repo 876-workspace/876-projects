@@ -1,0 +1,194 @@
+{
+  "batchId": "docs-sto-sdk-resourcelinks",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/resourceLinks",
+      "kind": "sdk-resource",
+      "title": "Resource links",
+      "summary": "The resourceLinks resource of the 876 Storage SDK, with 3 methods.",
+      "fields": {
+        "name": "resourceLinks",
+        "package": "@876/storage",
+        "methods": [
+          "resourceLinks.create",
+          "resourceLinks.list",
+          "resourceLinks.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`resourceLinks` is a resource of `@876/storage`. Call its methods on the client as `client.resourceLinks.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `resourceLinks.create`\n- `resourceLinks.list`\n- `resourceLinks.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "resourceLinks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/resourceLinks.create",
+      "kind": "sdk-method",
+      "title": "Create a resource link",
+      "summary": "Create a resource link with resourceLinks.create in the 876 Storage SDK.",
+      "fields": {
+        "resource": "resourceLinks",
+        "qualifiedName": "resourceLinks.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "resourceLinks.create(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/resource-links",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourceLinks.create(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `ce-links` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/resource-links.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/resourceLinks.list",
+      "kind": "sdk-method",
+      "title": "List resource links",
+      "summary": "List resource links with resourceLinks.list in the 876 Storage SDK.",
+      "fields": {
+        "resource": "resourceLinks",
+        "qualifiedName": "resourceLinks.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "resourceLinks.list(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./GET /v1/resource-links",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourceLinks.list(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `e-links` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/resource-links.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/resourceLinks.delete",
+      "kind": "sdk-method",
+      "title": "Delete a resource link",
+      "summary": "Delete a resource link with resourceLinks.delete in the 876 Storage SDK.",
+      "fields": {
+        "resource": "resourceLinks",
+        "qualifiedName": "resourceLinks.delete",
+        "parameters": [
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "resourceLinks.delete(linkId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./DELETE /v1/resource-links/{link_id}",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourceLinks.delete(linkId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `urce-links/{link_id}` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `linkId` | `string` | Yes |  |\n| `caller` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/resource-links.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

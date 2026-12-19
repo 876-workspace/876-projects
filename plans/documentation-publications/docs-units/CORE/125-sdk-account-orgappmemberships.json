@@ -1,0 +1,447 @@
+{
+  "batchId": "docs-core-sdk-account-orgappmemberships",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/orgAppMemberships",
+      "kind": "sdk-resource",
+      "title": "Org app memberships",
+      "summary": "The orgAppMemberships resource of the 876 Core account SDK, with 7 methods.",
+      "fields": {
+        "name": "orgAppMemberships",
+        "package": "@876/account",
+        "methods": [
+          "orgAppMemberships.list",
+          "orgAppMemberships.listForMember",
+          "orgAppMemberships.listForApp",
+          "orgAppMemberships.retrieve",
+          "orgAppMemberships.create",
+          "orgAppMemberships.update",
+          "orgAppMemberships.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`orgAppMemberships` is a resource of `@876/account`. Call its methods on the client as `client.orgAppMemberships.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `orgAppMemberships.list`\n- `orgAppMemberships.listForMember`\n- `orgAppMemberships.listForApp`\n- `orgAppMemberships.retrieve`\n- `orgAppMemberships.create`\n- `orgAppMemberships.update`\n- `orgAppMemberships.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "orgAppMemberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.list",
+      "kind": "sdk-method",
+      "title": "List org app memberships",
+      "summary": "List org app memberships with orgAppMemberships.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; }, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; }, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `{ userId?: string \\| undefined; appId?: string \\| undefined; includeRevoked?: boolean \\| undefined; }` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.listForMember",
+      "kind": "sdk-method",
+      "title": "List for member",
+      "summary": "List for member with orgAppMemberships.listForMember in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.listForMember",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.listForMember(orgId: string, membershipId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.listForMember(orgId: string, membershipId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `membershipId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "listForMember"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.listForApp",
+      "kind": "sdk-method",
+      "title": "List for app",
+      "summary": "List for app with orgAppMemberships.listForApp in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.listForApp",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.listForApp(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.listForApp(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "listForApp"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an org app membership",
+      "summary": "Retrieve an org app membership with orgAppMemberships.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.retrieve",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.retrieve(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.retrieve(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.create",
+      "kind": "sdk-method",
+      "title": "Create an org app membership",
+      "summary": "Create an org app membership with orgAppMemberships.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.update",
+      "kind": "sdk-method",
+      "title": "Update an org app membership",
+      "summary": "Update an org app membership with orgAppMemberships.update in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.update",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.update(orgId: string, assignmentId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.update(orgId: string, assignmentId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppMemberships.delete",
+      "kind": "sdk-method",
+      "title": "Delete an org app membership",
+      "summary": "Delete an org app membership with orgAppMemberships.delete in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppMemberships",
+        "qualifiedName": "orgAppMemberships.delete",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppMemberships.delete(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppMemberships.delete(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

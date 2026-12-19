@@ -1,0 +1,255 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documentsharelinks",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/documentShareLinks",
+      "kind": "sdk-resource",
+      "title": "Document share links",
+      "summary": "The documentShareLinks resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "documentShareLinks",
+        "package": "@876/invoice",
+        "methods": [
+          "documentShareLinks.forDocument",
+          "documentShareLinks.list",
+          "documentShareLinks.create",
+          "documentShareLinks.revoke"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentShareLinks` is a resource of `@876/invoice`. Call its methods on the client as `client.documentShareLinks.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentShareLinks.forDocument`\n- `documentShareLinks.list`\n- `documentShareLinks.create`\n- `documentShareLinks.revoke`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "documentShareLinks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentShareLinks.forDocument",
+      "kind": "sdk-method",
+      "title": "For document",
+      "summary": "For document with documentShareLinks.forDocument in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentShareLinks",
+        "qualifiedName": "documentShareLinks.forDocument",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentShareLinks.forDocument(type: string, id: string): { list: () => Promise<ClientApiResult<T>>; create: () => Promise<ClientApiResult<T>>; revoke: (linkId: string) => Promise<ClientApiResult<T>>; }",
+        "returns": {
+          "type": "{ list: () => Promise<ClientApiResult<T>>; create: () => Promise<ClientApiResult<T>>; revoke: (linkId: string) => Promise<ClientApiResult<T>>; }"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentShareLinks.forDocument(type: string, id: string): { list: () => Promise<ClientApiResult<T>>; create: () => Promise<ClientApiResult<T>>; revoke: (linkId: string) => Promise<ClientApiResult<T>>; }\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `string` | Yes |  |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ list: () => Promise<ClientApiResult<T>>; create: () => Promise<ClientApiResult<T>>; revoke: (linkId: string) => Promise<ClientApiResult<T>>; }`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-share-links.ts",
+          "symbol": "forDocument"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentShareLinks.list",
+      "kind": "sdk-method",
+      "title": "List document share links",
+      "summary": "List document share links with documentShareLinks.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentShareLinks",
+        "qualifiedName": "documentShareLinks.list",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentShareLinks.list(type: string, id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentShareLinks.list(type: string, id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `string` | Yes |  |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-share-links.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentShareLinks.create",
+      "kind": "sdk-method",
+      "title": "Create a document share link",
+      "summary": "Create a document share link with documentShareLinks.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentShareLinks",
+        "qualifiedName": "documentShareLinks.create",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "expiresAt",
+            "type": "number | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentShareLinks.create(type: string, id: string, expiresAt?: number | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentShareLinks.create(type: string, id: string, expiresAt?: number | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `expiresAt` | `number \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-share-links.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentShareLinks.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke document share links",
+      "summary": "Revoke document share links with documentShareLinks.revoke in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentShareLinks",
+        "qualifiedName": "documentShareLinks.revoke",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentShareLinks.revoke(type: string, id: string, linkId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentShareLinks.revoke(type: string, id: string, linkId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `linkId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-share-links.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

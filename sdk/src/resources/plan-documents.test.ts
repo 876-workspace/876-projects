@@ -32,7 +32,8 @@ describe('Plan documents SDK', () => {
     'lists documents with kind %s and validates summaries',
     async (kind) => {
       const { client, fetch } = clientWith({ object: 'list', data: [summary] })
-      const signal = new AbortController().signal
+      const controller = new AbortController()
+      const signal = controller.signal
       const result = await client.plans.documents.list('org 1', 'plan/1', {
         kind,
         signal,
@@ -46,7 +47,9 @@ describe('Plan documents SDK', () => {
       )
       expect(url.searchParams.get('kind')).toBe(kind ?? null)
       expect(init?.method).toBe('GET')
-      expect(init?.signal).toBe(signal)
+      expect(init?.signal).toBeInstanceOf(AbortSignal)
+      controller.abort()
+      expect(init?.signal?.aborted).toBe(true)
     }
   )
 

@@ -1,0 +1,725 @@
+{
+  "batchId": "docs-bill-api-catalog-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /integrations/organizations/{organizationId}/items/{itemId}/stock-levels/{locationId}",
+      "kind": "endpoint",
+      "title": "Set organization Billing item stock level",
+      "summary": "Sets an exact stock bucket quantity for a single-SKU organization item at one location using optimistic concurrency control.",
+      "fields": {
+        "method": "PUT",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/stock-levels/{locationId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "locationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target inventory stock location."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockLevelSet"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockLevel"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /integrations/organizations/{organizationId}/items/{itemId}/stock-levels/{locationId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `locationId` | path | `string` | Yes | Opaque identifier of the target inventory stock location. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `quantity` | `string` | Yes | Target absolute non-negative unit count for the selected inventory bucket. |\n| `expectedVersion` | `integer` | Yes | Last observed stock level version required for optimistic concurrency control. |\n| `state` | `\"on-hand\" \\| \"unavailable\"` | No | Inventory bucket updated by this operation; defaults to `on-hand`. - `on-hand`: Sellable on-hand stock. - `unavailable`: Held or damaged stock. |\n| `reason` | `string` | No | Optional reason code or short explanation recorded on the inventory audit entry. |\n| `note` | `string \\| null` | No | Optional human-readable audit note attached to the resulting stock movement record. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item stock level set |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_integrations_organizations_organizationId_items_itemId_stock_levels_locationId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/stock-movements",
+      "kind": "endpoint",
+      "title": "List item stock movements",
+      "summary": "Returns a cursor-paginated audit ledger of inventory adjustments, receipts, reservations, and fulfillments for one item.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/stock-movements",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque cursor marking the last seen movement ID to fetch the next page forward."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque cursor marking the first seen movement ID to fetch the previous page backward."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": "Maximum number of stock movement entries returned in this page (1 to 100, default 50)."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemStockMovementList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/stock-movements\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `cursor` | query | `string` | No | Opaque cursor marking the last seen movement ID to fetch the next page forward. |\n| `beforeCursor` | query | `string` | No | Opaque cursor marking the first seen movement ID to fetch the previous page backward. |\n| `limit` | query | `integer` | No | Maximum number of stock movement entries returned in this page (1 to 100, default 50). Default 50. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock movements |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_stock_movements"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/variants",
+      "kind": "endpoint",
+      "title": "List organization Billing item variants",
+      "summary": "Returns all option-generated child variants belonging to an organization catalog item.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/variants\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_variants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}",
+      "kind": "endpoint",
+      "title": "Retrieve organization Billing item variant",
+      "summary": "Returns pricing, SKU, stock, options, and media details for one child variant of an organization item.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}",
+      "kind": "endpoint",
+      "title": "Update organization Billing item variant",
+      "summary": "Updates SKU, pricing overrides, physical attributes, inventory policy, or active flag on an organization item variant.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sku` | `string \\| null` | No | Updated Stock Keeping Unit for this variant, or null to clear. |\n| `defaultSellingAmount` | `integer \\| string \\| null` | No | Updated variant selling price in integer minor units; must pair with `defaultSellingCurrency`. |\n| `defaultSellingCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the variant selling price. |\n| `defaultCostAmount` | `integer \\| string \\| null` | No | Updated variant cost price in integer minor units; must pair with `defaultCostCurrency`. |\n| `defaultCostCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the variant cost price. |\n| `compareAtAmount` | `integer \\| string \\| null` | No | Optional original reference or strikethrough price in integer minor currency units; must be at least the selling amount. |\n| `requiresShipping` | `boolean \\| null` | No | Updated variant shipping requirement override, or null to inherit from the parent item. |\n| `weightValue` | `string \\| null` | No | Positive decimal string representing unit weight used for shipping rates and customs. |\n| `weightUnit` | `\"g\" \\| \"kg\" \\| \"lb\" \\| \"oz\" \\| null` | No | Optional mass unit for `weightValue`. - `g`: Grams. - `kg`: Kilograms. - `lb`: Pounds. - `oz`: Ounces. |\n| `hsCode` | `string \\| null` | No | Optional Harmonized System tariff code declared on international customs documentation. |\n| `countryOfOrigin` | `string \\| null` | No | Optional two-letter uppercase ISO 3166-1 alpha-2 country code where the item was manufactured. |\n| `inventoryPolicy` | `\"deny\" \\| \"continue\" \\| null` | No | Updated out-of-stock policy override for this variant, or null to inherit. - `deny`: Block orders when out of stock. - `continue`: Allow backorders. |\n| `isTaxable` | `boolean \\| null` | No | Updated variant taxability override, or null to inherit from the parent item. |\n| `unitPriceQuantityValue` | `string \\| null` | No | Updated net quantity contained in one sold variant unit for unit-price display. |\n| `unitPriceQuantityUnit` | `string \\| null` | No | Updated unit of measure paired with `unitPriceQuantityValue`. |\n| `unitPriceReferenceValue` | `string \\| null` | No | Updated reference quantity divisor used for comparative unit pricing. |\n| `unitPriceReferenceUnit` | `string \\| null` | No | Updated unit of measure paired with `unitPriceReferenceValue`. |\n| `isActive` | `boolean` | No | Whether this variant remains active and selectable for sales. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_items_itemId_variants_variantId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers",
+      "kind": "endpoint",
+      "title": "List variant identifiers",
+      "summary": "Returns all barcodes, GTINs, UPCs, EANs, ISBNs, and MPNs attached to a specific item variant.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifiers |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers",
+      "kind": "endpoint",
+      "title": "Create variant identifier",
+      "summary": "Attaches a standardized product identifier (barcode, GTIN, UPC, EAN, ISBN, or MPN) to an item variant.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantIdentifierBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `type` | `\"barcode\" \\| \"gtin\" \\| \"upc\" \\| \"ean\" \\| \"isbn\" \\| \"mpn\"` | Yes | Standardized product identifier format. - `barcode`: Generic retail barcode. - `gtin`: GS1 Global Trade Item Number. - `upc`: Universal Product Code. - `ean`: European Article Number. - `isbn`: International Standard Book Number. - `mpn`: Manufacturer Part Number. |\n| `value` | `string` | Yes | Encoded product identifier string conforming to the declared identifier type. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifier created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers/{identifierId}",
+      "kind": "endpoint",
+      "title": "Delete variant identifier",
+      "summary": "Permanently removes a product identifier code from an item variant.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers/{identifierId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          },
+          {
+            "name": "identifierId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target item variant identifier."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers/{identifierId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n| `identifierId` | path | `string` | Yes | Opaque identifier of the target item variant identifier. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifier deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers_identifierId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

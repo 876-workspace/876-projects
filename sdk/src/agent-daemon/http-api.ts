@@ -4,7 +4,11 @@ import {
   projectsApiUnavailable,
 } from '../api-availability.js'
 import { DEFAULT_SDK_CLIENT } from '../runtime.js'
-import { sendClientRequest } from '../shared/core/client/request.js'
+import { sendClientRequest } from '../http.js'
+import {
+  withProjectsDeadline,
+  ProjectsApiTimeoutError,
+} from '../request-timeout.js'
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { Brief } from '../types.js'
 import type { ExecutionReport } from '../delivery-provenance-types.js'
@@ -93,34 +97,28 @@ export function createDaemonHttpApi(options: {
   client?: ClientIdentity
 }): DaemonHttpApi {
   const root = `/v1/organizations/${encodeURIComponent(options.organizationId)}`
-  /** Ends a wait when the caller's signal fires, whatever the wait is stuck on. */
-  function boundBy<T>(
-    work: Promise<T>,
-    signal: AbortSignal | undefined,
-    onAbort: () => T
-  ): Promise<T> {
-    if (!signal) return work
-    if (signal.aborted) return Promise.resolve(onAbort())
-    return new Promise<T>((resolve, reject) => {
-      const abort = () => resolve(onAbort())
-      signal.addEventListener('abort', abort, { once: true })
-      work.then(resolve, reject).finally(() =>
-        signal.removeEventListener('abort', abort)
-      )
-    })
-  }
-  function send<T>(
+  async function send<T>(
     method: 'GET' | 'POST' | 'PATCH',
     path: string,
     body: object | undefined,
     signal: AbortSignal | undefined,
     additionalHeaders: Record<string, string> = {}
   ): Promise<DaemonHttpResult<T>> {
-    return boundBy(
-      sendUnbounded<T>(method, path, body, signal, additionalHeaders),
-      signal,
-      () => ({ data: null, error: OFFLINE })
-    )
+    try {
+      return await withProjectsDeadline(
+        method,
+        `${root}${path}`,
+        signal,
+        (bounded) =>
+          sendUnbounded<T>(method, path, body, bounded, additionalHeaders)
+      )
+    } catch (error) {
+      const failure =
+        error instanceof ProjectsApiTimeoutError
+          ? { code: error.code, message: error.message }
+          : OFFLINE
+      return { data: null, error: failure }
+    }
   }
   async function sendUnbounded<T>(
     method: 'GET' | 'POST' | 'PATCH',
@@ -134,6 +132,7 @@ export function createDaemonHttpApi(options: {
     const headers = machineIngestion
       ? { data: {}, error: null }
       : await options.credential.headersFor('projects')
+    signal?.throwIfAborted()
     if (headers.error)
       return {
         data: null,
@@ -146,6 +145,7 @@ export function createDaemonHttpApi(options: {
       },
       {
         method,
+        retry: false,
         path: `${root}${path}`,
         body,
         headers: {
@@ -156,7 +156,13 @@ export function createDaemonHttpApi(options: {
         signal,
       }
     )
-    if (response.networkError) return { data: null, error: OFFLINE }
+    if (response.networkError)
+      return {
+        data: null,
+        error: response.timeout
+          ? { code: response.timeout.code, message: response.timeout.message }
+          : OFFLINE,
+      }
     const payload = response.payload as {
       data?: T
       error?: { code?: string; message?: string } | null

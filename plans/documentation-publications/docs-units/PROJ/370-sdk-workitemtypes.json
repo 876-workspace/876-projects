@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-workitemtypes",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/workItemTypes",
+      "kind": "sdk-resource",
+      "title": "Work item types",
+      "summary": "The workItemTypes resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "workItemTypes",
+        "package": "@876/projects",
+        "methods": [
+          "workItemTypes.list",
+          "workItemTypes.create",
+          "workItemTypes.retrieve",
+          "workItemTypes.update",
+          "workItemTypes.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workItemTypes` is a resource of `@876/projects`. Call its methods on the client as `client.workItemTypes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workItemTypes.list`\n- `workItemTypes.create`\n- `workItemTypes.retrieve`\n- `workItemTypes.update`\n- `workItemTypes.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "workItemTypes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workItemTypes.list",
+      "kind": "sdk-method",
+      "title": "List work item types",
+      "summary": "List work item types with workItemTypes.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workItemTypes",
+        "qualifiedName": "workItemTypes.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workItemTypes.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkItemTypes.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/work-item-types.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workItemTypes.create",
+      "kind": "sdk-method",
+      "title": "Create a work item type",
+      "summary": "Create a work item type with workItemTypes.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workItemTypes",
+        "qualifiedName": "workItemTypes.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateWorkItemTypeInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workItemTypes.create(organizationId: string, input: CreateWorkItemTypeInput, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkItemTypes.create(organizationId: string, input: CreateWorkItemTypeInput, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateWorkItemTypeInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/work-item-types.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workItemTypes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a work item type",
+      "summary": "Retrieve a work item type with workItemTypes.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workItemTypes",
+        "qualifiedName": "workItemTypes.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workItemTypes.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkItemTypes.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/work-item-types.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workItemTypes.update",
+      "kind": "sdk-method",
+      "title": "Update a work item type",
+      "summary": "Update a work item type with workItemTypes.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workItemTypes",
+        "qualifiedName": "workItemTypes.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateWorkItemTypeInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workItemTypes.update(organizationId: string, id: string, input: UpdateWorkItemTypeInput, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkItemTypes.update(organizationId: string, id: string, input: UpdateWorkItemTypeInput, options?: RequestOptions): Promise<Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateWorkItemTypeInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/work-item-types.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workItemTypes.delete",
+      "kind": "sdk-method",
+      "title": "Delete a work item type",
+      "summary": "Delete a work item type with workItemTypes.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workItemTypes",
+        "qualifiedName": "workItemTypes.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workItemTypes.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkItemTypes.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/work-item-types.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

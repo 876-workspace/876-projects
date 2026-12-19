@@ -1,0 +1,379 @@
+{
+  "batchId": "docs-proj-api-integration-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/integration/webhook-endpoints/:endpointId",
+      "kind": "endpoint",
+      "title": "Delete a webhook endpoint",
+      "summary": "Delete a webhook endpoint through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/integration/webhook-endpoints/:endpointId",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "endpointId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found",
+          "projects/webhook-endpoint-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/integration/webhook-endpoints/:endpointId\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `endpointId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/webhook-endpoint-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "DELETE /v1/integration/webhook-endpoints/:endpointId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/webhook-endpoints/:endpointId",
+      "kind": "endpoint",
+      "title": "Retrieve a webhook endpoint",
+      "summary": "Retrieve a webhook endpoint through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/webhook-endpoints/:endpointId",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "endpointId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found",
+          "projects/webhook-endpoint-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/webhook-endpoints/:endpointId\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `endpointId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/webhook-endpoint-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/webhook-endpoints/:endpointId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/integration/webhook-endpoints/:endpointId",
+      "kind": "endpoint",
+      "title": "Update a webhook endpoint",
+      "summary": "Update a webhook endpoint through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/integration/webhook-endpoints/:endpointId",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "endpointId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/internal-error",
+          "projects/tenant-not-found",
+          "projects/webhook-endpoint-not-found",
+          "projects/webhook-url-blocked"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/integration/webhook-endpoints/:endpointId\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `endpointId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/internal-error`\n- `projects/tenant-not-found`\n- `projects/webhook-endpoint-not-found`\n- `projects/webhook-url-blocked`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "PATCH /v1/integration/webhook-endpoints/:endpointId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/work-items",
+      "kind": "endpoint",
+      "title": "List work items",
+      "summary": "List work items through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/work-items",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/invalid-issue-filter",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/work-items\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-issue-filter`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/work-items"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/integration/work-items",
+      "kind": "endpoint",
+      "title": "Create a work item",
+      "summary": "Create a work item through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/integration/work-items",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "errors": [
+          "projects/custom-field-not-found",
+          "projects/custom-field-option-invalid",
+          "projects/custom-field-value-invalid",
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/invalid-request",
+          "projects/issue-draft-conflict",
+          "projects/issue-draft-not-found",
+          "projects/issue-identifier-conflict",
+          "projects/issue-not-found",
+          "projects/issue-parent-cycle",
+          "projects/issue-parent-not-found",
+          "projects/issue-parent-self",
+          "projects/issue-parent-team-mismatch",
+          "projects/issue-parent-type-invalid",
+          "projects/issue-update-conflict",
+          "projects/label-archived",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/preference-forbidden",
+          "projects/preference-unknown",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/required-custom-field-missing",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/integration/work-items\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-field-not-found`\n- `projects/custom-field-option-invalid`\n- `projects/custom-field-value-invalid`\n- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/invalid-request`\n- `projects/issue-draft-conflict`\n- `projects/issue-draft-not-found`\n- `projects/issue-identifier-conflict`\n- `projects/issue-not-found`\n- `projects/issue-parent-cycle`\n- `projects/issue-parent-not-found`\n- `projects/issue-parent-self`\n- `projects/issue-parent-team-mismatch`\n- `projects/issue-parent-type-invalid`\n- `projects/issue-update-conflict`\n- `projects/label-archived`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/preference-forbidden`\n- `projects/preference-unknown`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/required-custom-field-missing`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "POST /v1/integration/work-items"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/work-items/:issueRef",
+      "kind": "endpoint",
+      "title": "Retrieve a work item",
+      "summary": "Retrieve a work item through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/work-items/:issueRef",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/work-items/:issueRef\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `issueRef` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/work-items/:issueRef"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/integration/work-items/:issueRef",
+      "kind": "endpoint",
+      "title": "Update a work item",
+      "summary": "Update a work item through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/integration/work-items/:issueRef",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/custom-field-not-found",
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/invalid-request",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-parent-cycle",
+          "projects/issue-parent-not-found",
+          "projects/issue-parent-self",
+          "projects/issue-parent-team-mismatch",
+          "projects/issue-parent-type-invalid",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/required-custom-field-missing",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/transition-not-allowed",
+          "projects/transition-requirements-unmet",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/integration/work-items/:issueRef\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-field-not-found`\n- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/invalid-request`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-parent-cycle`\n- `projects/issue-parent-not-found`\n- `projects/issue-parent-self`\n- `projects/issue-parent-team-mismatch`\n- `projects/issue-parent-type-invalid`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/required-custom-field-missing`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/transition-not-allowed`\n- `projects/transition-requirements-unmet`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "PATCH /v1/integration/work-items/:issueRef"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

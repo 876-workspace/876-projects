@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-bill-sdk-metrics",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/metrics",
+      "kind": "sdk-resource",
+      "title": "Metrics",
+      "summary": "The metrics resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "metrics",
+        "package": "@876/billing",
+        "methods": [
+          "metrics.query"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`metrics` is a resource of `@876/billing`. Call its methods on the client as `client.metrics.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `metrics.query`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "metrics"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/metrics.query",
+      "kind": "sdk-method",
+      "title": "Query metrics",
+      "summary": "Query metrics with metrics.query in the 876 Billing SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.query",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "MetricQuery",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "metrics.query(body: MetricQuery, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.query(body: MetricQuery, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `MetricQuery` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/metrics.ts",
+          "symbol": "query"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

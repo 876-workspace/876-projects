@@ -76,7 +76,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -84,6 +84,7 @@ export type RunArgs = {
   harness?: string
   model?: string
   effort?: string
+  access?: 'standard' | 'trusted'
   name: string
   title?: string
   cwd: string
@@ -124,6 +125,7 @@ const VALUE_FLAGS = [
   '--profile',
   '--model',
   '--effort',
+  '--access',
   '--name',
   '--title',
   '--cwd',
@@ -180,6 +182,12 @@ export function parseRunArgs(
   const maxRuntime = values['--max-runtime']
   if (maxRuntime && !/^\d+$/.test(maxRuntime))
     return { error: '--max-runtime takes milliseconds.' }
+  if (
+    values['--access'] !== undefined &&
+    values['--access'] !== 'standard' &&
+    values['--access'] !== 'trusted'
+  )
+    return { error: '--access takes standard or trusted.' }
   const role = delegationRoleSchema.optional().safeParse(values['--role'])
   if (!role.success) return { error: 'Invalid --role.' }
   const grants = values['--grant']
@@ -202,6 +210,7 @@ export function parseRunArgs(
     ...(values['--harness'] ? { harness: values['--harness'] } : {}),
     ...(values['--model'] ? { model: values['--model'] } : {}),
     ...(values['--effort'] ? { effort: values['--effort'] } : {}),
+    ...(values['--access'] ? { access: values['--access'] } : {}),
     name: values['--name'],
     ...(values['--title']?.trim() ? { title: values['--title'].trim() } : {}),
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
@@ -1099,6 +1108,7 @@ export async function commandRun(
       outage,
       parentExecutionId,
       cwd: args.cwd,
+      ...(args.access ? { access: args.access } : {}),
       worktree: args.worktree,
       request,
       prompt: args.prompt,

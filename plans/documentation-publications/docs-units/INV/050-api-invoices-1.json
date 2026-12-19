@@ -1,0 +1,512 @@
+{
+  "batchId": "docs-inv-api-invoices-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices",
+      "kind": "endpoint",
+      "title": "List invoices",
+      "summary": "List invoices through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches number, customerName, referenceNumber."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "billingProjectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.invoices.read`.\n\nResource `invoices`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches number, customerName, referenceNumber. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `status` | query |  | No |  |\n| `customerId` | query |  | No |  |\n| `currency` | query |  | No |  |\n| `recurringInvoiceId` | query |  | No |  |\n| `billingProjectId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices",
+      "kind": "endpoint",
+      "title": "Create an invoice",
+      "summary": "Create an invoice through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `invoices`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId",
+      "kind": "endpoint",
+      "title": "Delete an invoice",
+      "summary": "Delete an invoice through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "invoices:delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `invoices:delete`.\n\nResource `invoices`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `invoices.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId",
+      "kind": "endpoint",
+      "title": "Retrieve an invoice",
+      "summary": "Retrieve an invoice through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.invoices.read`.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId",
+      "kind": "endpoint",
+      "title": "Update an invoice",
+      "summary": "Update an invoice through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/apply-credits",
+      "kind": "endpoint",
+      "title": "Create an apply credit",
+      "summary": "Create an apply credit through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/apply-credits",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/apply-credits\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `invoices`, operation `applyCredits`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.applyCredits`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.applyCredits"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/clone",
+      "kind": "endpoint",
+      "title": "Run clone",
+      "summary": "Run clone through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/clone",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/clone\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.invoices.write`.\n\nResource `invoices`, operation `clone`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `invoices.clone`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.clone"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/email",
+      "kind": "endpoint",
+      "title": "List email",
+      "summary": "List email through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/email",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/email\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.invoices.read`.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationInvoices.prepareEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

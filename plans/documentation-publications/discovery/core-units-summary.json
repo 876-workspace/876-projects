@@ -1,0 +1,44 @@
+{
+  "service": "core",
+  "discovered": {
+    "endpoints": 541,
+    "sdks": {
+      "@876/core": {
+        "resources": 13,
+        "methods": 37
+      },
+      "@876/account": {
+        "resources": 32,
+        "methods": 129
+      }
+    },
+    "errors": 260
+  },
+  "written": {
+    "introduction": 1,
+    "endpoint": 541,
+    "sdk-resource": 45,
+    "sdk-method": 166,
+    "error": 260
+  },
+  "gaps": {
+    "endpoint.dataScope": 541,
+    "endpoint.errors": 541,
+    "endpoint.example": 541,
+    "endpoint.permissions": 46,
+    "endpoint.requestBody": 40,
+    "endpoint.responses": 5,
+    "endpoint.sideEffects": 541,
+    "error.causes": 260,
+    "error.resolution": 260,
+    "error.retryable": 16,
+    "error.status": 1,
+    "sdk-method.endpoint": 166,
+    "sdk-method.errors": 166,
+    "sdk-method.examples": 166,
+    "sdk-method.since": 166,
+    "sdk-resource.description": 45,
+    "sdk-resource.object": 45
+  },
+  "files": 188
+}

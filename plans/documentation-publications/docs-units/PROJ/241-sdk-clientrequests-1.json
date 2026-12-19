@@ -1,0 +1,461 @@
+{
+  "batchId": "docs-proj-sdk-clientrequests-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/clientRequests",
+      "kind": "sdk-resource",
+      "title": "Client requests",
+      "summary": "The clientRequests resource of the 876 Projects SDK, with 9 methods.",
+      "fields": {
+        "name": "clientRequests",
+        "package": "@876/projects",
+        "methods": [
+          "clientRequests.list",
+          "clientRequests.listForEngagement",
+          "clientRequests.create",
+          "clientRequests.intakeFromCrm",
+          "clientRequests.retrieve",
+          "clientRequests.update",
+          "clientRequests.decideDisposition",
+          "clientRequests.getTriageContext",
+          "clientRequests.runTriage"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`clientRequests` is a resource of `@876/projects`. Call its methods on the client as `client.clientRequests.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `clientRequests.list`\n- `clientRequests.listForEngagement`\n- `clientRequests.create`\n- `clientRequests.intakeFromCrm`\n- `clientRequests.retrieve`\n- `clientRequests.update`\n- `clientRequests.decideDisposition`\n- `clientRequests.getTriageContext`\n- `clientRequests.runTriage`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "clientRequests"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.list",
+      "kind": "sdk-method",
+      "title": "List client requests",
+      "summary": "List client requests with clientRequests.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListClientRequestsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.list(organizationId: string, query?: ListClientRequestsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ClientRequestDto>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<ClientRequestDto>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.list(organizationId: string, query?: ListClientRequestsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ClientRequestDto>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListClientRequestsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<ClientRequestDto>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.listForEngagement",
+      "kind": "sdk-method",
+      "title": "List for engagement",
+      "summary": "List for engagement with clientRequests.listForEngagement in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.listForEngagement",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListEngagementRequestsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.listForEngagement(organizationId: string, engagementId: string, query?: ListEngagementRequestsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ClientRequestDto>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<ClientRequestDto>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.listForEngagement(organizationId: string, engagementId: string, query?: ListEngagementRequestsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ClientRequestDto>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `query` | `ListEngagementRequestsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<ClientRequestDto>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "listForEngagement"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.create",
+      "kind": "sdk-method",
+      "title": "Create a client request",
+      "summary": "Create a client request with clientRequests.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateClientRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.create(organizationId: string, input: CreateClientRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>",
+        "returns": {
+          "type": "Result<ClientRequestDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.create(organizationId: string, input: CreateClientRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateClientRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientRequestDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.intakeFromCrm",
+      "kind": "sdk-method",
+      "title": "Intake from crm",
+      "summary": "Intake from crm with clientRequests.intakeFromCrm in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.intakeFromCrm",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "IntakeCrmRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.intakeFromCrm(organizationId: string, input: IntakeCrmRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>",
+        "returns": {
+          "type": "Result<ClientRequestDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.intakeFromCrm(organizationId: string, input: IntakeCrmRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `IntakeCrmRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientRequestDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "intakeFromCrm"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a client request",
+      "summary": "Retrieve a client request with clientRequests.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.retrieve(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<ClientRequestDetailDto>>",
+        "returns": {
+          "type": "Result<ClientRequestDetailDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.retrieve(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<ClientRequestDetailDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientRequestDetailDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.update",
+      "kind": "sdk-method",
+      "title": "Update a client request",
+      "summary": "Update a client request with clientRequests.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateClientRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.update(organizationId: string, requestId: string, input: UpdateClientRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>",
+        "returns": {
+          "type": "Result<ClientRequestDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.update(organizationId: string, requestId: string, input: UpdateClientRequestInput, options?: RequestOptions): Promise<Result<ClientRequestDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `UpdateClientRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientRequestDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.decideDisposition",
+      "kind": "sdk-method",
+      "title": "Decide disposition",
+      "summary": "Decide disposition with clientRequests.decideDisposition in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.decideDisposition",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DecideClientRequestDispositionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.decideDisposition(organizationId: string, requestId: string, input: DecideClientRequestDispositionInput, options?: ActorRequestOptions): Promise<Result<ClientRequestDto>>",
+        "returns": {
+          "type": "Result<ClientRequestDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.decideDisposition(organizationId: string, requestId: string, input: DecideClientRequestDispositionInput, options?: ActorRequestOptions): Promise<Result<ClientRequestDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `DecideClientRequestDispositionInput` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientRequestDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "decideDisposition"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

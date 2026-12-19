@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-inv-sdk-invoice-members",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/members",
+      "kind": "sdk-resource",
+      "title": "Members",
+      "summary": "The members resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "members",
+        "package": "@876/invoice",
+        "methods": [
+          "members.list",
+          "members.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`members` is a resource of `@876/invoice`. Call its methods on the client as `client.members.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `members.list`\n- `members.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "members"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/members.list",
+      "kind": "sdk-method",
+      "title": "List members",
+      "summary": "List members with members.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "members",
+        "qualifiedName": "members.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "members.list(params?: Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmembers.list(params?: Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Pick<ListParams, \"limit\" \\| \"cursor\" \\| \"beforeCursor\">` | No | `{}` |\n| `options` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/members.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/members.update",
+      "kind": "sdk-method",
+      "title": "Update a member",
+      "summary": "Update a member with members.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "members",
+        "qualifiedName": "members.update",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ roleId: string; status: \"ACTIVE\" | \"SUSPENDED\"; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "members.update(userId: string, input: { roleId: string; status: \"ACTIVE\" | \"SUSPENDED\"; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmembers.update(userId: string, input: { roleId: string; status: \"ACTIVE\" | \"SUSPENDED\"; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `input` | `{ roleId: string; status: \"ACTIVE\" \\| \"SUSPENDED\"; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/members.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

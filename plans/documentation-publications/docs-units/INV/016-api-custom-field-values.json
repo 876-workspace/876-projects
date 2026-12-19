@@ -1,0 +1,176 @@
+{
+  "batchId": "docs-inv-api-custom-field-values",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/custom-field-values",
+      "kind": "endpoint",
+      "title": "List custom field values",
+      "summary": "List custom field values through the Invoice app's custom-field-values operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/custom-field-values",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "resource",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:read' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/custom-field-values\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:read' } as const`.\n\nResource `custom-field-values`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource` | query |  | No |  |\n| `recordId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFieldValues.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-field-values.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PUT /api/custom-field-values",
+      "kind": "endpoint",
+      "title": "Replace custom field values",
+      "summary": "Replace custom field values through the Invoice app's custom-field-values operations.",
+      "fields": {
+        "method": "PUT",
+        "path": "/api/custom-field-values",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:write' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /api/custom-field-values\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:write' } as const`.\n\nResource `custom-field-values`, operation `replace`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFieldValues.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-field-values.replace"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/custom-field-values/related",
+      "kind": "endpoint",
+      "title": "List related",
+      "summary": "List related through the Invoice app's custom-field-values operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/custom-field-values/related",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "targetResource",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "targetRecordId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:read' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/custom-field-values/related\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:read' } as const`.\n\nResource `custom-field-values`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `targetResource` | query |  | No |  |\n| `targetRecordId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFieldValues.listRelated`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-field-values.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

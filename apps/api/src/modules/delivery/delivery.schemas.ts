@@ -22,6 +22,7 @@ import {
   executionMetadataSchema,
   briefKindSchema,
   decisionCategorySchema,
+  executionReportDocsSchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -372,6 +373,8 @@ export const createExecutionReportBodySchema = z
     artifactType: z.string().trim().min(1).max(100).nullable().optional(),
     artifactMetadata: executionMetadataSchema.nullable().optional(),
     supersedesReportId: z.string().trim().min(1).nullable().optional(),
+    // D10: documentation receipts, stored in the artifact metadata.
+    docs: executionReportDocsSchema.nullable().optional(),
   })
   .refine((body) => body.status !== 'final' || body.result != null, {
     message: 'A final report requires a result.',

@@ -1,0 +1,518 @@
+{
+  "batchId": "docs-proj-sdk-agentsessions-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/agentSessions",
+      "kind": "sdk-resource",
+      "title": "Agent sessions",
+      "summary": "The agentSessions resource of the 876 Projects SDK, with 9 methods.",
+      "fields": {
+        "name": "agentSessions",
+        "package": "@876/projects",
+        "methods": [
+          "agentSessions.start",
+          "agentSessions.list",
+          "agentSessions.claims",
+          "agentSessions.claimOrCreate",
+          "agentSessions.pathCheck",
+          "agentSessions.pathIndex",
+          "agentSessions.retrieve",
+          "agentSessions.update",
+          "agentSessions.end"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`agentSessions` is a resource of `@876/projects`. Call its methods on the client as `client.agentSessions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `agentSessions.start`\n- `agentSessions.list`\n- `agentSessions.claims`\n- `agentSessions.claimOrCreate`\n- `agentSessions.pathCheck`\n- `agentSessions.pathIndex`\n- `agentSessions.retrieve`\n- `agentSessions.update`\n- `agentSessions.end`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "agentSessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.start",
+      "kind": "sdk-method",
+      "title": "Start agent sessions",
+      "summary": "Start agent sessions with agentSessions.start in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.start",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "StartAgentSessionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.start(organizationId: string, input: StartAgentSessionInput, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; session: AgentSession; url: string; workerBrief: string; }>>",
+        "returns": {
+          "type": "Result<{ [x: string]: unknown; session: AgentSession; url: string; workerBrief: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.start(organizationId: string, input: StartAgentSessionInput, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; session: AgentSession; url: string; workerBrief: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `StartAgentSessionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ [x: string]: unknown; session: AgentSession; url: string; workerBrief: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "start"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.list",
+      "kind": "sdk-method",
+      "title": "List agent sessions",
+      "summary": "List agent sessions with agentSessions.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListAgentSessionsQuery",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.list(organizationId: string, query?: ListAgentSessionsQuery, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; sessions: AgentSession[]; }>>",
+        "returns": {
+          "type": "Result<{ [x: string]: unknown; sessions: AgentSession[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.list(organizationId: string, query?: ListAgentSessionsQuery, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; sessions: AgentSession[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListAgentSessionsQuery` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ [x: string]: unknown; sessions: AgentSession[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.claims",
+      "kind": "sdk-method",
+      "title": "Claims agent sessions",
+      "summary": "Claims agent sessions with agentSessions.claims in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.claims",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ projectId?: string | undefined; limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.claims(organizationId: string, query?: { projectId?: string | undefined; limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; claims: { id: string; issueId: string; projectId: string; sessionId: string; parentSessionId: string | null; runId: string; harness: string | null; accountLabel: string | null; machineId: string | null; scopePaths: string[]; repository: string | null; branch: string | null; joined: boolean; startedAt: number; lastHeartbeatAt: number; issueIdentifier: string; line: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ [x: string]: unknown; claims: { id: string; issueId: string; projectId: string; sessionId: string; parentSessionId: string | null; runId: string; harness: string | null; accountLabel: string | null; machineId: string | null; scopePaths: string[]; repository: string | null; branch: string | null; joined: boolean; startedAt: number; lastHeartbeatAt: number; issueIdentifier: string; line: string; }[]; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/issue-claims",
+        "errors": [
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.claims(organizationId: string, query?: { projectId?: string | undefined; limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ [x: string]: unknown; claims: { id: string; issueId: string; projectId: string; sessionId: string; parentSessionId: string | null; runId: string; harness: string | null; accountLabel: string | null; machineId: string | null; scopePaths: string[]; repository: string | null; branch: string | null; joined: boolean; startedAt: number; lastHeartbeatAt: number; issueIdentifier: string; line: string; }[]; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/delivery/issue-claims` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `{ projectId?: string \\| undefined; limit?: number \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ [x: string]: unknown; claims: { id: string; issueId: string; projectId: string; sessionId: string; parentSessionId: string | null; runId: string; harness: string | null; accountLabel: string | null; machineId: string | null; scopePaths: string[]; repository: string | null; branch: string | null; joined: boolean; startedAt: number; lastHeartbeatAt: number; issueIdentifier: string; line: string; }[]; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "claims"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.claimOrCreate",
+      "kind": "sdk-method",
+      "title": "Claim or create",
+      "summary": "Claim or create with agentSessions.claimOrCreate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.claimOrCreate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ClaimOrCreateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.claimOrCreate(organizationId: string, input: ClaimOrCreateInput, options?: RequestOptions): Promise<Result<{ outcome: \"created\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"claimed\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"not_recorded\"; issue: null; claimId: null; line: string; }>>",
+        "returns": {
+          "type": "Result<{ outcome: \"created\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"claimed\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"not_recorded\"; issue: null; claimId: null; line: string; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create",
+        "errors": [
+          {
+            "code": "agent-sessions/not-found"
+          },
+          {
+            "code": "agent-sessions/transaction-timeout"
+          },
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/goal-not-found"
+          },
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/project-not-found"
+          },
+          {
+            "code": "projects/team-not-in-project"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.claimOrCreate(organizationId: string, input: ClaimOrCreateInput, options?: RequestOptions): Promise<Result<{ outcome: \"created\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"claimed\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"not_recorded\"; issue: null; claimId: null; line: string; }>>\n```\n\nCalls the `POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `ClaimOrCreateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ outcome: \"created\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"claimed\"; issue: { id: string; identifier: string; }; claimId: string; line: string; } | { outcome: \"not_recorded\"; issue: null; claimId: null; line: string; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `agent-sessions/not-found`\n- `agent-sessions/transaction-timeout`\n- `projects/delivery-disabled`\n- `projects/goal-not-found`\n- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "claimOrCreate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.pathCheck",
+      "kind": "sdk-method",
+      "title": "Path check",
+      "summary": "Path check with agentSessions.pathCheck in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.pathCheck",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "sessionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "PathCheckInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.pathCheck(organizationId: string, sessionId: string, input: PathCheckInput, options?: RequestOptions): Promise<Result<{ decision: \"block\" | \"allow\" | \"extend\"; line: string | null; holder: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; } | null; warnings: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ decision: \"block\" | \"allow\" | \"extend\"; line: string | null; holder: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; } | null; warnings: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "endpoint": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/path-check",
+        "errors": [
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.pathCheck(organizationId: string, sessionId: string, input: PathCheckInput, options?: RequestOptions): Promise<Result<{ decision: \"block\" | \"allow\" | \"extend\"; line: string | null; holder: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; } | null; warnings: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; }[]; }>>\n```\n\nCalls the `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/path-check` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `sessionId` | `string` | Yes |  |\n| `input` | `PathCheckInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ decision: \"block\" | \"allow\" | \"extend\"; line: string | null; holder: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; } | null; warnings: { kind: \"issue\" | \"uncommitted\"; issue: string | null; holder: string; repository: string; branch: string | null; paths: string[]; ageSeconds: number; privateMachine: boolean; machine?: string | undefined; account?: string | undefined; harness?: string | undefined; lastSeenSeconds?: number | undefined; }[]; }>`. The result is a union told apart by its status field."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "pathCheck"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.pathIndex",
+      "kind": "sdk-method",
+      "title": "Path index",
+      "summary": "Path index with agentSessions.pathIndex in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.pathIndex",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.pathIndex(organizationId: string, options?: RequestOptions): Promise<Result<{ version: string; viewerUserId: string | null; holders: { kind: \"issue\" | \"uncommitted\"; issueIdentifier: string | null; executionId: string | null; parentExecutionId: string | null; runId: string | null; ownerUserId: string | null; ownerName: string | null; harness: string | null; accountLabel: string | null; machineId: string | null; machineLabel: string | null; machinePrivate: boolean; checkout: string | null; repository: string; branch: string | null; paths: string[]; startedAt: number; lastSeenAt: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ version: string; viewerUserId: string | null; holders: { kind: \"issue\" | \"uncommitted\"; issueIdentifier: string | null; executionId: string | null; parentExecutionId: string | null; runId: string | null; ownerUserId: string | null; ownerName: string | null; harness: string | null; accountLabel: string | null; machineId: string | null; machineLabel: string | null; machinePrivate: boolean; checkout: string | null; repository: string; branch: string | null; paths: string[]; startedAt: number; lastSeenAt: number; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/issue-claims/index",
+        "errors": [
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.pathIndex(organizationId: string, options?: RequestOptions): Promise<Result<{ version: string; viewerUserId: string | null; holders: { kind: \"issue\" | \"uncommitted\"; issueIdentifier: string | null; executionId: string | null; parentExecutionId: string | null; runId: string | null; ownerUserId: string | null; ownerName: string | null; harness: string | null; accountLabel: string | null; machineId: string | null; machineLabel: string | null; machinePrivate: boolean; checkout: string | null; repository: string; branch: string | null; paths: string[]; startedAt: number; lastSeenAt: number; }[]; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/delivery/issue-claims/index` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ version: string; viewerUserId: string | null; holders: { kind: \"issue\" | \"uncommitted\"; issueIdentifier: string | null; executionId: string | null; parentExecutionId: string | null; runId: string | null; ownerUserId: string | null; ownerName: string | null; harness: string | null; accountLabel: string | null; machineId: string | null; machineLabel: string | null; machinePrivate: boolean; checkout: string | null; repository: string; branch: string | null; paths: string[]; startedAt: number; lastSeenAt: number; }[]; }>`. The result is a union told apart by its status field."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "pathIndex"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an agent session",
+      "summary": "Retrieve an agent session with agentSessions.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<AgentSession>>",
+        "returns": {
+          "type": "Result<AgentSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<AgentSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AgentSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "batchId": "docs-core-sdk-core-invites",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/invites",
+      "kind": "sdk-resource",
+      "title": "Invites",
+      "summary": "The invites resource of the 876 Core platform SDK, with 3 methods.",
+      "fields": {
+        "name": "invites",
+        "package": "@876/core",
+        "methods": [
+          "invites.create",
+          "invites.revoke",
+          "invites.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invites` is a resource of `@876/core`. Call its methods on the client as `client.invites.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invites.create`\n- `invites.revoke`\n- `invites.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "invites"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/invites.create",
+      "kind": "sdk-method",
+      "title": "Create an invite",
+      "summary": "Create an invite with invites.create in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ email: string; role?: string | undefined; sourceAppSlug?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.create(orgId: string, params: { email: string; role?: string | undefined; sourceAppSlug?: string | undefined; }): Promise<LookupResult<PlatformInviteToken>>",
+        "returns": {
+          "type": "LookupResult<PlatformInviteToken>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.create(orgId: string, params: { email: string; role?: string | undefined; sourceAppSlug?: string | undefined; }): Promise<LookupResult<PlatformInviteToken>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `{ email: string; role?: string \\| undefined; sourceAppSlug?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformInviteToken>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/invites.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke invites",
+      "summary": "Revoke invites with invites.revoke in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.revoke",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "inviteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.revoke(orgId: string, inviteId: string): Promise<LookupResult<PlatformInviteToken>>",
+        "returns": {
+          "type": "LookupResult<PlatformInviteToken>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.revoke(orgId: string, inviteId: string): Promise<LookupResult<PlatformInviteToken>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `inviteId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformInviteToken>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/invites.list",
+      "kind": "sdk-method",
+      "title": "List invites",
+      "summary": "List invites with invites.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.list(orgId: string): Promise<LookupResult<PlatformList<PlatformInviteToken>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformInviteToken>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.list(orgId: string): Promise<LookupResult<PlatformList<PlatformInviteToken>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformInviteToken>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

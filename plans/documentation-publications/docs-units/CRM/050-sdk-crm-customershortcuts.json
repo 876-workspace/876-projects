@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-crm-sdk-crm-customershortcuts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/customerShortcuts",
+      "kind": "sdk-resource",
+      "title": "Customer shortcuts",
+      "summary": "The customerShortcuts resource of the 876 CRM SDK, with 1 method.",
+      "fields": {
+        "name": "customerShortcuts",
+        "package": "@876/crm",
+        "methods": [
+          "customerShortcuts.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customerShortcuts` is a resource of `@876/crm`. Call its methods on the client as `client.customerShortcuts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customerShortcuts.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "customerShortcuts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/customerShortcuts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a customer shortcut",
+      "summary": "Retrieve a customer shortcut with customerShortcuts.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "customerShortcuts",
+        "qualifiedName": "customerShortcuts.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customerShortcuts.retrieve(organizationId: string): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomerShortcuts.retrieve(organizationId: string): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

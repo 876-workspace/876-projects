@@ -1,0 +1,68 @@
+{
+  "batchId": "docs-proj-sdk-automationrules-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/automationRules.test",
+      "kind": "sdk-method",
+      "title": "Test automation rules",
+      "summary": "Test automation rules with automationRules.test in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.test",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "TestAutomationRuleInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.test(organizationId: string, id: string, input: TestAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-test\"; ruleId: string; subjectType: string; subjectId: string; matched: boolean; conditions: { fieldKey: string; op: string; matched: boolean; }[]; plannedActions: { type: string; }[]; scheduledAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-test\"; ruleId: string; subjectType: string; subjectId: string; matched: boolean; conditions: { fieldKey: string; op: string; matched: boolean; }[]; plannedActions: { type: string; }[]; scheduledAt?: number | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.test(organizationId: string, id: string, input: TestAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-test\"; ruleId: string; subjectType: string; subjectId: string; matched: boolean; conditions: { fieldKey: string; op: string; matched: boolean; }[]; plannedActions: { type: string; }[]; scheduledAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `TestAutomationRuleInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-test\"; ruleId: string; subjectType: string; subjectId: string; matched: boolean; conditions: { fieldKey: string; op: string; matched: boolean; }[]; plannedActions: { type: string; }[]; scheduledAt?: number | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "test"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

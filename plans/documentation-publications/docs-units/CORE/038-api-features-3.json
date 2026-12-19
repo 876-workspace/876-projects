@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-api-features-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/PATCH /features/users/:user_id/features/:feature_id",
+      "kind": "endpoint",
+      "title": "Update user feature grant",
+      "summary": "Updates an existing feature flag override for a specific user.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/features/users/:user_id/features/:feature_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateUserFeatureBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userFeatureSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.user-overrides"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /features/users/:user_id/features/:feature_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.user-overrides`.\n\nThe request body is validated by `updateUserFeatureBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `feature_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userFeatureSchema` | Grant updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-update_user_feature"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

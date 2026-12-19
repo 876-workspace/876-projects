@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-9",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/item-variants-conversion-blocked",
+      "kind": "error",
+      "title": "Item variants conversion blocked",
+      "summary": "An item already used on quotes or invoices cannot be converted to variants in this release.",
+      "fields": {
+        "code": "billing/item-variants-conversion-blocked",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An item already used on quotes or invoices cannot be converted to variants in this release.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-variants-conversion-blocked` · HTTP 409\n\nAn item already used on quotes or invoices cannot be converted to variants in this release."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-variants-conversion-blocked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-variants-disabled",
+      "kind": "error",
+      "title": "Item variants disabled",
+      "summary": "Product variants are not enabled for this workspace.",
+      "fields": {
+        "code": "billing/item-variants-disabled",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Product variants are not enabled for this workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-variants-disabled` · HTTP 409\n\nProduct variants are not enabled for this workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-variants-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-variants-in-use",
+      "kind": "error",
+      "title": "Item variants in use",
+      "summary": "Product variants cannot be disabled while variant items exist.",
+      "fields": {
+        "code": "billing/item-variants-in-use",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Product variants cannot be disabled while variant items exist.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-variants-in-use` · HTTP 409\n\nProduct variants cannot be disabled while variant items exist."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-variants-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/job-execution-disabled",
+      "kind": "error",
+      "title": "Job execution disabled",
+      "summary": "Billing job execution is disabled.",
+      "fields": {
+        "code": "billing/job-execution-disabled",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Billing job execution is disabled.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/job-execution-disabled` · HTTP 503\n\nBilling job execution is disabled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/job-execution-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/job-invalid-payload",
+      "kind": "error",
+      "title": "Job invalid payload",
+      "summary": "The Billing job payload is invalid.",
+      "fields": {
+        "code": "billing/job-invalid-payload",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The Billing job payload is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/job-invalid-payload` · HTTP 422\n\nThe Billing job payload is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/job-invalid-payload"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/job-not-claimable",
+      "kind": "error",
+      "title": "Job not claimable",
+      "summary": "The Billing job cannot be claimed in its current state.",
+      "fields": {
+        "code": "billing/job-not-claimable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The Billing job cannot be claimed in its current state.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/job-not-claimable` · HTTP 409\n\nThe Billing job cannot be claimed in its current state."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/job-not-claimable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/job-not-found",
+      "kind": "error",
+      "title": "Job not found",
+      "summary": "The Billing job was not found.",
+      "fields": {
+        "code": "billing/job-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Billing job was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/job-not-found` · HTTP 404\n\nThe Billing job was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/job-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/job-tenant-mismatch",
+      "kind": "error",
+      "title": "Job tenant mismatch",
+      "summary": "The Billing job does not belong to the supplied workspace.",
+      "fields": {
+        "code": "billing/job-tenant-mismatch",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The Billing job does not belong to the supplied workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/job-tenant-mismatch` · HTTP 403\n\nThe Billing job does not belong to the supplied workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/job-tenant-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

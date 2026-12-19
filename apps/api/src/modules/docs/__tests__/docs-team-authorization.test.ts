@@ -252,3 +252,37 @@ async function request(path: string, method = 'GET', userId?: string) {
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 }
+
+describe('reference reads across projects (Phase 13)', () => {
+  const launcher = {
+    kind: 'person' as const,
+    userId: 'usr_launcher',
+    executionId: null,
+    delegatedProjectId: null,
+  }
+  const worker = {
+    kind: 'agent' as const,
+    userId: null,
+    executionId: 'exe_1',
+    delegatedProjectId: 'prj_run',
+    launcher,
+  }
+
+  it('reads another project with the launcher access, never a write', async () => {
+    const { launcherReader } = await import('../docs-team-authorization.js')
+    expect(launcherReader(worker, 'prj_billing', 'read')).toEqual({
+      ...worker,
+      reachesLauncherProjects: true,
+    })
+    expect(launcherReader(worker, 'prj_billing', 'write')).toBe(worker)
+    expect(launcherReader(worker, 'prj_run', 'read')).toBe(worker)
+  })
+
+  it('keeps a worker without a live launcher on its Run project', async () => {
+    const { launcherReader } = await import('../docs-team-authorization.js')
+    const orphan = { ...worker, launcher: null }
+    expect(launcherReader(orphan, 'prj_billing', 'read')).toBe(orphan)
+    const denied = { ...worker, launcher: { ...launcher, denied: true } }
+    expect(launcherReader(denied, 'prj_billing', 'read')).toBe(denied)
+  })
+})

@@ -1,0 +1,406 @@
+{
+  "batchId": "docs-core-sdk-account-auth-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/auth",
+      "kind": "sdk-resource",
+      "title": "Auth",
+      "summary": "The auth resource of the 876 Core account SDK, with 20 methods.",
+      "fields": {
+        "name": "auth",
+        "package": "@876/account",
+        "methods": [
+          "auth.redeemMfaEnrollmentLink",
+          "auth.login",
+          "auth.register",
+          "auth.registerBusiness",
+          "auth.socialLogin",
+          "auth.signInConfig",
+          "auth.social",
+          "auth.loginWithGoogle",
+          "auth.loginWithMicrosoft",
+          "auth.loginWithApple",
+          "auth.continueChallenge",
+          "auth.switchOrganization",
+          "auth.recover",
+          "auth.resetPassword",
+          "auth.logout",
+          "auth.getSession",
+          "auth.createSessionFromOAuth",
+          "auth.route",
+          "auth.sendMagicOtp",
+          "auth.verifyMagicOtp"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`auth` is a resource of `@876/account`. Call its methods on the client as `client.auth.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `auth.redeemMfaEnrollmentLink`\n- `auth.login`\n- `auth.register`\n- `auth.registerBusiness`\n- `auth.socialLogin`\n- `auth.signInConfig`\n- `auth.social`\n- `auth.loginWithGoogle`\n- `auth.loginWithMicrosoft`\n- `auth.loginWithApple`\n- `auth.continueChallenge`\n- `auth.switchOrganization`\n- `auth.recover`\n- `auth.resetPassword`\n- `auth.logout`\n- `auth.getSession`\n- `auth.createSessionFromOAuth`\n- `auth.route`\n- `auth.sendMagicOtp`\n- `auth.verifyMagicOtp`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "auth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.redeemMfaEnrollmentLink",
+      "kind": "sdk-method",
+      "title": "Redeem mfa enrollment link",
+      "summary": "Redeem mfa enrollment link with auth.redeemMfaEnrollmentLink in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.redeemMfaEnrollmentLink",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "auth.redeemMfaEnrollmentLink(token: string): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.redeemMfaEnrollmentLink(token: string): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `token` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "redeemMfaEnrollmentLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.login",
+      "kind": "sdk-method",
+      "title": "Login auth",
+      "summary": "Login auth with auth.login in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.login",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.login(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.login(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "login"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.register",
+      "kind": "sdk-method",
+      "title": "Register auth",
+      "summary": "Register auth with auth.register in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.register",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.register(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.register(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "register"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.registerBusiness",
+      "kind": "sdk-method",
+      "title": "Register business",
+      "summary": "Register business with auth.registerBusiness in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.registerBusiness",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.registerBusiness(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.registerBusiness(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "registerBusiness"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.socialLogin",
+      "kind": "sdk-method",
+      "title": "Social login",
+      "summary": "Social login with auth.socialLogin in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.socialLogin",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.socialLogin(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.socialLogin(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "socialLogin"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.signInConfig",
+      "kind": "sdk-method",
+      "title": "Sign in config",
+      "summary": "Sign in config with auth.signInConfig in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.signInConfig",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.signInConfig(requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.signInConfig(requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "signInConfig"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.social",
+      "kind": "sdk-method",
+      "title": "Social auth",
+      "summary": "Social auth with auth.social in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.social",
+        "parameters": [
+          {
+            "name": "provider",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.social(provider: z.infer<any>, params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.social(provider: z.infer<any>, params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `provider` | `z.infer<any>` | Yes |  |\n| `params` | `Omit<z.infer<any>, \"provider\">` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "social"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

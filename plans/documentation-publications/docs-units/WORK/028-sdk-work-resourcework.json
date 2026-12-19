@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-work-sdk-work-resourcework",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/resourceWork",
+      "kind": "sdk-resource",
+      "title": "Resource work",
+      "summary": "The resourceWork resource of the 876 Work SDK, with 1 method.",
+      "fields": {
+        "name": "resourceWork",
+        "package": "@876/work",
+        "methods": [
+          "resourceWork.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`resourceWork` is a resource of `@876/work`. Call its methods on the client as `client.resourceWork.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `resourceWork.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "resourceWork"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/resourceWork.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a resource work",
+      "summary": "Retrieve a resource work with resourceWork.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "resourceWork",
+        "qualifiedName": "resourceWork.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkResourceWorkFilter",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "resourceWork.retrieve(organizationId: string, filter: WorkResourceWorkFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourceWork.retrieve(organizationId: string, filter: WorkResourceWorkFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkResourceWorkFilter` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/resource-work.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

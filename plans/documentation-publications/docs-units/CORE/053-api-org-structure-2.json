@@ -1,0 +1,466 @@
+{
+  "batchId": "docs-core-api-org-structure-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/departments/:department_id",
+      "kind": "endpoint",
+      "title": "Retrieve department",
+      "summary": "Returns a single department by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/departments/:department_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "department_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgDepartmentSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/departments/:department_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `department_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgDepartmentSchema` | Department returned. |\n| 404 |  | Department not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-retrieve_org_department"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/departments/:department_id",
+      "kind": "endpoint",
+      "title": "Update department",
+      "summary": "Updates a department.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/departments/:department_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "department_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "orgDepartmentUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgDepartmentSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/departments/:department_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `orgDepartmentUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `department_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgDepartmentSchema` | Department updated. |\n| 404 |  | Department not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-update_org_department"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/details",
+      "kind": "endpoint",
+      "title": "Get my organization's details",
+      "summary": "Returns the caller's organization record.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/details",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationDetailsSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/details\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationDetailsSchema` | Organization returned. |\n| 404 |  | Organization not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-retrieve_my_org_details"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/employee-number-policy",
+      "kind": "endpoint",
+      "title": "Retrieve employee number policy",
+      "summary": "Returns the organization employee-number policy, or the catalog default when nothing is stored.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/employee-number-policy",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "employeeNumberPolicySchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/employee-number-policy\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `employeeNumberPolicySchema` | Employee number policy returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-retrieve_employee_number_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/employee-number-policy",
+      "kind": "endpoint",
+      "title": "Update employee number policy",
+      "summary": "Upserts the organization employee-number policy that controls auto-assigned numbers.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/employee-number-policy",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "employeeNumberPolicyUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "employeeNumberPolicySchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/employee-number-policy\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `employeeNumberPolicyUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `employeeNumberPolicySchema` | Employee number policy updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-update_employee_number_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/employees",
+      "kind": "endpoint",
+      "title": "List employee profiles",
+      "summary": "Returns the organization's employee profiles.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/employees",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(employeeProfileSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/employees\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(employeeProfileSchema)` | Employees returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-list_org_employees"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/employees",
+      "kind": "endpoint",
+      "title": "Create employee profile",
+      "summary": "Creates the employment record for an org membership (1:1).",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/employees",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "employeeProfileCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "employeeProfileSchema"
+          },
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/employees\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`.\n\nThe request body is validated by `employeeProfileCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `employeeProfileSchema` | Employee created. |\n| 409 |  | Duplicate membership. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-create_org_employee"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/employees/:profile_id",
+      "kind": "endpoint",
+      "title": "Delete employee profile",
+      "summary": "Soft-deletes an employee profile.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/employees/:profile_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "profile_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "employeeProfileSchema .pick({ object: true, id: true }) .extend({ deleted: employeeProfileSchema.shape.object })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.organizations.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/employees/:profile_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.organizations.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `profile_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `employeeProfileSchema .pick({ object: true, id: true }) .extend({ deleted: employeeProfileSchema.shape.object })` | Employee deleted. |\n| 404 |  | Employee not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/structure.routes.ts",
+          "symbol": "org-structure-delete_org_employee"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

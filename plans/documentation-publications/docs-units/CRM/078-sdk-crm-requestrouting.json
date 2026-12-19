@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestrouting",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestRouting",
+      "kind": "sdk-resource",
+      "title": "Request routing",
+      "summary": "The requestRouting resource of the 876 CRM SDK, with 1 method.",
+      "fields": {
+        "name": "requestRouting",
+        "package": "@876/crm",
+        "methods": [
+          "requestRouting.preview"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestRouting` is a resource of `@876/crm`. Call its methods on the client as `client.requestRouting.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestRouting.preview`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "requestRouting"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestRouting.preview",
+      "kind": "sdk-method",
+      "title": "Preview request routing",
+      "summary": "Preview request routing with requestRouting.preview in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestRouting",
+        "qualifiedName": "requestRouting.preview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestRouting.preview(organizationId: string, input: z.infer<any>, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestRouting.preview(organizationId: string, input: z.infer<any>, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-routing.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

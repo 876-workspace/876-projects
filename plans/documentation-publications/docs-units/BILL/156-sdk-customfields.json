@@ -1,0 +1,405 @@
+{
+  "batchId": "docs-bill-sdk-customfields",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/customFields",
+      "kind": "sdk-resource",
+      "title": "Custom fields",
+      "summary": "The customFields resource of the 876 Billing SDK, with 7 methods.",
+      "fields": {
+        "name": "customFields",
+        "package": "@876/billing",
+        "methods": [
+          "customFields.list",
+          "customFields.create",
+          "customFields.retrieve",
+          "customFields.update",
+          "customFields.delete",
+          "customFields.restore",
+          "customFields.reorder"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFields` is a resource of `@876/billing`. Call its methods on the client as `client.customFields.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFields.list`\n- `customFields.create`\n- `customFields.retrieve`\n- `customFields.update`\n- `customFields.delete`\n- `customFields.restore`\n- `customFields.reorder`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "customFields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.list",
+      "kind": "sdk-method",
+      "title": "List custom fields",
+      "summary": "List custom fields with customFields.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; state?: \"deleted\" | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.list(params: { resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; state?: \"deleted\" | undefined; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.list(params: { resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; state?: \"deleted\" | undefined; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ resource: \"customer\" \\| \"item\" \\| \"quote\" \\| \"invoice\" \\| \"sales-receipt\" \\| \"payment\" \\| \"credit-note\" \\| \"expense\" \\| \"project\" \\| \"recurring-invoice\"; state?: \"deleted\" \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.create",
+      "kind": "sdk-method",
+      "title": "Create a custom field",
+      "summary": "Create a custom field with customFields.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.create(params: CustomFieldCreateParams, options?: RequestOptions | undefined): Promise<Result<CustomField>>",
+        "returns": {
+          "type": "Result<CustomField>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.create(params: CustomFieldCreateParams, options?: RequestOptions | undefined): Promise<Result<CustomField>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomField>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a custom field",
+      "summary": "Retrieve a custom field with customFields.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CustomField>>",
+        "returns": {
+          "type": "Result<CustomField>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CustomField>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomField>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.update",
+      "kind": "sdk-method",
+      "title": "Update a custom field",
+      "summary": "Update a custom field with customFields.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomFieldUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.update(id: string, params: CustomFieldUpdateParams, options?: RequestOptions | undefined): Promise<Result<CustomField>>",
+        "returns": {
+          "type": "Result<CustomField>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.update(id: string, params: CustomFieldUpdateParams, options?: RequestOptions | undefined): Promise<Result<CustomField>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `CustomFieldUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomField>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.delete",
+      "kind": "sdk-method",
+      "title": "Delete a custom field",
+      "summary": "Delete a custom field with customFields.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedCustomField>>",
+        "returns": {
+          "type": "Result<DeletedCustomField>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedCustomField>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedCustomField>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.restore",
+      "kind": "sdk-method",
+      "title": "Restore a custom field",
+      "summary": "Restore a custom field with customFields.restore in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.restore",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.restore(id: string, options?: RequestOptions | undefined): Promise<Result<CustomField>>",
+        "returns": {
+          "type": "Result<CustomField>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.restore(id: string, options?: RequestOptions | undefined): Promise<Result<CustomField>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomField>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFields.reorder",
+      "kind": "sdk-method",
+      "title": "Reorder custom fields",
+      "summary": "Reorder custom fields with customFields.reorder in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.reorder",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldReorderParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFields.reorder(params: CustomFieldReorderParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.reorder(params: CustomFieldReorderParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldReorderParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "reorder"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

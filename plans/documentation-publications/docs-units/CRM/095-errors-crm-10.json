@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-10",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/subcategory-slug-taken",
+      "kind": "error",
+      "title": "Subcategory slug taken",
+      "summary": "That subcategory slug is already in use.",
+      "fields": {
+        "code": "crm/subcategory-slug-taken",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That subcategory slug is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/subcategory-slug-taken` · HTTP 409\n\nThat subcategory slug is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/subcategory-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/task-not-found",
+      "kind": "error",
+      "title": "Task not found",
+      "summary": "Request task not found.",
+      "fields": {
+        "code": "crm/task-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request task not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/task-not-found` · HTTP 404\n\nRequest task not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/task-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/team-in-use",
+      "kind": "error",
+      "title": "Team in use",
+      "summary": "Team is in use.",
+      "fields": {
+        "code": "crm/team-in-use",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Team is in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/team-in-use` · HTTP 409\n\nTeam is in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/team-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/team-not-found",
+      "kind": "error",
+      "title": "Team not found",
+      "summary": "Team not found.",
+      "fields": {
+        "code": "crm/team-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Team not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/team-not-found` · HTTP 404\n\nTeam not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/team-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/team-slug-taken",
+      "kind": "error",
+      "title": "Team slug taken",
+      "summary": "That team slug is already in use.",
+      "fields": {
+        "code": "crm/team-slug-taken",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That team slug is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/team-slug-taken` · HTTP 409\n\nThat team slug is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/team-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/tenant-inactive",
+      "kind": "error",
+      "title": "Tenant inactive",
+      "summary": "This organization’s CRM workspace is not active.",
+      "fields": {
+        "code": "crm/tenant-inactive",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This organization’s CRM workspace is not active.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/tenant-inactive` · HTTP 409\n\nThis organization’s CRM workspace is not active."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/tenant-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/tenant-not-found",
+      "kind": "error",
+      "title": "Tenant not found",
+      "summary": "This organization has no CRM workspace yet.",
+      "fields": {
+        "code": "crm/tenant-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This organization has no CRM workspace yet.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/tenant-not-found` · HTTP 404\n\nThis organization has no CRM workspace yet."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/tenant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/unauthorized",
+      "kind": "error",
+      "title": "Unauthorized in crm",
+      "summary": "Unauthorized.",
+      "fields": {
+        "code": "crm/unauthorized",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Unauthorized.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/unauthorized` · HTTP 401\n\nUnauthorized."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

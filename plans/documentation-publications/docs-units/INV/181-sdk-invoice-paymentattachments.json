@@ -1,0 +1,289 @@
+{
+  "batchId": "docs-inv-sdk-invoice-paymentattachments",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/paymentAttachments",
+      "kind": "sdk-resource",
+      "title": "Payment attachments",
+      "summary": "The paymentAttachments resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "paymentAttachments",
+        "package": "@876/invoice",
+        "methods": [
+          "paymentAttachments.list",
+          "paymentAttachments.startUpload",
+          "paymentAttachments.completeUpload",
+          "paymentAttachments.retrieveReadUrl",
+          "paymentAttachments.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentAttachments` is a resource of `@876/invoice`. Call its methods on the client as `client.paymentAttachments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentAttachments.list`\n- `paymentAttachments.startUpload`\n- `paymentAttachments.completeUpload`\n- `paymentAttachments.retrieveReadUrl`\n- `paymentAttachments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "paymentAttachments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentAttachments.list",
+      "kind": "sdk-method",
+      "title": "List payment attachments",
+      "summary": "List payment attachments with paymentAttachments.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentAttachments",
+        "qualifiedName": "paymentAttachments.list",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentAttachments.list(paymentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentAttachments.list(paymentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-attachments.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentAttachments.startUpload",
+      "kind": "sdk-method",
+      "title": "Start upload",
+      "summary": "Start upload with paymentAttachments.startUpload in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentAttachments",
+        "qualifiedName": "paymentAttachments.startUpload",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ fileName: string; contentType: PaymentReceiptContentType; sizeBytes: number; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentAttachments.startUpload(paymentId: string, params: { fileName: string; contentType: PaymentReceiptContentType; sizeBytes: number; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentAttachments.startUpload(paymentId: string, params: { fileName: string; contentType: PaymentReceiptContentType; sizeBytes: number; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `params` | `{ fileName: string; contentType: PaymentReceiptContentType; sizeBytes: number; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-attachments.ts",
+          "symbol": "startUpload"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentAttachments.completeUpload",
+      "kind": "sdk-method",
+      "title": "Complete upload",
+      "summary": "Complete upload with paymentAttachments.completeUpload in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentAttachments",
+        "qualifiedName": "paymentAttachments.completeUpload",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "sessionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentAttachments.completeUpload(paymentId: string, sessionId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentAttachments.completeUpload(paymentId: string, sessionId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `sessionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-attachments.ts",
+          "symbol": "completeUpload"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentAttachments.retrieveReadUrl",
+      "kind": "sdk-method",
+      "title": "Retrieve read URL",
+      "summary": "Retrieve read URL with paymentAttachments.retrieveReadUrl in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentAttachments",
+        "qualifiedName": "paymentAttachments.retrieveReadUrl",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "attachmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentAttachments.retrieveReadUrl(paymentId: string, attachmentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentAttachments.retrieveReadUrl(paymentId: string, attachmentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `attachmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-attachments.ts",
+          "symbol": "retrieveReadUrl"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentAttachments.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment attachment",
+      "summary": "Delete a payment attachment with paymentAttachments.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentAttachments",
+        "qualifiedName": "paymentAttachments.delete",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "attachmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentAttachments.delete(paymentId: string, attachmentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentAttachments.delete(paymentId: string, attachmentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `attachmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-attachments.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

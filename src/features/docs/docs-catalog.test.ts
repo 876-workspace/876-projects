@@ -26,11 +26,11 @@ import {
 const base = '/projects/prj_1/docs'
 
 describe('doc set routes', () => {
-  it('links a product set, a product and a Project set', () => {
+  it('links a doc set to the publication of its kind, for a product or the Project', () => {
     expect(docsSetHref(base, 'projects-api', 'api-reference')).toBe(
-      `${base}/products/projects-api/api-reference`
+      `${base}/api-reference`
     )
-    expect(docsSetHref(base, null, 'guides')).toBe(`${base}/sets/guides`)
+    expect(docsSetHref(base, null, 'guides')).toBe(`${base}/guides`)
     expect(decodeSegment('a%2Fb')).toBe('a/b')
     expect(decodeSegment('%E0%A4%A')).toBe('%E0%A4%A')
   })
@@ -62,9 +62,7 @@ describe('tabs', () => {
       'Guides',
       'API reference',
     ])
-    expect(productTabs(base, product)[0]!.href).toBe(
-      `${base}/products/projects-api`
-    )
+    expect(productTabs(base, product)[0]!.href).toBe(base)
   })
 
   it('shows Overview alone for a product with no sets, and no tab for sets it lacks', () => {
@@ -84,7 +82,7 @@ describe('tabs', () => {
           set: { key: 'guides', label: 'Guides', reference: false },
         })
       ).map((tab) => tab.href)
-    ).toEqual([`${base}/sets/guides`])
+    ).toEqual([`${base}/guides`])
     expect(projectTabs(base, [guidesSet])).toHaveLength(1)
   })
 })
@@ -109,7 +107,7 @@ describe('breadcrumb', () => {
     ).toEqual([
       { label: 'Docs', href: '/docs' },
       { label: 'PROJ', href: base },
-      { label: 'Guides', href: `${base}/sets/guides` },
+      { label: 'Guides', href: `${base}/guides` },
     ])
   })
 })

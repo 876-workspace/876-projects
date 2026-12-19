@@ -5,7 +5,11 @@ import {
   DOCS_WRITE_CHECKLIST,
 } from './docs-page-shapes.js'
 import type { DocsPageMode } from './types/docs.js'
-import type { SoftwareEntityKind, SoftwareProfile } from './types/software.js'
+import type {
+  ContractEntityKind,
+  SoftwareEntityKind,
+  SoftwareProfile,
+} from './types/software.js'
 
 /** Documentation unit modes reuse the existing page vocabulary. */
 export type DocsMode = DocsPageMode
@@ -36,6 +40,7 @@ export const DOCS_UNIT_KINDS = [
   'integration',
   'sdk-resource',
   'sdk-method',
+  'type',
   'metric',
   'analytics-report',
   'ui-surface',
@@ -79,6 +84,7 @@ export const DOCS_UNIT_ENTITY_SHAPE: Record<
   integration: { creates: { kind: 'integration', profile: 'generic' } },
   'sdk-resource': { creates: { kind: 'api-resource', profile: 'sdk-library' } },
   'sdk-method': { attachesTo: 'sdk-resource' },
+  type: { attachesTo: 'owner' },
   metric: { attachesTo: 'owner' },
   'analytics-report': { attachesTo: 'owner' },
   'ui-surface': { creates: { kind: 'ui-surface', profile: 'ui-surface' } },
@@ -196,6 +202,7 @@ const FIELD_SECTIONS: Partial<Record<DocsUnitKind, Record<string, string>>> = {
     audience: 'Request',
     params: 'Parameters',
     responses: 'Returns',
+    idempotency: 'Side effects',
   },
   'data-model': {
     name: 'Fields',
@@ -300,7 +307,23 @@ const FIELD_SECTIONS: Partial<Record<DocsUnitKind, Record<string, string>>> = {
     object: 'The object',
     events: 'Methods',
   },
-  'sdk-method': { resource: 'Usage', signature: 'Usage', since: 'Usage' },
+  'sdk-method': {
+    resource: 'Usage',
+    signature: 'Usage',
+    since: 'Usage',
+    qualifiedName: 'Usage',
+    delivery: 'Returns',
+    endpoint: 'Usage',
+  },
+  type: {
+    name: 'Definition',
+    package: 'Definition',
+    typeKind: 'Definition',
+    definition: 'Definition',
+    properties: 'Properties',
+    members: 'Members',
+    discriminator: 'Members',
+  },
   metric: {
     key: 'Definition',
     category: 'Definition',
@@ -651,6 +674,12 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'standard',
         'Records changed, events emitted or other work started by a successful call.',
         { label: 'What else happens' },
+      ],
+      idempotency: [
+        'string',
+        'standard',
+        'Optional. Whether retrying with the same Idempotency-Key repeats the effect, or that the call is safe to retry.',
+        { label: 'Idempotency', optional: true },
       ],
       example: [
         'string',
@@ -1749,10 +1778,82 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'Package version that introduced it, or "unknown".',
         { label: 'Available since' },
       ],
+      qualifiedName: [
+        'string',
+        'standard',
+        'Optional. The name a consumer calls, from the client, such as client.issues.list.',
+        { label: 'Call', optional: true },
+      ],
+      delivery: [
+        "'object'|'envelope'|'thrown-error'|'discriminated-result'",
+        'standard',
+        'Optional. How the result arrives: the object itself, a data and error envelope, a thrown error on failure, or a discriminated result.',
+        { label: 'How the result arrives', optional: true },
+      ],
+      endpoint: [
+        'string',
+        'standard',
+        'Optional. Unit key of the API endpoint page this method calls.',
+        { label: 'Endpoint', optional: true },
+      ],
     },
     ['Usage', 'Parameters', 'Returns', 'Errors', 'Examples'],
     {
       purpose: 'A consumer can call the method correctly from this page alone.',
+    }
+  ),
+  type: defineDocsTemplate(
+    'type',
+    'Stripe API objects / TypeDoc',
+    'reference',
+    {
+      name: [
+        'string',
+        'standard',
+        'The exported type name, as consumers import it.',
+        { label: 'Name' },
+      ],
+      package: [
+        'string',
+        'standard',
+        'The import path consumers use.',
+        { label: 'Package' },
+      ],
+      typeKind: [
+        "'interface'|'alias'|'enum'|'union'|'class'",
+        'standard',
+        'What kind of type it is.',
+        { label: 'Kind' },
+      ],
+      definition: [
+        'string',
+        'standard',
+        'The type as written, shortened when long.',
+        { label: 'Definition' },
+      ],
+      properties: [
+        '{name,type,required,nullable,description}[]',
+        'standard',
+        'Every property with its exact type, whether it is optional and whether it can be null.',
+        { label: 'Properties' },
+      ],
+      members: [
+        '{value,description}[]',
+        'standard',
+        'Each enum value or union variant and what it means.',
+        { label: 'Members' },
+      ],
+      discriminator: [
+        'string',
+        'standard',
+        'Optional. The property whose value tells the variants of a union apart.',
+        { label: 'Discriminator', optional: true },
+      ],
+    },
+    ['Definition', 'Properties', 'Members'],
+    {
+      purpose:
+        'A consumer understands every value of the type, and the types it refers to, from this page alone.',
     }
   ),
   'ui-surface': defineDocsTemplate(
@@ -2166,7 +2267,384 @@ export function docsUnitKey(
   container: string,
   name: string
 ): string {
-  return `${kind}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+  return keyedIdentity(kind, container, name)
+}
+
+function keyedIdentity(prefix: string, container: string, name: string) {
+  return `${prefix}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+}
+
+/**
+ * The page unit kind whose key a contract entity shares, so an entity and
+ * its page have one key (D05). Kinds with no page kind of their own keep
+ * their entity kind as the key prefix.
+ */
+export const CONTRACT_ENTITY_UNIT_KIND: Record<
+  ContractEntityKind,
+  DocsUnitKind | null
+> = {
+  'api-endpoint': 'endpoint',
+  sdk: null,
+  'sdk-resource': 'sdk-resource',
+  'sdk-method': 'sdk-method',
+  type: 'type',
+  error: 'error',
+}
+
+/** Canonical key of a contract entity; equal to its page's unit key. */
+export function contractEntityKey(
+  kind: ContractEntityKind,
+  container: string,
+  name: string
+): string {
+  return keyedIdentity(CONTRACT_ENTITY_UNIT_KIND[kind] ?? kind, container, name)
+}
+
+/**
+ * The order of operations on an API resource page (D04, Stripe): the object
+ * first, then Create, Retrieve, Update, Delete, List and Search, then the rest.
+ */
+export const API_OPERATION_ORDER = [
+  'create',
+  'retrieve',
+  'update',
+  'delete',
+  'list',
+  'search',
+] as const
+export type ApiOperation = (typeof API_OPERATION_ORDER)[number]
+
+const OPERATION_WORDS: Record<string, ApiOperation> = {
+  create: 'create',
+  add: 'create',
+  new: 'create',
+  retrieve: 'retrieve',
+  get: 'retrieve',
+  read: 'retrieve',
+  fetch: 'retrieve',
+  update: 'update',
+  edit: 'update',
+  modify: 'update',
+  delete: 'delete',
+  remove: 'delete',
+  archive: 'delete',
+  list: 'list',
+  search: 'search',
+  find: 'search',
+  query: 'search',
+}
+
+/**
+ * The CRUD operation an endpoint title or SDK method name stands for, from
+ * its first word ("Create a customer", "customers.list"), or null.
+ */
+export function apiOperationOf(label: string): ApiOperation | null {
+  const text = label.trim()
+  const leading = text.split(/\s+/)[0]?.toLowerCase() ?? ''
+  if (Object.hasOwn(OPERATION_WORDS, leading)) return OPERATION_WORDS[leading]!
+  const last = text.split('.').pop()?.toLowerCase() ?? ''
+  if (Object.hasOwn(OPERATION_WORDS, last)) return OPERATION_WORDS[last]!
+  return null
+}
+
+/** Sort rank of a page on a resource page: object 0, operations 1 to 6, others 7. */
+export function apiOperationRank(label: string, isObject = false): number {
+  if (isObject) return 0
+  const operation = apiOperationOf(label)
+  return operation ? API_OPERATION_ORDER.indexOf(operation) + 1 : 7
+}
+
+/** The introduction pages of an API reference publication, in order (D04). */
+export const API_INTRODUCTION_SECTIONS = [
+  { key: 'introduction', title: 'Introduction' },
+  { key: 'base-url', title: 'Base URL' },
+  { key: 'authentication', title: 'Authentication' },
+  { key: 'authorization', title: 'Authorization and organization context' },
+  { key: 'requests-and-responses', title: 'Requests and responses' },
+  { key: 'errors', title: 'Errors' },
+  { key: 'pagination', title: 'Pagination' },
+  { key: 'idempotency', title: 'Idempotency' },
+  { key: 'rate-limits', title: 'Rate limits' },
+  { key: 'request-ids', title: 'Request IDs' },
+  { key: 'versioning', title: 'Versioning' },
+  { key: 'webhooks', title: 'Webhooks' },
+  { key: 'sdks', title: 'SDKs' },
+] as const
+export type ApiIntroductionSectionKey =
+  (typeof API_INTRODUCTION_SECTIONS)[number]['key']
+
+/**
+ * What discovery and policy know about an API. Every value comes from stored
+ * entities; an empty value means there is no evidence.
+ */
+export interface ApiIntroductionEvidence {
+  projectName: string
+  endpointCount: number
+  resourceNames: readonly string[]
+  /** Distinct leading path segments that look like versions, such as `v1`. */
+  versionPrefixes: readonly string[]
+  /** Base URLs stated by an OpenAPI `servers` entry or the policy. */
+  baseUrls: readonly string[]
+  /** Auth schemes stated by the API (OpenAPI security schemes, documented auth). */
+  authSchemes: readonly string[]
+  /** Whether routes are scoped under an organization path segment. */
+  organizationScoped: boolean
+  /** Query parameter names used for paging (`limit`, `cursor`, `starting_after`). */
+  paginationParameters: readonly string[]
+  /** Request headers used for idempotency, such as `Idempotency-Key`. */
+  idempotencyHeaders: readonly string[]
+  /** Error codes or statuses that signal a rate limit (429). */
+  rateLimitCodes: readonly string[]
+  /** Response headers that carry a request id. */
+  requestIdHeaders: readonly string[]
+  errorCount: number
+  eventCount: number
+  sdkNames: readonly string[]
+}
+
+export type ApiIntroductionStatus =
+  'documented' | 'not-documented' | 'not-supported'
+
+export interface ApiIntroductionSection {
+  key: ApiIntroductionSectionKey
+  title: string
+  status: ApiIntroductionStatus
+  /** Plain statements built from the evidence; empty unless documented. */
+  facts: string[]
+}
+
+function listText(values: readonly string[], limit = 6): string {
+  const shown = values.slice(0, limit)
+  const rest = values.length - shown.length
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
+}
+
+/**
+ * The introduction sections of an API reference, each filled only from
+ * evidence (D04). A section with no evidence is `not-documented`; webhooks
+ * with no events and idempotency with no idempotency header are
+ * `not-supported`. Nothing is invented.
+ */
+export function apiIntroduction(
+  evidence: ApiIntroductionEvidence
+): ApiIntroductionSection[] {
+  const facts: Record<ApiIntroductionSectionKey, string[]> = {
+    introduction:
+      evidence.endpointCount > 0
+        ? [
+            `The ${evidence.projectName} API has ${evidence.endpointCount} endpoint${evidence.endpointCount === 1 ? '' : 's'}${evidence.resourceNames.length ? ` across ${evidence.resourceNames.length} resource${evidence.resourceNames.length === 1 ? '' : 's'}` : ''}.`,
+            ...(evidence.resourceNames.length
+              ? [`Resources: ${listText(evidence.resourceNames, 10)}.`]
+              : []),
+          ]
+        : [],
+    'base-url': evidence.baseUrls.map((url) => `Base URL: ${url}`),
+    authentication: evidence.authSchemes.map(
+      (scheme) => `Authentication: ${scheme}.`
+    ),
+    authorization: evidence.organizationScoped
+      ? [
+          'Requests name the organization in the path, and a credential reaches only the organizations it was granted.',
+        ]
+      : [],
+    'requests-and-responses': [],
+    errors:
+      evidence.errorCount > 0
+        ? [
+            `The API returns ${evidence.errorCount} documented error code${evidence.errorCount === 1 ? '' : 's'}; each is listed in the error reference.`,
+          ]
+        : [],
+    pagination: evidence.paginationParameters.length
+      ? [
+          `List endpoints page with the query parameters ${listText(evidence.paginationParameters)}.`,
+        ]
+      : [],
+    idempotency: evidence.idempotencyHeaders.length
+      ? [
+          `Send ${listText(evidence.idempotencyHeaders)} to retry a request safely.`,
+        ]
+      : [],
+    'rate-limits': evidence.rateLimitCodes.length
+      ? [
+          `A rate-limited request fails with ${listText(evidence.rateLimitCodes)}.`,
+        ]
+      : [],
+    'request-ids': evidence.requestIdHeaders.length
+      ? [
+          `Each response carries its request id in ${listText(evidence.requestIdHeaders)}.`,
+        ]
+      : [],
+    versioning: evidence.versionPrefixes.length
+      ? [
+          `The version is part of the path: ${listText(evidence.versionPrefixes.map((prefix) => `/${prefix}`))}.`,
+        ]
+      : [],
+    webhooks:
+      evidence.eventCount > 0
+        ? [
+            `The project emits ${evidence.eventCount} event${evidence.eventCount === 1 ? '' : 's'}.`,
+          ]
+        : [],
+    sdks: evidence.sdkNames.length
+      ? [`Official SDKs: ${listText(evidence.sdkNames)}.`]
+      : [],
+  }
+  const unsupported = new Set<ApiIntroductionSectionKey>()
+  if (evidence.eventCount === 0) unsupported.add('webhooks')
+  if (evidence.endpointCount > 0 && evidence.idempotencyHeaders.length === 0)
+    unsupported.add('idempotency')
+  return API_INTRODUCTION_SECTIONS.map((section) => {
+    const sectionFacts = facts[section.key]
+    return {
+      key: section.key,
+      title: section.title,
+      status: sectionFacts.length
+        ? 'documented'
+        : unsupported.has(section.key)
+          ? 'not-supported'
+          : 'not-documented',
+      facts: sectionFacts,
+    }
+  })
+}
+
+/** The set-up pages of an SDK reference publication, in order (D04, D05). */
+export const SDK_SETUP_SECTIONS = [
+  { key: 'introduction', title: 'Introduction' },
+  { key: 'installation', title: 'Installation' },
+  { key: 'client-setup', title: 'Client set-up and authentication' },
+  { key: 'configuration', title: 'Configuration' },
+  { key: 'error-handling', title: 'Error handling' },
+  { key: 'typescript', title: 'TypeScript support' },
+  { key: 'pagination', title: 'Pagination' },
+  { key: 'compatibility', title: 'Compatibility' },
+] as const
+export type SdkSetupSectionKey = (typeof SDK_SETUP_SECTIONS)[number]['key']
+
+/** How an SDK method's result arrives, as its return type says (D05). */
+export const SDK_RESULT_DELIVERIES = [
+  'object',
+  'envelope',
+  'thrown-error',
+  'discriminated-result',
+] as const
+export type SdkResultDelivery = (typeof SDK_RESULT_DELIVERIES)[number]
+
+/**
+ * The delivery a return type shows: a `{ data, error }` envelope, a union
+ * told apart by `ok`, `success` or `status`, or the object itself (a failure
+ * then arrives as a thrown error). Null for `void` or an unknown type.
+ */
+export function sdkResultDelivery(
+  returns: string | null
+): SdkResultDelivery | null {
+  const type = (returns ?? '').replace(/\s+/g, ' ').trim()
+  if (!type || /^(?:Promise<)?\s*(?:void|unknown|any)\s*>?$/.test(type))
+    return null
+  if (/\bdata\??:/.test(type) && /\berror\??:/.test(type)) return 'envelope'
+  if (
+    /\|/.test(type) &&
+    /\b(?:ok|success|status|type|kind)\s*:\s*(?:true|false|'|")/.test(type)
+  )
+    return 'discriminated-result'
+  return 'object'
+}
+
+/** The name a consumer calls: `client.issues.list` from `issues.list`. */
+export function sdkQualifiedName(
+  client: string | null,
+  method: string
+): string {
+  return `${client ?? 'client'}.${method}`
+}
+
+/** What discovery knows about one SDK, for its set-up pages. */
+export interface SdkSetupEvidence {
+  packageName: string | null
+  packageVersion: string | null
+  client: string | null
+  entries: readonly string[]
+  methodCount: number
+  resourceNames: readonly string[]
+  typeCount: number
+  deliveries: Readonly<Partial<Record<SdkResultDelivery, number>>>
+  /** Methods with a parameter named like a page cursor or limit. */
+  pagingMethods: readonly string[]
+  errorCount: number
+}
+
+export interface SdkSetupSection {
+  key: SdkSetupSectionKey
+  title: string
+  status: ApiIntroductionStatus
+  facts: string[]
+}
+
+/**
+ * The set-up sections of an SDK reference, filled only from evidence. Client
+ * options (timeouts, retries, base URL) and compatibility are never
+ * inferred, so they stay `not-documented` until a page covers them.
+ */
+export function sdkSetup(evidence: SdkSetupEvidence): SdkSetupSection[] {
+  const plural = (count: number, word: string) =>
+    `${count} ${word}${count === 1 ? '' : 's'}`
+  const deliveries = Object.entries(evidence.deliveries).filter(
+    ([, count]) => (count ?? 0) > 0
+  ) as [SdkResultDelivery, number][]
+  const deliveryText: Record<SdkResultDelivery, string> = {
+    object: 'return the object and throw on failure',
+    envelope: 'return a data and error envelope',
+    'thrown-error': 'throw an error on failure',
+    'discriminated-result': 'return a result you tell apart by its status',
+  }
+  const facts: Record<SdkSetupSectionKey, string[]> = {
+    introduction:
+      evidence.methodCount > 0
+        ? [
+            `${evidence.packageName ?? 'The SDK'} has ${plural(evidence.methodCount, 'method')}${evidence.resourceNames.length ? ` across ${plural(evidence.resourceNames.length, 'resource')}` : ''}.`,
+          ]
+        : [],
+    installation: evidence.packageName
+      ? [
+          `Install ${evidence.packageName}${evidence.packageVersion ? ` (version ${evidence.packageVersion})` : ''} with your package manager.`,
+        ]
+      : [],
+    'client-setup': evidence.client
+      ? [`Create the client from the export ${evidence.client}.`]
+      : [],
+    configuration: [],
+    'error-handling': [
+      ...deliveries.map(
+        ([delivery, count]) =>
+          `${plural(count, 'method')} ${deliveryText[delivery]}.`
+      ),
+      ...(evidence.errorCount > 0
+        ? [
+            `Error codes are listed in the error reference (${plural(evidence.errorCount, 'code')}).`,
+          ]
+        : []),
+    ],
+    typescript:
+      evidence.typeCount > 0
+        ? [`The package exports ${plural(evidence.typeCount, 'type')}.`]
+        : [],
+    pagination: evidence.pagingMethods.length
+      ? [
+          `${plural(evidence.pagingMethods.length, 'method')} take a page cursor or limit.`,
+        ]
+      : [],
+    compatibility: [],
+  }
+  return SDK_SETUP_SECTIONS.map((section) => ({
+    key: section.key,
+    title: section.title,
+    status: facts[section.key].length
+      ? 'documented'
+      : section.key === 'pagination' && evidence.methodCount > 0
+        ? 'not-supported'
+        : 'not-documented',
+    facts: facts[section.key],
+  }))
 }
 
 /** The doc sets a reader sees, in reading order (D27). */
@@ -2177,6 +2655,7 @@ export const DOCS_SET_KEYS = [
   'knowledge-base',
   'api-reference',
   'sdk-reference',
+  'error-reference',
   'cli-reference',
   'mcp-tools',
   'configuration',
@@ -2259,17 +2738,25 @@ export const DOCS_SETS: readonly DocsSet[] = [
   {
     key: 'api-reference',
     label: 'API reference',
-    kinds: ['endpoint', 'event', 'data-model', 'error'],
-    generators: ['openapi', 'error-catalog', 'schema'],
+    kinds: ['endpoint', 'event', 'data-model'],
+    generators: ['openapi', 'schema'],
     grouping: 'api-resource',
     reference: true,
   },
   {
     key: 'sdk-reference',
     label: 'SDK reference',
-    kinds: ['sdk-resource', 'sdk-method', 'symbol'],
+    kinds: ['sdk-resource', 'sdk-method', 'type', 'symbol'],
     generators: ['typedoc'],
     grouping: 'sdk-resource',
+    reference: true,
+  },
+  {
+    key: 'error-reference',
+    label: 'Error reference',
+    kinds: ['error'],
+    generators: ['error-catalog'],
+    grouping: 'none',
     reference: true,
   },
   {

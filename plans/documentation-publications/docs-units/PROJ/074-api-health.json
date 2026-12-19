@@ -1,0 +1,37 @@
+{
+  "batchId": "docs-proj-api-health",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /health",
+      "kind": "endpoint",
+      "title": "List health",
+      "summary": "List health through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/health",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /health\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/application.ts",
+          "symbol": "GET /health"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

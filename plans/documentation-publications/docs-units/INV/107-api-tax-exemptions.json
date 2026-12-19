@@ -1,0 +1,154 @@
+{
+  "batchId": "docs-inv-api-tax-exemptions",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/tax-exemptions",
+      "kind": "endpoint",
+      "title": "List tax exemptions",
+      "summary": "List tax exemptions through the Invoice app's tax-exemptions operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/tax-exemptions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant' as const, permission: 'taxes:read' as const }",
+          "billing.taxes.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/tax-exemptions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant' as const, permission: 'taxes:read' as const }`, `billing.taxes.read`.\n\nResource `tax-exemptions`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationTaxExemptions.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "tax-exemptions.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/tax-exemptions",
+      "kind": "endpoint",
+      "title": "Create a tax exemption",
+      "summary": "Create a tax exemption through the Invoice app's tax-exemptions operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/tax-exemptions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant' as const, permission: 'taxes:write' as const }",
+          "billing.taxes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/tax-exemptions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant' as const, permission: 'taxes:write' as const }`, `billing.taxes.write`.\n\nResource `tax-exemptions`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationTaxExemptions.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "tax-exemptions.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/tax-exemptions/:taxExemptionId",
+      "kind": "endpoint",
+      "title": "Update a tax exemption",
+      "summary": "Update a tax exemption through the Invoice app's tax-exemptions operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/tax-exemptions/:taxExemptionId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "taxExemptionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant' as const, permission: 'taxes:write' as const }",
+          "billing.taxes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/tax-exemptions/:taxExemptionId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant' as const, permission: 'taxes:write' as const }`, `billing.taxes.write`.\n\nResource `tax-exemptions`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `taxExemptionId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationTaxExemptions.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "tax-exemptions.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

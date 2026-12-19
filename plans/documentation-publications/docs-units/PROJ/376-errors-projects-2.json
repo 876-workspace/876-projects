@@ -1,0 +1,381 @@
+{
+  "batchId": "docs-proj-errors-projects-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/artifact-not-found",
+      "kind": "error",
+      "title": "Artifact not found",
+      "summary": "The artifact could not be found.",
+      "fields": {
+        "code": "projects/artifact-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/revoke",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 404,
+        "meaning": "The artifact could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/revoke.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-not-found` · HTTP 404\n\nThe artifact could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/revoke`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/artifact-revoked",
+      "kind": "error",
+      "title": "Artifact revoked",
+      "summary": "The artifact was revoked. Its stored fallback still renders.",
+      "fields": {
+        "code": "projects/artifact-revoked",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content"
+        ],
+        "status": 410,
+        "meaning": "The artifact was revoked. Its stored fallback still renders.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-revoked` · HTTP 410\n\nThe artifact was revoked. Its stored fallback still renders."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-revoked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/artifact-source-too-large",
+      "kind": "error",
+      "title": "Artifact source too large",
+      "summary": "The artifact source exceeds the 1 MiB limit.",
+      "fields": {
+        "code": "projects/artifact-source-too-large",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content"
+        ],
+        "status": 413,
+        "meaning": "The artifact source exceeds the 1 MiB limit.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-source-too-large` · HTTP 413\n\nThe artifact source exceeds the 1 MiB limit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-source-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/artifact-stale-version",
+      "kind": "error",
+      "title": "Artifact stale version",
+      "summary": "A newer artifact version exists. Re-read the artifact and retry with the current version.",
+      "fields": {
+        "code": "projects/artifact-stale-version",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions"
+        ],
+        "status": 409,
+        "meaning": "A newer artifact version exists. Re-read the artifact and retry with the current version.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-stale-version` · HTTP 409\n\nA newer artifact version exists. Re-read the artifact and retry with the current version."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-stale-version"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/artifact-upload-failed",
+      "kind": "error",
+      "title": "Artifact upload failed",
+      "summary": "The artifact upload could not be verified.",
+      "fields": {
+        "code": "projects/artifact-upload-failed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions"
+        ],
+        "status": 422,
+        "meaning": "The artifact upload could not be verified.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-upload-failed` · HTTP 422\n\nThe artifact upload could not be verified."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/uploads`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-upload-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/artifact-version-not-found",
+      "kind": "error",
+      "title": "Artifact version not found",
+      "summary": "That artifact version does not exist.",
+      "fields": {
+        "code": "projects/artifact-version-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 404,
+        "meaning": "That artifact version does not exist.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/artifact-version-not-found` · HTTP 404\n\nThat artifact version does not exist."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/artifact-version-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/attachment-link-not-found",
+      "kind": "error",
+      "title": "Attachment link not found",
+      "summary": "The attachment link could not be found.",
+      "fields": {
+        "code": "projects/attachment-link-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId/client-visibility",
+          "POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id"
+        ],
+        "status": 404,
+        "meaning": "The attachment link could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId/client-visibility.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/attachment-link-not-found` · HTTP 404\n\nThe attachment link could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/attachment-links/:attachmentId/client-visibility`\n- `POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/attachment-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/attendee-exists",
+      "kind": "error",
+      "title": "Attendee exists",
+      "summary": "That person is already attending this event.",
+      "fields": {
+        "code": "projects/attendee-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/events/:eventId/attendees"
+        ],
+        "status": 409,
+        "meaning": "That person is already attending this event.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/events/:eventId/attendees."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/attendee-exists` · HTTP 409\n\nThat person is already attending this event."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/events/:eventId/attendees`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/attendee-exists"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

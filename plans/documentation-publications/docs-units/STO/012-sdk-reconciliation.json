@@ -1,0 +1,107 @@
+{
+  "batchId": "docs-sto-sdk-reconciliation",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/reconciliation",
+      "kind": "sdk-resource",
+      "title": "Reconciliation",
+      "summary": "The reconciliation resource of the 876 Storage SDK, with 2 methods.",
+      "fields": {
+        "name": "reconciliation",
+        "package": "@876/storage",
+        "methods": [
+          "reconciliation.run",
+          "reconciliation.report"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reconciliation` is a resource of `@876/storage`. Call its methods on the client as `client.reconciliation.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reconciliation.run`\n- `reconciliation.report`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "reconciliation"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/reconciliation.run",
+      "kind": "sdk-method",
+      "title": "Run reconciliation",
+      "summary": "Run reconciliation with reconciliation.run in the 876 Storage SDK.",
+      "fields": {
+        "resource": "reconciliation",
+        "qualifiedName": "reconciliation.run",
+        "parameters": [],
+        "signature": "reconciliation.run(): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/admin/reconciliation",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreconciliation.run(): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `reconciliation` endpoint of the Storage API."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/reconciliation.ts",
+          "symbol": "run"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/reconciliation.report",
+      "kind": "sdk-method",
+      "title": "Report reconciliation",
+      "summary": "Report reconciliation with reconciliation.report in the 876 Storage SDK.",
+      "fields": {
+        "resource": "reconciliation",
+        "qualifiedName": "reconciliation.report",
+        "parameters": [],
+        "signature": "reconciliation.report(): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./GET /v1/admin/reconciliation/latest",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreconciliation.report(): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `econciliation/latest` endpoint of the Storage API."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/reconciliation.ts",
+          "symbol": "report"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

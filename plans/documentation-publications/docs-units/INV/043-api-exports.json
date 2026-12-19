@@ -1,0 +1,57 @@
+{
+  "batchId": "docs-inv-api-exports",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/exports/:module",
+      "kind": "endpoint",
+      "title": "Run exports",
+      "summary": "Run exports through the Invoice app's exports operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/exports/:module",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "module",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "billing:access"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/exports/:module\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing:access`.\n\nResource `exports`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `module` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exports.exportModule`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exports.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

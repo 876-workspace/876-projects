@@ -1,0 +1,76 @@
+{
+  "batchId": "docs-bill-api-catalog-17",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /products/{productId}",
+      "kind": "endpoint",
+      "title": "Update products",
+      "summary": "Updates display details, checkout redirect URL, fallback plan, or active status on a catalog product.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/products/{productId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "productId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog product."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ProductUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /products/{productId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `productId` | path | `string` | Yes | Opaque identifier of the target catalog product. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated customer-facing display name for the product. |\n| `description` | `string \\| null` | No | Updated descriptive copy for the product, or null to clear the existing description. |\n| `type` | `\"GOOD\" \\| \"SERVICE\"` | No | Updated product classification. - `GOOD`: Physical merchandise. - `SERVICE`: Digital or non-physical service. |\n| `notificationRecipients` | `string \\| null` | No | Updated comma-separated email list notified on product subscription events, or null to clear. |\n| `redirectUrl` | `string \\| null` | No | Updated post-checkout redirect URL, or null to remove the custom redirect. |\n| `fallbackPlanId` | `string \\| null` | No | Optional identifier of a fallback plan used when retiring or downgrading subscribers. |\n| `isActive` | `boolean` | No | Whether this product remains active and eligible for new subscription signups. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_products_productId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-access-request-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/access-request/break-glass-duration",
+      "kind": "error",
+      "title": "Break glass duration",
+      "summary": "Break-glass access lasts at most 1 hour.",
+      "fields": {
+        "code": "access-request/break-glass-duration",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Break-glass access lasts at most 1 hour.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/break-glass-duration` · HTTP 422\n\nBreak-glass access lasts at most 1 hour."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/break-glass-duration"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/break-glass-justification",
+      "kind": "error",
+      "title": "Break glass justification",
+      "summary": "Break-glass access needs a justification of at least 40 characters.",
+      "fields": {
+        "code": "access-request/break-glass-justification",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Break-glass access needs a justification of at least 40 characters.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/break-glass-justification` · HTTP 422\n\nBreak-glass access needs a justification of at least 40 characters."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/break-glass-justification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/break-glass-not-allowed",
+      "kind": "error",
+      "title": "Break glass not allowed",
+      "summary": "You don't have permission to use break-glass access.",
+      "fields": {
+        "code": "access-request/break-glass-not-allowed",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You don't have permission to use break-glass access.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/break-glass-not-allowed` · HTTP 403\n\nYou don't have permission to use break-glass access."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/break-glass-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/duration-out-of-range",
+      "kind": "error",
+      "title": "Duration out of range",
+      "summary": "Choose a duration between 15 minutes and 8 hours.",
+      "fields": {
+        "code": "access-request/duration-out-of-range",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Choose a duration between 15 minutes and 8 hours.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/duration-out-of-range` · HTTP 422\n\nChoose a duration between 15 minutes and 8 hours."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/duration-out-of-range"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/justification-too-short",
+      "kind": "error",
+      "title": "Justification too short",
+      "summary": "Explain why you need access in at least 20 characters.",
+      "fields": {
+        "code": "access-request/justification-too-short",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Explain why you need access in at least 20 characters.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/justification-too-short` · HTTP 422\n\nExplain why you need access in at least 20 characters."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/justification-too-short"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/not-pending",
+      "kind": "error",
+      "title": "Not pending",
+      "summary": "This request has already been decided.",
+      "fields": {
+        "code": "access-request/not-pending",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This request has already been decided.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/not-pending` · HTTP 409\n\nThis request has already been decided."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/not-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/not-requester",
+      "kind": "error",
+      "title": "Not requester",
+      "summary": "Only the person who asked for access can cancel this request.",
+      "fields": {
+        "code": "access-request/not-requester",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Only the person who asked for access can cancel this request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/not-requester` · HTTP 403\n\nOnly the person who asked for access can cancel this request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/not-requester"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/access-request/scope-wider-than-requested",
+      "kind": "error",
+      "title": "Scope wider than requested",
+      "summary": "An approval can't grant more than was requested.",
+      "fields": {
+        "code": "access-request/scope-wider-than-requested",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An approval can't grant more than was requested.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/scope-wider-than-requested` · HTTP 422\n\nAn approval can't grant more than was requested."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/scope-wider-than-requested"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

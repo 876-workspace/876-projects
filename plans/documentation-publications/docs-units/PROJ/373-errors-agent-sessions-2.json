@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-proj-errors-agent-sessions-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/agent-sessions/transaction-timeout",
+      "kind": "error",
+      "title": "Transaction timeout",
+      "summary": "The agent session operation timed out. Retry the operation.",
+      "fields": {
+        "code": "agent-sessions/transaction-timeout",
+        "namespace": "agent-sessions",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions",
+          "GET /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/end",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create",
+          "GET /v1/organizations/:organizationId/runs/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions",
+          "GET /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/end",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create"
+        ],
+        "status": 503,
+        "meaning": "The agent session operation timed out. Retry the operation.",
+        "retryable": true,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/end.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/end.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/transaction-timeout` · HTTP 503\n\nThe agent session operation timed out. Retry the operation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions`\n- `GET /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/end`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create`\n- `GET /v1/organizations/:organizationId/runs/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions`\n- `GET /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/end`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/transaction-timeout"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/unfinished-children",
+      "kind": "error",
+      "title": "Unfinished children",
+      "summary": "Unfinished child executions require acknowledgement.",
+      "fields": {
+        "code": "agent-sessions/unfinished-children",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Unfinished child executions require acknowledgement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/unfinished-children` · HTTP 409\n\nUnfinished child executions require acknowledgement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/unfinished-children"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

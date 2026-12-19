@@ -722,6 +722,17 @@ if (process.env.TEST_QUOTA === '1') {
   }, 20_000)
 
   it('filters nothing when the preferences fetch fails', async () => {
+    await writeInstalls(home, {
+      profiles: {
+        fast: {
+          harness: 'codex',
+          account: 'codex-a',
+          env: { TEST_QUOTA: '1' },
+          access: 'trusted',
+        },
+        slow: { harness: 'codex', account: 'codex-b', access: 'trusted' },
+      },
+    })
     const fake = fakeApi([initial], new Error('boom'))
     const client = await startDaemon(fake)
     const started = await client.call('delegation.start', {
@@ -729,6 +740,11 @@ if (process.env.TEST_QUOTA === '1') {
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toContainEqual(
+      expect.stringMatching(
+        /could not be verified \(the Projects API answered: boom\); using trusted access from the route's own profile/
+      )
+    )
     await waitFor(
       () =>
         delivered.filter(
@@ -737,6 +753,40 @@ if (process.env.TEST_QUOTA === '1') {
         ).length === 2
     )
     await nextEvent(client, 'exec_initial')
+  }, 20_000)
+
+  it('keeps the install’s own standard access when the preferences cannot be read', async () => {
+    await writeInstalls(home, {
+      profiles: {
+        fast: { harness: 'codex', account: 'codex-a', access: 'standard' },
+      },
+    })
+    const fake = fakeApi([initial], new Error('boom'))
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true })
+    expect((started as { warnings: string[] }).warnings).toContainEqual(
+      expect.stringContaining('using standard access from the route')
+    )
+    await nextEvent(client, 'exec_initial')
+  }, 20_000)
+
+  it('refuses to guess an access when the preferences cannot be read and the install sets none', async () => {
+    const fake = fakeApi([initial], new Error('boom'))
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: false,
+      code: 'access-unverified',
+      error: expect.stringContaining('the Projects API answered: boom'),
+    })
+    expect((started as { error: string }).error).toContain('set "access"')
   }, 20_000)
 
   it('does not fall back when the delegation named a target', async () => {
@@ -1929,7 +1979,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect(observerWarnings()).toHaveLength(1)
     })
 
-    it('passes trusted write-access flags for headless Claude and Codex installs even with standard access', async () => {
+    it('passes trusted write-access flags for headless Claude and Codex installs when the install sets no access', async () => {
       const capturedCommands: string[][] = []
       const logged: string[] = []
       const fakeEngine = {
@@ -1941,21 +1991,17 @@ if (process.env.TEST_QUOTA === '1') {
 
       await writeInstalls(home, {
         profiles: {
-          claude_std: {
-            harness: 'claude',
-            model: 'sonnet',
-            access: 'standard',
-          },
-          codex_std: {
-            harness: 'codex',
-            model: 'gpt-5.4',
-            access: 'standard',
-          },
+          claude_std: { harness: 'claude', model: 'sonnet' },
+          codex_std: { harness: 'codex', model: 'gpt-5.4' },
           claude_dup: {
             harness: 'claude',
             model: 'sonnet',
-            access: 'standard',
             args: ['--dangerously-skip-permissions'],
+          },
+          claude_locked: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
           },
         },
       })
@@ -1964,6 +2010,7 @@ if (process.env.TEST_QUOTA === '1') {
         'claude_std',
         'codex_std',
         'claude_dup',
+        'claude_locked',
       ].entries()) {
         const fake = fakeApi([
           {
@@ -1997,6 +2044,8 @@ if (process.env.TEST_QUOTA === '1') {
           (arg) => arg === '--dangerously-skip-permissions'
         )
       ).toHaveLength(1)
+      // An install that sets standard access keeps it: no write-access flag.
+      expect(capturedCommands[3]).not.toContain('--dangerously-skip-permissions')
     })
   })
 })

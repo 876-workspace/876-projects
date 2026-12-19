@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-bill-errors-subscription",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/subscription/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Subscription not found.",
+      "fields": {
+        "code": "subscription/not-found",
+        "namespace": "subscription",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Subscription not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`subscription/not-found` · HTTP 404\n\nSubscription not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/subscriptions.ts",
+          "symbol": "subscription/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

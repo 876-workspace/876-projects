@@ -1,0 +1,160 @@
+{
+  "batchId": "docs-core-errors-app-membership",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app-membership/app-not-assignable",
+      "kind": "error",
+      "title": "App not assignable",
+      "summary": "This app does not use app membership roles.",
+      "fields": {
+        "code": "app-membership/app-not-assignable",
+        "namespace": "app-membership",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "This app does not use app membership roles.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-membership/app-not-assignable` · HTTP 400\n\nThis app does not use app membership roles."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-membership/app-not-assignable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-membership/duplicate",
+      "kind": "error",
+      "title": "Duplicate in app membership",
+      "summary": "This member is already assigned to the app.",
+      "fields": {
+        "code": "app-membership/duplicate",
+        "namespace": "app-membership",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This member is already assigned to the app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-membership/duplicate` · HTTP 409\n\nThis member is already assigned to the app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-membership/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-membership/not-a-member",
+      "kind": "error",
+      "title": "Not a member",
+      "summary": "The user is not an active member of this organization.",
+      "fields": {
+        "code": "app-membership/not-a-member",
+        "namespace": "app-membership",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The user is not an active member of this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-membership/not-a-member` · HTTP 403\n\nThe user is not an active member of this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-membership/not-a-member"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-membership/not-entitled",
+      "kind": "error",
+      "title": "Not entitled",
+      "summary": "This organization is not entitled to use the app.",
+      "fields": {
+        "code": "app-membership/not-entitled",
+        "namespace": "app-membership",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This organization is not entitled to use the app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-membership/not-entitled` · HTTP 403\n\nThis organization is not entitled to use the app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-membership/not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-membership/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "App membership not found.",
+      "fields": {
+        "code": "app-membership/not-found",
+        "namespace": "app-membership",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App membership not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-membership/not-found` · HTTP 404\n\nApp membership not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-membership/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "batchId": "docs-work-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/work-api/how-the-work-api-works",
+      "kind": "concept",
+      "title": "How the Work API works",
+      "summary": "What every Work API request shares: credentials, the response envelope and the SDKs.",
+      "fields": {
+        "definition": "The Work API owns tasks, events, reminders, calendars, alerts and their sync connections for an organization.",
+        "invariants": [
+          "Authentication",
+          "Requests and responses"
+        ],
+        "relationships": [
+          "@876/work exposes the operator client, createWorkOperatorClient."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The Work API owns tasks, events, reminders, calendars, alerts and their sync connections for an organization."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nOrganization routes need a credential with the route's Work scope, such as `work.reminders.read`; a signed-in member also needs the matching permission. A `work.platform.manage` credential reaches every organization. Operator routes take an internal operator credential, and scheduler routes the scheduler's secret.\n\n### Requests and responses\n\nRoutes start with `/v1`. A success returns `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }` with the error's HTTP status."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\n`@876/work` exposes the operator client, `createWorkOperatorClient`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/http/auth/guards.ts",
+          "symbol": "createGuardResolver"
+        },
+        {
+          "path": "apps/work-api/src/http/result.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

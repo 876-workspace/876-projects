@@ -1,0 +1,509 @@
+{
+  "batchId": "docs-proj-sdk-docs-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/docs",
+      "kind": "sdk-resource",
+      "title": "Docs",
+      "summary": "The docs resource of the 876 Projects SDK, with 33 methods.",
+      "fields": {
+        "name": "docs",
+        "package": "@876/projects",
+        "methods": [
+          "docs.gaps",
+          "docs.approve",
+          "docs.changes",
+          "docs.undecided",
+          "docs.proposeDecision",
+          "docs.why",
+          "docs.writeUnits",
+          "docs.init",
+          "docs.upsertContracts",
+          "docs.checkUnits",
+          "docs.collect",
+          "docs.annotateError",
+          "docs.publish",
+          "docs.projectConfig",
+          "docs.updateProjectConfig",
+          "docs.patch",
+          "docs.archivePages",
+          "docs.restorePages",
+          "docs.deletePages",
+          "docs.coverage",
+          "docs.contractCoverage",
+          "docs.catalog",
+          "docs.setMenu",
+          "docs.pages",
+          "docs.pageByKey",
+          "docs.page",
+          "docs.revisions",
+          "docs.reviewDraft",
+          "docs.search",
+          "docs.merge",
+          "docs.recordPageRead",
+          "docs.pageReads",
+          "docs.stopGenerating"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`docs` is a resource of `@876/projects`. Call its methods on the client as `client.docs.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `docs.gaps`\n- `docs.approve`\n- `docs.changes`\n- `docs.undecided`\n- `docs.proposeDecision`\n- `docs.why`\n- `docs.writeUnits`\n- `docs.init`\n- `docs.upsertContracts`\n- `docs.checkUnits`\n- `docs.collect`\n- `docs.annotateError`\n- `docs.publish`\n- `docs.projectConfig`\n- `docs.updateProjectConfig`\n- `docs.patch`\n- `docs.archivePages`\n- `docs.restorePages`\n- `docs.deletePages`\n- `docs.coverage`\n- `docs.contractCoverage`\n- `docs.catalog`\n- `docs.setMenu`\n- `docs.pages`\n- `docs.pageByKey`\n- `docs.page`\n- `docs.revisions`\n- `docs.reviewDraft`\n- `docs.search`\n- `docs.merge`\n- `docs.recordPageRead`\n- `docs.pageReads`\n- `docs.stopGenerating`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "docs"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.gaps",
+      "kind": "sdk-method",
+      "title": "Gaps docs",
+      "summary": "Gaps docs with docs.gaps in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.gaps",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.gaps(organizationId: string, projectRef: string, query?: { entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; totals: { missing: number; stub: number; stale: number; incomplete: number; ok: number; }; unbound: { entityId: string; entityKey: string; }[]; gaps: { entityId: string; entityKey: string; entityName: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; unitKey: string | null; suggestedUnitKey: string; state: \"ok\" | \"stale\" | \"missing\" | \"stub\" | \"incomplete\"; reason: string; missingFields: string[]; paths: string[]; rule: string; }[]; hasMore: boolean; nextCursor: string | null; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; }>>",
+        "returns": {
+          "type": "Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; totals: { missing: number; stub: number; stale: number; incomplete: number; ok: number; }; unbound: { entityId: string; entityKey: string; }[]; gaps: { entityId: string; entityKey: string; entityName: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; unitKey: string | null; suggestedUnitKey: string; state: \"ok\" | \"stale\" | \"missing\" | \"stub\" | \"incomplete\"; reason: string; missingFields: string[]; paths: string[]; rule: string; }[]; hasMore: boolean; nextCursor: string | null; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.gaps(organizationId: string, projectRef: string, query?: { entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; totals: { missing: number; stub: number; stale: number; incomplete: number; ok: number; }; unbound: { entityId: string; entityKey: string; }[]; gaps: { entityId: string; entityKey: string; entityName: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; unitKey: string | null; suggestedUnitKey: string; state: \"ok\" | \"stale\" | \"missing\" | \"stub\" | \"incomplete\"; reason: string; missingFields: string[]; paths: string[]; rule: string; }[]; hasMore: boolean; nextCursor: string | null; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectRef` | `string` | Yes |  |\n| `query` | `{ entity?: string \\| undefined; limit?: number \\| undefined; startingAfter?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; totals: { missing: number; stub: number; stale: number; incomplete: number; ok: number; }; unbound: { entityId: string; entityKey: string; }[]; gaps: { entityId: string; entityKey: string; entityName: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; unitKey: string | null; suggestedUnitKey: string; state: \"ok\" | \"stale\" | \"missing\" | \"stub\" | \"incomplete\"; reason: string; missingFields: string[]; paths: string[]; rule: string; }[]; hasMore: boolean; nextCursor: string | null; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "gaps"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.approve",
+      "kind": "sdk-method",
+      "title": "Approve docs",
+      "summary": "Approve docs with docs.approve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.approve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.approve(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…",
+        "returns": {
+          "type": "Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.approve(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.changes",
+      "kind": "sdk-method",
+      "title": "Changes docs",
+      "summary": "Changes docs with docs.changes in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.changes",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.changes(organizationId: string, projectRef: string, query?: { entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-changes\"; entries: { runId: string; runTitle: string; issueIdentifier: string | null; completedAt: number; outcome: string | null; howItWorks: string | null; pages: { unitKey: string; title: string; change: \"created\" | \"updated\"; }[]; decisions: { id: string; displayId: string | null; title: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-changes\"; entries: { runId: string; runTitle: string; issueIdentifier: string | null; completedAt: number; outcome: string | null; howItWorks: string | null; pages: { unitKey: string; title: string; change: \"created\" | \"updated\"; }[]; decisions: { id: string; displayId: string | null; title: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.changes(organizationId: string, projectRef: string, query?: { entity?: string | undefined; limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-changes\"; entries: { runId: string; runTitle: string; issueIdentifier: string | null; completedAt: number; outcome: string | null; howItWorks: string | null; pages: { unitKey: string; title: string; change: \"created\" | \"updated\"; }[]; decisions: { id: string; displayId: string | null; title: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectRef` | `string` | Yes |  |\n| `query` | `{ entity?: string \\| undefined; limit?: number \\| undefined; startingAfter?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-changes\"; entries: { runId: string; runTitle: string; issueIdentifier: string | null; completedAt: number; outcome: string | null; howItWorks: string | null; pages: { unitKey: string; title: string; change: \"created\" | \"updated\"; }[]; decisions: { id: string; displayId: string | null; title: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "changes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.undecided",
+      "kind": "sdk-method",
+      "title": "Undecided docs",
+      "summary": "Undecided docs with docs.undecided in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.undecided",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; startingAfter?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.undecided(organizationId: string, projectRef: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-undecided\"; items: { id: string; source: \"open-question\" | \"undefined-rule\" | \"report-question\"; question: string; behaviour: string | null; pageKey: string | null; pageTitle: string | null; entityId: string | null; sourcePath: string | null; proposedDecisionId: string | null; runId: string | null; statementId?: string | null | undefined; recommendedAnswer?: string | null | undefined; risk?: \"low\" | \"high\" | \"medium\" | \"critical\" | null | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-undecided\"; items: { id: string; source: \"open-question\" | \"undefined-rule\" | \"report-question\"; question: string; behaviour: string | null; pageKey: string | null; pageTitle: string | null; entityId: string | null; sourcePath: string | null; proposedDecisionId: string | null; runId: string | null; statementId?: string | null | undefined; recommendedAnswer?: string | null | undefined; risk?: \"low\" | \"high\" | \"medium\" | \"critical\" | null | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.undecided(organizationId: string, projectRef: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-undecided\"; items: { id: string; source: \"open-question\" | \"undefined-rule\" | \"report-question\"; question: string; behaviour: string | null; pageKey: string | null; pageTitle: string | null; entityId: string | null; sourcePath: string | null; proposedDecisionId: string | null; runId: string | null; statementId?: string | null | undefined; recommendedAnswer?: string | null | undefined; risk?: \"low\" | \"high\" | \"medium\" | \"critical\" | null | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectRef` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; startingAfter?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-undecided\"; items: { id: string; source: \"open-question\" | \"undefined-rule\" | \"report-question\"; question: string; behaviour: string | null; pageKey: string | null; pageTitle: string | null; entityId: string | null; sourcePath: string | null; proposedDecisionId: string | null; runId: string | null; statementId?: string | null | undefined; recommendedAnswer?: string | null | undefined; risk?: \"low\" | \"high\" | \"medium\" | \"critical\" | null | undefined; }[]; hasMore: boolean; nextCursor: string | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "undecided"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.proposeDecision",
+      "kind": "sdk-method",
+      "title": "Propose decision",
+      "summary": "Propose decision with docs.proposeDecision in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.proposeDecision",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.proposeDecision(organizationId: string, projectRef: string, itemId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-proposed-decision\"; decisionId: string; created: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-proposed-decision\"; decisionId: string; created: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.proposeDecision(organizationId: string, projectRef: string, itemId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-proposed-decision\"; decisionId: string; created: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectRef` | `string` | Yes |  |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-proposed-decision\"; decisionId: string; created: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "proposeDecision"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.why",
+      "kind": "sdk-method",
+      "title": "Why docs",
+      "summary": "Why docs with docs.why in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.why",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entity",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.why(organizationId: string, projectRef: string, entity: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-why\"; decisions: { id: string; displayId: string | null; title: string; status: \"superseded\" | \"rejected\" | \"accepted\" | \"proposed\"; supersededBy: { id: string; displayId: string | null; } | null; background: { documentId: string; label: string; planId: string | null; }[]; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; changedBy: { runId: string; title: string; completedAt: number | null; issueIdentifier: string | null; hasWalkthrough: boolean; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-why\"; decisions: { id: string; displayId: string | null; title: string; status: \"superseded\" | \"rejected\" | \"accepted\" | \"proposed\"; supersededBy: { id: string; displayId: string | null; } | null; background: { documentId: string; label: string; planId: string | null; }[]; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; changedBy: { runId: string; title: string; completedAt: number | null; issueIdentifier: string | null; hasWalkthrough: boolean; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.why(organizationId: string, projectRef: string, entity: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-why\"; decisions: { id: string; displayId: string | null; title: string; status: \"superseded\" | \"rejected\" | \"accepted\" | \"proposed\"; supersededBy: { id: string; displayId: string | null; } | null; background: { documentId: string; label: string; planId: string | null; }[]; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; changedBy: { runId: string; title: string; completedAt: number | null; issueIdentifier: string | null; hasWalkthrough: boolean; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectRef` | `string` | Yes |  |\n| `entity` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-why\"; decisions: { id: string; displayId: string | null; title: string; status: \"superseded\" | \"rejected\" | \"accepted\" | \"proposed\"; supersededBy: { id: string; displayId: string | null; } | null; background: { documentId: string; label: string; planId: string | null; }[]; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; changedBy: { runId: string; title: string; completedAt: number | null; issueIdentifier: string | null; hasWalkthrough: boolean; shipped?: { state: \"waiting\"; } | { state: \"staging\"; } | { state: \"shipped\"; unit: string; version: string; at: number; } | undefined; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "why"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.writeUnits",
+      "kind": "sdk-method",
+      "title": "Write units",
+      "summary": "Write units with docs.writeUnits in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.writeUnits",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ batchId: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; summary: string; fields: Record<string, unknown>; sections: { heading: string; markdown: string; }[]; sources: { path: string; symbol?: string | undefined; hash?: string | undefined; }[]; confidence: \"inferred\" | \"observed\"; }[]; executionId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.writeUnits(organizationId: string, projectId: string, body: { batchId: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; summary: string; fields: Record<string, unknown>; sections: { heading: string; markdown: string; }[]; sources: { path: string; symbol?: string | undefined; hash?: string | undefined; }[]; confidence: \"inferred\" | \"observed\"; }[]; executionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ errors: { unitKey: string; code: string; message: string; httpStatus: number; findings?: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[] | undefined; escalation?: string | undefined; }[]; published: { unitKey: string; pageId: string; revisionId: string; status: \"draft\" | \"published\" | \"awaiting-approval\"; missingFields: string[]; findings: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[]; }[]; replayed: boolean; approvalEnabled?: boolean | undefined; depth?: \"standard\" | \"basic\" | \"extensive\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ errors: { unitKey: string; code: string; message: string; httpStatus: number; findings?: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[] | undefined; escalation?: string | undefined; }[]; published: { unitKey: string; pageId: string; revisionId: string; status: \"draft\" | \"published\" | \"awaiting-approval\"; missingFields: string[]; findings: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[]; }[]; replayed: boolean; approvalEnabled?: boolean | undefined; depth?: \"standard\" | \"basic\" | \"extensive\" | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.writeUnits(organizationId: string, projectId: string, body: { batchId: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; summary: string; fields: Record<string, unknown>; sections: { heading: string; markdown: string; }[]; sources: { path: string; symbol?: string | undefined; hash?: string | undefined; }[]; confidence: \"inferred\" | \"observed\"; }[]; executionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ errors: { unitKey: string; code: string; message: string; httpStatus: number; findings?: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[] | undefined; escalation?: string | undefined; }[]; published: { unitKey: string; pageId: string; revisionId: string; status: \"draft\" | \"published\" | \"awaiting-approval\"; missingFields: string[]; findings: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[]; }[]; replayed: boolean; approvalEnabled?: boolean | undefined; depth?: \"standard\" | \"basic\" | \"extensive\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `body` | `{ batchId: string; units: { unitKey: string; kind: \"symbol\" \\| \"type\" \\| \"error\" \\| \"message\" \\| \"feature\" \\| \"decision\" \\| \"component\" \\| \"integration\" \\| \"config\" \\| \"cli-command\" \\| \"data-model\" \\| \"architecture\" \\| \"runbook\" \\| \"module\" \\| \"workflow\" \\| \"business-rule\" \\| \"ui-surface\" \\| \"sdk-resource\" \\| \"sdk-method\" \\| \"job\" \\| \"event\" \\| \"overview\" \\| \"endpoint\" \\| \"concept\" \\| \"how-to\" \\| \"metric\" \\| \"analytics-report\" \\| \"permissions\" \\| \"quickstart\"; title: string; summary: string; fields: Record<string, unknown>; sections: { heading: string; markdown: string; }[]; sources: { path: string; symbol?: string \\| undefined; hash?: string \\| undefined; }[]; confidence: \"inferred\" \\| \"observed\"; }[]; executionId?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ errors: { unitKey: string; code: string; message: string; httpStatus: number; findings?: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[] | undefined; escalation?: string | undefined; }[]; published: { unitKey: string; pageId: string; revisionId: string; status: \"draft\" | \"published\" | \"awaiting-approval\"; missingFields: string[]; findings: { unitKey: string; ruleId: \"DW-01\" | \"DW-02\" | \"DW-03\" | \"DW-04\" | \"DW-05\" | \"DW-06\" | \"DW-06e\" | \"DW-07\" | \"DW-08\" | \"DW-09\" | \"DW-10\" | \"DW-11\" | \"DW-12\" | \"DW-13\" | \"DW-14\"; section: string; severity: \"error\" | \"warning\"; match: string; message: string; fixHint: string; }[]; }[]; replayed: boolean; approvalEnabled?: boolean | undefined; depth?: \"standard\" | \"basic\" | \"extensive\" | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "writeUnits"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

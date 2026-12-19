@@ -1,0 +1,514 @@
+{
+  "batchId": "docs-proj-api-issues-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a github",
+      "summary": "Retrieve a github through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/:id",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/external-work-item-not-found",
+          "projects/github-integration-removed",
+          "projects/github-publication-conflict",
+          "projects/github-repository-not-connected",
+          "projects/github-validation-failed",
+          "projects/issue-project-required",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/issues/:issueRef/github/:id\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/external-work-item-not-found`\n- `projects/github-integration-removed`\n- `projects/github-publication-conflict`\n- `projects/github-repository-not-connected`\n- `projects/github-validation-failed`\n- `projects/issue-project-required`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+      "kind": "endpoint",
+      "title": "Update a github",
+      "summary": "Update a github through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/:id",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/external-work-item-not-found",
+          "projects/github-integration-removed",
+          "projects/github-publication-conflict",
+          "projects/github-publication-disabled",
+          "projects/github-repository-not-connected",
+          "projects/github-sensitive-content",
+          "projects/github-validation-failed",
+          "projects/issue-project-required",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/external-work-item-not-found`\n- `projects/github-integration-removed`\n- `projects/github-publication-conflict`\n- `projects/github-publication-disabled`\n- `projects/github-repository-not-connected`\n- `projects/github-sensitive-content`\n- `projects/github-validation-failed`\n- `projects/issue-project-required`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+      "kind": "endpoint",
+      "title": "Run refresh",
+      "summary": "Run refresh through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/external-work-item-not-found",
+          "projects/github-integration-removed",
+          "projects/github-publication-conflict",
+          "projects/github-repository-not-connected",
+          "projects/github-validation-failed",
+          "projects/issue-project-required",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/external-work-item-not-found`\n- `projects/github-integration-removed`\n- `projects/github-publication-conflict`\n- `projects/github-repository-not-connected`\n- `projects/github-validation-failed`\n- `projects/issue-project-required`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+      "kind": "endpoint",
+      "title": "Run link",
+      "summary": "Run link through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/link",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/github-external-issue-already-linked",
+          "projects/github-integration-removed",
+          "projects/github-publication-disabled",
+          "projects/github-repository-not-connected",
+          "projects/github-repository-unauthorized",
+          "projects/issue-not-found",
+          "projects/issue-project-required",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/github/link\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/github-external-issue-already-linked`\n- `projects/github-integration-removed`\n- `projects/github-publication-disabled`\n- `projects/github-repository-not-connected`\n- `projects/github-repository-unauthorized`\n- `projects/issue-not-found`\n- `projects/issue-project-required`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/github/link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+      "kind": "endpoint",
+      "title": "Run preview",
+      "summary": "Run preview through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/preview",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/github-formal-document-required",
+          "projects/github-integration-removed",
+          "projects/github-permission-required",
+          "projects/github-publication-disabled",
+          "projects/github-repository-not-connected",
+          "projects/github-repository-selection-required",
+          "projects/github-repository-unauthorized",
+          "projects/github-sensitive-content",
+          "projects/github-type-mapping-required",
+          "projects/issue-project-required",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/github/preview\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/github-formal-document-required`\n- `projects/github-integration-removed`\n- `projects/github-permission-required`\n- `projects/github-publication-disabled`\n- `projects/github-repository-not-connected`\n- `projects/github-repository-selection-required`\n- `projects/github-repository-unauthorized`\n- `projects/github-sensitive-content`\n- `projects/github-type-mapping-required`\n- `projects/issue-project-required`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+      "kind": "endpoint",
+      "title": "Run publish",
+      "summary": "Run publish through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/github/publish",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/external-work-item-not-found",
+          "projects/github-external-issue-already-linked",
+          "projects/github-formal-document-required",
+          "projects/github-integration-removed",
+          "projects/github-permission-required",
+          "projects/github-possible-duplicates",
+          "projects/github-publication-conflict",
+          "projects/github-publication-disabled",
+          "projects/github-publication-pending",
+          "projects/github-repository-not-connected",
+          "projects/github-repository-selection-required",
+          "projects/github-repository-unauthorized",
+          "projects/github-sensitive-content",
+          "projects/github-type-mapping-required",
+          "projects/issue-not-found",
+          "projects/issue-project-required",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/github/publish\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/external-work-item-not-found`\n- `projects/github-external-issue-already-linked`\n- `projects/github-formal-document-required`\n- `projects/github-integration-removed`\n- `projects/github-permission-required`\n- `projects/github-possible-duplicates`\n- `projects/github-publication-conflict`\n- `projects/github-publication-disabled`\n- `projects/github-publication-pending`\n- `projects/github-repository-not-connected`\n- `projects/github-repository-selection-required`\n- `projects/github-repository-unauthorized`\n- `projects/github-sensitive-content`\n- `projects/github-type-mapping-required`\n- `projects/issue-not-found`\n- `projects/issue-project-required`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/external-work-items/external-work-items.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+      "kind": "endpoint",
+      "title": "Run mark duplicate",
+      "summary": "Run mark duplicate through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/issue-duplicate-invalid",
+          "projects/issue-not-found",
+          "projects/issue-relation-exists",
+          "projects/issue-revision-conflict",
+          "projects/issue-self-link",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/issue-duplicate-invalid`\n- `projects/issue-not-found`\n- `projects/issue-relation-exists`\n- `projects/issue-revision-conflict`\n- `projects/issue-self-link`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/issues/:issueRef/relations",
+      "kind": "endpoint",
+      "title": "List relations",
+      "summary": "List relations through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/relations",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/issues/:issueRef/relations\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/issues/:issueRef/relations"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

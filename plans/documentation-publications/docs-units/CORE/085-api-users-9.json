@@ -1,0 +1,136 @@
+{
+  "batchId": "docs-core-api-users-9",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /users/username-availability",
+      "kind": "endpoint",
+      "title": "Check username availability",
+      "summary": "Checks whether a username can be claimed.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/username-availability",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('username_availability'), username: z.string(), available: z.boolean(), code: z.string(), r"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/username-availability\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `usernameAvailabilityQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('username_availability'), username: z.string(), available: z.boolean(), code: z.string(), r` | Availability checked. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-check_username_availability"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/view-counts",
+      "kind": "endpoint",
+      "title": "Count user views",
+      "summary": "Counts users per standard view (`views`, at most 20), or per value of `group` for the current view, filter and search.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `userViewCountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Counts per standard view, or per group. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-count_user_views"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/view-fields",
+      "kind": "endpoint",
+      "title": "List user view fields",
+      "summary": "Returns the fields a users view may filter, sort and group on.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Fields a users view may filter and sort on. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-list_user_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "batchId": "docs-sto-sdk-usage",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/usage",
+      "kind": "sdk-resource",
+      "title": "Usage",
+      "summary": "The usage resource of the 876 Storage SDK, with 2 methods.",
+      "fields": {
+        "name": "usage",
+        "package": "@876/storage",
+        "methods": [
+          "usage.list",
+          "usage.purposes"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`usage` is a resource of `@876/storage`. Call its methods on the client as `client.usage.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `usage.list`\n- `usage.purposes`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/operator.ts",
+          "symbol": "usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/usage.list",
+      "kind": "sdk-method",
+      "title": "List usage",
+      "summary": "List usage with usage.list in the 876 Storage SDK.",
+      "fields": {
+        "resource": "usage",
+        "qualifiedName": "usage.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "StorageUsageListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "usage.list(params?: StorageUsageListParams): Promise<StorageResult<unknown>>",
+        "returns": {
+          "type": "StorageResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nusage.list(params?: StorageUsageListParams): Promise<StorageResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `StorageUsageListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/operations.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/usage.purposes",
+      "kind": "sdk-method",
+      "title": "Purposes usage",
+      "summary": "Purposes usage with usage.purposes in the 876 Storage SDK.",
+      "fields": {
+        "resource": "usage",
+        "qualifiedName": "usage.purposes",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "usage.purposes(organizationId: string): Promise<StorageResult<unknown>>",
+        "returns": {
+          "type": "StorageResult<unknown>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./GET /v1/admin/usage/{organization_id}/purposes",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nusage.purposes(organizationId: string): Promise<StorageResult<unknown>>\n```\n\nCalls the `sage/{organization_id}/purposes` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/operations.ts",
+          "symbol": "purposes"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

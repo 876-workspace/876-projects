@@ -1,0 +1,373 @@
+{
+  "batchId": "docs-inv-sdk-invoice-expenses-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/expenses",
+      "kind": "sdk-resource",
+      "title": "Expenses",
+      "summary": "The expenses resource of the 876 Invoice SDK, with 11 methods.",
+      "fields": {
+        "name": "expenses",
+        "package": "@876/invoice",
+        "methods": [
+          "expenses.list",
+          "expenses.retrieve",
+          "expenses.create",
+          "expenses.update",
+          "expenses.delete",
+          "expenses.duplicate",
+          "expenses.post",
+          "expenses.void",
+          "expenses.journal",
+          "expenses.addAttachment",
+          "expenses.removeAttachment"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`expenses` is a resource of `@876/invoice`. Call its methods on the client as `client.expenses.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `expenses.list`\n- `expenses.retrieve`\n- `expenses.create`\n- `expenses.update`\n- `expenses.delete`\n- `expenses.duplicate`\n- `expenses.post`\n- `expenses.void`\n- `expenses.journal`\n- `expenses.addAttachment`\n- `expenses.removeAttachment`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "expenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.list",
+      "kind": "sdk-method",
+      "title": "List expenses",
+      "summary": "List expenses with expenses.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "expenses.list(params?: ExpenseListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.list(params?: ExpenseListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an expens",
+      "summary": "Retrieve an expens with expenses.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.create",
+      "kind": "sdk-method",
+      "title": "Create an expens",
+      "summary": "Create an expens with expenses.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.create(params: ExpenseCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.create(params: ExpenseCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.update",
+      "kind": "sdk-method",
+      "title": "Update an expens",
+      "summary": "Update an expens with expenses.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.update",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.update(expenseId: string, params: ExpenseUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.update(expenseId: string, params: ExpenseUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.delete",
+      "kind": "sdk-method",
+      "title": "Delete an expens",
+      "summary": "Delete an expens with expenses.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.delete",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.delete(expenseId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.delete(expenseId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.duplicate",
+      "kind": "sdk-method",
+      "title": "Duplicate expenses",
+      "summary": "Duplicate expenses with expenses.duplicate in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.duplicate",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseDuplicateParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "expenses.duplicate(expenseId: string, params?: ExpenseDuplicateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.duplicate(expenseId: string, params?: ExpenseDuplicateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseDuplicateParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "duplicate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenses.post",
+      "kind": "sdk-method",
+      "title": "Post expenses",
+      "summary": "Post expenses with expenses.post in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.post",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenses.post(expenseId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.post(expenseId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expenses.ts",
+          "symbol": "post"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

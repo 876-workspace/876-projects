@@ -1,0 +1,377 @@
+{
+  "batchId": "docs-bill-api-admin-sync",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/billing/core-status/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile committed subscription status with Core without billing work",
+      "summary": "Reconcile committed subscription status with Core without billing work through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/billing/core-status/reconcile",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "claimed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "delivered": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "failed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "claimed",
+                  "delivered",
+                  "failed"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "503": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/billing/core-status/reconcile\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Bounded subscription status delivery counts |\n| 503 | `ErrorEnvelope` | Writer inactive |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_billing_core_status_reconcile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/billing/run",
+      "kind": "endpoint",
+      "title": "Run a bounded provider-independent billing sweep",
+      "summary": "Run a bounded provider-independent billing sweep through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/billing/run",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "asOf": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_engine_run"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "asOf": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "succeeded": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "failed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hasMore": {
+                    "type": "boolean"
+                  },
+                  "invoiceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "asOf",
+                  "processed",
+                  "succeeded",
+                  "failed",
+                  "skipped",
+                  "hasMore",
+                  "invoiceIds"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/billing/run\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `asOf` | `integer` | No |  |\n| `limit` | `integer` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_billing_run"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/subscriptions/ensure",
+      "kind": "endpoint",
+      "title": "Idempotently ensure a subscription",
+      "summary": "Idempotently ensure a subscription through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/subscriptions/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "externalReference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "sourceAppId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "items": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "priceEntitlementReferenceId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191
+                  },
+                  "quantity": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "priceEntitlementReferenceId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "TRIALING",
+                "ACTIVE",
+                "PAUSED",
+                "CANCELED",
+                "ENDED"
+              ]
+            },
+            "startAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cancelAtPeriodEnd": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "externalReference",
+            "customerId",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription",
+                    "description": "Discriminator identifying this response as a created subscription record; never changes.",
+                    "examples": [
+                      "subscription"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Opaque identifier assigned when the subscription is created; never changes.",
+                    "examples": [
+                      "subscription_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/subscriptions/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `externalReference` | `string` | Yes |  |\n| `sourceAppId` | `string \\| null` | No |  |\n| `customerId` | `string` | Yes |  |\n| `items` | `object[]` | Yes |  |\n| `status` | `\"DRAFT\" \\| \"TRIALING\" \\| \"ACTIVE\" \\| \"PAUSED\" \\| \"CANCELED\" \\| \"ENDED\"` | No |  |\n| `startAt` | `integer` | No |  |\n| `cancelAtPeriodEnd` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_subscriptions_ensure"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

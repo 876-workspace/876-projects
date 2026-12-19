@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-onboarding",
+  "units": [
+    {
+      "unitKey": "error:apps/api/onboarding/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Onboarding answers failed validation.",
+      "fields": {
+        "code": "onboarding/validation-failed",
+        "namespace": "onboarding",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Onboarding answers failed validation.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`onboarding/validation-failed` · HTTP 422\n\nOnboarding answers failed validation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/onboarding.ts",
+          "symbol": "onboarding/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

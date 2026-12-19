@@ -1,0 +1,355 @@
+{
+  "batchId": "docs-core-sdk-account-orgapproles",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/orgAppRoles",
+      "kind": "sdk-resource",
+      "title": "Org app roles",
+      "summary": "The orgAppRoles resource of the 876 Core account SDK, with 5 methods.",
+      "fields": {
+        "name": "orgAppRoles",
+        "package": "@876/account",
+        "methods": [
+          "orgAppRoles.list",
+          "orgAppRoles.retrieve",
+          "orgAppRoles.create",
+          "orgAppRoles.update",
+          "orgAppRoles.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`orgAppRoles` is a resource of `@876/account`. Call its methods on the client as `client.orgAppRoles.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `orgAppRoles.list`\n- `orgAppRoles.retrieve`\n- `orgAppRoles.create`\n- `orgAppRoles.update`\n- `orgAppRoles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "orgAppRoles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppRoles.list",
+      "kind": "sdk-method",
+      "title": "List org app roles",
+      "summary": "List org app roles with orgAppRoles.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppRoles",
+        "qualifiedName": "orgAppRoles.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppRoles.list(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppRoles.list(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppRoles.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an org app role",
+      "summary": "Retrieve an org app role with orgAppRoles.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppRoles",
+        "qualifiedName": "orgAppRoles.retrieve",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppRoles.retrieve(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppRoles.retrieve(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `roleId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppRoles.create",
+      "kind": "sdk-method",
+      "title": "Create an org app role",
+      "summary": "Create an org app role with orgAppRoles.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppRoles",
+        "qualifiedName": "orgAppRoles.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppRoles.create(orgId: string, appId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppRoles.create(orgId: string, appId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `params` | `z.input<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppRoles.update",
+      "kind": "sdk-method",
+      "title": "Update an org app role",
+      "summary": "Update an org app role with orgAppRoles.update in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppRoles",
+        "qualifiedName": "orgAppRoles.update",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppRoles.update(orgId: string, appId: string, roleId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppRoles.update(orgId: string, appId: string, roleId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `roleId` | `string` | Yes |  |\n| `params` | `z.input<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/orgAppRoles.delete",
+      "kind": "sdk-method",
+      "title": "Delete an org app role",
+      "summary": "Delete an org app role with orgAppRoles.delete in the 876 Core account SDK.",
+      "fields": {
+        "resource": "orgAppRoles",
+        "qualifiedName": "orgAppRoles.delete",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "orgAppRoles.delete(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norgAppRoles.delete(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `roleId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

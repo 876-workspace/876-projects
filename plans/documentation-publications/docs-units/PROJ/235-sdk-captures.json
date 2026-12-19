@@ -1,0 +1,459 @@
+{
+  "batchId": "docs-proj-sdk-captures",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/captures",
+      "kind": "sdk-resource",
+      "title": "Captures",
+      "summary": "The captures resource of the 876 Projects SDK, with 7 methods.",
+      "fields": {
+        "name": "captures",
+        "package": "@876/projects",
+        "methods": [
+          "captures.developIntoPlan",
+          "captures.list",
+          "captures.create",
+          "captures.update",
+          "captures.promote",
+          "captures.discard",
+          "captures.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`captures` is a resource of `@876/projects`. Call its methods on the client as `client.captures.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `captures.developIntoPlan`\n- `captures.list`\n- `captures.create`\n- `captures.update`\n- `captures.promote`\n- `captures.discard`\n- `captures.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "captures"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.developIntoPlan",
+      "kind": "sdk-method",
+      "title": "Develop into plan",
+      "summary": "Develop into plan with captures.developIntoPlan in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.developIntoPlan",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "captureId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ projectId: string; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.developIntoPlan(organizationId: string, captureId: string, input: { projectId: string; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.developIntoPlan(organizationId: string, captureId: string, input: { projectId: string; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `captureId` | `string` | Yes |  |\n| `input` | `{ projectId: string; authorUserId?: string \\| undefined; authorExecutionId?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "developIntoPlan"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.list",
+      "kind": "sdk-method",
+      "title": "List captures",
+      "summary": "List captures with captures.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ status?: \"inbox\" | \"promoted\" | \"discarded\" | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.list(organizationId: string, input?: { status?: \"inbox\" | \"promoted\" | \"discarded\" | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.list(organizationId: string, input?: { status?: \"inbox\" | \"promoted\" | \"discarded\" | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ status?: \"inbox\" \\| \"promoted\" \\| \"discarded\" \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.create",
+      "kind": "sdk-method",
+      "title": "Create a capture",
+      "summary": "Create a capture with captures.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateCaptureInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.create(organizationId: string, input: CreateCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.create(organizationId: string, input: CreateCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateCaptureInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.update",
+      "kind": "sdk-method",
+      "title": "Update a capture",
+      "summary": "Update a capture with captures.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "captureId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateCaptureInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.update(organizationId: string, captureId: string, input: UpdateCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.update(organizationId: string, captureId: string, input: UpdateCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `captureId` | `string` | Yes |  |\n| `input` | `UpdateCaptureInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.promote",
+      "kind": "sdk-method",
+      "title": "Promote captures",
+      "summary": "Promote captures with captures.promote in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.promote",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "captureId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "PromoteCaptureInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.promote(organizationId: string, captureId: string, input: PromoteCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.promote(organizationId: string, captureId: string, input: PromoteCaptureInput, options?: RequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `captureId` | `string` | Yes |  |\n| `input` | `PromoteCaptureInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "promote"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.discard",
+      "kind": "sdk-method",
+      "title": "Discard captures",
+      "summary": "Discard captures with captures.discard in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.discard",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "captureId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.discard(organizationId: string, captureId: string, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.discard(organizationId: string, captureId: string, options?: RequestOptions): Promise<Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `captureId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"capture\"; id: string; tenantId: string; title: string; body: string | null; status: \"inbox\" | \"promoted\" | \"discarded\"; source: \"mcp\" | \"web\" | \"mobile\" | null; createdBy: string; projectId: string | null; promotedIssueId: string | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "discard"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/captures.delete",
+      "kind": "sdk-method",
+      "title": "Delete a capture",
+      "summary": "Delete a capture with captures.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "captures",
+        "qualifiedName": "captures.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "captureId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "captures.delete(organizationId: string, captureId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncaptures.delete(organizationId: string, captureId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `captureId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/captures.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

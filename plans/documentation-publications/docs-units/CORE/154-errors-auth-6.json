@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-auth-6",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/network-error",
+      "kind": "error",
+      "title": "Network error",
+      "summary": "Unable to connect to the server. Please try again.",
+      "fields": {
+        "code": "auth/network-error",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Unable to connect to the server. Please try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/network-error` · HTTP 503\n\nUnable to connect to the server. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/network-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/no-session",
+      "kind": "error",
+      "title": "No session",
+      "summary": "You are not signed in. Please sign in to continue.",
+      "fields": {
+        "code": "auth/no-session",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "You are not signed in. Please sign in to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/no-session` · HTTP 401\n\nYou are not signed in. Please sign in to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/no-session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/not-signed-in",
+      "kind": "error",
+      "title": "Not signed in",
+      "summary": "You are not signed in. Please sign in to continue.",
+      "fields": {
+        "code": "auth/not-signed-in",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "You are not signed in. Please sign in to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/not-signed-in` · HTTP 401\n\nYou are not signed in. Please sign in to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/not-signed-in"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/oauth-cancelled",
+      "kind": "error",
+      "title": "OAuth cancelled",
+      "summary": "OAuth authentication was cancelled.",
+      "fields": {
+        "code": "auth/oauth-cancelled",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "OAuth authentication was cancelled.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/oauth-cancelled` · HTTP 400\n\nOAuth authentication was cancelled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/oauth-cancelled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/oauth-failed",
+      "kind": "error",
+      "title": "OAuth failed",
+      "summary": "OAuth authentication failed. Please try again.",
+      "fields": {
+        "code": "auth/oauth-failed",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "OAuth authentication failed. Please try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/oauth-failed` · HTTP 401\n\nOAuth authentication failed. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/oauth-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/organization-slug-taken",
+      "kind": "error",
+      "title": "Organization slug taken",
+      "summary": "This organization slug is already taken.",
+      "fields": {
+        "code": "auth/organization-slug-taken",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This organization slug is already taken.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/organization-slug-taken` · HTTP 409\n\nThis organization slug is already taken."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/organization-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/provider-disabled",
+      "kind": "error",
+      "title": "Provider disabled",
+      "summary": "This sign-in method is currently unavailable. Please try another method.",
+      "fields": {
+        "code": "auth/provider-disabled",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This sign-in method is currently unavailable. Please try another method.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/provider-disabled` · HTTP 403\n\nThis sign-in method is currently unavailable. Please try another method."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/provider-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/rate-limited",
+      "kind": "error",
+      "title": "Rate limited",
+      "summary": "Too many login attempts. Please wait a few minutes before trying again.",
+      "fields": {
+        "code": "auth/rate-limited",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many login attempts. Please wait a few minutes before trying again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/rate-limited` · HTTP 429\n\nToo many login attempts. Please wait a few minutes before trying again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

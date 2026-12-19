@@ -1,0 +1,409 @@
+{
+  "batchId": "docs-bill-sdk-expenses-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/expenses",
+      "kind": "sdk-resource",
+      "title": "Expenses",
+      "summary": "The expenses resource of the 876 Billing SDK, with 11 methods.",
+      "fields": {
+        "name": "expenses",
+        "package": "@876/billing",
+        "methods": [
+          "expenses.list",
+          "expenses.listCustomFields",
+          "expenses.retrieve",
+          "expenses.create",
+          "expenses.update",
+          "expenses.delete",
+          "expenses.duplicate",
+          "expenses.post",
+          "expenses.void",
+          "expenses.activity",
+          "expenses.journal"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`expenses` is a resource of `@876/billing`. Call its methods on the client as `client.expenses.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `expenses.list`\n- `expenses.listCustomFields`\n- `expenses.retrieve`\n- `expenses.create`\n- `expenses.update`\n- `expenses.delete`\n- `expenses.duplicate`\n- `expenses.post`\n- `expenses.void`\n- `expenses.activity`\n- `expenses.journal`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "expenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.list",
+      "kind": "sdk-method",
+      "title": "List expenses",
+      "summary": "List expenses with expenses.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.list(params?: ExpenseListParams, options?: RequestOptions | undefined): Promise<Result<ExpenseList>>",
+        "returns": {
+          "type": "Result<ExpenseList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.list(params?: ExpenseListParams, options?: RequestOptions | undefined): Promise<Result<ExpenseList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.listCustomFields",
+      "kind": "sdk-method",
+      "title": "List custom fields",
+      "summary": "List custom fields with expenses.listCustomFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.listCustomFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.listCustomFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.listCustomFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "listCustomFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an expens",
+      "summary": "Retrieve an expens with expenses.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.retrieve",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.retrieve(expenseId: string, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.retrieve(expenseId: string, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.create",
+      "kind": "sdk-method",
+      "title": "Create an expens",
+      "summary": "Create an expens with expenses.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.create(params: ExpenseCreateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.create(params: ExpenseCreateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.update",
+      "kind": "sdk-method",
+      "title": "Update an expens",
+      "summary": "Update an expens with expenses.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.update",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.update(expenseId: string, params: ExpenseUpdateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.update(expenseId: string, params: ExpenseUpdateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.delete",
+      "kind": "sdk-method",
+      "title": "Delete an expens",
+      "summary": "Delete an expens with expenses.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.delete",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.delete(expenseId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseDeleted>>",
+        "returns": {
+          "type": "Result<ExpenseDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.delete(expenseId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.duplicate",
+      "kind": "sdk-method",
+      "title": "Duplicate expenses",
+      "summary": "Duplicate expenses with expenses.duplicate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.duplicate",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseDuplicateParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.duplicate(expenseId: string, params?: ExpenseDuplicateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.duplicate(expenseId: string, params?: ExpenseDuplicateParams, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseDuplicateParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "duplicate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

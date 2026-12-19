@@ -1,0 +1,172 @@
+{
+  "batchId": "docs-inv-api-price-list-entries",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/PUT /api/price-lists/:priceListId/entries",
+      "kind": "endpoint",
+      "title": "Replace entries",
+      "summary": "Replace entries through the Invoice app's price-list-entries operations.",
+      "fields": {
+        "method": "PUT",
+        "path": "/api/price-lists/:priceListId/entries",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "price-lists:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /api/price-lists/:priceListId/entries\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `price-lists:write`.\n\nResource `price-list-entries`, operation `entries`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `catalog.priceLists.entries.replace`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-list-entries.entries"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/price-lists/:priceListId/entries/export.csv",
+      "kind": "endpoint",
+      "title": "Retrieve the export document",
+      "summary": "Retrieve the export document through the Invoice app's price-list-entries operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/price-lists/:priceListId/entries/export.csv",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "price-lists:read",
+          "billing.items.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/price-lists/:priceListId/entries/export.csv\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `price-lists:read`, `billing.items.read`.\n\nResource `price-list-entries`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `catalog.priceLists.entries.exportCsv`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-list-entries.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/price-lists/:priceListId/entries/import",
+      "kind": "endpoint",
+      "title": "Run import",
+      "summary": "Run import through the Invoice app's price-list-entries operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/price-lists/:priceListId/entries/import",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "price-lists:write",
+          "billing.items.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/price-lists/:priceListId/entries/import\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `price-lists:write`, `billing.items.write`.\n\nResource `price-list-entries`, operation `import`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `catalog.priceLists.entries.import`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "price-list-entries.import"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

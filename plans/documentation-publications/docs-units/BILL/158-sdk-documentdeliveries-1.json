@@ -1,0 +1,457 @@
+{
+  "batchId": "docs-bill-sdk-documentdeliveries-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentDeliveries",
+      "kind": "sdk-resource",
+      "title": "Document deliveries",
+      "summary": "The documentDeliveries resource of the 876 Billing SDK, with 11 methods.",
+      "fields": {
+        "name": "documentDeliveries",
+        "package": "@876/billing",
+        "methods": [
+          "documentDeliveries.prepareEmail",
+          "documentDeliveries.sendEmail",
+          "documentDeliveries.sendTestEmail",
+          "documentDeliveries.prepareReminderEmail",
+          "documentDeliveries.sendReminderEmail",
+          "documentDeliveries.previewEmail",
+          "documentDeliveries.markSent",
+          "documentDeliveries.bulkSend",
+          "documentDeliveries.bulkMarkSent",
+          "documentDeliveries.timeline",
+          "documentDeliveries.customerEmailHistory"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentDeliveries` is a resource of `@876/billing`. Call its methods on the client as `client.documentDeliveries.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentDeliveries.prepareEmail`\n- `documentDeliveries.sendEmail`\n- `documentDeliveries.sendTestEmail`\n- `documentDeliveries.prepareReminderEmail`\n- `documentDeliveries.sendReminderEmail`\n- `documentDeliveries.previewEmail`\n- `documentDeliveries.markSent`\n- `documentDeliveries.bulkSend`\n- `documentDeliveries.bulkMarkSent`\n- `documentDeliveries.timeline`\n- `documentDeliveries.customerEmailHistory`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentDeliveries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.prepareEmail",
+      "kind": "sdk-method",
+      "title": "Prepare email",
+      "summary": "Prepare email with documentDeliveries.prepareEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.prepareEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.prepareEmail(type: EmailableDocumentType, id: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>",
+        "returns": {
+          "type": "Result<DocumentEmailComposition>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.prepareEmail(type: EmailableDocumentType, id: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `id` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailComposition>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "prepareEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.sendEmail",
+      "kind": "sdk-method",
+      "title": "Send email",
+      "summary": "Send email with documentDeliveries.sendEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.sendEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "DocumentEmailSendOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.sendEmail(type: EmailableDocumentType, id: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>",
+        "returns": {
+          "type": "Result<DocumentEmailDelivery>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.sendEmail(type: EmailableDocumentType, id: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `id` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |\n| `options` | `DocumentEmailSendOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailDelivery>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "sendEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.sendTestEmail",
+      "kind": "sdk-method",
+      "title": "Send test email",
+      "summary": "Send test email with documentDeliveries.sendTestEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.sendTestEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailTestParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "DocumentEmailSendOptions & { actorEmail: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.sendTestEmail(type: EmailableDocumentType, id: string, params: DocumentEmailTestParams, options: DocumentEmailSendOptions & { actorEmail: string; }): Promise<Result<DocumentEmailDelivery>>",
+        "returns": {
+          "type": "Result<DocumentEmailDelivery>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.sendTestEmail(type: EmailableDocumentType, id: string, params: DocumentEmailTestParams, options: DocumentEmailSendOptions & { actorEmail: string; }): Promise<Result<DocumentEmailDelivery>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `id` | `string` | Yes |  |\n| `params` | `DocumentEmailTestParams` | Yes |  |\n| `options` | `DocumentEmailSendOptions & { actorEmail: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailDelivery>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "sendTestEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.prepareReminderEmail",
+      "kind": "sdk-method",
+      "title": "Prepare reminder email",
+      "summary": "Prepare reminder email with documentDeliveries.prepareReminderEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.prepareReminderEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.prepareReminderEmail(invoiceId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>",
+        "returns": {
+          "type": "Result<DocumentEmailComposition>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.prepareReminderEmail(invoiceId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailComposition>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "prepareReminderEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.sendReminderEmail",
+      "kind": "sdk-method",
+      "title": "Send reminder email",
+      "summary": "Send reminder email with documentDeliveries.sendReminderEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.sendReminderEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "DocumentEmailSendOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.sendReminderEmail(invoiceId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>",
+        "returns": {
+          "type": "Result<DocumentEmailDelivery>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.sendReminderEmail(invoiceId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |\n| `options` | `DocumentEmailSendOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailDelivery>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "sendReminderEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.previewEmail",
+      "kind": "sdk-method",
+      "title": "Preview email",
+      "summary": "Preview email with documentDeliveries.previewEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.previewEmail",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentEmailPreviewParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.previewEmail(params: DocumentEmailPreviewParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailPreview>>",
+        "returns": {
+          "type": "Result<DocumentEmailPreview>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.previewEmail(params: DocumentEmailPreviewParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailPreview>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentEmailPreviewParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailPreview>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "previewEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.markSent",
+      "kind": "sdk-method",
+      "title": "Mark sent",
+      "summary": "Mark sent with documentDeliveries.markSent in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.markSent",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "\"quote\" | \"invoice\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.markSent(type: \"quote\" | \"invoice\", id: string, options?: RequestOptions | undefined): Promise<Result<DocumentMarkSent>>",
+        "returns": {
+          "type": "Result<DocumentMarkSent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.markSent(type: \"quote\" | \"invoice\", id: string, options?: RequestOptions | undefined): Promise<Result<DocumentMarkSent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `\"quote\" \\| \"invoice\"` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentMarkSent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "markSent"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

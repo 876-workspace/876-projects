@@ -1,0 +1,107 @@
+{
+  "batchId": "docs-work-sdk-work-syncconnections-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.remoteCalendars",
+      "kind": "sdk-method",
+      "title": "Remote calendars",
+      "summary": "Remote calendars with syncConnections.remoteCalendars in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.remoteCalendars",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.remoteCalendars(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.remoteCalendars(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "remoteCalendars"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.sync",
+      "kind": "sdk-method",
+      "title": "Sync sync connections",
+      "summary": "Sync sync connections with syncConnections.sync in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.sync",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.sync(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.sync(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "sync"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

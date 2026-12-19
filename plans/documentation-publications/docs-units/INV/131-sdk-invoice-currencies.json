@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-inv-sdk-invoice-currencies",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/currencies",
+      "kind": "sdk-resource",
+      "title": "Currencies",
+      "summary": "The currencies resource of the 876 Invoice SDK, with 6 methods.",
+      "fields": {
+        "name": "currencies",
+        "package": "@876/invoice",
+        "methods": [
+          "currencies.list",
+          "currencies.listWithSettings",
+          "currencies.enable",
+          "currencies.update",
+          "currencies.disable",
+          "currencies.setDefault"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`currencies` is a resource of `@876/invoice`. Call its methods on the client as `client.currencies.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `currencies.list`\n- `currencies.listWithSettings`\n- `currencies.enable`\n- `currencies.update`\n- `currencies.disable`\n- `currencies.setDefault`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.list",
+      "kind": "sdk-method",
+      "title": "List currencies",
+      "summary": "List currencies with currencies.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.list",
+        "parameters": [],
+        "signature": "currencies.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.listWithSettings",
+      "kind": "sdk-method",
+      "title": "List with settings",
+      "summary": "List with settings with currencies.listWithSettings in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.listWithSettings",
+        "parameters": [],
+        "signature": "currencies.listWithSettings(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.listWithSettings(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "listWithSettings"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.enable",
+      "kind": "sdk-method",
+      "title": "Enable currencies",
+      "summary": "Enable currencies with currencies.enable in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.enable",
+        "parameters": [
+          {
+            "name": "currency",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "currencies.enable(currency: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.enable(currency: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "enable"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.update",
+      "kind": "sdk-method",
+      "title": "Update a currency",
+      "summary": "Update a currency with currencies.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.update",
+        "parameters": [
+          {
+            "name": "currency",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CurrencyDisplayUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "currencies.update(currency: string, params: CurrencyDisplayUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.update(currency: string, params: CurrencyDisplayUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |\n| `params` | `CurrencyDisplayUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.disable",
+      "kind": "sdk-method",
+      "title": "Disable currencies",
+      "summary": "Disable currencies with currencies.disable in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.disable",
+        "parameters": [
+          {
+            "name": "currency",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "currencies.disable(currency: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.disable(currency: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "disable"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/currencies.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with currencies.setDefault in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.setDefault",
+        "parameters": [
+          {
+            "name": "currency",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "currencies.setDefault(currency: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.setDefault(currency: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/currencies.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

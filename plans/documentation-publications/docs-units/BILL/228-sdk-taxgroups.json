@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-taxgroups",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/taxGroups",
+      "kind": "sdk-resource",
+      "title": "Tax groups",
+      "summary": "The taxGroups resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "taxGroups",
+        "package": "@876/billing",
+        "methods": [
+          "taxGroups.list",
+          "taxGroups.create",
+          "taxGroups.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxGroups` is a resource of `@876/billing`. Call its methods on the client as `client.taxGroups.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxGroups.list`\n- `taxGroups.create`\n- `taxGroups.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "taxGroups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxGroups.list",
+      "kind": "sdk-method",
+      "title": "List tax groups",
+      "summary": "List tax groups with taxGroups.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxGroups.list(options?: RequestOptions | undefined): Promise<Result<List<TaxGroup>>>",
+        "returns": {
+          "type": "Result<List<TaxGroup>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.list(options?: RequestOptions | undefined): Promise<Result<List<TaxGroup>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<TaxGroup>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxGroups.create",
+      "kind": "sdk-method",
+      "title": "Create a tax group",
+      "summary": "Create a tax group with taxGroups.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxGroupCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxGroups.create(params: TaxGroupCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxGroup>>",
+        "returns": {
+          "type": "Result<TaxGroup>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.create(params: TaxGroupCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxGroup>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxGroupCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxGroup>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxGroups.update",
+      "kind": "sdk-method",
+      "title": "Update a tax group",
+      "summary": "Update a tax group with taxGroups.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.update",
+        "parameters": [
+          {
+            "name": "groupId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxGroupUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxGroups.update(groupId: string, params: TaxGroupUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxGroup>>",
+        "returns": {
+          "type": "Result<TaxGroup>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.update(groupId: string, params: TaxGroupUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxGroup>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `groupId` | `string` | Yes |  |\n| `params` | `TaxGroupUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxGroup>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

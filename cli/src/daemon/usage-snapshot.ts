@@ -59,7 +59,9 @@ type ReaderState = {
   failures: number
   retryAt: number
   attemptedAt: number
-  lastError: { reason: UsageUnreadableReason; at: number } | null
+  lastError: { reason: UsageUnreadableReason; at: number; message?: string } | null
+  /** When a read last succeeded; kept through later failures. */
+  lastSuccessAt: number | null
   /** Watched while signed out; a change makes the account due at once. */
   signIn: { files: string[]; stamp: string } | null
 }
@@ -93,12 +95,14 @@ export function profileEnvironment(route: InstallRoute, home: string): Record<st
 }
 
 function readerState(previous: ReaderState | undefined, result: UsageRead, now: number): ReaderState {
-  const base = { attemptedAt: now, signIn: null }
+  const lastSuccessAt = previous?.lastSuccessAt ?? null
+  const base = { attemptedAt: now, signIn: null, lastSuccessAt }
+  const message = 'message' in result && result.message ? { message: result.message } : {}
   const authentication = previous?.authentication ?? 'unknown'
   const failures = (previous?.failures ?? 0) + 1
   const backoff = now + Math.min(MAX_BACKOFF_SECONDS, REFRESH_SECONDS * failures)
   switch (result.status) {
-    case 'read': return { ...base, authentication: 'authenticated', health: 'healthy', failures: 0, retryAt: 0, lastError: null }
+    case 'read': return { ...base, lastSuccessAt: now, authentication: 'authenticated', health: 'healthy', failures: 0, retryAt: 0, lastError: null }
     case 'auth-required': return {
       ...base, authentication: 'auth-required', health: 'healthy', failures: 0,
       retryAt: now + SIGN_IN_RETRY_SECONDS, lastError: { reason: 'auth-required', at: now },
@@ -106,11 +110,11 @@ function readerState(previous: ReaderState | undefined, result: UsageRead, now: 
     case 'unsupported': return { ...base, authentication: 'unknown', health: 'unsupported', failures: 0, retryAt: Infinity, lastError: null }
     case 'rate-limited': return {
       ...base, authentication, health: 'failing', failures,
-      retryAt: result.retryAt ?? backoff, lastError: { reason: 'rate-limited', at: now },
+      retryAt: result.retryAt ?? backoff, lastError: { reason: 'rate-limited', at: now, ...message },
     }
     case 'failed': return {
       ...base, authentication, health: 'failing', failures,
-      retryAt: backoff, lastError: { reason: 'reader-failed', at: now },
+      retryAt: backoff, lastError: { reason: 'reader-failed', at: now, ...message },
     }
   }
 }
@@ -127,9 +131,11 @@ function freshness(observedAt: number | null, now: number): Freshness {
   return stale ? 'stale' : ageSeconds <= REFRESH_SECONDS ? 'fresh' : 'aging'
 }
 
+/** A reading the latest read failed to renew is never `available`; a spent window stays spent until its reset. */
 function quotaOf(row: LedgerRow, now: number): Quota {
   if (row.resetsAt !== null && row.resetsAt <= now) return 'unknown'
   if (row.state === 'exhausted' && row.resetsAt !== null) return 'exhausted'
+  if (usageWindowStatus(row, now).status === 'unreadable') return 'unknown'
   return freshness(row.observedAt, now) === 'stale' ? 'unknown' : row.state
 }
 
@@ -315,13 +321,20 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       })
       const latest = rows.reduce<number | null>((time, row) =>
         time === null ? row.observedAt : Math.max(time, row.observedAt), verifiedEmptyAt)
+      // A one-shot view has no reader state: the marks on the stored rows still say why they are unreadable.
+      const unreadable = rows.find((row) => row.unreadableReason && usageWindowStatus(row, observedAt).status === 'unreadable')
+      const lastError = state?.lastError ?? (unreadable?.unreadableReason
+        ? { reason: unreadable.unreadableReason, at: unreadable.unreadableAt ?? unreadable.observedAt }
+        : null)
       const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef)
       const health: CollectorHealth = paused ? 'paused' : state?.health ?? 'paused'
       accounts.push({
         account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,
         installs: entry.installs, status, configRequired, observedAt: latest,
         authentication: state?.authentication ?? 'unknown' as const,
-        lastError: state?.lastError ?? null,
+        lastError,
+        lastSuccessAt: lastError ? state?.lastSuccessAt ?? latest : null,
+        nextRetryAt: state?.lastError && Number.isFinite(state.retryAt) && state.retryAt > 0 ? state.retryAt : null,
         refusal: refusal ? (refusal.detail ?? 'authentication refusal') : null,
         collectorHealth: health, freshness: freshness(latest, observedAt), quota: accountQuota(rows, observedAt),
         ageSeconds: latest === null ? null : usageReadingAge(latest, observedAt).ageSeconds,
@@ -351,11 +364,25 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   }
 }
 
+const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString()
+
+/** Why the account's quota is unknown: the reason, the reader's message, and when it last worked and retries. */
+function describeLastError(
+  { reason, message, at }: NonNullable<ReaderState['lastError']>,
+  account: { lastSuccessAt: number | null; nextRetryAt: number | null }
+): string {
+  return [
+    `last error ${reason}${message ? `: ${message}` : ''} (${isoOf(at)})`,
+    `last success ${account.lastSuccessAt === null ? 'never seen' : isoOf(account.lastSuccessAt)}`,
+    account.nextRetryAt === null ? 'no retry scheduled' : `next retry ${isoOf(account.nextRetryAt)}`,
+  ].join(' · ')
+}
+
 export function formatUsageSnapshot(snapshot: Awaited<ReturnType<typeof collectUsageSnapshot>>['snapshot']): string {
   return [
     `Quota snapshot ${snapshot.generatedAt}`,
     ...snapshot.accounts.flatMap((account) => [
-      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.refusal ? ` · refused: ${account.refusal}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
+      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · ${describeLastError(account.lastError, account)}` : ''}${account.refusal ? ` · refused: ${account.refusal}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
       ...account.windows.map((window) => {
         const reading = window.state === 'needs-verification'
           ? account.refusal ? `refused: ${account.refusal}` : 'needs verification'

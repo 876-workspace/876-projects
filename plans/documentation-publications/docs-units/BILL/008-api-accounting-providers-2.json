@@ -1,0 +1,844 @@
+{
+  "batchId": "docs-bill-api-accounting-providers-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions",
+      "kind": "endpoint",
+      "title": "Adopt a provider resource into a Billing mapping",
+      "summary": "Adopt a provider resource into a Billing mapping through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceType",
+            "in": "path",
+            "type": "\"customer\" | \"item\"",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "resourceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "externalId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "resourceId",
+            "externalId"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "accounting-provider-adoption"
+                  },
+                  "connectionId": {
+                    "type": "string"
+                  },
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "item"
+                    ]
+                  },
+                  "resourceId": {
+                    "type": "string"
+                  },
+                  "externalId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "connectionId",
+                  "resourceType",
+                  "resourceId",
+                  "externalId"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `resourceType` | path | `\"customer\" \\| \"item\"` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `resourceId` | `string` | Yes |  |\n| `externalId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Provider resource adopted |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Provider Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_imports_resourceType_adoptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions/{resourceId}",
+      "kind": "endpoint",
+      "title": "Release a provider resource adoption",
+      "summary": "Release a provider resource adoption through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions/{resourceId}",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceType",
+            "in": "path",
+            "type": "\"customer\" | \"item\"",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "accounting-provider-adoption"
+                  },
+                  "connectionId": {
+                    "type": "string"
+                  },
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "item"
+                    ]
+                  },
+                  "resourceId": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "connectionId",
+                  "resourceType",
+                  "resourceId",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions/{resourceId}\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `resourceType` | path | `\"customer\" \\| \"item\"` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Provider resource adoption released |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Provider Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_admin_organizations_organizationId_accounting_provider_connections_connectionId_imports_resourceType_adoptions_resourceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/reconcile",
+      "kind": "endpoint",
+      "title": "Queue a full accounting provider reconciliation",
+      "summary": "Queue a full accounting provider reconciliation through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/reconcile",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "resourceTypes": {
+              "minItems": 1,
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "item",
+                  "estimate",
+                  "invoice",
+                  "recurring-invoice",
+                  "payment"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "accounting-provider-reconcile"
+                  },
+                  "connectionId": {
+                    "type": "string"
+                  },
+                  "resourceTypes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "item",
+                        "estimate",
+                        "invoice",
+                        "recurring-invoice",
+                        "payment"
+                      ]
+                    }
+                  },
+                  "enqueued": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "connectionId",
+                  "resourceTypes",
+                  "enqueued"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/reconcile\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `resourceTypes` | `\"customer\" \\| \"item\" \\| \"estimate\" \\| \"invoice\" \\| \"recurring-invoice\" \\| \"payment\"[]` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Accounting reconciliation queued |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Provider Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_reconcile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/validate",
+      "kind": "endpoint",
+      "title": "Validate an accounting provider connection",
+      "summary": "Validate an accounting provider connection through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/validate",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "accounting-provider-connection"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "providerId": {
+                    "type": "string"
+                  },
+                  "providerKey": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "sandbox",
+                      "live"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "active",
+                      "disabled",
+                      "error"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "native",
+                      "mirror",
+                      "provider-backed"
+                    ]
+                  },
+                  "providerOrganizationId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiDomain": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "lastSyncedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastSuccessfulSyncAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastErrorCode": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "providerId",
+                  "providerKey",
+                  "name",
+                  "environment",
+                  "status",
+                  "mode",
+                  "providerOrganizationId",
+                  "apiDomain",
+                  "scopes",
+                  "lastSyncedAt",
+                  "lastSuccessfulSyncAt",
+                  "lastErrorCode",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/validate\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Validated accounting provider connection |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Provider Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_validate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /providers/zoho-books/oauth/callback",
+      "kind": "endpoint",
+      "title": "Complete Zoho Books OAuth authorization",
+      "summary": "Complete Zoho Books OAuth authorization through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/providers/zoho-books/oauth/callback",
+        "auth": "No authentication required.",
+        "params": [
+          {
+            "name": "code",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "accounts-server",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "accounting-provider-connection"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "providerId": {
+                    "type": "string"
+                  },
+                  "providerKey": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "sandbox",
+                      "live"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "active",
+                      "disabled",
+                      "error"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "native",
+                      "mirror",
+                      "provider-backed"
+                    ]
+                  },
+                  "providerOrganizationId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiDomain": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "lastSyncedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastSuccessfulSyncAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastErrorCode": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "providerId",
+                  "providerKey",
+                  "name",
+                  "environment",
+                  "status",
+                  "mode",
+                  "providerOrganizationId",
+                  "apiDomain",
+                  "scopes",
+                  "lastSyncedAt",
+                  "lastSuccessfulSyncAt",
+                  "lastErrorCode",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /providers/zoho-books/oauth/callback\n```\n\nWho can call it: No authentication required."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `code` | query | `string` | Yes |  |\n| `state` | query | `string` | Yes |  |\n| `location` | query | `string` | No |  |\n| `accounts-server` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Zoho Books authorization completed |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Provider Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_providers_zoho_books_oauth_callback"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

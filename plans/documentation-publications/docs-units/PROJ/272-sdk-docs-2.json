@@ -1,0 +1,515 @@
+{
+  "batchId": "docs-proj-sdk-docs-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/docs.init",
+      "kind": "sdk-method",
+      "title": "Init docs",
+      "summary": "Init docs with docs.init in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.init",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; }; names?: { container: string; manifest?: string | undefined; models?: string[] | undefined; routes?: string[] | undefined; modules?: { key: string; label: string; description?: string | undefined; }[] | undefined; }[] | undefined; repositoryId?: string | null | undefined; dryRun?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.init(organizationId: string, projectId: string, body: { profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; }; names?: { container: string; manifest?: string | undefined; models?: string[] | undefined; routes?: string[] | undefined; modules?: { key: string; label: string; description?: string | undefined; }[] | undefined; }[] | undefined; repositoryId?: string | null | undefined; dryRun?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ entities: { container: string; entityKey: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; created: boolean; }[]; stubs: { unitKey: string; created: boolean; }[]; skipped: { container: string; reason: string; }[]; dryRun: boolean; }>>",
+        "returns": {
+          "type": "Result<{ entities: { container: string; entityKey: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; created: boolean; }[]; stubs: { unitKey: string; created: boolean; }[]; skipped: { container: string; reason: string; }[]; dryRun: boolean; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.init(organizationId: string, projectId: string, body: { profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; }; names?: { container: string; manifest?: string | undefined; models?: string[] | undefined; routes?: string[] | undefined; modules?: { key: string; label: string; description?: string | undefined; }[] | undefined; }[] | undefined; repositoryId?: string | null | undefined; dryRun?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ entities: { container: string; entityKey: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; created: boolean; }[]; stubs: { unitKey: string; created: boolean; }[]; skipped: { container: string; reason: string; }[]; dryRun: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `body` | `{ profile: { containers: { path: string; name: string; type: \"infrastructure\" \\| \"cli\" \\| \"web-app\" \\| \"service-api\" \\| \"library-sdk\" \\| \"ui-kit\" \\| \"mobile-desktop\" \\| \"game-engine\" \\| \"data-pipeline\" \\| \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; }; names?: { container: string; manifest?: string \\| undefined; models?: string[] \\| undefined; routes?: string[] \\| undefined; modules?: { key: string; label: string; description?: string \\| undefined; }[] \\| undefined; }[] \\| undefined; repositoryId?: string \\| null \\| undefined; dryRun?: boolean \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ entities: { container: string; entityKey: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; created: boolean; }[]; stubs: { unitKey: string; created: boolean; }[]; skipped: { container: string; reason: string; }[]; dryRun: boolean; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "init"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.upsertContracts",
+      "kind": "sdk-method",
+      "title": "Upsert contracts",
+      "summary": "Upsert contracts with docs.upsertContracts in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.upsertContracts",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ commit: string; entities: { key: string; kind: \"type\" | \"error\" | \"sdk\" | \"api-resource\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; name: string; adapter: string; container: string; symbol: { path: string; name: string; kind?: string | null | undefined; language?: string | null | undefined; }; fingerprint: string; fingerprintType?: string | null | undefined; parentKey?: string | null | undefined; relations?: { type: \"implements\" | \"raises\" | \"uses-type\"; toKey: string; }[] | undefined; details?: Record<string, unknown> | undefined; }[]; repositoryId?: string | undefined; containers?: string[] | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.upsertContracts(organizationId: string, projectId: string, body: { commit: string; entities: { key: string; kind: \"type\" | \"error\" | \"sdk\" | \"api-resource\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; name: string; adapter: string; container: string; symbol: { path: string; name: string; kind?: string | null | undefined; language?: string | null | undefined; }; fingerprint: string; fingerprintType?: string | null | undefined; parentKey?: string | null | undefined; relations?: { type: \"implements\" | \"raises\" | \"uses-type\"; toKey: string; }[] | undefined; details?: Record<string, unknown> | undefined; }[]; repositoryId?: string | undefined; containers?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-contracts\"; repositoryId: string; created: number; updated: number; unchanged: number; removed: number; restored: number; relations: number; rejected: { key: string; reason: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-contracts\"; repositoryId: string; created: number; updated: number; unchanged: number; removed: number; restored: number; relations: number; rejected: { key: string; reason: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.upsertContracts(organizationId: string, projectId: string, body: { commit: string; entities: { key: string; kind: \"type\" | \"error\" | \"sdk\" | \"api-resource\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; name: string; adapter: string; container: string; symbol: { path: string; name: string; kind?: string | null | undefined; language?: string | null | undefined; }; fingerprint: string; fingerprintType?: string | null | undefined; parentKey?: string | null | undefined; relations?: { type: \"implements\" | \"raises\" | \"uses-type\"; toKey: string; }[] | undefined; details?: Record<string, unknown> | undefined; }[]; repositoryId?: string | undefined; containers?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-contracts\"; repositoryId: string; created: number; updated: number; unchanged: number; removed: number; restored: number; relations: number; rejected: { key: string; reason: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `body` | `{ commit: string; entities: { key: string; kind: \"type\" \\| \"error\" \\| \"sdk\" \\| \"api-resource\" \\| \"api-endpoint\" \\| \"sdk-resource\" \\| \"sdk-method\"; name: string; adapter: string; container: string; symbol: { path: string; name: string; kind?: string \\| null \\| undefined; language?: string \\| null \\| undefined; }; fingerprint: string; fingerprintType?: string \\| null \\| undefined; parentKey?: string \\| null \\| undefined; relations?: { type: \"implements\" \\| \"raises\" \\| \"uses-type\"; toKey: string; }[] \\| undefined; details?: Record<string, unknown> \\| undefined; }[]; repositoryId?: string \\| undefined; containers?: string[] \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-contracts\"; repositoryId: string; created: number; updated: number; unchanged: number; removed: number; restored: number; relations: number; rejected: { key: string; reason: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "upsertContracts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.checkUnits",
+      "kind": "sdk-method",
+      "title": "Check units",
+      "summary": "Check units with docs.checkUnits in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.checkUnits",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ paths: { path: string; hash?: string | undefined; status?: \"deleted\" | undefined; }[]; profile?: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | undefined; runId?: string | undefined; executionId?: string | undefined; repositoryId?: string | undefined; noImpact?: { path: string; reason: string; }[] | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.checkUnits(organizationId: string, projectId: string, body: { paths: { path: string; hash?: string | undefined; status?: \"deleted\" | undefined; }[]; profile?: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | undefined; runId?: string | undefined; executionId?: string | undefined; repositoryId?: string | undefined; noImpact?: { path: string; reason: string; }[] | undefined; }, options?: RequestOptions): Promise<Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; gate: \"contracts\" | \"off\" | \"all\"; profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | null; repoWrites: boolean; covered: { path: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; pageId: string; publishedRevisionId: string | null; pendingRevisionId: string | null; status: \"draft\" | \"stale\" | \"verified\" | \"stub\" | \"incomplete\"; stale: boolean; }[]; }[]; missing: { path: string; suggestedUnitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; }[]; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; owners: { path: string; entityKey: string; entityKind: string; entityNam…",
+        "returns": {
+          "type": "Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; gate: \"contracts\" | \"off\" | \"all\"; profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | null; repoWrites: boolean; covered: { path: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; pageId: string; publishedRevisionId: string | null; pendingRevisionId: string | null; status: \"draft\" | \"stale\" | \"verified\" | \"stub\" | \"incomplete\"; stale: boolean; }[]; }[]; missing: { path: string; suggestedUnitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; }[]; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; owners: { path: string; entityKey: string; entityKind: string; entityName: strin…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.checkUnits(organizationId: string, projectId: string, body: { paths: { path: string; hash?: string | undefined; status?: \"deleted\" | undefined; }[]; profile?: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | undefined; runId?: string | undefined; executionId?: string | undefined; repositoryId?: string | undefined; noImpact?: { path: string; reason: string; }[] | undefined; }, options?: RequestOptions): Promise<Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; gate: \"contracts\" | \"off\" | \"all\"; profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | null; repoWrites: boolean; covered: { path: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; pageId: string; publishedRevisionId: string | null; pendingRevisionId: string | null; status: \"draft\" | \"stale\" | \"verified\" | \"stub\" | \"incomplete\"; stale: boolean; }[]; }[]; missing: { path: string; suggestedUnitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; }[]; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; owners: { path: string; entityKey: string; entityKind: string; entityNam…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `body` | `{ paths: { path: string; hash?: string \\| undefined; status?: \"deleted\" \\| undefined; }[]; profile?: { containers: { path: string; name: string; type: \"infrastructure\" \\| \"cli\" \\| \"web-app\" \\| \"service-api\" \\| \"library-sdk\" \\| \"ui-kit\" \\| \"mobile-desktop\" \\| \"game-engine\" \\| \"data-pipeline\" \\| \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } \\| undefined; runId?: string \\| undefined; executionId?: string \\| undefined; repositoryId?: string \\| undefined; noImpact?: { path: string; reason: string; }[] \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ depth: \"standard\" | \"basic\" | \"extensive\"; gate: \"contracts\" | \"off\" | \"all\"; profile: { containers: { path: string; name: string; type: \"infrastructure\" | \"cli\" | \"web-app\" | \"service-api\" | \"library-sdk\" | \"ui-kit\" | \"mobile-desktop\" | \"game-engine\" | \"data-pipeline\" | \"embedded\"; prototype: boolean; signals: string[]; }[]; classifiedAt: string; detectorVersion: string; } | null; repoWrites: boolean; covered: { path: string; units: { unitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; title: string; pageId: string; publishedRevisionId: string | null; pendingRevisionId: string | null; status: \"draft\" | \"stale\" | \"verified\" | \"stub\" | \"incomplete\"; stale: boolean; }[]; }[]; missing: { path: string; suggestedUnitKey: string; kind: \"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\"; }[]; templates: Partial<Record<\"symbol\" | \"type\" | \"error\" | \"message\" | \"feature\" | \"decision\" | \"component\" | \"integration\" | \"config\" | \"cli-command\" | \"data-model\" | \"architecture\" | \"runbook\" | \"module\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"sdk-resource\" | \"sdk-method\" | \"job\" | \"event\" | \"overview\" | \"endpoint\" | \"concept\" | \"how-to\" | \"metric\" | \"analytics-report\" | \"permissions\" | \"quickstart\", string>>; owners: { path: string; entityKey: string; entityKind: string; entityName: strin…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "checkUnits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.collect",
+      "kind": "sdk-method",
+      "title": "Collect docs",
+      "summary": "Collect docs with docs.collect in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.collect",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ snapshot: { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"876-error-registry\"; payload: { errors: { status: number | null; message: string | null; domain: string; code: string; owner: string | null; state: \"removed\" | \"active\" | \"deprecated\" | \"renamed\"; retryable: boolean | null; renamedTo?: string | null | undefined; thrownBy?: { path: string; symbol?: string | undefined; line?: number | undefined; }[] | undefined; }[]; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; } | { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"openapi\"; payload: { title: string; operations: { operationId: string; method: string; path: string; summary?: string | null | undefined; description?: string | null | undefined; auth?: string | null | undefined; dataScope?: string | null | undefined; deprecated?: boolean | undefined; scopes?: string[] | undefined; parameters?: unknown; requestBody?: unknown; responses?: unknown; security?: unknown; errors?: { code: string; status?: number | undefined; retryable?: boolean | undefined; trigger?: string | undefined; }[] | undefined; sideEffects?: string[] | undefined; examples?: { language: string; code: string; title?: string | undefined; response?: string | undefined; }[] | undefined; }[]; document?: Record<string, unknown> | undefined; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gi…",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.collect(organizationId: string, projectId: string, input: { snapshot: { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"876-error-registry\"; payload: { errors: { status: number | null; message: string | null; domain: string; code: string; owner: string | null; state: \"removed\" | \"active\" | \"deprecated\" | \"renamed\"; retryable: boolean | null; renamedTo?: string | null | undefined; thrownBy?: { path: string; symbol?: string | undefined; line?: number | undefined; }[] | undefined; }[]; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; } | { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"openapi\"; payload: { title: string; operations: { operationId: string; method: string; path: string; summary?: string | null | undefined; description?: string | null | undefined; auth?: string | null | undefined; dataScope?: string | null | undefined; deprecated?: boolean | undefined; scopes?: string[] | undefined; parameters?: unknown; requestBody?: unknown; responses?: unknown; security?: unknown; errors?: { code: string; status?: number | undefined; retryable?: boolean | undefined; trigger?: string | undefined; }[] | undefined; sideEffects?: string[] | undefined; examples?: { language: string; code: string; title?: string | undefined; response?: string | undefined; }[] | undefined; }[]; document?: Record<string, unknown> | undefined; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gi…, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-collection\"; pageKey: string | null; sectionId: string | null; refreshed: boolean; fingerprint: string; warnings: string[]; pagesCreated?: number | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-collection\"; pageKey: string | null; sectionId: string | null; refreshed: boolean; fingerprint: string; warnings: string[]; pagesCreated?: number | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.collect(organizationId: string, projectId: string, input: { snapshot: { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"876-error-registry\"; payload: { errors: { status: number | null; message: string | null; domain: string; code: string; owner: string | null; state: \"removed\" | \"active\" | \"deprecated\" | \"renamed\"; retryable: boolean | null; renamedTo?: string | null | undefined; thrownBy?: { path: string; symbol?: string | undefined; line?: number | undefined; }[] | undefined; }[]; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; } | { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string | null; fingerprint: string; collectedAt: number; collectorKey: \"openapi\"; payload: { title: string; operations: { operationId: string; method: string; path: string; summary?: string | null | undefined; description?: string | null | undefined; auth?: string | null | undefined; dataScope?: string | null | undefined; deprecated?: boolean | undefined; scopes?: string[] | undefined; parameters?: unknown; requestBody?: unknown; responses?: unknown; security?: unknown; errors?: { code: string; status?: number | undefined; retryable?: boolean | undefined; trigger?: string | undefined; }[] | undefined; sideEffects?: string[] | undefined; examples?: { language: string; code: string; title?: string | undefined; response?: string | undefined; }[] | undefined; }[]; document?: Record<string, unknown> | undefined; }; collectorLatencyMs?: number | undefined; sourceEvidence?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gi…, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-collection\"; pageKey: string | null; sectionId: string | null; refreshed: boolean; fingerprint: string; warnings: string[]; pagesCreated?: number | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ snapshot: { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string \\| null; fingerprint: string; collectedAt: number; collectorKey: \"876-error-registry\"; payload: { errors: { status: number \\| null; message: string \\| null; domain: string; code: string; owner: string \\| null; state: \"removed\" \\| \"active\" \\| \"deprecated\" \\| \"renamed\"; retryable: boolean \\| null; renamedTo?: string \\| null \\| undefined; thrownBy?: { path: string; symbol?: string \\| undefined; line?: number \\| undefined; }[] \\| undefined; }[]; }; collectorLatencyMs?: number \\| undefined; sourceEvidence?: { key: string; rootPath: string \\| null; vcs: { provider: \"other\" \\| \"github\" \\| \"gitlab\" \\| \"bitbucket\" \\| null; branch: string \\| null; revision: string \\| null; } \\| null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string \\| null; } \\| null \\| undefined; } \\| undefined; } \\| { sourceId: string; collectorVersion: string; sourcePath: string; trust: \"client-observed\"; observedRevision: string \\| null; fingerprint: string; collectedAt: number; collectorKey: \"openapi\"; payload: { title: string; operations: { operationId: string; method: string; path: string; summary?: string \\| null \\| undefined; description?: string \\| null \\| undefined; auth?: string \\| null \\| undefined; dataScope?: string \\| null \\| undefined; deprecated?: boolean \\| undefined; scopes?: string[] \\| undefined; parameters?: unknown; requestBody?: unknown; responses?: unknown; security?: unknown; errors?: { code: string; status?: number \\| undefined; retryable?: boolean \\| undefined; trigger?: string \\| undefined; }[] \\| undefined; sideEffects?: string[] \\| undefined; examples?: { language: string; code: string; title?: string \\| undefined; response?: string \\| undefined; }[] \\| undefined; }[]; document?: Record<string, unknown> \\| undefined; }; collectorLatencyMs?: number \\| undefined; sourceEvidence?: { key: string; rootPath: string \\| null; vcs: { provider: \"other\" \\| \"github\" \\| \"gi…` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-collection\"; pageKey: string | null; sectionId: string | null; refreshed: boolean; fingerprint: string; warnings: string[]; pagesCreated?: number | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "collect"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.annotateError",
+      "kind": "sdk-method",
+      "title": "Annotate error",
+      "summary": "Annotate error with docs.annotateError in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.annotateError",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "code",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "annotation",
+            "type": "{ annotation: { meaning?: string | undefined; trigger?: string | undefined; recovery?: string | undefined; notes?: string | undefined; expectedVersion?: number | undefined; }; evidence: { origin: \"code-derived\" | \"user-stated\" | \"agent-inferred\"; sources?: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[] | undefined; decision?: string | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.annotateError(organizationId: string, projectId: string, code: string, annotation: { annotation: { meaning?: string | undefined; trigger?: string | undefined; recovery?: string | undefined; notes?: string | undefined; expectedVersion?: number | undefined; }; evidence: { origin: \"code-derived\" | \"user-stated\" | \"agent-inferred\"; sources?: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[] | undefined; decision?: string | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }, options?: RequestOptions): Promise<Result<{ object: \"projects.error-annotation\"; status: \"updated\" | \"unchanged\" | \"needs-attention\" | \"drafted\"; annotation: { code: string; version: number; content: { meaning: string; trigger: string; recovery: string; notes: string; }; provenance: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }; reference: \"unchanged\" | \"refreshed\" | \"refresh-failed\"; retryable: boolean; entityId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.error-annotation\"; status: \"updated\" | \"unchanged\" | \"needs-attention\" | \"drafted\"; annotation: { code: string; version: number; content: { meaning: string; trigger: string; recovery: string; notes: string; }; provenance: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }; reference: \"unchanged\" | \"refreshed\" | \"refresh-failed\"; retryable: boolean; entityId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.annotateError(organizationId: string, projectId: string, code: string, annotation: { annotation: { meaning?: string | undefined; trigger?: string | undefined; recovery?: string | undefined; notes?: string | undefined; expectedVersion?: number | undefined; }; evidence: { origin: \"code-derived\" | \"user-stated\" | \"agent-inferred\"; sources?: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[] | undefined; decision?: string | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }, options?: RequestOptions): Promise<Result<{ object: \"projects.error-annotation\"; status: \"updated\" | \"unchanged\" | \"needs-attention\" | \"drafted\"; annotation: { code: string; version: number; content: { meaning: string; trigger: string; recovery: string; notes: string; }; provenance: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }; reference: \"unchanged\" | \"refreshed\" | \"refresh-failed\"; retryable: boolean; entityId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `code` | `string` | Yes |  |\n| `annotation` | `{ annotation: { meaning?: string \\| undefined; trigger?: string \\| undefined; recovery?: string \\| undefined; notes?: string \\| undefined; expectedVersion?: number \\| undefined; }; evidence: { origin: \"code-derived\" \\| \"user-stated\" \\| \"agent-inferred\"; sources?: { sourceId?: string \\| undefined; path?: string \\| undefined; symbol?: string \\| undefined; revision?: string \\| null \\| undefined; }[] \\| undefined; decision?: string \\| undefined; reviewState?: \"unreviewed\" \\| \"reviewed\" \\| undefined; }; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.error-annotation\"; status: \"updated\" | \"unchanged\" | \"needs-attention\" | \"drafted\"; annotation: { code: string; version: number; content: { meaning: string; trigger: string; recovery: string; notes: string; }; provenance: { origin: \"generated\" | \"code-derived\" | \"user-stated\" | \"agent-inferred\"; trust: \"provider-verified\" | \"client-observed\" | \"agent-attested\"; sources: { sourceId?: string | undefined; path?: string | undefined; symbol?: string | undefined; revision?: string | null | undefined; }[]; verifiedAt: number; decision?: string | undefined; exampleOrigin?: \"request\" | \"test\" | \"fixture\" | \"usage\" | \"agent-created\" | undefined; scope?: \"orientation\" | \"area\" | undefined; reviewState?: \"unreviewed\" | \"reviewed\" | undefined; }; }; reference: \"unchanged\" | \"refreshed\" | \"refresh-failed\"; retryable: boolean; entityId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "annotateError"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.publish",
+      "kind": "sdk-method",
+      "title": "Publish docs",
+      "summary": "Publish docs with docs.publish in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.publish",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "revisionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\"; revision: string | null; sourceId?: string | undefined; source?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.publish(organizationId: string, projectId: string, revisionId: string, input: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\"; revision: string | null; sourceId?: string | undefined; source?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.publish(organizationId: string, projectId: string, revisionId: string, input: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\"; revision: string | null; sourceId?: string | undefined; source?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `revisionId` | `string` | Yes |  |\n| `input` | `{ boundary: \"local-commit\" \\| \"run-completion\" \\| \"workspace-observation\"; revision: string \\| null; sourceId?: string \\| undefined; source?: { key: string; rootPath: string \\| null; vcs: { provider: \"other\" \\| \"github\" \\| \"gitlab\" \\| \"bitbucket\" \\| null; branch: string \\| null; revision: string \\| null; } \\| null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string \\| null; } \\| null \\| undefined; } \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "publish"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.projectConfig",
+      "kind": "sdk-method",
+      "title": "Project config",
+      "summary": "Project config with docs.projectConfig in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.projectConfig",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.projectConfig(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.projectConfig(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "projectConfig"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.updateProjectConfig",
+      "kind": "sdk-method",
+      "title": "Update project config",
+      "summary": "Update project config with docs.updateProjectConfig in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.updateProjectConfig",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.updateProjectConfig(organizationId: string, projectId: string, input: { archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.updateProjectConfig(organizationId: string, projectId: string, input: { archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ archetypes: (\"cli\" \\| \"sdk\" \\| \"api-first\" \\| \"ui-first\" \\| \"service\" \\| \"desktop\" \\| \"projects-app\")[]; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-project-config\"; archetypes: (\"cli\" | \"sdk\" | \"api-first\" | \"ui-first\" | \"service\" | \"desktop\" | \"projects-app\")[]; categoryGroups: string[]; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "updateProjectConfig"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,454 @@
+{
+  "batchId": "docs-proj-errors-projects-41",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/issue-retention-preview-changed",
+      "kind": "error",
+      "title": "Issue retention preview changed",
+      "summary": "The eligible Issue count changed. Preview the policy again.",
+      "fields": {
+        "code": "projects/issue-retention-preview-changed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The eligible Issue count changed. Preview the policy again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-retention-preview-changed` · HTTP 409\n\nThe eligible Issue count changed. Preview the policy again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-retention-preview-changed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-revision-conflict",
+      "kind": "error",
+      "title": "Issue revision conflict",
+      "summary": "The issue changed since it was read. Reload it and retry with the current revision.",
+      "fields": {
+        "code": "projects/issue-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate"
+        ],
+        "status": 409,
+        "meaning": "The issue changed since it was read. Reload it and retry with the current revision.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-revision-conflict` · HTTP 409\n\nThe issue changed since it was read. Reload it and retry with the current revision."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-self-link",
+      "kind": "error",
+      "title": "Issue self link",
+      "summary": "An issue cannot be linked to itself.",
+      "fields": {
+        "code": "projects/issue-self-link",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/dependencies",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/relations",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate"
+        ],
+        "status": 400,
+        "meaning": "An issue cannot be linked to itself.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/dependencies.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/relations.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-self-link` · HTTP 400\n\nAn issue cannot be linked to itself."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/dependencies`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/relations`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-self-link"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-template-fields-required",
+      "kind": "error",
+      "title": "Issue template fields required",
+      "summary": "This issue template requires: {fields}.",
+      "fields": {
+        "code": "projects/issue-template-fields-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/automation/drain",
+          "POST /internal/automation/drain",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues"
+        ],
+        "status": 422,
+        "meaning": "This issue template requires: {fields}.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/automation/drain.",
+          "Returned by POST /internal/automation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-template-fields-required` · HTTP 422\n\nThis issue template requires: {fields}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/automation/drain`\n- `POST /internal/automation/drain`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-template-fields-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-update-conflict",
+      "kind": "error",
+      "title": "Issue update conflict",
+      "summary": "This issue changed while it was being edited. Please retry.",
+      "fields": {
+        "code": "projects/issue-update-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This issue changed while it was being edited. Please retry.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-update-conflict` · HTTP 409\n\nThis issue changed while it was being edited. Please retry."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-update-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-conflict",
+      "kind": "error",
+      "title": "Knowledge conflict",
+      "summary": "The record changed since it was read. Read it again and repeat the change.",
+      "fields": {
+        "code": "projects/knowledge-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/glossary-terms/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/settings",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id"
+        ],
+        "status": 409,
+        "meaning": "The record changed since it was read. Read it again and repeat the change.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/glossary-terms/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/settings.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-conflict` · HTTP 409\n\nThe record changed since it was read. Read it again and repeat the change."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/glossary-terms/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/settings`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-duplicate",
+      "kind": "error",
+      "title": "Knowledge duplicate",
+      "summary": "A record with this key already exists.",
+      "fields": {
+        "code": "projects/knowledge-duplicate",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/glossary-terms",
+          "PATCH /v1/organizations/:organizationId/glossary-terms/:id",
+          "PATCH /v1/organizations/:organizationId/knowledge-sources/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements"
+        ],
+        "status": 409,
+        "meaning": "A record with this key already exists.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/glossary-terms.",
+          "Returned by PATCH /v1/organizations/:organizationId/glossary-terms/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/knowledge-sources/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-duplicate` · HTTP 409\n\nA record with this key already exists."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/glossary-terms`\n- `PATCH /v1/organizations/:organizationId/glossary-terms/:id`\n- `PATCH /v1/organizations/:organizationId/knowledge-sources/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-git-owned",
+      "kind": "error",
+      "title": "Knowledge git owned",
+      "summary": "This {record} is owned by Git file {path}. Edit {path} in the repository instead.",
+      "fields": {
+        "code": "projects/knowledge-git-owned",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/glossary-terms/:id",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This {record} is owned by Git file {path}. Edit {path} in the repository instead.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/glossary-terms/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-git-owned` · HTTP 409\n\nThis {record} is owned by Git file {path}. Edit {path} in the repository instead."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/glossary-terms/:id`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-git-owned"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

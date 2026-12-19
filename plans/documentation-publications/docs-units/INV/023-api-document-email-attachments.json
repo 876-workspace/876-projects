@@ -1,0 +1,31 @@
+{
+  "batchId": "docs-inv-api-document-email-attachments",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/document-email-attachments/uploads",
+      "kind": "endpoint",
+      "title": "Create an upload",
+      "summary": "Create an upload through the Invoice app's document-email-attachments operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/document-email-attachments/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/document-email-attachments/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `document-email-attachments`, operation `uploads`, served by `storage`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-email-attachments.uploads"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

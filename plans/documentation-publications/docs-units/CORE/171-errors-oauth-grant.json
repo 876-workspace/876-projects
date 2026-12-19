@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-oauth-grant",
+  "units": [
+    {
+      "unitKey": "error:apps/api/oauth-grant/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "OAuth grant not found.",
+      "fields": {
+        "code": "oauth-grant/not-found",
+        "namespace": "oauth-grant",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "OAuth grant not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`oauth-grant/not-found` · HTTP 404\n\nOAuth grant not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/oauth-grants.ts",
+          "symbol": "oauth-grant/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "batchId": "docs-crm-api-health",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /health",
+      "kind": "endpoint",
+      "title": "List health",
+      "summary": "List health through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/health",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /health\n```\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/application.ts",
+          "symbol": "GET /health"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

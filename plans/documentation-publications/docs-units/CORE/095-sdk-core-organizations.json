@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-core-sdk-core-organizations",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/organizations",
+      "kind": "sdk-resource",
+      "title": "Organizations",
+      "summary": "The organizations resource of the 876 Core platform SDK, with 5 methods.",
+      "fields": {
+        "name": "organizations",
+        "package": "@876/core",
+        "methods": [
+          "organizations.create",
+          "organizations.completeEnrollment",
+          "organizations.retrieve",
+          "organizations.retrieveProfile",
+          "organizations.updateProfile"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`organizations` is a resource of `@876/core`. Call its methods on the client as `client.organizations.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `organizations.create`\n- `organizations.completeEnrollment`\n- `organizations.retrieve`\n- `organizations.retrieveProfile`\n- `organizations.updateProfile`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "organizations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/organizations.create",
+      "kind": "sdk-method",
+      "title": "Create an organization",
+      "summary": "Create an organization with organizations.create in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ creatorUserId: string; name: string; slug?: string | undefined; currencyCode?: string | undefined; language?: string | undefined; countryCode?: string | undefined; industry?: string | undefined; timezone?: string | undefined; supportEmail?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizations.create(params: { creatorUserId: string; name: string; slug?: string | undefined; currencyCode?: string | undefined; language?: string | undefined; countryCode?: string | undefined; industry?: string | undefined; timezone?: string | undefined; supportEmail?: string | undefined; }): Promise<LookupResult<PlatformOrganization>>",
+        "returns": {
+          "type": "LookupResult<PlatformOrganization>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.create(params: { creatorUserId: string; name: string; slug?: string | undefined; currencyCode?: string | undefined; language?: string | undefined; countryCode?: string | undefined; industry?: string | undefined; timezone?: string | undefined; supportEmail?: string | undefined; }): Promise<LookupResult<PlatformOrganization>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ creatorUserId: string; name: string; slug?: string \\| undefined; currencyCode?: string \\| undefined; language?: string \\| undefined; countryCode?: string \\| undefined; industry?: string \\| undefined; timezone?: string \\| undefined; supportEmail?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOrganization>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/organizations.completeEnrollment",
+      "kind": "sdk-method",
+      "title": "Complete enrollment",
+      "summary": "Complete enrollment with organizations.completeEnrollment in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.completeEnrollment",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizations.completeEnrollment(organizationId: string): Promise<LookupResult<PlatformOrganization>>",
+        "returns": {
+          "type": "LookupResult<PlatformOrganization>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.completeEnrollment(organizationId: string): Promise<LookupResult<PlatformOrganization>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOrganization>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "completeEnrollment"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/organizations.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an organization",
+      "summary": "Retrieve an organization with organizations.retrieve in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.retrieve",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ id: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizations.retrieve(params: { id: string; }): Promise<LookupResult<PlatformOrganization>>",
+        "returns": {
+          "type": "LookupResult<PlatformOrganization>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.retrieve(params: { id: string; }): Promise<LookupResult<PlatformOrganization>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ id: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOrganization>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/organizations.retrieveProfile",
+      "kind": "sdk-method",
+      "title": "Retrieve profile",
+      "summary": "Retrieve profile with organizations.retrieveProfile in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.retrieveProfile",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizations.retrieveProfile(orgId: string): Promise<LookupResult<PlatformOrganizationProfile>>",
+        "returns": {
+          "type": "LookupResult<PlatformOrganizationProfile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.retrieveProfile(orgId: string): Promise<LookupResult<PlatformOrganizationProfile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOrganizationProfile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "retrieveProfile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/organizations.updateProfile",
+      "kind": "sdk-method",
+      "title": "Update profile",
+      "summary": "Update profile with organizations.updateProfile in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.updateProfile",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "PlatformOrgProfileUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizations.updateProfile(orgId: string, body: PlatformOrgProfileUpdateParams): Promise<LookupResult<PlatformOrganizationProfile>>",
+        "returns": {
+          "type": "LookupResult<PlatformOrganizationProfile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.updateProfile(orgId: string, body: PlatformOrgProfileUpdateParams): Promise<LookupResult<PlatformOrganizationProfile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `body` | `PlatformOrgProfileUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOrganizationProfile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "updateProfile"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,589 @@
+{
+  "batchId": "docs-bill-api-billing-14",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/tax-exemptions",
+      "kind": "endpoint",
+      "title": "List organization tax exemptions",
+      "summary": "Returns all customer-scoped and item-scoped tax exemption reasons for the specified organization via the service integration API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/tax-exemptions",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemptionList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/tax-exemptions\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_tax_exemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/tax-exemptions",
+      "kind": "endpoint",
+      "title": "Create an organization tax exemption",
+      "summary": "Registers a customer-scoped or item-scoped tax exemption reason inside the specified organization via the service integration API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/tax-exemptions",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxExemptionCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemption"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/tax-exemptions\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string` | Yes | Concise label describing the legal or commercial basis for tax exemption. |\n| `description` | `string \\| null` | No | Optional supplementary documentation or statutory reference for the exemption. |\n| `scope` | `\"CUSTOMER\" \\| \"ITEM\"` | Yes | Entity type to which the tax exemption reason applies. - `CUSTOMER`: Applies to tax-exempt customers across sales documents. - `ITEM`: Applies to tax-exempt catalog items. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_tax_exemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/tax-exemptions/{taxExemptionId}",
+      "kind": "endpoint",
+      "title": "Update an organization tax exemption",
+      "summary": "Updates the reason label, description, or active state on a tax exemption belonging to the specified organization.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/tax-exemptions/{taxExemptionId}",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          },
+          {
+            "name": "taxExemptionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target tax exemption to update."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxExemptionUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemption"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/tax-exemptions/{taxExemptionId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n| `taxExemptionId` | path | `string` | Yes | Opaque identifier of the target tax exemption to update. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string` | No | Updated concise label describing the basis for tax exemption. |\n| `description` | `string \\| null` | No | Updated guidance or statutory citation, or null to clear the existing description. |\n| `isActive` | `boolean` | No | Whether this exemption remains active and selectable for new assignments. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_tax_exemptions_taxExemptionId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/tax-groups",
+      "kind": "endpoint",
+      "title": "List organization tax groups",
+      "summary": "Returns all multi-rate tax groups configured for the specified organization via the service integration API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/tax-groups",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxGroupList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/tax-groups\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_tax_groups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/tax-groups",
+      "kind": "endpoint",
+      "title": "Create an organization tax group",
+      "summary": "Creates a reusable bundle of two to five ordered tax rates in the specified organization via the service integration API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/tax-groups",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxGroupCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxGroup"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/tax-groups\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Unique display name identifying the tax group within the organization. |\n| `description` | `string \\| null` | No | Optional explanation of the combined levies represented by this tax group. |\n| `members` | `TaxGroupMemberInput[]` | Yes | Two to five active exclusive tax rates listed in the exact order they are charged. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_tax_groups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/tax-groups/{taxGroupId}",
+      "kind": "endpoint",
+      "title": "Update an organization tax group",
+      "summary": "Updates display metadata or active status on a tax group belonging to the specified organization via the service integration API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/tax-groups/{taxGroupId}",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          },
+          {
+            "name": "taxGroupId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target tax group to update."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxGroupUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxGroup"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/tax-groups/{taxGroupId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n| `taxGroupId` | path | `string` | Yes | Opaque identifier of the target tax group to update. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated display name for the tax group. |\n| `description` | `string \\| null` | No | Replacement internal note explaining the tax group, or null to clear the existing note. |\n| `isActive` | `boolean` | No | Whether this tax group remains selectable when drafting new sales documents. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_tax_groups_taxGroupId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/tax-rates",
+      "kind": "endpoint",
+      "title": "List organization tax rates",
+      "summary": "Returns all effective-dated tax rates configured for the specified organization via the service integration API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/tax-rates",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxRateList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/tax-rates\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_tax_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/tax-rates",
+      "kind": "endpoint",
+      "title": "Create an organization tax rate",
+      "summary": "Creates an immutable effective-dated tax rate inside the specified organization via the service integration API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/tax-rates",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxRateCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxRate"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/tax-rates\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Display label for the tax rate shown on invoices, receipts, and tax selectors. |\n| `description` | `string \\| null` | No | Optional description clarifying which sales or jurisdictions use this tax rate. |\n| `taxType` | `string \\| null` | No | Optional high-level statutory tax category such as GCT, VAT, or sales_tax. |\n| `rate` | `number \\| string` | Yes | Percentage rate expressed as a numeric value or non-empty decimal string (for example, 15 or \"15.00\"). |\n| `taxAuthorityId` | `string \\| null` | No | Optional identifier of the governing tax authority; falls back to the organization default authority. |\n| `inclusive` | `boolean` | No | Whether line prices already include this tax; defaults to false (tax-exclusive). |\n| `startsAt` | `integer \\| null` | No | Optional Unix epoch timestamp in seconds from which this rate becomes effective. |\n| `isDefault` | `boolean` | No | Promotes this tax rate to be the organization default when true. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_tax_rates"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

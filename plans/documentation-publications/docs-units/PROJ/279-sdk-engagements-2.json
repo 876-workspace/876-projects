@@ -1,0 +1,131 @@
+{
+  "batchId": "docs-proj-sdk-engagements-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/engagements.linkProject",
+      "kind": "sdk-method",
+      "title": "Link project",
+      "summary": "Link project with engagements.linkProject in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.linkProject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "LinkEngagementProjectInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.linkProject(organizationId: string, engagementId: string, input: LinkEngagementProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.linkProject(organizationId: string, engagementId: string, input: LinkEngagementProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `LinkEngagementProjectInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "linkProject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.unlinkProject",
+      "kind": "sdk-method",
+      "title": "Unlink project",
+      "summary": "Unlink project with engagements.unlinkProject in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.unlinkProject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.unlinkProject(organizationId: string, engagementId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-project\"; engagementId: string; projectId: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement-project\"; engagementId: string; projectId: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.unlinkProject(organizationId: string, engagementId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-project\"; engagementId: string; projectId: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement-project\"; engagementId: string; projectId: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "unlinkProject"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

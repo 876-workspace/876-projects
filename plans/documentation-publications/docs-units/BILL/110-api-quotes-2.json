@@ -1,0 +1,294 @@
+{
+  "batchId": "docs-bill-api-quotes-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /quote-preferences",
+      "kind": "endpoint",
+      "title": "Retrieve quote preferences",
+      "summary": "Returns the active workspace quote preference controlling whether accepted quotes automatically generate a draft invoice.",
+      "fields": {
+        "method": "GET",
+        "path": "/quote-preferences",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuotePreference"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /quote-preferences\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote preferences |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_quote_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /quote-preferences",
+      "kind": "endpoint",
+      "title": "Update quote preferences",
+      "summary": "Updates the workspace setting determining whether accepting an unstaged quote leaves conversion manual or immediately generates a draft invoice.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/quote-preferences",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuotePreferenceUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuotePreference"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /quote-preferences\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `acceptedQuoteConversion` | `\"manual\" \\| \"draft-invoice-on-accept\"` | Yes | Controls whether accepting a quote leaves invoicing manual or automatically creates a draft invoice. - `manual`: Accepted quotes wait for an explicit invoice conversion call. - `draft-invoice-on-accept`: Accepting an unstaged quote automatically creates a draft invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote preferences updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_quote_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/convert-to-invoice",
+      "kind": "endpoint",
+      "title": "Create a draft invoice from an accepted quote or billing stage",
+      "summary": "Converts an accepted quote into a draft invoice either in full (`{}`), for a single `billingStageId`, or for a partial `amount` or `percentage`.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/convert-to-invoice",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuoteConversionBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/convert-to-invoice\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Existing converted invoice returned |\n| 201 | `object` | Draft invoice created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_convert_to_invoice"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/expire",
+      "kind": "endpoint",
+      "title": "Expire a quote whose expiry time has passed",
+      "summary": "Transitions a sent quote whose `expiresAt` timestamp has passed into `EXPIRED` status.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/expire",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/expire\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote expired |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_expire"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

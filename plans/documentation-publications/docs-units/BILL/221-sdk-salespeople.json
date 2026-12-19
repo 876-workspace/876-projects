@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-salespeople",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/salespeople",
+      "kind": "sdk-resource",
+      "title": "Salespeople",
+      "summary": "The salespeople resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "salespeople",
+        "package": "@876/billing",
+        "methods": [
+          "salespeople.list",
+          "salespeople.retrieve",
+          "salespeople.update",
+          "salespeople.delete",
+          "salespeople.create"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`salespeople` is a resource of `@876/billing`. Call its methods on the client as `client.salespeople.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `salespeople.list`\n- `salespeople.retrieve`\n- `salespeople.update`\n- `salespeople.delete`\n- `salespeople.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "salespeople"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salespeople.list",
+      "kind": "sdk-method",
+      "title": "List salespeople",
+      "summary": "List salespeople with salespeople.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalespersonListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.list(params?: SalespersonListParams, options?: RequestOptions | undefined): Promise<Result<List<Salesperson>>>",
+        "returns": {
+          "type": "Result<List<Salesperson>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.list(params?: SalespersonListParams, options?: RequestOptions | undefined): Promise<Result<List<Salesperson>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalespersonListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Salesperson>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salespeople.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a salespeople",
+      "summary": "Retrieve a salespeople with salespeople.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.retrieve",
+        "parameters": [
+          {
+            "name": "salespersonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.retrieve(salespersonId: string, options?: RequestOptions | undefined): Promise<Result<Salesperson>>",
+        "returns": {
+          "type": "Result<Salesperson>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.retrieve(salespersonId: string, options?: RequestOptions | undefined): Promise<Result<Salesperson>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salespersonId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Salesperson>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salespeople.update",
+      "kind": "sdk-method",
+      "title": "Update a salespeople",
+      "summary": "Update a salespeople with salespeople.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.update",
+        "parameters": [
+          {
+            "name": "salespersonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalespersonUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.update(salespersonId: string, params: SalespersonUpdateParams, options?: RequestOptions | undefined): Promise<Result<Salesperson>>",
+        "returns": {
+          "type": "Result<Salesperson>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.update(salespersonId: string, params: SalespersonUpdateParams, options?: RequestOptions | undefined): Promise<Result<Salesperson>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salespersonId` | `string` | Yes |  |\n| `params` | `SalespersonUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Salesperson>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salespeople.delete",
+      "kind": "sdk-method",
+      "title": "Delete a salespeople",
+      "summary": "Delete a salespeople with salespeople.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.delete",
+        "parameters": [
+          {
+            "name": "salespersonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.delete(salespersonId: string, options?: RequestOptions | undefined): Promise<Result<SalespersonDeleted>>",
+        "returns": {
+          "type": "Result<SalespersonDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.delete(salespersonId: string, options?: RequestOptions | undefined): Promise<Result<SalespersonDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salespersonId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalespersonDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salespeople.create",
+      "kind": "sdk-method",
+      "title": "Create a salespeople",
+      "summary": "Create a salespeople with salespeople.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalespersonCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.create(params: SalespersonCreateParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.create(params: SalespersonCreateParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalespersonCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

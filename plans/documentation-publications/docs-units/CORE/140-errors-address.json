@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-address",
+  "units": [
+    {
+      "unitKey": "error:apps/api/address/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Address not found.",
+      "fields": {
+        "code": "address/not-found",
+        "namespace": "address",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Address not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`address/not-found` · HTTP 404\n\nAddress not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/addresses.ts",
+          "symbol": "address/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

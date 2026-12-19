@@ -1,0 +1,220 @@
+{
+  "batchId": "docs-bill-sdk-accountingperiods",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/accountingPeriods",
+      "kind": "sdk-resource",
+      "title": "Accounting periods",
+      "summary": "The accountingPeriods resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "accountingPeriods",
+        "package": "@876/billing",
+        "methods": [
+          "accountingPeriods.list",
+          "accountingPeriods.create",
+          "accountingPeriods.close",
+          "accountingPeriods.reopen"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`accountingPeriods` is a resource of `@876/billing`. Call its methods on the client as `client.accountingPeriods.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `accountingPeriods.list`\n- `accountingPeriods.create`\n- `accountingPeriods.close`\n- `accountingPeriods.reopen`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "accountingPeriods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingPeriods.list",
+      "kind": "sdk-method",
+      "title": "List accounting periods",
+      "summary": "List accounting periods with accountingPeriods.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingPeriods",
+        "qualifiedName": "accountingPeriods.list",
+        "parameters": [],
+        "signature": "accountingPeriods.list(): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingPeriods.list(): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-periods.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingPeriods.create",
+      "kind": "sdk-method",
+      "title": "Create an accounting period",
+      "summary": "Create an accounting period with accountingPeriods.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingPeriods",
+        "qualifiedName": "accountingPeriods.create",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "AccountingPeriodCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "accountingPeriods.create(body: AccountingPeriodCreateParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingPeriods.create(body: AccountingPeriodCreateParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `AccountingPeriodCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-periods.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingPeriods.close",
+      "kind": "sdk-method",
+      "title": "Close accounting periods",
+      "summary": "Close accounting periods with accountingPeriods.close in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingPeriods",
+        "qualifiedName": "accountingPeriods.close",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "AccountingPeriodCloseParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "accountingPeriods.close(id: string, params?: AccountingPeriodCloseParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingPeriods.close(id: string, params?: AccountingPeriodCloseParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `AccountingPeriodCloseParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-periods.ts",
+          "symbol": "close"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingPeriods.reopen",
+      "kind": "sdk-method",
+      "title": "Reopen accounting periods",
+      "summary": "Reopen accounting periods with accountingPeriods.reopen in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingPeriods",
+        "qualifiedName": "accountingPeriods.reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "AccountingPeriodReopenParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "accountingPeriods.reopen(id: string, params: AccountingPeriodReopenParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingPeriods.reopen(id: string, params: AccountingPeriodReopenParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `AccountingPeriodReopenParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-periods.ts",
+          "symbol": "reopen"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

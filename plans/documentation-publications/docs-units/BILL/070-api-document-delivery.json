@@ -1,0 +1,353 @@
+{
+  "batchId": "docs-bill-api-document-delivery",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/email-history",
+      "kind": "endpoint",
+      "title": "Retrieve a customer's document email history",
+      "summary": "Document emails and customer views for one customer, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/email-history",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose document email history is retrieved."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of history entries returned in this page (1 through 100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque pagination cursor (`<occurredAt>.<id>`) returning entries strictly older than that item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerEmailHistory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/email-history\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose document email history is retrieved. |\n| `limit` | query | `integer` | No | Maximum number of history entries returned in this page (1 through 100). |\n| `cursor` | query | `string` | No | Opaque pagination cursor (`<occurredAt>.<id>`) returning entries strictly older than that item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_customerId_email_history"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /documents/{documentType}/{resourceId}/timeline",
+      "kind": "endpoint",
+      "title": "Retrieve a document timeline",
+      "summary": "Lifecycle events, emails, mark-as-sent, views, payments, schedules and share links for one document, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/documents/{documentType}/{resourceId}/timeline",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document category whose activity timeline is requested:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Billing document whose timeline is retrieved."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentTimeline"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /documents/{documentType}/{resourceId}/timeline\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\"` | Yes | Financial document category whose activity timeline is requested: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target Billing document whose timeline is retrieved. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_documents_documentType_resourceId_timeline"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers/{customerId}/email-history",
+      "kind": "endpoint",
+      "title": "Retrieve a customer's document email history",
+      "summary": "Document emails and customer views for one customer, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/email-history",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose document email history is retrieved."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of history entries returned in this page (1 through 100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque pagination cursor (`<occurredAt>.<id>`) returning entries strictly older than that item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerEmailHistory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers/{customerId}/email-history\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose document email history is retrieved. |\n| `limit` | query | `integer` | No | Maximum number of history entries returned in this page (1 through 100). |\n| `cursor` | query | `string` | No | Opaque pagination cursor (`<occurredAt>.<id>`) returning entries strictly older than that item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers_customerId_email_history"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/timeline",
+      "kind": "endpoint",
+      "title": "Retrieve a document timeline",
+      "summary": "Lifecycle events, emails, mark-as-sent, views, payments, schedules and share links for one document, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/timeline",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document category whose activity timeline is requested:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Billing document whose timeline is retrieved."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentTimeline"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/timeline\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\"` | Yes | Financial document category whose activity timeline is requested: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target Billing document whose timeline is retrieved. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_timeline"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

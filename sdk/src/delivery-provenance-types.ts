@@ -52,6 +52,46 @@ export const EXECUTION_REPORT_STATUSES = [
 export const executionReportStatusSchema = z.enum(EXECUTION_REPORT_STATUSES)
 export type ExecutionReportStatus = z.infer<typeof executionReportStatusSchema>
 
+/**
+ * The documentation part of an Execution Report (D10): a receipt for each
+ * page the Run drafted, the required changes still unresolved, and where
+ * the units went when the docs service could not take them.
+ */
+export const executionReportDocsSchema = z.object({
+  receipts: z
+    .array(
+      z.object({
+        pageId: z.string().min(1).max(200),
+        revisionId: z.string().min(1).max(200).nullable(),
+        status: z.enum(['draft', 'awaiting-approval', 'published', 'failed']),
+      })
+    )
+    .max(200)
+    .default([]),
+  unresolved: z
+    .array(
+      z.object({
+        entityKey: z.string().min(1).max(500),
+        reason: z.string().max(1000).optional(),
+      })
+    )
+    .max(200)
+    .default([]),
+  /** `.876/docs-drafts/<runId>/` when docs.write failed and units were saved locally. */
+  recoveryPath: z.string().max(500).nullable().default(null),
+})
+export type ExecutionReportDocs = z.infer<typeof executionReportDocsSchema>
+
+/** The docs receipt kept in a report's artifact metadata, if it is valid. */
+export function reportDocs(metadata: unknown): ExecutionReportDocs | null {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
+    return null
+  const parsed = executionReportDocsSchema.safeParse(
+    (metadata as { docs?: unknown }).docs
+  )
+  return parsed.success ? parsed.data : null
+}
+
 export const executionReportSchema = z.object({
   object: z.literal('projects.execution-report'),
   id: z.string(),
@@ -74,6 +114,8 @@ export const executionReportSchema = z.object({
   submittedAt: z.number(),
   finalizedAt: z.number().nullable(),
   findings: z.array(reportFindingSchema).optional(),
+  /** Documentation receipts (D10), kept in the artifact metadata. */
+  docs: executionReportDocsSchema.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -119,6 +161,8 @@ export interface CreateExecutionReportInput {
   result?: ReportResult | null
   sourceRef?: string | null
   supersedesReportId?: string | null
+  /** Documentation receipts (D10). */
+  docs?: z.input<typeof executionReportDocsSchema> | null
 }
 export interface FinalizeExecutionReportInput {
   result: ReportResult

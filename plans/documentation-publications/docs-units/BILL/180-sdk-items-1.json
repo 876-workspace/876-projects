@@ -1,0 +1,459 @@
+{
+  "batchId": "docs-bill-sdk-items-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/items",
+      "kind": "sdk-resource",
+      "title": "Items",
+      "summary": "The items resource of the 876 Billing SDK, with 37 methods.",
+      "fields": {
+        "name": "items",
+        "package": "@876/billing",
+        "methods": [
+          "items.listIdentifiers",
+          "items.retrieveIdentifier",
+          "items.createIdentifier",
+          "items.updateIdentifier",
+          "items.deleteIdentifier",
+          "items.import",
+          "items.clone",
+          "items.list",
+          "items.counts",
+          "items.viewFields",
+          "items.listTransactions",
+          "items.priceListPrices",
+          "items.retrieve",
+          "items.create",
+          "items.update",
+          "items.adjustStock",
+          "items.getPreferences",
+          "items.listUnits",
+          "items.createUnit",
+          "items.updateUnit",
+          "items.updatePreferences",
+          "items.listVariants",
+          "items.searchVariants",
+          "items.retrieveVariant",
+          "items.generateVariants",
+          "items.updateVariant",
+          "items.adjustVariantStock",
+          "items.listMedia",
+          "items.attachMedia",
+          "items.reorderMedia",
+          "items.removeMedia",
+          "items.listVariantMedia",
+          "items.attachVariantMedia",
+          "items.reorderVariantMedia",
+          "items.removeVariantMedia",
+          "items.delete",
+          "items.salesSummary"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`items` is a resource of `@876/billing`. Call its methods on the client as `client.items.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `items.listIdentifiers`\n- `items.retrieveIdentifier`\n- `items.createIdentifier`\n- `items.updateIdentifier`\n- `items.deleteIdentifier`\n- `items.import`\n- `items.clone`\n- `items.list`\n- `items.counts`\n- `items.viewFields`\n- `items.listTransactions`\n- `items.priceListPrices`\n- `items.retrieve`\n- `items.create`\n- `items.update`\n- `items.adjustStock`\n- `items.getPreferences`\n- `items.listUnits`\n- `items.createUnit`\n- `items.updateUnit`\n- `items.updatePreferences`\n- `items.listVariants`\n- `items.searchVariants`\n- `items.retrieveVariant`\n- `items.generateVariants`\n- `items.updateVariant`\n- `items.adjustVariantStock`\n- `items.listMedia`\n- `items.attachMedia`\n- `items.reorderMedia`\n- `items.removeMedia`\n- `items.listVariantMedia`\n- `items.attachVariantMedia`\n- `items.reorderVariantMedia`\n- `items.removeVariantMedia`\n- `items.delete`\n- `items.salesSummary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "items"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.listIdentifiers",
+      "kind": "sdk-method",
+      "title": "List identifiers",
+      "summary": "List identifiers with items.listIdentifiers in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listIdentifiers",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.listIdentifiers(itemId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifierList>>",
+        "returns": {
+          "type": "Result<BillingItemIdentifierList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listIdentifiers(itemId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifierList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemIdentifierList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "listIdentifiers"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.retrieveIdentifier",
+      "kind": "sdk-method",
+      "title": "Retrieve identifier",
+      "summary": "Retrieve identifier with items.retrieveIdentifier in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.retrieveIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.retrieveIdentifier(itemId: string, identifierId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>",
+        "returns": {
+          "type": "Result<BillingItemIdentifier>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.retrieveIdentifier(itemId: string, identifierId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemIdentifier>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "retrieveIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.createIdentifier",
+      "kind": "sdk-method",
+      "title": "Create identifier",
+      "summary": "Create identifier with items.createIdentifier in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.createIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemIdentifierParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.createIdentifier(itemId: string, params: BillingItemIdentifierParams, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>",
+        "returns": {
+          "type": "Result<BillingItemIdentifier>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.createIdentifier(itemId: string, params: BillingItemIdentifierParams, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `BillingItemIdentifierParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemIdentifier>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "createIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.updateIdentifier",
+      "kind": "sdk-method",
+      "title": "Update identifier",
+      "summary": "Update identifier with items.updateIdentifier in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updateIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemIdentifierParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.updateIdentifier(itemId: string, identifierId: string, params: BillingItemIdentifierParams, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>",
+        "returns": {
+          "type": "Result<BillingItemIdentifier>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updateIdentifier(itemId: string, identifierId: string, params: BillingItemIdentifierParams, options?: RequestOptions | undefined): Promise<Result<BillingItemIdentifier>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |\n| `params` | `BillingItemIdentifierParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemIdentifier>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "updateIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.deleteIdentifier",
+      "kind": "sdk-method",
+      "title": "Delete identifier",
+      "summary": "Delete identifier with items.deleteIdentifier in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.deleteIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.deleteIdentifier(itemId: string, identifierId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemIdentifier>>",
+        "returns": {
+          "type": "Result<DeletedBillingItemIdentifier>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.deleteIdentifier(itemId: string, identifierId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemIdentifier>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingItemIdentifier>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "deleteIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.import",
+      "kind": "sdk-method",
+      "title": "Import items",
+      "summary": "Import items with items.import in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.import",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.import(params: z.input<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.import(params: z.input<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.input<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "import"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.clone",
+      "kind": "sdk-method",
+      "title": "Clone items",
+      "summary": "Clone items with items.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.clone",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.clone(itemId: string, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>",
+        "returns": {
+          "type": "Result<ItemMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.clone(itemId: string, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

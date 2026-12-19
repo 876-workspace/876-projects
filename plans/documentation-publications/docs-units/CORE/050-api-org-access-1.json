@@ -1,0 +1,465 @@
+{
+  "batchId": "docs-core-api-org-access-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/app-assignments",
+      "kind": "endpoint",
+      "title": "List app assignments",
+      "summary": "Returns per-member app assignments for the organization, optionally filtered by member or app.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/app-assignments",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appAssignmentSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/app-assignments\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`.\n\nThe query is validated by `z.object({ user_id: z.string().optional(), app_id: z.string().optional(), include_revoked: z.stringbool().optional().def`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appAssignmentSchema)` | Assignments returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-list_app_assignments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/app-assignments",
+      "kind": "endpoint",
+      "title": "Assign a member to an app",
+      "summary": "Grants a member access to a platform app the organization is provisioned for (re-activates a revoked assignment).",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/app-assignments",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "appAssignmentCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "appAssignmentSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/app-assignments\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `appAssignmentCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `appAssignmentSchema` | Assignment created. |\n| 404 |  | App or member not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-create_app_assignment"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/app-assignments/:assignment_id",
+      "kind": "endpoint",
+      "title": "Revoke an app assignment",
+      "summary": "Revokes a member's access to an app (keeps the record with `status = 'revoked'`).",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/app-assignments/:assignment_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appAssignmentSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/app-assignments/:assignment_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `assignment_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appAssignmentSchema` | Assignment revoked. |\n| 404 |  | Assignment not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-revoke_app_assignment"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/members",
+      "kind": "endpoint",
+      "title": "List organization members",
+      "summary": "Returns the organization's members with basic user details and role.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/members",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(organizationMemberSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/members\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`.\n\nThe query is validated by `z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), q: z.string().trim().min(1).max(160).optional(), `."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(organizationMemberSchema)` | Members returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-list_org_members"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/members/:membership_id",
+      "kind": "endpoint",
+      "title": "Remove an organization member",
+      "summary": "Remove an organization member through the Core API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/members/:membership_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('organization_member'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/members/:membership_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `membership_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('organization_member'), id: z.string(), deleted: z.literal(true), })` | Member removed. |\n| 404 |  | Membership not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-delete_org_member"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/members/:membership_id",
+      "kind": "endpoint",
+      "title": "Change a member's role",
+      "summary": "Assigns an org role (system or custom) to a member.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/members/:membership_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "organizationMemberRoleUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationMemberSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/members/:membership_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `organizationMemberRoleUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `membership_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationMemberSchema` | Member updated. |\n| 404 |  | Membership not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-update_org_member_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/members/me",
+      "kind": "endpoint",
+      "title": "Get my membership",
+      "summary": "Returns the caller's own membership, role, and effective permission set for the organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/members/me",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationMemberSchema.extend({ permissions: z.array(z.string()), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/members/me\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationMemberSchema.extend({ permissions: z.array(z.string()), })` | Member returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-retrieve_org_member_me"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/roles",
+      "kind": "endpoint",
+      "title": "List organization roles",
+      "summary": "Returns the organization's roles — the default system roles seeded at creation plus any custom roles.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(organizationRoleSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(organizationRoleSchema)` | Roles returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-list_org_roles"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "batchId": "docs-core-sdk-core-identifications",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/identifications",
+      "kind": "sdk-resource",
+      "title": "Identifications",
+      "summary": "The identifications resource of the 876 Core platform SDK, with 4 methods.",
+      "fields": {
+        "name": "identifications",
+        "package": "@876/core",
+        "methods": [
+          "identifications.list",
+          "identifications.create",
+          "identifications.update",
+          "identifications.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`identifications` is a resource of `@876/core`. Call its methods on the client as `client.identifications.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `identifications.list`\n- `identifications.create`\n- `identifications.update`\n- `identifications.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "identifications"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/identifications.list",
+      "kind": "sdk-method",
+      "title": "List identifications",
+      "summary": "List identifications with identifications.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "identifications",
+        "qualifiedName": "identifications.list",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "identifications.list(userId: string): Promise<LookupResult<PlatformList<PlatformUserIdentification>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformUserIdentification>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nidentifications.list(userId: string): Promise<LookupResult<PlatformList<PlatformUserIdentification>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformUserIdentification>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/identifications.create",
+      "kind": "sdk-method",
+      "title": "Create an identification",
+      "summary": "Create an identification with identifications.create in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "identifications",
+        "qualifiedName": "identifications.create",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PlatformUserIdentificationCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "identifications.create(userId: string, params: PlatformUserIdentificationCreateParams): Promise<LookupResult<PlatformUserIdentification>>",
+        "returns": {
+          "type": "LookupResult<PlatformUserIdentification>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nidentifications.create(userId: string, params: PlatformUserIdentificationCreateParams): Promise<LookupResult<PlatformUserIdentification>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `params` | `PlatformUserIdentificationCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformUserIdentification>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/identifications.update",
+      "kind": "sdk-method",
+      "title": "Update an identification",
+      "summary": "Update an identification with identifications.update in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "identifications",
+        "qualifiedName": "identifications.update",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PlatformUserIdentificationUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "identifications.update(userId: string, type: string, params: PlatformUserIdentificationUpdateParams): Promise<LookupResult<PlatformUserIdentification>>",
+        "returns": {
+          "type": "LookupResult<PlatformUserIdentification>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nidentifications.update(userId: string, type: string, params: PlatformUserIdentificationUpdateParams): Promise<LookupResult<PlatformUserIdentification>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `type` | `string` | Yes |  |\n| `params` | `PlatformUserIdentificationUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformUserIdentification>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/identifications.delete",
+      "kind": "sdk-method",
+      "title": "Delete an identification",
+      "summary": "Delete an identification with identifications.delete in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "identifications",
+        "qualifiedName": "identifications.delete",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "identifications.delete(userId: string, type: string): Promise<LookupResult<PlatformDeletedUserIdentification>>",
+        "returns": {
+          "type": "LookupResult<PlatformDeletedUserIdentification>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nidentifications.delete(userId: string, type: string): Promise<LookupResult<PlatformDeletedUserIdentification>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `type` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformDeletedUserIdentification>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

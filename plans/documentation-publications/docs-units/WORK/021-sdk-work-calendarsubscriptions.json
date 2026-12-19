@@ -1,0 +1,267 @@
+{
+  "batchId": "docs-work-sdk-work-calendarsubscriptions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/calendarSubscriptions",
+      "kind": "sdk-resource",
+      "title": "Calendar subscriptions",
+      "summary": "The calendarSubscriptions resource of the 876 Work SDK, with 4 methods.",
+      "fields": {
+        "name": "calendarSubscriptions",
+        "package": "@876/work",
+        "methods": [
+          "calendarSubscriptions.list",
+          "calendarSubscriptions.create",
+          "calendarSubscriptions.update",
+          "calendarSubscriptions.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`calendarSubscriptions` is a resource of `@876/work`. Call its methods on the client as `client.calendarSubscriptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `calendarSubscriptions.list`\n- `calendarSubscriptions.create`\n- `calendarSubscriptions.update`\n- `calendarSubscriptions.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "calendarSubscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendarSubscriptions.list",
+      "kind": "sdk-method",
+      "title": "List calendar subscriptions",
+      "summary": "List calendar subscriptions with calendarSubscriptions.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendarSubscriptions",
+        "qualifiedName": "calendarSubscriptions.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendarSubscriptions.list(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendarSubscriptions.list(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendar-subscriptions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendarSubscriptions.create",
+      "kind": "sdk-method",
+      "title": "Create a calendar subscription",
+      "summary": "Create a calendar subscription with calendarSubscriptions.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendarSubscriptions",
+        "qualifiedName": "calendarSubscriptions.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendarSubscriptions.create(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendarSubscriptions.create(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendar-subscriptions.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendarSubscriptions.update",
+      "kind": "sdk-method",
+      "title": "Update a calendar subscription",
+      "summary": "Update a calendar subscription with calendarSubscriptions.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendarSubscriptions",
+        "qualifiedName": "calendarSubscriptions.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendarSubscriptions.update(organizationId: string, calendarId: string, subscriptionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendarSubscriptions.update(organizationId: string, calendarId: string, subscriptionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |\n| `subscriptionId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendar-subscriptions.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendarSubscriptions.delete",
+      "kind": "sdk-method",
+      "title": "Delete a calendar subscription",
+      "summary": "Delete a calendar subscription with calendarSubscriptions.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendarSubscriptions",
+        "qualifiedName": "calendarSubscriptions.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendarSubscriptions.delete(organizationId: string, calendarId: string, subscriptionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendarSubscriptions.delete(organizationId: string, calendarId: string, subscriptionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |\n| `subscriptionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendar-subscriptions.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

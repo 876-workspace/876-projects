@@ -942,7 +942,7 @@ async function resolveTargetMachine(
   )
   if (fleet.error || !fleet.data) {
     out.log(fleet.error?.message ?? 'Unable to query fleet machines.')
-    return { ok: false, code: fleet.error?.code === 'network/offline' ? 75 : 1 }
+    return { ok: false, code: fleet.error?.code.startsWith('network/') ? 75 : 1 }
   }
   const exactId = fleet.data.machines.find((machine) => machine.id === target)
   const labelMatches = exactId

@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-bill-sdk-exports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/exports",
+      "kind": "sdk-resource",
+      "title": "Exports",
+      "summary": "The exports resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "exports",
+        "package": "@876/billing",
+        "methods": [
+          "exports.exportModule"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exports` is a resource of `@876/billing`. Call its methods on the client as `client.exports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exports.exportModule`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "exports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exports.exportModule",
+      "kind": "sdk-method",
+      "title": "Export module",
+      "summary": "Export module with exports.exportModule in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exports",
+        "qualifiedName": "exports.exportModule",
+        "parameters": [
+          {
+            "name": "module",
+            "type": "\"invoices\" | \"items\" | \"customers\" | \"quotes\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "exports.exportModule(module: \"invoices\" | \"items\" | \"customers\" | \"quotes\", params?: z.input<any>, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>",
+        "returns": {
+          "type": "Result<DownloadedFile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexports.exportModule(module: \"invoices\" | \"items\" | \"customers\" | \"quotes\", params?: z.input<any>, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `module` | `\"invoices\" \\| \"items\" \\| \"customers\" \\| \"quotes\"` | Yes |  |\n| `params` | `z.input<any>` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DownloadedFile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/data-templates.ts",
+          "symbol": "exportModule"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

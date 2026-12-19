@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-inv-sdk-invoice-paymentmethods",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/paymentMethods",
+      "kind": "sdk-resource",
+      "title": "Payment methods",
+      "summary": "The paymentMethods resource of the 876 Invoice SDK, with 1 method.",
+      "fields": {
+        "name": "paymentMethods",
+        "package": "@876/invoice",
+        "methods": [
+          "paymentMethods.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentMethods` is a resource of `@876/invoice`. Call its methods on the client as `client.paymentMethods.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentMethods.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "paymentMethods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentMethods.list",
+      "kind": "sdk-method",
+      "title": "List payment methods",
+      "summary": "List payment methods with paymentMethods.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "SavedPaymentMethodListParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.list(__0: SavedPaymentMethodListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.list(__0: SavedPaymentMethodListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `SavedPaymentMethodListParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-methods.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

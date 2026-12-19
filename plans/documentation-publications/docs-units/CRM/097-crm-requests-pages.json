@@ -1,0 +1,1335 @@
+{
+  "batchId": "docs-crm-crm-requests-pages",
+  "units": [
+    {
+      "unitKey": "overview:crm/requests",
+      "kind": "overview",
+      "title": "How CRM requests work",
+      "summary": "Explains request ownership, attribution, lifecycle statuses, note visibility, and service boundaries across Console and Invoice.",
+      "fields": {
+        "purpose": "CRM requests give every organization a single place to track customer questions, issues, and follow-up work. Each request belongs to the receiving organization's CRM workspace, separates where it was entered from how the conversation happens, and keeps customer-visible replies distinct from internal staff notes. Efesto uses the same request system for 876 Support, while customer organizations use their own isolated workspaces in 876 Invoice.",
+        "users": [
+          "Efesto support operators working 876 Support requests in Console",
+          "Platform operators auditing requests across organizations in Console",
+          "Organization staff managing customer requests in 876 Invoice",
+          "Organization members submitting and replying to 876 Support requests from 876 Invoice"
+        ],
+        "capabilities": [
+          "Single Request resource per receiving organization workspace with sequential request numbers",
+          "Structured attribution separating intake surface, conversation channel, requester, creator, and source application",
+          "Active and terminal status lifecycle with automatic resolution and closure timestamps",
+          "Three-tier conversation visibility separating public, internal, and private notes",
+          "Customer self-service through 876 Support (feature:crm/support-for-organizations)",
+          "Operator triage in Console (feature:crm/console-requests) and staff handling in Invoice (feature:crm/invoice-requests)",
+          "Work-backed checklists and reminders (feature:crm/checklists-and-reminders)",
+          "Transactional activity history (feature:crm/activity-history)"
+        ],
+        "parts": [
+          "feature:crm/support-for-organizations",
+          "feature:crm/console-requests",
+          "feature:crm/invoice-requests",
+          "feature:crm/checklists-and-reminders",
+          "feature:crm/activity-history",
+          "data-model:apps/crm-api/request",
+          "data-model:apps/crm-api/request-activity",
+          "sdk-resource:packages/crm/support"
+        ],
+        "dependsOn": [
+          "876 Core (identity, organizations, scoped service authentication)",
+          "876 Work (tasks, checklist task lists, reminders, and calendar events)",
+          "876 Billing (billing customer registry referenced by CRM customer profiles)"
+        ],
+        "ownsData": [
+          "data-model:apps/crm-api/request",
+          "data-model:apps/crm-api/request-activity"
+        ],
+        "quickstart": "Open Efesto Support in Console (/requests) for platform support, open Requests in 876 Invoice for your own customers, or call the Support API through @876/crm/support.",
+        "boundaries": [
+          "No standalone CRM web application or sales pipeline exists in this workspace; Console and Invoice host the UI using shared components.",
+          "876 Work owns tasks, checklist task lists, reminders, and calendar events; CRM never duplicates those tables.",
+          "876 Core owns users, organizations, memberships, and credentials; CRM stores only opaque user, contact, and organization IDs.",
+          "Efesto's 876 Support tenant and each customer organization's CRM tenant are strictly isolated and never share records."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "A request is one tracked conversation and work item between a customer and the organization helping them. Every request belongs to exactly one receiving organization's CRM workspace, and request numbers count up sequentially inside that workspace.\n\nTwo separate workspaces use the same request engine:\n\n- **Efesto's 876 Support workspace**: receives help requests submitted by customer organizations from 876 Invoice. Each requesting organization is stored as a `BUSINESS` customer profile inside Efesto's CRM workspace (configured by `CRM_SUPPORT_ORGANIZATION_ID`).\n- **An organization's own workspace in 876 Invoice**: tracks requests from that organization's own billing customers. These records live in the organization's own CRM tenant and never mix with 876 Support."
+        },
+        {
+          "heading": "Who uses it",
+          "markdown": "- **Organization members and admins in 876 Invoice** open the **876 Support** widget to ask Efesto for help, read public replies, reply, or cancel active requests.\n- **Efesto support operators in Console** triage 876 Support requests from Efesto Support, organization records, and user records.\n- **Platform operators in Console** inspect requests across all organizations read-only when investigating platform issues.\n- **Organization staff in 876 Invoice** manage their own customers' requests with full conversation, task, checklist, reminder, scheduling, and activity tools."
+        },
+        {
+          "heading": "What it does",
+          "markdown": "### Request attribution\n\nEach request records four distinct attribution facts rather than overloading one channel field:\n\n| Concept | Values | Meaning |\n| --- | --- | --- |\n| Intake surface | `CONSOLE`, `PRODUCT`, `IN_APP_SUPPORT`, `REQUEST_FORM`, `CUSTOMER_PORTAL`, `EMBEDDED_WIDGET`, `EMAIL`, `API` | Where the request entered CRM. Product apps (`876-invoice`, `876-billing`, `876-couriers`, `876-commerce`) default to `PRODUCT`; other operator calls default to `CONSOLE`; the Support API stamps `IN_APP_SUPPORT`; published forms stamp `REQUEST_FORM`. |\n| Conversation channel | `WEB` (default), `EMAIL`, `CHAT`, `PHONE`, `IN_PERSON` | How the conversation takes place. |\n| Requester | Opaque user ID or contact ID (both nullable) | Who the request is for inside the customer party. Left empty when raised for the organization as a whole. |\n| Creator | Creator ID, creator kind (`STAFF`, `ORG_MEMBER`, `CUSTOMER_CONTACT`, `INTEGRATION`, `SYSTEM`), and optional source app slug | Who entered the request and which application submitted it. |\n\n### Status lifecycle\n\nRequests move between three active states and three terminal states:\n\n- **Active**: `OPEN` (default on creation), `IN_PROGRESS`, `WAITING` (waiting on the customer).\n- **Terminal**: `RESOLVED`, `CLOSED`, `CANCELLED`.\n\nEntering `RESOLVED` sets the resolved timestamp and entering `CLOSED` sets the closed timestamp; transitioning away from either status clears that timestamp.\n\n### Note visibility\n\nConversation entries use three visibility levels:\n\n- **Public** (`PUBLIC`): visible to both staff and the customer through customer-safe support reads. Opening descriptions (`DESCRIPTION`) are always public and cannot be deleted.\n- **Internal** (`INTERNAL`, default): visible only to staff inside the receiving organization.\n- **Private** (`PRIVATE`): visible only to the note author unless an operator explicitly requests private notes."
+        },
+        {
+          "heading": "What it is made of",
+          "markdown": "- **876 Support for organizations** (`feature:crm/support-for-organizations`): customer-safe self-service widget and host proxy routes in Invoice.\n- **Console request workspace** (`feature:crm/console-requests`): Efesto Support queue, cross-organization read-only view, and user/organization record tabs.\n- **Invoice customer requests** (`feature:crm/invoice-requests`): organization-scoped request management in Invoice.\n- **Checklists and reminders** (`feature:crm/checklists-and-reminders`): Work-backed task lists and scheduled reminders attached to requests.\n- **Activity history** (`feature:crm/activity-history`): append-only request audit log written transactionally with mutations.\n- **Support API and SDK** (`sdk-resource:packages/crm/support`): narrow service boundary for customer self-service."
+        },
+        {
+          "heading": "What it depends on",
+          "markdown": "- **876 Core** issues scoped service credentials (`crm.support.use` for support callers) and owns canonical user and organization identities.\n- **876 Work** stores tasks, checklists (as context-scoped task lists), reminders, and scheduled meetings.\n- **876 Billing** owns canonical billing customers linked to CRM customer profiles."
+        },
+        {
+          "heading": "Quickstart",
+          "markdown": "1. Ensure the receiving organization has an active CRM tenant provisioned.\n2. For 876 Support, configure `CRM_SUPPORT_ORGANIZATION_ID` on CRM API to match Console's platform organization (`CONSOLE_PLATFORM_ORG_SLUG`, default `efesto`).\n3. Open Console at `/requests` to work Efesto Support requests, or enable the `requests` module in Invoice to work your own customer requests."
+        },
+        {
+          "heading": "Boundaries",
+          "markdown": "- CRM does not provide a standalone CRM frontend or a sales pipeline.\n- CRM does not store task, checklist, reminder, or calendar tables; all of those live in 876 Work behind opaque `{ service: 'crm', resource: 'request', id }` context links.\n- Customer-facing apps never call the operator request API directly; they call the narrow Support API, which strips internal metadata and enforces customer scope."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/prisma/schema/request.prisma"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.service.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.repository.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/notes/notes.service.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/notes/notes.repository.ts"
+        },
+        {
+          "path": "apps/crm-api/prisma/migrations/20261201090000_request_intake_surface/migration.sql"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:crm/support-for-organizations",
+      "kind": "feature",
+      "title": "876 Support for organizations",
+      "summary": "Lets organization members in 876 Invoice submit support requests to Efesto, read public replies, reply, and cancel active requests.",
+      "fields": {
+        "purpose": "Organizations using 876 Invoice can contact Efesto without leaving the app through the 876 Support widget. Regular members see and manage the requests they raised, while organization administrators see the entire organization's support history. All responses exclude internal staff notes, assignees, priorities, and tasks so only customer-safe information is shown.",
+        "actors": [
+          "Organization member in 876 Invoice (own support requests)",
+          "Organization administrator in 876 Invoice (organization-wide support history)",
+          "Efesto support staff replying publicly from Console"
+        ],
+        "entryPoints": [
+          {
+            "type": "menu",
+            "label": "876 Support",
+            "source": "apps/invoice/src/components/shell/support-widget.tsx#SupportWidget"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /api/support",
+            "source": "apps/invoice/src/app/api/support/route.ts#GET"
+          },
+          {
+            "type": "endpoint",
+            "label": "POST /api/support",
+            "source": "apps/invoice/src/app/api/support/route.ts#POST"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /api/support/categories",
+            "source": "apps/invoice/src/app/api/support/categories/route.ts#GET"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /api/support/[requestId]",
+            "source": "apps/invoice/src/app/api/support/[requestId]/route.ts#GET"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /api/support/[requestId]/messages",
+            "source": "apps/invoice/src/app/api/support/[requestId]/messages/route.ts#GET"
+          },
+          {
+            "type": "endpoint",
+            "label": "POST /api/support/[requestId]/messages",
+            "source": "apps/invoice/src/app/api/support/[requestId]/messages/route.ts#POST"
+          },
+          {
+            "type": "endpoint",
+            "label": "POST /api/support/[requestId]/cancel",
+            "source": "apps/invoice/src/app/api/support/[requestId]/cancel/route.ts#POST"
+          }
+        ],
+        "behaviour": [
+          "Opens a popover widget with Open (OPEN, IN_PROGRESS, WAITING) and History (RESOLVED, CLOSED, CANCELLED) request tabs, 25 requests per page.",
+          "Creates requests in Efesto's support CRM workspace with intake surface IN_APP_SUPPORT, channel WEB, and creator kind ORG_MEMBER, automatically creating a BUSINESS customer profile for the organization if one does not exist.",
+          "Shows only public messages (opening description and public notes) in oldest-first order, stripping internal notes, private notes, email records, assignees, teams, owners, priorities, and tasks.",
+          "Labels Efesto staff messages as '876 Support' without exposing staff user IDs; Invoice labels customer messages as 'You' for the signed-in viewer and 'Team member' for other people in the same organization.",
+          "Highlights requests in WAITING status with a 'Waiting on you' badge and reply banner.",
+          "Reopens a RESOLVED request back to OPEN and clears its resolved timestamp in the same transaction when the customer sends a reply, recording REOPENED and CUSTOMER_REPLIED activity.",
+          "Rejects replies on CLOSED or CANCELLED requests and rejects cancellation on RESOLVED, CLOSED, or CANCELLED requests.",
+          "Returns 404 for any request belonging to another organization or (under mine scope) another requester so request existence is never revealed.",
+          "Deduplicates retried request creations and replies using caller-namespaced idempotency keys."
+        ],
+        "preconditions": [
+          "Caller has a valid 876 Invoice session for an organization whose access status is active or trialing.",
+          "CRM API has CRM_SUPPORT_ORGANIZATION_ID configured to an active CRM tenant.",
+          "Invoice holds a scoped service credential with crm.support.use."
+        ],
+        "options": [
+          {
+            "name": "Visibility scope",
+            "values": "mine, organization",
+            "default": "mine",
+            "effect": "Derived server-side by Invoice: members with settings.edit receive organization scope (all requests from their organization); other members receive mine scope (only requests where they are the requester)."
+          },
+          {
+            "name": "Status tab",
+            "values": "open, history",
+            "default": "open",
+            "effect": "Filters the list to active requests (OPEN, IN_PROGRESS, WAITING) or past requests (RESOLVED, CLOSED, CANCELLED)."
+          },
+          {
+            "name": "Category",
+            "values": "Active support categories from Efesto's CRM workspace",
+            "default": "none",
+            "effect": "Optional classification attached to a new support request."
+          }
+        ],
+        "effects": [
+          "Creating a request ensures a BUSINESS customer profile exists for the requesting organization, inserts a Request row, optionally inserts a public DESCRIPTION note, and records a CREATED activity entry.",
+          "Replying inserts a public ORG_MEMBER note, records CUSTOMER_REPLIED activity, and (when the request was RESOLVED) transitions status to OPEN, clears resolvedAt, and records REOPENED activity.",
+          "Cancelling transitions an active request to CANCELLED and records CANCELLED activity."
+        ],
+        "businessRules": [],
+        "permissions": [
+          "Active or trialing Invoice organization session required for all /api/support routes (apps/invoice/src/app/api/support/_lib/support-context.ts#resolveSupportContext)",
+          "Organization-wide scope requires settings.edit in Invoice (apps/invoice/src/app/api/support/_lib/support-context.ts#resolveSupportContext)",
+          "Service-to-service scope crm.support.use required by CRM API (apps/crm-api/src/http/support-service-auth.ts#requireSupportService)"
+        ],
+        "failures": [
+          {
+            "when": "User is not signed in or organization access is neither active nor trialing",
+            "whatHappens": "Invoice returns 401 invoice/unauthorized or the standard session failure response."
+          },
+          {
+            "when": "CRM_SUPPORT_ORGANIZATION_ID is not configured",
+            "whatHappens": "CRM API returns 503 crm/not-configured and the widget displays its temporarily unavailable message."
+          },
+          {
+            "when": "Request ID does not exist, belongs to another organization, or belongs to another requester under mine scope",
+            "whatHappens": "CRM API returns 404 crm/request-not-found."
+          },
+          {
+            "when": "Caller tries to reply to a CLOSED or CANCELLED request",
+            "whatHappens": "CRM API returns 409 crm/request-closed and rejects the reply."
+          },
+          {
+            "when": "Caller tries to cancel a RESOLVED, CLOSED, or CANCELLED request",
+            "whatHappens": "CRM API returns 409 crm/request-not-cancellable."
+          },
+          {
+            "when": "Reply payload includes disallowed fields such as internal or visibility",
+            "whatHappens": "Strict schema validation rejects the request with 400 in Invoice or 422 in CRM API."
+          }
+        ],
+        "dependsOn": [
+          "overview:crm/requests",
+          "sdk-resource:packages/crm/support",
+          "endpoint:apps/crm-api/support-categories-list",
+          "endpoint:apps/crm-api/support-requests-list",
+          "endpoint:apps/crm-api/support-requests-create",
+          "endpoint:apps/crm-api/support-requests-retrieve",
+          "endpoint:apps/crm-api/support-messages-list",
+          "endpoint:apps/crm-api/support-messages-create",
+          "endpoint:apps/crm-api/support-requests-cancel"
+        ],
+        "limits": [
+          "Subject is limited to 1-240 characters, opening description to 20,000 characters, and each reply to 1-10,000 characters.",
+          "List pagination returns at most 50 requests per page (default 25).",
+          "Staff names are never exposed; every staff reply shows as '876 Support'.",
+          "Invoice labels teammate messages as 'Team member' rather than resolving individual teammate names.",
+          "File attachments are not supported in the 876 Support widget."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "When an organization needs help with 876 Invoice, members open **876 Support** directly inside the Invoice shell. They can start a new request, review open or past conversations, reply to Efesto Support, and cancel active requests they no longer need."
+        },
+        {
+          "heading": "How to use it",
+          "markdown": "1. Open **876 Support** from the Invoice application shell.\n2. Browse **Open** for active requests (`Open`, `In progress`, `Waiting on you`) or **History** for past requests (`Resolved`, `Closed`, `Cancelled`).\n3. Choose **New** to submit a request with a subject, optional category, and optional details.\n4. Select any request to read the public thread, send a reply, or cancel an active request after confirming."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "Invoice derives the caller's organization ID, user ID, and visibility scope on the server from the signed-in session and forwards requests to the CRM Support API using its `crm.support.use` service credential.\n\n- **Scope**: users who hold organization settings administration (`settings.edit`) see every request submitted by their organization (`organization` scope). All other members see only requests where they are the requester (`mine` scope).\n- **Author labels**: staff replies arrive with `author.kind = 'support'`, `userId = null`, and `label = '876 Support'`. Invoice maps customer messages with `author.userId === viewerUserId` to **You** and other members of the same organization to **Team member**.\n- **Safe retries**: create and reply calls accept an `idempotencyKey` that CRM namespaces as `support:<sourceOrganizationId>:<requesterUserId>:<key>` so two organizations or users never collide."
+        },
+        {
+          "heading": "Options",
+          "markdown": "| Option | Values | Default | Effect |\n| --- | --- | --- | --- |\n| Scope | `mine`, `organization` | `mine` | Controls whether a user sees only their own requests or their whole organization's history. Determined server-side from `settings.edit`. |\n| Tab | `open`, `history` | `open` | Splits active requests (`OPEN`, `IN_PROGRESS`, `WAITING`) from terminal requests (`RESOLVED`, `CLOSED`, `CANCELLED`). |\n| Category | Active categories in Efesto's CRM workspace | None | Optional category selected when creating a request. |"
+        },
+        {
+          "heading": "Rules",
+          "markdown": "- Customers never see internal notes, private notes, email notes, assignees, teams, owners, priorities, or tasks.\n- Replying to a `RESOLVED` request automatically reopens it to `OPEN` and clears `resolvedAt` in the same database transaction.\n- Replying to a `CLOSED` or `CANCELLED` request is rejected with `crm/request-closed`.\n- Cancelling is allowed only from `OPEN`, `IN_PROGRESS`, or `WAITING`; terminal statuses fail with `crm/request-not-cancellable`.\n- Any request outside the caller's organization or `mine` scope returns `crm/request-not-found` so callers cannot probe request IDs."
+        },
+        {
+          "heading": "What it changes",
+          "markdown": "- **Create**: ensures a `BUSINESS` customer profile exists for the requesting organization in Efesto's CRM workspace, creates the `Request` with `intakeSurface: 'IN_APP_SUPPORT'` and `createdByKind: 'ORG_MEMBER'`, creates a public `DESCRIPTION` note if a description was provided, and records a `CREATED` activity entry.\n- **Reply**: creates a public `ORG_MEMBER` note, records `CUSTOMER_REPLIED`, and (when reopening from `RESOLVED`) updates status to `OPEN`, clears `resolvedAt`, and records `REOPENED`.\n- **Cancel**: sets status to `CANCELLED` and records `CANCELLED` activity."
+        },
+        {
+          "heading": "When it fails",
+          "markdown": "- **Unauthenticated or inactive organization**: returns `401` and does not call CRM.\n- **Support tenant unconfigured**: returns `503 crm/not-configured`; the widget displays a temporary unavailability banner.\n- **Missing or out-of-scope request**: returns `404 crm/request-not-found`.\n- **Closed or cancelled reply**: returns `409 crm/request-closed`.\n- **Non-cancellable status**: returns `409 crm/request-not-cancellable`."
+        },
+        {
+          "heading": "Limits",
+          "markdown": "- Subject: 1 to 240 characters; description: up to 20,000 characters; reply: 1 to 10,000 characters.\n- Pagination: 25 items per page by default, up to 50.\n- Staff member identities are always masked as `876 Support`; other organization members appear as `Team member`.\n- No attachment uploads or inline rich-text formatting in the support widget."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "1. Sign in to Invoice as a regular member, open **876 Support**, and create a request with subject `Unable to download June PDF invoice`.\n2. Confirm the request appears under **Open** with status `Open` and is visible in Console under **Efesto Support**.\n3. Post one internal note and one public reply in Console; verify only the public reply appears in Invoice labelled `876 Support`.\n4. Resolve the request in Console, reply from Invoice, and verify the status reopens to `Open`."
+        },
+        {
+          "heading": "Related",
+          "markdown": "- `overview:crm/requests`\n- `feature:crm/console-requests`\n- `sdk-resource:packages/crm/support`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/components/shell/support-widget.tsx"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/_lib/support-context.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/route.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/categories/route.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/[requestId]/route.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/[requestId]/messages/route.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/support/[requestId]/cancel/route.ts"
+        },
+        {
+          "path": "packages/ui/src/crm/support-widget.tsx"
+        },
+        {
+          "path": "packages/ui/src/crm/support-detail.tsx"
+        },
+        {
+          "path": "packages/ui/src/crm/support-adapter.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/support/support.service.ts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:crm/checklists-and-reminders",
+      "kind": "feature",
+      "title": "Checklists and reminders on requests",
+      "summary": "Work-backed checklists and scheduled reminders on requests in Console and Invoice, with due reminders emailed once through Core from the platform sender.",
+      "fields": {
+        "purpose": "Staff working a request in Console or 876 Invoice can break work into ordered checklists and schedule follow-up reminders directly on the request record. Both capabilities store their data in 876 Work using an opaque reference back to the CRM request, with no separate CRM checklist or reminder tables. When a reminder comes due, Work dispatches it to Core's internal receiver and Core's notification drain emails the recipient once from the platform sender with a link to the request.",
+        "actors": [
+          "Efesto support staff working requests in Console",
+          "Organization staff working customer requests in 876 Invoice"
+        ],
+        "entryPoints": [
+          {
+            "type": "screen",
+            "label": "Request Tasks tab (Checklists panel)",
+            "source": "packages/ui/src/crm/request-checklists.tsx"
+          },
+          {
+            "type": "screen",
+            "label": "Request Reminders tab",
+            "source": "packages/ui/src/crm/request-reminders.tsx"
+          },
+          {
+            "type": "endpoint",
+            "label": "CRM request checklists routes",
+            "source": "apps/crm-api/src/modules/tasks/checklists.routes.ts#createChecklistsRouter"
+          },
+          {
+            "type": "sdk",
+            "label": "crm.requestChecklists",
+            "source": "packages/crm/src/resources/request-checklists.ts#createRequestChecklistsResource"
+          },
+          {
+            "type": "endpoint",
+            "label": "CRM request reminders service",
+            "source": "apps/crm-api/src/modules/reminders/reminders.service.ts"
+          },
+          {
+            "type": "endpoint",
+            "label": "Work notification outbox runner (POST /v1/internal/notifications/run)",
+            "source": "apps/work-api/src/modules/notification-outbox/notification-outbox.routes.ts#createNotificationOutboxRouter"
+          },
+          {
+            "type": "endpoint",
+            "label": "Core internal Work notifications receiver (POST /v1/internal/work-notifications)",
+            "source": "apps/api/src/modules/notifications/notifications.routes.ts#createWorkNotificationsRouter"
+          },
+          {
+            "type": "endpoint",
+            "label": "Core notification drain (GET /notifications/cron)",
+            "source": "apps/api/src/modules/notifications/notifications.routes.ts#createNotificationsRouter"
+          }
+        ],
+        "behaviour": [
+          "Checklists are stored as 876 Work task lists tagged with opaque context { service: 'crm', resource: 'request', id: requestId }; CRM owns no checklist database table.",
+          "Checklist items are stored as 876 Work tasks inside their checklist task list, ordered by sortOrder then createdAt, and toggle between OPEN and DONE.",
+          "Reordering items requires the exact set of existing item IDs for that checklist with no duplicates or omissions, rewriting sortOrder sequentially starting at 0.",
+          "Deleting a checklist verifies request context ownership, deletes every item task in Work first, and then deletes the Work task list.",
+          "Reminders proxy to 876 Work reminders with the same request context and require a non-null absolute remindAt Unix timestamp; statuses are SCHEDULED, SENT, DISMISSED, and CANCELLED.",
+          "Completing a task or checklist item (transitioning to DONE) writes a TASK_COMPLETED activity entry, and dismissing a reminder (transitioning to DISMISSED) writes a REMINDER_DISMISSED activity entry after the Work call succeeds.",
+          "Work's scheduler (POST /v1/internal/notifications/run) materializes due reminders into work_notification_outbox and dispatches each occurrence via HTTP POST (including organizationId, tenantId, userId, and reminder payload) to Core's POST /v1/internal/work-notifications configured by WORK_NOTIFICATION_DISPATCH_URL with x-internal-key matching WORK_NOTIFICATION_DISPATCH_KEY.",
+          "Core verifies x-internal-key in constant time, validates the body strictly, queues at most one core_notification_outbox row per occurrence under dedupe key WORK_REMINDER:<source.id>:<source.occurrenceKey> (returning 202 queued, duplicate, or ignored for Work ALERT dispatches), and never sends inline.",
+          "Core's scheduler (GET /notifications/cron) drains pending WORK_REMINDER rows through Communications from the platform sender (PLATFORM_EMAIL_SENDER_ID) to the recipient's primary UserEmail (falling back to User.email) with subject 'Reminder: <title>', HTML-escaped title and optional note, and an 'Open request' link to Console (/requests/<id> for the platform organization, /requests/all/<organizationId>/<id> for other non-Invoice-only organizations) or Invoice (/requests/<id> for Invoice-only organizations)."
+        ],
+        "preconditions": [
+          "The organization has both an active CRM workspace and an active 876 Work workspace.",
+          "CRM is connected to 876 Work with the required service scopes.",
+          "Staff member has request edit access in Console or Invoice to create, modify, reorder, or delete checklists and reminders.",
+          "Reminder email delivery requires WORK_NOTIFICATION_DISPATCH_URL on Work (pointing to Core's /v1/internal/work-notifications), matching WORK_NOTIFICATION_DISPATCH_KEY on Work and Core, Core platform email configuration (COMMUNICATIONS_API_URL, PLATFORM_EMAIL_SENDER_ID, ENTERPRISE_URL, CONSOLE_URL, and optional INVOICE_URL), and both scheduler calls (Work POST /v1/internal/notifications/run and Core GET /notifications/cron)."
+        ],
+        "options": [
+          {
+            "name": "Checklist title and sortOrder",
+            "values": "String title, optional integer sortOrder",
+            "default": "Appended in creation order",
+            "effect": "Names and orders multiple checklists on one request."
+          },
+          {
+            "name": "Checklist item done state",
+            "values": "true (DONE), false (OPEN)",
+            "default": "false (OPEN)",
+            "effect": "Marks an item completed or reopens it; transitioning to DONE records TASK_COMPLETED activity."
+          },
+          {
+            "name": "Reminder schedule and status",
+            "values": "Required absolute remindAt Unix timestamp; status SCHEDULED, SENT, DISMISSED, CANCELLED",
+            "default": "SCHEDULED",
+            "effect": "Schedules a follow-up for a specific user ID; transitioning to DISMISSED records REMINDER_DISMISSED activity."
+          }
+        ],
+        "effects": [
+          "Creates, updates, reorders, and deletes work_task_lists and work_tasks rows in 876 Work.",
+          "Creates, updates, and deletes Work reminder rows tagged with the CRM request context.",
+          "Writes TASK_COMPLETED and REMINDER_DISMISSED rows to crm_request_activities after Work confirms the mutation.",
+          "Materializes due reminders into work_notification_outbox, inserts deduplicated WORK_REMINDER rows into Core's core_notification_outbox, and emails each occurrence once through Communications with idempotency key core-notification:<row.id>."
+        ],
+        "businessRules": [],
+        "permissions": [
+          "CRM checklists and reminders endpoints require internal or authorized service app credentials (apps/crm-api/src/modules/tasks/checklists.routes.ts#createChecklistsRouter)",
+          "Invoice routes enforce requests module enablement plus requests.view or requests.edit",
+          "Console routes enforce crm/requests.view and operator edit access",
+          "Core POST /v1/internal/work-notifications requires x-internal-key matching WORK_NOTIFICATION_DISPATCH_KEY in constant time (apps/api/src/modules/notifications/notifications.routes.ts#createWorkNotificationsRouter)",
+          "Work POST /v1/internal/notifications/run and Core GET /notifications/cron require the scheduler credential"
+        ],
+        "failures": [
+          {
+            "when": "Reorder payload has duplicate IDs, missing IDs, or IDs from another checklist",
+            "whatHappens": "CRM API returns 422 crm/invalid-request."
+          },
+          {
+            "when": "Checklist, item, or reminder belongs to a different request or does not exist",
+            "whatHappens": "CRM rejects the access check and returns 404."
+          },
+          {
+            "when": "Work returns a reminder without an absolute remindAt timestamp",
+            "whatHappens": "CRM rejects serialization with 502 crm/work-invalid-response."
+          },
+          {
+            "when": "876 Work is unprovisioned, inactive, or unreachable",
+            "whatHappens": "CRM returns crm/work-workspace-missing (404), crm/work-workspace-inactive (409), crm/work-not-connected (403), or crm/work-unavailable (502)."
+          },
+          {
+            "when": "WORK_NOTIFICATION_DISPATCH_URL is unset on Work or WORK_NOTIFICATION_DISPATCH_KEY is missing, mismatched, or unset on Core",
+            "whatHappens": "HttpNotificationGateway throws on unset URL and Core rejects missing or wrong x-internal-key with 401; Work marks the outbox dispatch failed."
+          },
+          {
+            "when": "The recipient user has no email address or the organization is deleted during Core's drain",
+            "whatHappens": "Core marks the core_notification_outbox row SKIPPED without sending an email."
+          },
+          {
+            "when": "Core platform email configuration is incomplete or Communications returns an error",
+            "whatHappens": "Missing configuration leaves outbox rows PENDING with a warning; Communications errors retry across drain runs up to 5 attempts before marking the row FAILED."
+          }
+        ],
+        "dependsOn": [
+          "overview:crm/requests",
+          "feature:crm/activity-history",
+          "data-model:apps/crm-api/request"
+        ],
+        "limits": [
+          "End-to-end reminder email delivery requires WORK_NOTIFICATION_DISPATCH_URL on Work, matching WORK_NOTIFICATION_DISPATCH_KEY on both Work and Core, Core platform email configuration, and both recurring scheduler calls (Work POST /v1/internal/notifications/run and Core GET /notifications/cron).",
+          "Reminder delivery is email-only using inline HTML and plain text from the platform sender (no Communications template, push notification, or in-app notification consumer yet), and Core ignores Work ALERT dispatches.",
+          "CRM pagination helpers read at most 20 pages of task lists, checklist items, or reminders from Work before returning crm/work-invalid-response.",
+          "Task-relative Work reminders (where remindAt is null) are unsupported on CRM requests; every CRM reminder requires an absolute remindAt timestamp.",
+          "TASK_COMPLETED and REMINDER_DISMISSED activity rows are written after the Work API call succeeds rather than inside one cross-service database transaction."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "Requests in Console and 876 Invoice share the same checklist and reminder panels. Checklists let staff track ordered sub-steps right alongside request tasks, and reminders record dated follow-ups for a team member. All checklist and reminder records live in 876 Work, not in CRM tables.\n\nWhen a reminder comes due, Work dispatches it to Core and Core emails the recipient once from the platform sender with the reminder details and a link directly back to the request."
+        },
+        {
+          "heading": "How to use it",
+          "markdown": "- **Checklists**: open a request's **Tasks** tab, create one or more checklists, add items, check them off, reorder items, or delete a checklist.\n- **Reminders**: open a request's **Reminders** tab, schedule a reminder with a title, optional note, target user, and exact date/time (`remindAt`), and later dismiss or delete it."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "### Work-backed checklists\n\n- A checklist is an 876 Work task list (`work_task_lists`) carrying the opaque context tuple `{ service: 'crm', resource: 'request', id: requestId }`. A database check constraint ensures all three context columns are either all set or all null.\n- CRM exposes `/v1/organizations/:organizationId/requests/:id/checklists` (list, create, update, delete) and nested `/checklists/:checklistId/items` (add, update, reorder, delete), wrapped by `@876/crm` `requestChecklists`.\n- Every checklist and item operation verifies that the Work task list's context matches the target request ID.\n- Reordering items (`PATCH .../items/reorder`) requires the exact set of existing item IDs with no duplicates; mismatches return `422 crm/invalid-request`.\n- Deleting a checklist deletes its Work tasks first and then deletes the Work task list.\n\n### Work-backed reminders and email delivery\n\n- CRM proxies reminder CRUD to 876 Work with the same `{ service: 'crm', resource: 'request', id: requestId }` context and requires a non-null absolute `remindAt` Unix timestamp.\n- **Step 1 — Work scheduler (`POST /v1/internal/notifications/run`)**: `notification-outbox.service.ts` materializes due reminders into `work_notification_outbox` and dispatches up to 100 pending rows per run (including `organizationId`, `tenantId`, `userId`, `source`, and `payload`) via `HttpNotificationGateway` to `WORK_NOTIFICATION_DISPATCH_URL` (`POST /v1/internal/work-notifications` on Core) with header `x-internal-key` set to `WORK_NOTIFICATION_DISPATCH_KEY`.\n- **Step 2 — Core internal receiver (`POST /v1/internal/work-notifications`)**: authenticates `x-internal-key` in constant time against Core's `WORK_NOTIFICATION_DISPATCH_KEY`, strictly validates the request body, ignores `ALERT` dispatches, and inserts at most one `core_notification_outbox` row per occurrence with unique dedupe key `WORK_REMINDER:<source.id>:<source.occurrenceKey>` (returning `202` with `queued`, `duplicate`, or `ignored`, and never sending inline).\n- **Step 3 — Core drain scheduler (`GET /notifications/cron`)**: processes up to 100 pending rows per run through Communications from the platform sender (`PLATFORM_EMAIL_SENDER_ID`, with idempotency key `core-notification:<row.id>`) to the user's primary `UserEmail` (falling back to `User.email`). The email carries subject `Reminder: <title>`, HTML-escaped title and optional note, and an **Open request** link when `context` targets a CRM request:\n  - Platform organization -> `${CONSOLE_URL}/requests/<requestId>`\n  - Invoice-only organization (`876-invoice` without `console`) -> `${INVOICE_URL}/requests/<requestId>` (falling back to `NEXT_PUBLIC_INVOICE_URL` or the registered app origin)\n  - Other organizations -> `${CONSOLE_URL}/requests/all/<organizationId>/<requestId>`"
+        },
+        {
+          "heading": "Options",
+          "markdown": "| Option | Values | Default | Effect |\n| --- | --- | --- | --- |\n| Checklist item `done` | `true`, `false` | `false` | Maps to Work task status `DONE` or `OPEN`; moving to `DONE` writes `TASK_COMPLETED`. |\n| Item reorder `itemIds` | Exact ordered array of every item ID in the checklist | Required on reorder | Updates each changed item's `sortOrder` to its 0-based index. |\n| Reminder `status` | `SCHEDULED`, `SENT`, `DISMISSED`, `CANCELLED` | `SCHEDULED` | Tracks reminder lifecycle; moving to `DISMISSED` writes `REMINDER_DISMISSED`. |"
+        },
+        {
+          "heading": "Rules",
+          "markdown": "- Context ownership is verified on every checklist, item, and reminder read or write so IDs from another request cannot be accessed or modified.\n- Reordering checklist items must supply every existing item ID exactly once.\n- Every CRM reminder must have an absolute `remindAt` timestamp; offset-only Work reminders with `remindAt: null` are rejected.\n- Only transitions into `DONE` (tasks/checklist items) and into `DISMISSED` (reminders) write activity history entries.\n- Each reminder occurrence is queued and emailed at most once (`WORK_REMINDER:<source.id>:<source.occurrenceKey>` dedupe key and `core-notification:<row.id>` delivery idempotency key)."
+        },
+        {
+          "heading": "What it changes",
+          "markdown": "- Mutates `work_task_lists`, `work_tasks`, and `work_reminders` in 876 Work.\n- Appends `TASK_COMPLETED` (with `taskId`, `checklistId`, `title`) and `REMINDER_DISMISSED` (with `reminderId`, `title`) entries to `crm_request_activities` after the Work call succeeds.\n- Writes materialized occurrences to `work_notification_outbox` in Work, queues `WORK_REMINDER` rows in `core_notification_outbox` in Core, and creates one Communications email delivery per due reminder occurrence."
+        },
+        {
+          "heading": "When it fails",
+          "markdown": "- Duplicate or incomplete item IDs on reorder return `422 crm/invalid-request`.\n- Missing or cross-request checklist, item, or reminder IDs return `404`.\n- Unprovisioned or unreachable Work workspaces return `crm/work-workspace-missing`, `crm/work-workspace-inactive`, `crm/work-not-connected`, or `crm/work-unavailable`.\n- Missing `WORK_NOTIFICATION_DISPATCH_URL` throws during Work dispatch; missing, mismatched, or unconfigured `WORK_NOTIFICATION_DISPATCH_KEY` returns `401` from Core so Work marks the dispatch failed.\n- A recipient without an email address or a deleted organization marks the Core outbox row `SKIPPED`.\n- Missing Core platform email settings leave outbox rows `PENDING` with a warning; Communications errors retry across drain runs up to 5 attempts before marking `FAILED`."
+        },
+        {
+          "heading": "Limits",
+          "markdown": "- **Configuration and schedulers required for delivery**: Work needs `WORK_NOTIFICATION_DISPATCH_URL` and `WORK_NOTIFICATION_DISPATCH_KEY`, Core needs the matching `WORK_NOTIFICATION_DISPATCH_KEY` plus platform email settings (`COMMUNICATIONS_API_URL`, `PLATFORM_EMAIL_SENDER_ID`, `ENTERPRISE_URL`, `CONSOLE_URL`, and optional `INVOICE_URL`), and both recurring scheduler calls must run (`POST /v1/internal/notifications/run` on Work and `GET /notifications/cron` on Core).\n- **Email-only inline delivery**: reminders are emailed as inline HTML and plain text (no Communications template yet); no push or in-app notification consumer exists, and Core ignores Work `ALERT` dispatches.\n- Up to 20 Work pages are read per list call (`MAX_WORK_PAGES = 20`).\n- Activity writes for `TASK_COMPLETED` and `REMINDER_DISMISSED` happen after the upstream Work request returns, not inside a shared database transaction."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "1. Open a request in Console or Invoice, switch to **Tasks**, create a checklist titled `Refund verification`, add two items, reorder them, and mark one done.\n2. Open **Reminders**, create a reminder for a user with a primary email, and trigger Work's `POST /v1/internal/notifications/run` followed by Core's `GET /notifications/cron` once due; confirm one reminder email arrives from the platform sender with an **Open request** link.\n3. Dismiss the reminder, then open **Activity** and confirm `TASK_COMPLETED` and `REMINDER_DISMISSED` entries appear."
+        },
+        {
+          "heading": "Related",
+          "markdown": "- `overview:crm/requests`\n- `feature:crm/console-requests`\n- `feature:crm/invoice-requests`\n- `feature:crm/activity-history`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/tasks/checklists.service.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/tasks/checklists.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/reminders/reminders.service.ts"
+        },
+        {
+          "path": "apps/work-api/prisma/migrations/20261201170000_work_task_list_context/migration.sql"
+        },
+        {
+          "path": "apps/work-api/src/providers/notifications.ts"
+        },
+        {
+          "path": "apps/work-api/src/modules/notification-outbox/notification-outbox.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/modules/notification-outbox/notification-outbox.service.ts"
+        },
+        {
+          "path": "apps/api/src/modules/notifications/notifications.routes.ts"
+        },
+        {
+          "path": "apps/api/src/modules/notifications/notifications.service.ts"
+        },
+        {
+          "path": "packages/crm/src/resources/request-checklists.ts"
+        },
+        {
+          "path": "packages/ui/src/crm/request-checklists.tsx"
+        },
+        {
+          "path": "packages/ui/src/crm/request-reminders.tsx"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:crm/activity-history",
+      "kind": "feature",
+      "title": "How request activity history works",
+      "summary": "Persists an append-only timeline of 16 request lifecycle events for staff in Console and Invoice and filters 5 safe event types for 876 Support.",
+      "fields": {
+        "purpose": "Request activity history records what happened on a request and when, without storing private message text. Every request change in CRM writes its activity row inside the same database transaction, while Work-backed completions write after Work confirms the change. Console and Invoice display the full timeline to staff, and the Support API exposes a scrubbed subset to customers.",
+        "actors": [
+          "Efesto support operators viewing a request's Activity tab in Console",
+          "Organization staff viewing a request's Activity tab in 876 Invoice",
+          "Support API callers reading customer-visible activity for an organization's support request"
+        ],
+        "entryPoints": [
+          {
+            "type": "screen",
+            "label": "Console request Activity tab",
+            "source": "apps/console/src/app/(app)/requests/[requestId]/(record)/activity/page.tsx"
+          },
+          {
+            "type": "screen",
+            "label": "Invoice request Activity tab",
+            "source": "apps/invoice/src/app/(app)/requests/[requestId]/activity/page.tsx"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /v1/organizations/:organizationId/requests/:id/activity",
+            "source": "apps/crm-api/src/modules/activity/activity.routes.ts#createActivityRouter"
+          },
+          {
+            "type": "endpoint",
+            "label": "GET /v1/service/support/requests/:id/activity",
+            "source": "apps/crm-api/src/modules/support/support.routes.ts#createSupportRouter"
+          },
+          {
+            "type": "sdk",
+            "label": "crm.requestActivity.list",
+            "source": "packages/crm/src/resources/request-activity.ts#createRequestActivityResource"
+          }
+        ],
+        "behaviour": [
+          "Persists 16 event types in crm_request_activities: CREATED, STATUS_CHANGED, PRIORITY_CHANGED, CATEGORY_CHANGED, ASSIGNEE_CHANGED, TEAM_CHANGED, SUBJECT_CHANGED, NOTE_ADDED, NOTE_EDITED, NOTE_DELETED, CUSTOMER_REPLIED, CANCELLED, REOPENED, TASK_COMPLETED, REMINDER_DISMISSED, and MEETING_SCHEDULED.",
+          "Writes activity rows inside the same Prisma transaction for all CRM database mutations (request create/update, notes create/edit/delete, customer reply/reopen, cancel).",
+          "Records TASK_COMPLETED, REMINDER_DISMISSED, and MEETING_SCHEDULED after the corresponding 876 Work call succeeds.",
+          "Strips any 'body' key in sanitizeActivityData before insert so note content is never stored in activity history.",
+          "Lists entries newest first using cursor pagination (createdAt desc, id desc) with limit 1 to 100 (default 25) and starting_after cursor.",
+          "Filters customer-visible Support activity to STATUS_CHANGED, CANCELLED, REOPENED, CUSTOMER_REPLIED, and NOTE_ADDED where visibility is PUBLIC, scrubbing staff actors to { kind: 'support', userId: null, label: '876 Support' }.",
+          "Migration 20261201160000_request_activity_history backfills one CREATED entry (act_bf_<requestId>) per pre-existing request using its original createdAt, createdBy, and createdByKind.",
+          "Renders entries in both Console and Invoice with the shared RequestActivityTimeline component showing actor, verb, before -> after transition, and timestamp."
+        ],
+        "preconditions": [
+          "Target request exists inside an active CRM workspace and has not been soft-deleted.",
+          "Staff callers hold request view access; Support callers hold crm.support.use and pass organization/requester scope checks."
+        ],
+        "options": [
+          {
+            "name": "limit",
+            "values": "Integer 1 to 100",
+            "default": "25",
+            "effect": "Sets how many activity entries are returned per page."
+          },
+          {
+            "name": "starting_after",
+            "values": "Activity entry ID (act_...)",
+            "default": "none",
+            "effect": "Fetches entries older than the given cursor entry."
+          }
+        ],
+        "effects": [
+          "Appends immutable RequestActivity rows to crm_request_activities whenever tracked request, note, task, reminder, or meeting mutations occur."
+        ],
+        "businessRules": [],
+        "permissions": [
+          "Operator activity route requires internal or authorized service app auth (apps/crm-api/src/modules/activity/activity.routes.ts#createActivityRouter)",
+          "Support activity route requires crm.support.use and caller ownership/scope verification (apps/crm-api/src/modules/support/support.service.ts#listActivity)"
+        ],
+        "failures": [
+          {
+            "when": "Request does not exist or is outside the caller's tenant or support scope",
+            "whatHappens": "CRM returns 404 crm/request-not-found."
+          },
+          {
+            "when": "starting_after references an unknown activity ID",
+            "whatHappens": "CRM returns an empty list with has_more: false."
+          },
+          {
+            "when": "limit is outside 1..100",
+            "whatHappens": "Schema validation rejects the query with 422."
+          }
+        ],
+        "dependsOn": [
+          "data-model:apps/crm-api/request-activity",
+          "data-model:apps/crm-api/request",
+          "endpoint:apps/crm-api/support-activity-list"
+        ],
+        "limits": [
+          "Historical changes that happened before migration 20261201160000_request_activity_history have only a backfilled CREATED row; intermediate pre-migration edits were not retroactively reconstructed.",
+          "Note bodies are deliberately excluded from activity data; readers must open the Conversation tab to read message text.",
+          "Work-proxied events (TASK_COMPLETED, REMINDER_DISMISSED, MEETING_SCHEDULED) are recorded after the Work call succeeds rather than inside one cross-service transaction."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "The **Activity** tab on every request in Console and Invoice shows a chronological audit trail of what happened—from creation through status, priority, category, team, assignee, subject, conversation, task, reminder, and meeting updates. Note text is never copied into the timeline."
+        },
+        {
+          "heading": "How to use it",
+          "markdown": "- Open the **Activity** tab on any request in Console (`/requests/[requestId]/activity`) or Invoice (`/requests/[requestId]/activity`).\n- Scan entries from newest to oldest, showing who acted, what changed (including `before -> after` transitions), and when it happened.\n- Use pagination (`starting_after`) to load older activity."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "### Event types\n\n| Event type | Trigger | Visible to 876 Support customers |\n| --- | --- | --- |\n| `CREATED` | Request created (or backfilled by migration) | No |\n| `STATUS_CHANGED` | Status updated between non-cancel/non-reopen states | Yes (`from`, `to`) |\n| `PRIORITY_CHANGED` | Priority changed | No |\n| `CATEGORY_CHANGED` | Category or subcategory changed | No |\n| `ASSIGNEE_CHANGED` | Assignee changed or cleared on team move | No |\n| `TEAM_CHANGED` | Team changed | No |\n| `SUBJECT_CHANGED` | Subject edited | No |\n| `NOTE_ADDED` | Note added | Only when `data.visibility === 'PUBLIC'` (`noteId` only) |\n| `NOTE_EDITED` | Note edited | No |\n| `NOTE_DELETED` | Note soft-deleted | No |\n| `CUSTOMER_REPLIED` | Customer replied through Support API | Yes (`noteId`) |\n| `CANCELLED` | Request cancelled | Yes (`from`, `to`) |\n| `REOPENED` | Terminal request moved back to an active status | Yes (`from`, `to`) |\n| `TASK_COMPLETED` | Task or checklist item marked `DONE` | No |\n| `REMINDER_DISMISSED` | Reminder marked `DISMISSED` | No |\n| `MEETING_SCHEDULED` | Meeting created on the request | No |\n\n### Transactional integrity and privacy\n\n- Every CRM database mutation writes its `RequestActivity` row inside the same Prisma transaction so the log stays consistent with the record.\n- `sanitizeActivityData` strips any `body` property before persisting `data` so message text never leaks into activity records.\n- Customer-visible support reads return only the five safe event types above, whitelist only `from`, `to`, or `noteId` in `data`, and replace staff actors with `{ kind: 'support', userId: null, label: '876 Support' }`."
+        },
+        {
+          "heading": "Options",
+          "markdown": "| Option | Values | Default | Effect |\n| --- | --- | --- | --- |\n| `limit` | Integer `1` to `100` | `25` | Number of entries returned per page. |\n| `starting_after` | Activity ID (`act_...`) | None | Returns entries strictly older than the cursor by `(createdAt, id)`. |"
+        },
+        {
+          "heading": "Rules",
+          "markdown": "- Entries are append-only and ordered newest first (`createdAt desc, id desc`).\n- Note bodies must never appear in `data`.\n- Support API callers only ever see `STATUS_CHANGED`, `CANCELLED`, `REOPENED`, `CUSTOMER_REPLIED`, and public `NOTE_ADDED` events."
+        },
+        {
+          "heading": "What it changes",
+          "markdown": "Appends one or more `RequestActivity` rows to `crm_request_activities` whenever a tracked mutation succeeds."
+        },
+        {
+          "heading": "When it fails",
+          "markdown": "- Missing or out-of-scope requests return `404 crm/request-not-found`.\n- An unrecognized `starting_after` cursor returns an empty page (`data: []`, `has_more: false`)."
+        },
+        {
+          "heading": "Limits",
+          "markdown": "- Requests created before migration `20261201160000_request_activity_history` receive only a single backfilled `CREATED` row (`act_bf_<requestId>`).\n- Note contents are omitted from activity rows by design.\n- Work-proxied events (`TASK_COMPLETED`, `REMINDER_DISMISSED`, `MEETING_SCHEDULED`) are written immediately after the upstream Work API call succeeds."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "1. Change a request's status, priority, and assignee in Console, then add an internal note and a public note.\n2. Confirm all five entries appear newest-first on the **Activity** tab with no note body text stored.\n3. Query `GET /v1/service/support/requests/:id/activity` and verify only the status change and public `NOTE_ADDED` entries are returned with staff actor labelled `876 Support`."
+        },
+        {
+          "heading": "Related",
+          "markdown": "- `data-model:apps/crm-api/request-activity`\n- `endpoint:apps/crm-api/support-activity-list`\n- `overview:crm/requests`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.service.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.repository.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.schemas.ts"
+        },
+        {
+          "path": "apps/crm-api/prisma/migrations/20261201160000_request_activity_history/migration.sql"
+        },
+        {
+          "path": "packages/crm/src/resources/request-activity.ts"
+        },
+        {
+          "path": "packages/ui/src/crm/request-activity-timeline.tsx"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "data-model:apps/crm-api/request",
+      "kind": "data-model",
+      "title": "The Request object",
+      "summary": "Represents a tracked customer or 876 Support request stored in crm_requests within one receiving organization's CRM workspace.",
+      "fields": {
+        "name": "Request",
+        "fields": [
+          {
+            "name": "id",
+            "type": "String (@id)",
+            "required": true,
+            "default": "req_<uuidv7Hex> (service-generated)"
+          },
+          {
+            "name": "tenantId",
+            "type": "String (tenant_id)",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "customerId",
+            "type": "String (customer_id)",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "Int",
+            "required": true,
+            "default": "Sequential per tenant from Tenant.nextRequestNumber"
+          },
+          {
+            "name": "subject",
+            "type": "String",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "categoryId",
+            "type": "String? (category_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "subcategoryId",
+            "type": "String? (subcategory_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "status",
+            "type": "RequestStatus",
+            "required": true,
+            "default": "OPEN"
+          },
+          {
+            "name": "priorityId",
+            "type": "String (priority_id)",
+            "required": true,
+            "default": "Resolved from explicit, subcategory, category, or tenant default priority"
+          },
+          {
+            "name": "intakeSurface",
+            "type": "RequestIntakeSurface (intake_surface)",
+            "required": true,
+            "default": "Service default: PRODUCT for product apps, CONSOLE otherwise, IN_APP_SUPPORT for Support API, REQUEST_FORM for forms"
+          },
+          {
+            "name": "channel",
+            "type": "RequestChannel",
+            "required": true,
+            "default": "WEB"
+          },
+          {
+            "name": "teamId",
+            "type": "String? (team_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "assigneeId",
+            "type": "String? (assignee_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "ownerId",
+            "type": "String? (owner_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requesterUserId",
+            "type": "String? (requester_user_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requesterContactId",
+            "type": "String? (requester_contact_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "createdBy",
+            "type": "String (created_by)",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "createdByKind",
+            "type": "RequestCreatorKind (created_by_kind)",
+            "required": true,
+            "default": "Service default: STAFF for operator calls, ORG_MEMBER for Support API, CUSTOMER_CONTACT for forms"
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "String? (idempotency_key)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "relatedResourceType",
+            "type": "String? (related_resource_type)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "relatedResourceId",
+            "type": "String? (related_resource_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "relatedResourceSnapshot",
+            "type": "Json? (related_resource_snapshot)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "sourceApp",
+            "type": "String? (source_app)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "resolvedAt",
+            "type": "DateTime? (resolved_at, Timestamptz(3))",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "closedAt",
+            "type": "DateTime? (closed_at, Timestamptz(3))",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "createdAt",
+            "type": "DateTime (created_at, Timestamptz(3))",
+            "required": true,
+            "default": "now()"
+          },
+          {
+            "name": "updatedAt",
+            "type": "DateTime (updated_at, Timestamptz(3))",
+            "required": true,
+            "default": "updatedAt"
+          },
+          {
+            "name": "deletedAt",
+            "type": "DateTime? (deleted_at, Timestamptz(3))",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "String? (deleted_by)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "deletionReason",
+            "type": "String? (deletion_reason)",
+            "required": false,
+            "default": null
+          }
+        ],
+        "relations": [
+          {
+            "name": "tenant",
+            "target": "Tenant",
+            "cardinality": "many-to-one",
+            "fields": [
+              "tenantId -> Tenant.id"
+            ],
+            "onDelete": "Cascade"
+          },
+          {
+            "name": "customer",
+            "target": "CustomerProfile",
+            "cardinality": "many-to-one",
+            "fields": [
+              "(tenantId, customerId) -> CustomerProfile.(tenantId, id)"
+            ],
+            "onDelete": "Restrict"
+          },
+          {
+            "name": "priority",
+            "target": "RequestPriorityDef",
+            "cardinality": "many-to-one",
+            "fields": [
+              "(tenantId, priorityId) -> RequestPriorityDef.(tenantId, id)"
+            ],
+            "onDelete": "Restrict"
+          },
+          {
+            "name": "team",
+            "target": "Team?",
+            "cardinality": "many-to-one (optional)",
+            "fields": [
+              "(tenantId, teamId) -> Team.(tenantId, id)"
+            ],
+            "onDelete": "NoAction"
+          },
+          {
+            "name": "category",
+            "target": "RequestCategoryDef?",
+            "cardinality": "many-to-one (optional)",
+            "fields": [
+              "(tenantId, categoryId) -> RequestCategoryDef.(tenantId, id)"
+            ],
+            "onDelete": "NoAction"
+          },
+          {
+            "name": "subcategory",
+            "target": "RequestSubcategory?",
+            "cardinality": "many-to-one (optional)",
+            "fields": [
+              "(tenantId, subcategoryId) -> RequestSubcategory.(tenantId, id)"
+            ],
+            "onDelete": "NoAction"
+          },
+          {
+            "name": "notes",
+            "target": "RequestNote[]",
+            "cardinality": "one-to-many",
+            "fields": [
+              "RequestNote.(tenantId, requestId) -> (tenantId, id)"
+            ],
+            "onDelete": "Cascade"
+          },
+          {
+            "name": "activities",
+            "target": "RequestActivity[]",
+            "cardinality": "one-to-many",
+            "fields": [
+              "RequestActivity.(tenantId, requestId) -> (tenantId, id)"
+            ],
+            "onDelete": "Cascade"
+          },
+          {
+            "name": "formSubmission",
+            "target": "RequestFormSubmission?",
+            "cardinality": "one-to-one (optional)",
+            "fields": [
+              "RequestFormSubmission.requestId -> id"
+            ],
+            "onDelete": "Cascade"
+          }
+        ],
+        "indexes": [
+          "UNIQUE (tenant_id, number)",
+          "UNIQUE (tenant_id, id)",
+          "UNIQUE (tenant_id, idempotency_key)",
+          "INDEX (tenant_id, status, created_at)",
+          "INDEX (tenant_id, customer_id, created_at)",
+          "INDEX (tenant_id, priority_id, status)",
+          "INDEX (tenant_id, team_id, status)",
+          "INDEX (tenant_id, assignee_id, status)",
+          "INDEX (tenant_id, category_id, status)",
+          "INDEX (tenant_id, owner_id, status)",
+          "INDEX (tenant_id, requester_user_id, created_at)",
+          "INDEX (tenant_id, channel, created_at)",
+          "INDEX (tenant_id, intake_surface, created_at)",
+          "INDEX (tenant_id, related_resource_type, related_resource_id)",
+          "INDEX (tenant_id, subcategory_id)"
+        ],
+        "constraints": [
+          "Primary key on id.",
+          "Tenant-scoped uniqueness on (tenant_id, number), (tenant_id, id), and (tenant_id, idempotency_key); NULL idempotency keys do not collide.",
+          "Composite tenant foreign keys prevent cross-tenant linking to customer, priority, team, category, or subcategory.",
+          "Soft deletion sets deleted_at, deleted_by, and optional deletion_reason; active queries filter deleted_at IS NULL.",
+          "Customer and priority deletions are restricted while referenced; category and subcategory deletions are refused by service rules with NoAction database backstops."
+        ],
+        "dataHandling": "Stores customer support subjects, opaque user/contact IDs, and optional financial document snapshot metadata inside the CRM PostgreSQL database, isolated by tenant_id. Authorized staff read records through Console or Invoice; customers read only a scrubbed projection (SupportRequest) via the Support API. Soft-deleted requests are hidden from queries and retained until tenant deletion cascades."
+      },
+      "sections": [
+        {
+          "heading": "Fields",
+          "markdown": "Table: `crm_requests`. Timestamps are stored as `TIMESTAMPTZ(3)` in PostgreSQL and serialized as Unix epoch seconds in API responses.\n\n| Attribute | Type | Nullable | Meaning |\n| --- | --- | --- | --- |\n| `id` | string | No | Unique request ID (`req_...`). Immutable after creation. |\n| `tenantId` | string | No | Owning receiving organization's CRM tenant ID. Immutable. |\n| `customerId` | string | No | CRM customer profile ID inside `tenantId`. |\n| `number` | integer | No | Sequential human-readable request number unique inside `tenantId`. Immutable. |\n| `subject` | string | No | Request title. Editable by staff; changes record `SUBJECT_CHANGED`. |\n| `categoryId` | string | Yes | Optional category inside `tenantId`. |\n| `subcategoryId` | string | Yes | Optional subcategory belonging to `categoryId`. |\n| `status` | enum | No | `OPEN` (default), `IN_PROGRESS`, `WAITING`, `RESOLVED`, `CLOSED`, or `CANCELLED`. |\n| `priorityId` | string | No | Active priority definition ID in `tenantId`. |\n| `intakeSurface` | enum | No | Where entered: `CONSOLE`, `PRODUCT`, `IN_APP_SUPPORT`, `REQUEST_FORM`, `CUSTOMER_PORTAL`, `EMBEDDED_WIDGET`, `EMAIL`, `API`. Immutable. |\n| `channel` | enum | No | Conversation medium: `WEB` (default), `EMAIL`, `CHAT`, `PHONE`, `IN_PERSON`. |\n| `teamId` | string | Yes | Assigned support team ID; changing teams clears `assigneeId` if not a member of the new team. |\n| `assigneeId` | string | Yes | Opaque staff user ID working the request. |\n| `ownerId` | string | Yes | Opaque owner user ID. |\n| `requesterUserId` | string | Yes | Opaque 876 identity user ID who raised the request; null if raised for the organization as a whole. |\n| `requesterContactId` | string | Yes | Opaque customer contact ID who raised the request. |\n| `createdBy` | string | No | Opaque actor ID that created the request. Immutable. |\n| `createdByKind` | enum | No | Creator type: `STAFF`, `ORG_MEMBER`, `CUSTOMER_CONTACT`, `INTEGRATION`, `SYSTEM`. Immutable. |\n| `idempotencyKey` | string | Yes | Scoped retry key unique per tenant; prevents duplicate creates on network retry. |\n| `relatedResourceType` | string | Yes | Optional linked resource type (`invoice`, `payment`, `quote`, `credit-note`). |\n| `relatedResourceId` | string | Yes | Optional opaque ID of the linked resource. |\n| `relatedResourceSnapshot` | json | Yes | Optional snapshot (`number`, `amount`, `currency`, `status`) of the linked resource. |\n| `sourceApp` | string | Yes | Application slug from the scoped service credential that created the request (such as `876-invoice`). |\n| `resolvedAt` | timestamp | Yes | Set when entering `RESOLVED`; cleared when transitioning out of `RESOLVED`. |\n| `closedAt` | timestamp | Yes | Set when entering `CLOSED`; cleared when transitioning out of `CLOSED`. |\n| `createdAt` | timestamp | No | Creation time. Immutable. |\n| `updatedAt` | timestamp | No | Last modification time. |\n| `deletedAt` / `deletedBy` / `deletionReason` | timestamp / string / string | Yes | Soft-deletion metadata; once `deletedAt` is set, the request is excluded from active reads. |"
+        },
+        {
+          "heading": "Relations",
+          "markdown": "- `tenant` -> `Tenant` (`onDelete: Cascade`)\n- `customer` -> `CustomerProfile` via `(tenantId, customerId)` (`onDelete: Restrict`)\n- `priority` -> `RequestPriorityDef` via `(tenantId, priorityId)` (`onDelete: Restrict`)\n- `team` -> `Team?` via `(tenantId, teamId)` (`onDelete: NoAction`)\n- `category` -> `RequestCategoryDef?` via `(tenantId, categoryId)` (`onDelete: NoAction`)\n- `subcategory` -> `RequestSubcategory?` via `(tenantId, subcategoryId)` (`onDelete: NoAction`)\n- `notes` -> `RequestNote[]` (`onDelete: Cascade`)\n- `activities` -> `RequestActivity[]` (`onDelete: Cascade`)\n- `formSubmission` -> `RequestFormSubmission?` (`onDelete: Cascade`)"
+        },
+        {
+          "heading": "Indexes",
+          "markdown": "Fifteen indexes cover tenant-scoped uniqueness and operational queries:\n\n- Unique: `(tenant_id, number)`, `(tenant_id, id)`, `(tenant_id, idempotency_key)`.\n- Non-unique: `(tenant_id, status, created_at)`, `(tenant_id, customer_id, created_at)`, `(tenant_id, priority_id, status)`, `(tenant_id, team_id, status)`, `(tenant_id, assignee_id, status)`, `(tenant_id, category_id, status)`, `(tenant_id, owner_id, status)`, `(tenant_id, requester_user_id, created_at)`, `(tenant_id, channel, created_at)`, `(tenant_id, intake_surface, created_at)`, `(tenant_id, related_resource_type, related_resource_id)`, `(tenant_id, subcategory_id)`."
+        },
+        {
+          "heading": "Constraints",
+          "markdown": "- Composite foreign keys including `tenant_id` enforce tenant isolation at the database level.\n- `requesterUserId`, `requesterContactId`, `createdBy`, `assigneeId`, `ownerId`, and `relatedResourceId` are opaque cross-service IDs with no cross-database foreign keys.\n- `number` is allocated atomically by incrementing `Tenant.nextRequestNumber` inside the creation transaction."
+        },
+        {
+          "heading": "What we store",
+          "markdown": "Stores request subjects, routing metadata, opaque actor IDs, and optional billing document snapshots inside the CRM database isolated by `tenant_id`. Customer-facing reads never return this raw model; they map it to `SupportRequest` without staff routing or internal fields.\n\n```json\n{\n  \"object\": \"request\",\n  \"id\": \"req_0196f1b0000070008000000000000099\",\n  \"tenantId\": \"ten_0196f1a0000070008000000000000001\",\n  \"customerId\": \"cus_0196f1a1111170008000000000000011\",\n  \"number\": 42,\n  \"subject\": \"Unable to export March VAT summary\",\n  \"categoryId\": \"cat_0196f1a2b3c47d008123456789abcdef\",\n  \"subcategoryId\": null,\n  \"status\": \"OPEN\",\n  \"priorityId\": \"pri_0196f1a0000070008000000000000002\",\n  \"intakeSurface\": \"IN_APP_SUPPORT\",\n  \"channel\": \"WEB\",\n  \"teamId\": null,\n  \"assigneeId\": null,\n  \"ownerId\": null,\n  \"requesterUserId\": \"usr_0196f1a1000070008000000000000020\",\n  \"requesterContactId\": null,\n  \"createdBy\": \"usr_0196f1a1000070008000000000000020\",\n  \"createdByKind\": \"ORG_MEMBER\",\n  \"relatedResourceType\": null,\n  \"relatedResourceId\": null,\n  \"relatedResourceSnapshot\": null,\n  \"sourceApp\": \"876-invoice\",\n  \"resolvedAt\": null,\n  \"closedAt\": null,\n  \"createdAt\": 1796115600,\n  \"updatedAt\": 1796115600\n}\n```"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/prisma/schema/request.prisma"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.service.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.repository.ts"
+        },
+        {
+          "path": "apps/crm-api/prisma/migrations/20261201090000_request_intake_surface/migration.sql"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "data-model:apps/crm-api/request-activity",
+      "kind": "data-model",
+      "title": "The RequestActivity object",
+      "summary": "Represents one immutable audit event on a CRM request stored in crm_request_activities without persisting note bodies.",
+      "fields": {
+        "name": "RequestActivity",
+        "fields": [
+          {
+            "name": "id",
+            "type": "String (@id)",
+            "required": true,
+            "default": "act_<uuidv7Hex> (or act_bf_<requestId> for backfilled CREATED rows)"
+          },
+          {
+            "name": "tenantId",
+            "type": "String (tenant_id)",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "String (request_id)",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "type",
+            "type": "RequestActivityType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actorId",
+            "type": "String? (actor_id)",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "actorKind",
+            "type": "RequestCreatorKind (actor_kind)",
+            "required": true,
+            "default": "STAFF"
+          },
+          {
+            "name": "data",
+            "type": "Json (JSONB)",
+            "required": true,
+            "default": "{}"
+          },
+          {
+            "name": "createdAt",
+            "type": "DateTime (created_at, Timestamptz(3))",
+            "required": true,
+            "default": "now()"
+          }
+        ],
+        "relations": [
+          {
+            "name": "tenant",
+            "target": "Tenant",
+            "cardinality": "many-to-one",
+            "fields": [
+              "tenantId -> Tenant.id"
+            ],
+            "onDelete": "Cascade"
+          },
+          {
+            "name": "request",
+            "target": "Request",
+            "cardinality": "many-to-one",
+            "fields": [
+              "(tenantId, requestId) -> Request.(tenantId, id)"
+            ],
+            "onDelete": "Cascade"
+          }
+        ],
+        "indexes": [
+          "INDEX (tenant_id, request_id, created_at, id)",
+          "INDEX (tenant_id, request_id, type, created_at)"
+        ],
+        "constraints": [
+          "Primary key on id.",
+          "Composite foreign key (tenant_id, request_id) references crm_requests(tenant_id, id) ON DELETE CASCADE.",
+          "Append-only by service design: no update or delete endpoints exist for RequestActivity.",
+          "sanitizeActivityData strips any 'body' key before insert so note contents are never stored in data."
+        ],
+        "dataHandling": "Stores event metadata (event type, opaque actor ID, actor kind, and structured transition payloads such as status or noteId) in CRM PostgreSQL, isolated by tenant_id. Never stores note bodies. Staff read full history via Console/Invoice; customers read only five filtered event types via SupportActivity with staff actor IDs scrubbed."
+      },
+      "sections": [
+        {
+          "heading": "Fields",
+          "markdown": "Table: `crm_request_activities`. All rows are append-only and never edited after creation.\n\n| Attribute | Type | Nullable | Meaning |\n| --- | --- | --- | --- |\n| `id` | string | No | Activity ID (`act_...`, or `act_bf_<requestId>` for migration-backfilled `CREATED` rows). Immutable. |\n| `tenantId` | string | No | Owning CRM tenant ID. Immutable. |\n| `requestId` | string | No | Parent CRM request ID within `tenantId`. Immutable. |\n| `type` | enum | No | One of 16 `RequestActivityType` values: `CREATED`, `STATUS_CHANGED`, `PRIORITY_CHANGED`, `CATEGORY_CHANGED`, `ASSIGNEE_CHANGED`, `TEAM_CHANGED`, `SUBJECT_CHANGED`, `NOTE_ADDED`, `NOTE_EDITED`, `NOTE_DELETED`, `CUSTOMER_REPLIED`, `CANCELLED`, `REOPENED`, `TASK_COMPLETED`, `REMINDER_DISMISSED`, `MEETING_SCHEDULED`. Immutable. |\n| `actorId` | string | Yes | Opaque ID of the user or system actor that caused the event; null for unattributed system updates. Immutable. |\n| `actorKind` | enum | No | Actor kind: `STAFF` (default), `ORG_MEMBER`, `CUSTOMER_CONTACT`, `INTEGRATION`, `SYSTEM`. Immutable. |\n| `data` | jsonb | No | Structured event metadata (such as `{ from, to }` or `{ noteId, visibility }`); defaults to `{}` and never holds a `body` key. Immutable. |\n| `createdAt` | timestamp | No | Event timestamp (`TIMESTAMPTZ(3)`), serialized as Unix seconds in API responses. Immutable. |"
+        },
+        {
+          "heading": "Relations",
+          "markdown": "- `tenant` -> `Tenant` via `tenantId` (`onDelete: Cascade`)\n- `request` -> `Request` via `(tenantId, requestId)` (`onDelete: Cascade`)"
+        },
+        {
+          "heading": "Indexes",
+          "markdown": "- `(tenant_id, request_id, created_at, id)` — backs newest-first cursor pagination (`ORDER BY created_at DESC, id DESC`).\n- `(tenant_id, request_id, type, created_at)` — accelerates customer-visible support filtering by event type."
+        },
+        {
+          "heading": "Constraints",
+          "markdown": "- Composite tenant foreign key prevents attaching activity to a request in another tenant.\n- Append-only lifecycle: rows are only inserted (never updated or deleted independently) and cascade-delete only if the parent request or tenant is hard-deleted.\n- `sanitizeActivityData` strips any `body` property before database insertion."
+        },
+        {
+          "heading": "What we store",
+          "markdown": "Stores lightweight transition metadata and opaque actor IDs without note text. Customer-safe reads project only five event types (`STATUS_CHANGED`, `CANCELLED`, `REOPENED`, `CUSTOMER_REPLIED`, and public `NOTE_ADDED`) and replace staff actors with `876 Support`.\n\n```json\n{\n  \"object\": \"request_activity\",\n  \"id\": \"act_0196f1b4444470008000000000000005\",\n  \"tenantId\": \"ten_0196f1a0000070008000000000000001\",\n  \"requestId\": \"req_0196f1b0000070008000000000000099\",\n  \"type\": \"STATUS_CHANGED\",\n  \"actorId\": \"usr_0196f1a9999970008000000000000001\",\n  \"actorKind\": \"STAFF\",\n  \"data\": {\n    \"from\": \"OPEN\",\n    \"to\": \"WAITING\"\n  },\n  \"createdAt\": 1796117500\n}\n```"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/prisma/schema/request.prisma"
+        },
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.repository.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/activity/activity.service.ts"
+        },
+        {
+          "path": "apps/crm-api/prisma/migrations/20261201160000_request_activity_history/migration.sql"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-resource:packages/crm/support",
+      "kind": "sdk-resource",
+      "title": "The Support SDK client",
+      "summary": "Server-only client for the 876 Support service covering categories, requests, messages, activity, and response status mapping.",
+      "fields": {
+        "package": "@876/crm",
+        "entrypoint": "@876/crm/support",
+        "factory": "Creates a server-only support client from service runtime options and a scoped service credential.",
+        "purpose": "Gives server-side product applications such as 876 Invoice a validated client for the 876 Support service without exposing operator request operations.",
+        "methods": [
+          "List active support categories for the support workspace",
+          "List support requests for a caller with optional status group, page size, and pagination cursor",
+          "Create a support request for a requesting organization and member with optional retry deduplication",
+          "Retrieve a single customer-safe support request within the caller scope",
+          "Cancel an active support request within the caller scope",
+          "List customer-visible messages on a support request in oldest-first order",
+          "Post a customer-visible reply on a support request with optional retry deduplication",
+          "List customer-visible activity entries on a support request in newest-first order with optional page size and pagination cursor"
+        ],
+        "schemas": [
+          "Strict input validators for new support requests and customer replies",
+          "Caller visibility scope and open or history status group enumerations",
+          "Customer-safe response schemas for support requests, messages, activity entries, and paged lists"
+        ],
+        "helpers": [
+          "Canonical response status helper that preserves client error statuses and unconfigured-service unavailability while mapping upstream failures to bad gateway",
+          "Support response status helper that maps an unconfigured support workspace to service unavailable and other upstream failures to bad gateway"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "The Support client is a server-only interface that lets product applications such as 876 Invoice call the 876 Support service without gaining access to internal operator endpoints. It authenticates with a scoped service credential authorized for support use, validates every response against strict schemas, and returns structured data-or-error results.\n\nHost applications derive the caller's organization identifier, user identifier, and visibility scope on the server from the active session before calling any scoped operation. Ordinary organization members receive personal scope (only requests they raised), while administrators receive organization scope (all requests submitted by their organization). Two companion response status helpers translate service error codes into host HTTP statuses: the canonical status helper preserves client error statuses (unauthorized, forbidden, not found, conflict, unprocessable entity) and service-unconfigured unavailability while mapping other upstream failures to bad gateway, whereas the support status helper maps an unconfigured support workspace to service unavailable and all other errors to bad gateway."
+        },
+        {
+          "heading": "The object",
+          "markdown": "Every response returned by the client uses customer-safe shapes that strip staff assignees, teams, owners, priorities, internal or private notes, email notes, and tasks.\n\n### Support request\n\n| Attribute | Type | Description |\n| --- | --- | --- |\n| Identifier | string | Unique support request identifier. |\n| Number | integer | Positive sequential request number inside the support workspace. |\n| Subject | string | Customer-provided summary of the request (1 to 240 characters). |\n| Category identifier | string or null | Optional support category identifier attached to the request. |\n| Status | enum | Lifecycle status: open, in progress, waiting, resolved, closed, or cancelled. |\n| Requester user identifier | string or null | Identifier of the organization member who raised the request, if applicable. |\n| Resolved timestamp | integer or null | Unix epoch seconds when the request was resolved; cleared if reopened. |\n| Closed timestamp | integer or null | Unix epoch seconds when the request was closed. |\n| Created timestamp | integer | Unix epoch seconds when the request was created. |\n| Updated timestamp | integer | Unix epoch seconds when the request was last updated. |\n\n### Support message\n\n| Attribute | Type | Description |\n| --- | --- | --- |\n| Identifier | string | Unique message identifier. |\n| Request identifier | string | Identifier of the parent support request. |\n| Body | string | Customer-visible plain message text. |\n| Author | object | Contains author kind (customer or support), customer user identifier (null for support staff), and display label (always 876 Support for staff; null for customers so the host resolves member labels). |\n| Created timestamp | integer | Unix epoch seconds when the message was posted. |\n\n### Support activity\n\n| Attribute | Type | Description |\n| --- | --- | --- |\n| Identifier | string | Unique activity entry identifier. |\n| Request identifier | string | Identifier of the parent support request. |\n| Type | enum | Customer-visible event: status changed, cancelled, reopened, customer replied, or public note added. |\n| Actor | object | Contains actor kind (customer or support), customer user identifier (null for support staff), and display label (always 876 Support for staff; null for customers). |\n| Data | object | Structured transition metadata without message body text. |\n| Created timestamp | integer | Unix epoch seconds when the event occurred. |\n\n### Caller context\n\n| Attribute | Type | Description |\n| --- | --- | --- |\n| Source organization identifier | string | Organization identifier derived from the host session. |\n| Requester user identifier | string | Signed-in user identifier derived from the host session. |\n| Visibility scope | enum (optional) | Defaults to personal scope; set to organization scope for administrators. |"
+        },
+        {
+          "heading": "Methods",
+          "markdown": "Every method accepts an optional abort signal in its final request options argument and returns a typed data-or-error result.\n\n| Operation | Inputs | Returns | Behaviour |\n| --- | --- | --- | --- |\n| List support categories | Optional request options | Category list | Fetches active categories configured in the support workspace. |\n| List support requests | Caller context, optional status group (open or history), optional page size (1 to 50, default 25), optional next-page cursor | Paged support request list | Lists requests visible within the caller scope, newest first. |\n| Create support request | Source organization identifier and name, requester identifier, subject (1 to 240 characters), optional description (up to 20,000 characters), optional category identifier, optional retry key | Support request | Creates a new support request; repeating the same retry key returns the original request. |\n| Retrieve support request | Request identifier and caller context | Support request | Returns the customer-safe request if visible to the caller, or not found otherwise. |\n| Cancel support request | Request identifier and caller context | Support request | Cancels an open, in-progress, or waiting request; rejects terminal requests with a conflict error. |\n| List support messages | Request identifier and caller context | Support message list | Returns public messages and the opening description in oldest-first order. |\n| Create support message | Request identifier, caller context, message body (1 to 10,000 characters), optional retry key | Support message | Posts a public customer reply, automatically reopens a resolved request, rejects closed or cancelled requests, and deduplicates retries by key. |\n| List support activity | Request identifier, caller context, optional page size (1 to 100, default 25), optional next-page cursor | Paged support activity list | Returns customer-visible activity entries newest first with staff identities masked as 876 Support. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/support-client.ts"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "createCrmSupportClient"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "CrmSupportClient"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "CrmSupportClientOptions"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "SupportCaller"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "SupportRequestCreateParams"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "SupportRequestListParams"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "SupportReplyCreateParams"
+        },
+        {
+          "path": "packages/crm/src/support-client.ts",
+          "symbol": "SupportActivityListParams"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportRequestDraftSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportReplyDraftSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportRequestScopeSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportRequestStatusGroupSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportRequestSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportRequestListSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportMessageSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportMessageListSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportActivityTypeSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportActivitySchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportActivityListSchema"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "crmResponseStatus"
+        },
+        {
+          "path": "packages/crm/src/support-types.ts",
+          "symbol": "supportResponseStatus"
+        },
+        {
+          "path": "packages/crm/src/contracts.ts"
+        },
+        {
+          "path": "packages/crm/package.json"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

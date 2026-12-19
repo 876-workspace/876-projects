@@ -1,0 +1,398 @@
+{
+  "batchId": "docs-proj-errors-projects-49",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/project-lead-team-required",
+      "kind": "error",
+      "title": "Project lead team required",
+      "summary": "Every Project with Team associations must have one lead Team. Set the lead before adding contributors.",
+      "fields": {
+        "code": "projects/project-lead-team-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Every Project with Team associations must have one lead Team. Set the lead before adding contributors.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-lead-team-required` · HTTP 409\n\nEvery Project with Team associations must have one lead Team. Set the lead before adding contributors."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-lead-team-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-logo-unavailable",
+      "kind": "error",
+      "title": "Project logo unavailable",
+      "summary": "The project logo is unavailable.",
+      "fields": {
+        "code": "projects/project-logo-unavailable",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/integration/projects/:projectId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId"
+        ],
+        "status": 503,
+        "meaning": "The project logo is unavailable.",
+        "retryable": true,
+        "causes": [
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-logo-unavailable` · HTTP 503\n\nThe project logo is unavailable."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/integration/projects/:projectId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-logo-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-not-found",
+      "kind": "error",
+      "title": "Project not found",
+      "summary": "The project could not be found.",
+      "fields": {
+        "code": "projects/project-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "GET /internal/reconciliation/drain",
+          "GET /portal/organizations/:organizationId/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals",
+          "GET /portal/organizations/:organizationId/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues",
+          "GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal",
+          "GET /v1/integration/goals",
+          "POST /v1/integration/goals",
+          "GET /v1/integration/projects/:projectId",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/time-entries",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "GET /v1/organizations/:organizationId/calendar",
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/custom-modules",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/cycles",
+          "POST /v1/organizations/:organizationId/cycles",
+          "PATCH /v1/organizations/:organizationId/cycles/:id",
+          "GET /v1/organizations/:organizationId/daily-review",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures",
+          "GET /v1/organizations/:organizationId/delivery/agent-artifacts/projects/:projectId/policy",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions"
+        ],
+        "status": 404,
+        "meaning": "The project could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal.",
+          "Returned by GET /v1/integration/goals.",
+          "Returned by POST /v1/integration/goals.",
+          "Returned by GET /v1/integration/projects/:projectId.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/time-entries.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by GET /v1/organizations/:organizationId/calendar.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/cycles.",
+          "Returned by POST /v1/organizations/:organizationId/cycles.",
+          "Returned by PATCH /v1/organizations/:organizationId/cycles/:id.",
+          "Returned by GET /v1/organizations/:organizationId/daily-review.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/agent-artifacts/projects/:projectId/policy.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-not-found` · HTTP 404\n\nThe project could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "334 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `GET /internal/reconciliation/drain`\n- `GET /portal/organizations/:organizationId/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals`\n- `GET /portal/organizations/:organizationId/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues`\n- `GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal`\n- `GET /v1/integration/goals`\n- `POST /v1/integration/goals`\n- `GET /v1/integration/projects/:projectId`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/time-entries`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `GET /v1/organizations/:organizationId/calendar`\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/custom-modules`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/cycles`\n- `POST /v1/organizations/:organizationId/cycles`\n- `PATCH /v1/organizations/:organizationId/cycles/:id`\n- `GET /v1/organizations/:organizationId/daily-review`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures`\n- `GET /v1/organizations/:organizationId/delivery/agent-artifacts/projects/:projectId/policy`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-repository-not-found",
+      "kind": "error",
+      "title": "Project repository not found",
+      "summary": "That repository is not linked to this project.",
+      "fields": {
+        "code": "projects/project-repository-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/reconciliation/drain",
+          "DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/init",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects/:projectId"
+        ],
+        "status": 404,
+        "meaning": "That repository is not linked to this project.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/init.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects/:projectId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-repository-not-found` · HTTP 404\n\nThat repository is not linked to this project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/reconciliation/drain`\n- `DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/init`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects/:projectId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-repository-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-revision-conflict",
+      "kind": "error",
+      "title": "Project revision conflict",
+      "summary": "This project changed while it was being edited. Reload it first.",
+      "fields": {
+        "code": "projects/project-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/integration/projects/:projectId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/labels"
+        ],
+        "status": 409,
+        "meaning": "This project changed while it was being edited. Reload it first.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/labels."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-revision-conflict` · HTTP 409\n\nThis project changed while it was being edited. Reload it first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/integration/projects/:projectId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/labels`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-slug-taken",
+      "kind": "error",
+      "title": "Project slug taken",
+      "summary": "Another project already uses that name.",
+      "fields": {
+        "code": "projects/project-slug-taken",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Another project already uses that name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-slug-taken` · HTTP 409\n\nAnother project already uses that name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-team-has-open-issues",
+      "kind": "error",
+      "title": "Project team has open issues",
+      "summary": "This Team still has open Issues in the Project. Move or close them before removing the Team.",
+      "fields": {
+        "code": "projects/project-team-has-open-issues",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Team still has open Issues in the Project. Move or close them before removing the Team.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-team-has-open-issues` · HTTP 409\n\nThis Team still has open Issues in the Project. Move or close them before removing the Team."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-team-has-open-issues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/public-sharing-blocked",
+      "kind": "error",
+      "title": "Public sharing blocked",
+      "summary": "Workspace policy does not allow public sharing for this Project.",
+      "fields": {
+        "code": "projects/public-sharing-blocked",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId"
+        ],
+        "status": 403,
+        "meaning": "Workspace policy does not allow public sharing for this Project.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/public-sharing-blocked` · HTTP 403\n\nWorkspace policy does not allow public sharing for this Project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/public-sharing-blocked"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

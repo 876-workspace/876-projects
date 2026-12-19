@@ -1,0 +1,337 @@
+{
+  "batchId": "docs-proj-sdk-preferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/preferences",
+      "kind": "sdk-resource",
+      "title": "Preferences",
+      "summary": "The preferences resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "preferences",
+        "package": "@876/projects",
+        "methods": [
+          "preferences.list",
+          "preferences.retrieve",
+          "preferences.set",
+          "preferences.clear",
+          "preferences.definitions"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`preferences` is a resource of `@876/projects`. Call its methods on the client as `client.preferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `preferences.list`\n- `preferences.retrieve`\n- `preferences.set`\n- `preferences.clear`\n- `preferences.definitions`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/preferences.list",
+      "kind": "sdk-method",
+      "title": "List preferences",
+      "summary": "List preferences with preferences.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "preferences",
+        "qualifiedName": "preferences.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "context",
+            "type": "{ userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "preferences.list(org: string, context?: { userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }[]>>",
+        "returns": {
+          "type": "Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npreferences.list(org: string, context?: { userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `context` | `{ userId?: string \\| undefined; projectId?: string \\| undefined; teamIds?: string[] \\| undefined; keys?: string[] \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/preferences.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/preferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a preference",
+      "summary": "Retrieve a preference with preferences.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "preferences",
+        "qualifiedName": "preferences.retrieve",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "context",
+            "type": "{ userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "preferences.retrieve(org: string, key: string, context?: { userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }>>",
+        "returns": {
+          "type": "Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npreferences.retrieve(org: string, key: string, context?: { userId?: string | undefined; projectId?: string | undefined; teamIds?: string[] | undefined; keys?: string[] | undefined; }, options?: RequestOptions): Promise<Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `key` | `string` | Yes |  |\n| `context` | `{ userId?: string \\| undefined; projectId?: string \\| undefined; teamIds?: string[] \\| undefined; keys?: string[] \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ key: string; value: unknown; source: \"default\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\"; sourceScopeId: string | null; lockedBy: \"project\" | \"user\" | \"team\" | \"organization\" | \"edition\" | null; revision: number | null; enforced: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/preferences.set",
+      "kind": "sdk-method",
+      "title": "Set preferences",
+      "summary": "Set preferences with preferences.set in the 876 Projects SDK.",
+      "fields": {
+        "resource": "preferences",
+        "qualifiedName": "preferences.set",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked?: boolean | undefined; expectedRevision?: number | undefined; } & { projectId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "PreferenceActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "preferences.set(org: string, key: string, input: { scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked?: boolean | undefined; expectedRevision?: number | undefined; } & { projectId?: string | undefined; }, options?: PreferenceActorOptions): Promise<Result<{ id: string; organizationId: string; key: string; scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked: boolean; revision: number; updatedBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ id: string; organizationId: string; key: string; scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked: boolean; revision: number; updatedBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npreferences.set(org: string, key: string, input: { scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked?: boolean | undefined; expectedRevision?: number | undefined; } & { projectId?: string | undefined; }, options?: PreferenceActorOptions): Promise<Result<{ id: string; organizationId: string; key: string; scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked: boolean; revision: number; updatedBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `key` | `string` | Yes |  |\n| `input` | `{ scopeType: \"project\" \\| \"user\" \\| \"team\" \\| \"organization\"; scopeId: string; value: unknown; locked?: boolean \\| undefined; expectedRevision?: number \\| undefined; } & { projectId?: string \\| undefined; }` | Yes |  |\n| `options` | `PreferenceActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; organizationId: string; key: string; scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; value: unknown; locked: boolean; revision: number; updatedBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/preferences.ts",
+          "symbol": "set"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/preferences.clear",
+      "kind": "sdk-method",
+      "title": "Clear preferences",
+      "summary": "Clear preferences with preferences.clear in the 876 Projects SDK.",
+      "fields": {
+        "resource": "preferences",
+        "qualifiedName": "preferences.clear",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; expectedRevision?: number | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "PreferenceActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "preferences.clear(org: string, key: string, input: { scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; expectedRevision?: number | undefined; }, options?: PreferenceActorOptions): Promise<Result<{ cleared: boolean; }>>",
+        "returns": {
+          "type": "Result<{ cleared: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npreferences.clear(org: string, key: string, input: { scopeType: \"project\" | \"user\" | \"team\" | \"organization\"; scopeId: string; expectedRevision?: number | undefined; }, options?: PreferenceActorOptions): Promise<Result<{ cleared: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `key` | `string` | Yes |  |\n| `input` | `{ scopeType: \"project\" \\| \"user\" \\| \"team\" \\| \"organization\"; scopeId: string; expectedRevision?: number \\| undefined; }` | Yes |  |\n| `options` | `PreferenceActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ cleared: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/preferences.ts",
+          "symbol": "clear"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/preferences.definitions",
+      "kind": "sdk-method",
+      "title": "Definitions preferences",
+      "summary": "Definitions preferences with preferences.definitions in the 876 Projects SDK.",
+      "fields": {
+        "resource": "preferences",
+        "qualifiedName": "preferences.definitions",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "preferences.definitions(org: string, options?: RequestOptions): Promise<Result<{ key: string; description: string; scopes: (\"project\" | \"user\" | \"team\" | \"organization\")[]; group: string; label: string; enforced: boolean; agentVisible: boolean; agentLabel: string | null; requiresFeature: string | null; default: unknown; jsonSchema: Record<string, unknown> | null; }[]>>",
+        "returns": {
+          "type": "Result<{ key: string; description: string; scopes: (\"project\" | \"user\" | \"team\" | \"organization\")[]; group: string; label: string; enforced: boolean; agentVisible: boolean; agentLabel: string | null; requiresFeature: string | null; default: unknown; jsonSchema: Record<string, unknown> | null; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npreferences.definitions(org: string, options?: RequestOptions): Promise<Result<{ key: string; description: string; scopes: (\"project\" | \"user\" | \"team\" | \"organization\")[]; group: string; label: string; enforced: boolean; agentVisible: boolean; agentLabel: string | null; requiresFeature: string | null; default: unknown; jsonSchema: Record<string, unknown> | null; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ key: string; description: string; scopes: (\"project\" | \"user\" | \"team\" | \"organization\")[]; group: string; label: string; enforced: boolean; agentVisible: boolean; agentLabel: string | null; requiresFeature: string | null; default: unknown; jsonSchema: Record<string, unknown> | null; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/preferences.ts",
+          "symbol": "definitions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,419 @@
+{
+  "batchId": "docs-bill-sdk-items-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/items.list",
+      "kind": "sdk-method",
+      "title": "List items",
+      "summary": "List items with items.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.list(params?: BillingItemListParams, options?: RequestOptions | undefined): Promise<Result<ItemListWithCustomFields>>",
+        "returns": {
+          "type": "Result<ItemListWithCustomFields>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.list(params?: BillingItemListParams, options?: RequestOptions | undefined): Promise<Result<ItemListWithCustomFields>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemListWithCustomFields>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.counts",
+      "kind": "sdk-method",
+      "title": "Counts items",
+      "summary": "Counts items with items.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with items.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.viewFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.viewFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.viewFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.listTransactions",
+      "kind": "sdk-method",
+      "title": "List transactions",
+      "summary": "List transactions with items.listTransactions in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listTransactions",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ kind: z.infer<any>; cursor?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.listTransactions(itemId: string, params: { kind: z.infer<any>; cursor?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listTransactions(itemId: string, params: { kind: z.infer<any>; cursor?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `{ kind: z.infer<any>; cursor?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "listTransactions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.priceListPrices",
+      "kind": "sdk-method",
+      "title": "Price list prices",
+      "summary": "Price list prices with items.priceListPrices in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.priceListPrices",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.priceListPrices(itemId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.priceListPrices(itemId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "priceListPrices"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an item",
+      "summary": "Retrieve an item with items.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.retrieve",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.retrieve(itemId: string, options?: RequestOptions | undefined): Promise<Result<ItemWithCustomFields>>",
+        "returns": {
+          "type": "Result<ItemWithCustomFields>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.retrieve(itemId: string, options?: RequestOptions | undefined): Promise<Result<ItemWithCustomFields>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemWithCustomFields>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.create",
+      "kind": "sdk-method",
+      "title": "Create an item",
+      "summary": "Create an item with items.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemCreateParams & { customFields?: Record<string, unknown> | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.create(params: BillingItemCreateParams & { customFields?: Record<string, unknown> | undefined; }, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>",
+        "returns": {
+          "type": "Result<ItemMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.create(params: BillingItemCreateParams & { customFields?: Record<string, unknown> | undefined; }, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemCreateParams & { customFields?: Record<string, unknown> \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.update",
+      "kind": "sdk-method",
+      "title": "Update an item",
+      "summary": "Update an item with items.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.update",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<Omit<BillingItemCreateParams, \"sourceExternalReference\" | \"stockQuantity\" | \"variantMode\" | \"variantOptions\"> & { isActive: boolean; }> & { customFields?: Record<string, unknown> | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.update(itemId: string, params: Partial<Omit<BillingItemCreateParams, \"sourceExternalReference\" | \"stockQuantity\" | \"variantMode\" | \"variantOptions\"> & { isActive: boolean; }> & { customFields?: Record<string, unknown> | undefined; }, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>",
+        "returns": {
+          "type": "Result<ItemMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.update(itemId: string, params: Partial<Omit<BillingItemCreateParams, \"sourceExternalReference\" | \"stockQuantity\" | \"variantMode\" | \"variantOptions\"> & { isActive: boolean; }> & { customFields?: Record<string, unknown> | undefined; }, options?: RequestOptions | undefined): Promise<Result<ItemMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `Partial<Omit<BillingItemCreateParams, \"sourceExternalReference\" \\| \"stockQuantity\" \\| \"variantMode\" \\| \"variantOptions\"> & { isActive: boolean; }> & { customFields?: Record<string, unknown> \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

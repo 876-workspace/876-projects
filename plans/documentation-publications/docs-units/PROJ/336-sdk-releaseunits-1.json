@@ -1,0 +1,491 @@
+{
+  "batchId": "docs-proj-sdk-releaseunits-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/releaseUnits",
+      "kind": "sdk-resource",
+      "title": "Release units",
+      "summary": "The releaseUnits resource of the 876 Projects SDK, with 9 methods.",
+      "fields": {
+        "name": "releaseUnits",
+        "package": "@876/projects",
+        "methods": [
+          "releaseUnits.list",
+          "releaseUnits.create",
+          "releaseUnits.retrieve",
+          "releaseUnits.update",
+          "releaseUnits.status",
+          "releaseUnits.rollback",
+          "releaseUnits.impact",
+          "releaseUnits.createImpactGoal",
+          "releaseUnits.compare"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`releaseUnits` is a resource of `@876/projects`. Call its methods on the client as `client.releaseUnits.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `releaseUnits.list`\n- `releaseUnits.create`\n- `releaseUnits.retrieve`\n- `releaseUnits.update`\n- `releaseUnits.status`\n- `releaseUnits.rollback`\n- `releaseUnits.impact`\n- `releaseUnits.createImpactGoal`\n- `releaseUnits.compare`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "releaseUnits"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.list",
+      "kind": "sdk-method",
+      "title": "List release units",
+      "summary": "List release units with releaseUnits.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ items: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ items: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ items: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ items: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.create",
+      "kind": "sdk-method",
+      "title": "Create a release unit",
+      "summary": "Create a release unit with releaseUnits.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateReleaseUnitInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.create(organizationId: string, projectId: string, input: CreateReleaseUnitInput, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.create(organizationId: string, projectId: string, input: CreateReleaseUnitInput, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateReleaseUnitInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a release unit",
+      "summary": "Retrieve a release unit with releaseUnits.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.retrieve(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.retrieve(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.update",
+      "kind": "sdk-method",
+      "title": "Update a release unit",
+      "summary": "Update a release unit with releaseUnits.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "Partial<Omit<CreateReleaseUnitInput, \"name\" | \"key\" | \"softwareEntityId\">>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.update(organizationId: string, projectId: string, unitId: string, input: Partial<Omit<CreateReleaseUnitInput, \"name\" | \"key\" | \"softwareEntityId\">>, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.update(organizationId: string, projectId: string, unitId: string, input: Partial<Omit<CreateReleaseUnitInput, \"name\" | \"key\" | \"softwareEntityId\">>, options?: RequestOptions): Promise<Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `input` | `Partial<Omit<CreateReleaseUnitInput, \"name\" \\| \"key\" \\| \"softwareEntityId\">>` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.status",
+      "kind": "sdk-method",
+      "title": "Status release units",
+      "summary": "Status release units with releaseUnits.status in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.status",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.status(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; readiness: { state: \"ready\" | \"blocked\" | \"advisories\"; items: { check: \"notes\" | \"issues\" | \"verification\" | \"docs\" | \"findings\" | \"changes\" | \"standards\" | \"migrations\" | \"freeze\"; label: string; state: \"ok\" | \"blocked\" | \"advisory\"; detail: string; }[]; } | null; pending: { object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]; proposedVersion: string | null; consumers: { unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; installedVersion: string | null; behind: number | null; breakingAvailable: boolea…",
+        "returns": {
+          "type": "Result<{ unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; readiness: { state: \"ready\" | \"blocked\" | \"advisories\"; items: { check: \"notes\" | \"issues\" | \"verification\" | \"docs\" | \"findings\" | \"changes\" | \"standards\" | \"migrations\" | \"freeze\"; label: string; state: \"ok\" | \"blocked\" | \"advisory\"; detail: string; }[]; } | null; pending: { object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]; proposedVersion: string | null; consumers: { unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; installedVersion: string | null; behind: number | null; breakingAvailable: boolean; }[]; …"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.status(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; readiness: { state: \"ready\" | \"blocked\" | \"advisories\"; items: { check: \"notes\" | \"issues\" | \"verification\" | \"docs\" | \"findings\" | \"changes\" | \"standards\" | \"migrations\" | \"freeze\"; label: string; state: \"ok\" | \"blocked\" | \"advisory\"; detail: string; }[]; } | null; pending: { object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]; proposedVersion: string | null; consumers: { unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; installedVersion: string | null; behind: number | null; breakingAvailable: boolea…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; readiness: { state: \"ready\" | \"blocked\" | \"advisories\"; items: { check: \"notes\" | \"issues\" | \"verification\" | \"docs\" | \"findings\" | \"changes\" | \"standards\" | \"migrations\" | \"freeze\"; label: string; state: \"ok\" | \"blocked\" | \"advisory\"; detail: string; }[]; } | null; pending: { object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]; proposedVersion: string | null; consumers: { unit: { object: \"projects.release_unit\"; id: string; tenantId: string; projectId: string; softwareEntityId: string; packageName: string | null; repositoryId: string | null; sourcePath: string | null; distribution: \"none\" | \"container\" | \"store\" | \"vercel\" | \"netlify\" | \"tarball\" | \"npm\"; tagPrefix: string; releasePolicy: \"manual\" | \"train\"; deployConfig: Record<string, unknown> | null; notesTemplate: string | null; publicChangelog: boolean; createdAt: number; updatedAt: number; }; installedVersion: string | null; behind: number | null; breakingAvailable: boolean; }[]; …`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "status"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.rollback",
+      "kind": "sdk-method",
+      "title": "Rollback release units",
+      "summary": "Rollback release units with releaseUnits.rollback in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.rollback",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "RollbackInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.rollback(organizationId: string, projectId: string, unitId: string, input: RollbackInput, options?: RequestOptions): Promise<Result<{ deployment: { object: \"projects.deployment\"; id: string; releaseId: string; environment: \"staging\" | \"preview\" | \"production\"; edition: \"none\" | \"community\" | \"cloud\"; provider: \"other\" | \"vercel\" | \"netlify\"; providerDeployId: string | null; url: string | null; status: \"succeeded\" | \"failed\" | \"started\" | \"rolled-back\"; actorUserId: string | null; actorExecutionId: string | null; replacesDeploymentId: string | null; startedAt: number; finishedAt: number | null; verificationId: string | null; createdAt: number; updatedAt: number; }; fromVersion: string; toVersion: string; rolledBackDeploymentId: string; withdrawn: boolean; }>>",
+        "returns": {
+          "type": "Result<{ deployment: { object: \"projects.deployment\"; id: string; releaseId: string; environment: \"staging\" | \"preview\" | \"production\"; edition: \"none\" | \"community\" | \"cloud\"; provider: \"other\" | \"vercel\" | \"netlify\"; providerDeployId: string | null; url: string | null; status: \"succeeded\" | \"failed\" | \"started\" | \"rolled-back\"; actorUserId: string | null; actorExecutionId: string | null; replacesDeploymentId: string | null; startedAt: number; finishedAt: number | null; verificationId: string | null; createdAt: number; updatedAt: number; }; fromVersion: string; toVersion: string; rolledBackDeploymentId: string; withdrawn: boolean; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.rollback(organizationId: string, projectId: string, unitId: string, input: RollbackInput, options?: RequestOptions): Promise<Result<{ deployment: { object: \"projects.deployment\"; id: string; releaseId: string; environment: \"staging\" | \"preview\" | \"production\"; edition: \"none\" | \"community\" | \"cloud\"; provider: \"other\" | \"vercel\" | \"netlify\"; providerDeployId: string | null; url: string | null; status: \"succeeded\" | \"failed\" | \"started\" | \"rolled-back\"; actorUserId: string | null; actorExecutionId: string | null; replacesDeploymentId: string | null; startedAt: number; finishedAt: number | null; verificationId: string | null; createdAt: number; updatedAt: number; }; fromVersion: string; toVersion: string; rolledBackDeploymentId: string; withdrawn: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `input` | `RollbackInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ deployment: { object: \"projects.deployment\"; id: string; releaseId: string; environment: \"staging\" | \"preview\" | \"production\"; edition: \"none\" | \"community\" | \"cloud\"; provider: \"other\" | \"vercel\" | \"netlify\"; providerDeployId: string | null; url: string | null; status: \"succeeded\" | \"failed\" | \"started\" | \"rolled-back\"; actorUserId: string | null; actorExecutionId: string | null; replacesDeploymentId: string | null; startedAt: number; finishedAt: number | null; verificationId: string | null; createdAt: number; updatedAt: number; }; fromVersion: string; toVersion: string; rolledBackDeploymentId: string; withdrawn: boolean; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "rollback"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.impact",
+      "kind": "sdk-method",
+      "title": "Impact release units",
+      "summary": "Impact release units with releaseUnits.impact in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.impact",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.impact(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ unitId: string; unit: string; consumers: { unitId: string; unit: string; packageName: string | null; projectId: string; projectName: string; depth: number; productionVersion: string | null; source: \"workspace\" | \"registry\" | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ unitId: string; unit: string; consumers: { unitId: string; unit: string; packageName: string | null; projectId: string; projectName: string; depth: number; productionVersion: string | null; source: \"workspace\" | \"registry\" | null; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.impact(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ unitId: string; unit: string; consumers: { unitId: string; unit: string; packageName: string | null; projectId: string; projectName: string; depth: number; productionVersion: string | null; source: \"workspace\" | \"registry\" | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ unitId: string; unit: string; consumers: { unitId: string; unit: string; packageName: string | null; projectId: string; projectName: string; depth: number; productionVersion: string | null; source: \"workspace\" | \"registry\" | null; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "impact"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

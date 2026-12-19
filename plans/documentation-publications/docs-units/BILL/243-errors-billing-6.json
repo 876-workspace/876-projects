@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-6",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/email-template-unavailable",
+      "kind": "error",
+      "title": "Email template unavailable",
+      "summary": "No active email template is available for this document.",
+      "fields": {
+        "code": "billing/email-template-unavailable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "No active email template is available for this document.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-template-unavailable` · HTTP 409\n\nNo active email template is available for this document."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-template-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-test-recipient-required",
+      "kind": "error",
+      "title": "Email test recipient required",
+      "summary": "Your account has no email address to send a test to.",
+      "fields": {
+        "code": "billing/email-test-recipient-required",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Your account has no email address to send a test to.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-test-recipient-required` · HTTP 422\n\nYour account has no email address to send a test to."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-test-recipient-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-unavailable",
+      "kind": "error",
+      "title": "Email unavailable",
+      "summary": "Transactional email is temporarily unavailable.",
+      "fields": {
+        "code": "billing/email-unavailable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Transactional email is temporarily unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-unavailable` · HTTP 503\n\nTransactional email is temporarily unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/fixed-amount-below-invoiced",
+      "kind": "error",
+      "title": "Fixed amount below invoiced",
+      "summary": "The fixed amount cannot be less than what has been invoiced.",
+      "fields": {
+        "code": "billing/fixed-amount-below-invoiced",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The fixed amount cannot be less than what has been invoiced.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/fixed-amount-below-invoiced` · HTTP 422\n\nThe fixed amount cannot be less than what has been invoiced."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/fixed-amount-below-invoiced"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/fixed-amount-exceeded",
+      "kind": "error",
+      "title": "Fixed amount exceeded",
+      "summary": "This would invoice more than the agreed fixed amount.",
+      "fields": {
+        "code": "billing/fixed-amount-exceeded",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This would invoice more than the agreed fixed amount.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/fixed-amount-exceeded` · HTTP 422\n\nThis would invoice more than the agreed fixed amount."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/fixed-amount-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/general-project-locked",
+      "kind": "error",
+      "title": "General project locked",
+      "summary": "The general project's name and billing method are fixed.",
+      "fields": {
+        "code": "billing/general-project-locked",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The general project's name and billing method are fixed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/general-project-locked` · HTTP 422\n\nThe general project's name and billing method are fixed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/general-project-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/idempotency-conflict",
+      "kind": "error",
+      "title": "Idempotency conflict",
+      "summary": "The idempotency key was already used for another command.",
+      "fields": {
+        "code": "billing/idempotency-conflict",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The idempotency key was already used for another command.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/idempotency-conflict` · HTTP 409\n\nThe idempotency key was already used for another command."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/idempotency-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invalid-billing-basis",
+      "kind": "error",
+      "title": "Invalid billing basis",
+      "summary": "The billing basis and rate source combination is invalid.",
+      "fields": {
+        "code": "billing/invalid-billing-basis",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The billing basis and rate source combination is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invalid-billing-basis` · HTTP 422\n\nThe billing basis and rate source combination is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invalid-billing-basis"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

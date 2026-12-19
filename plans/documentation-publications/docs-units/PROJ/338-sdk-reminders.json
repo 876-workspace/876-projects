@@ -1,0 +1,337 @@
+{
+  "batchId": "docs-proj-sdk-reminders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/reminders",
+      "kind": "sdk-resource",
+      "title": "Reminders",
+      "summary": "The reminders resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "reminders",
+        "package": "@876/projects",
+        "methods": [
+          "reminders.list",
+          "reminders.create",
+          "reminders.update",
+          "reminders.delete",
+          "reminders.due"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reminders` is a resource of `@876/projects`. Call its methods on the client as `client.reminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reminders.list`\n- `reminders.create`\n- `reminders.update`\n- `reminders.delete`\n- `reminders.due`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "reminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reminders.list",
+      "kind": "sdk-method",
+      "title": "List reminders",
+      "summary": "List reminders with reminders.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "createdBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.list(organizationId: string, createdBy: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.list(organizationId: string, createdBy: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `createdBy` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reminders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reminders.create",
+      "kind": "sdk-method",
+      "title": "Create a reminder",
+      "summary": "Create a reminder with reminders.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateReminderInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.create(organizationId: string, input: CreateReminderInput, options?: RequestOptions): Promise<Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.create(organizationId: string, input: CreateReminderInput, options?: RequestOptions): Promise<Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateReminderInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reminders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reminders.update",
+      "kind": "sdk-method",
+      "title": "Update a reminder",
+      "summary": "Update a reminder with reminders.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateReminderInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.update(organizationId: string, reminderId: string, userId: string, input: UpdateReminderInput, options?: RequestOptions): Promise<Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.update(organizationId: string, reminderId: string, userId: string, input: UpdateReminderInput, options?: RequestOptions): Promise<Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `input` | `UpdateReminderInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reminders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reminders.delete",
+      "kind": "sdk-method",
+      "title": "Delete a reminder",
+      "summary": "Delete a reminder with reminders.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.delete(organizationId: string, reminderId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.delete(organizationId: string, reminderId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reminders.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reminders.due",
+      "kind": "sdk-method",
+      "title": "Due reminders",
+      "summary": "Due reminders with reminders.due in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.due",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListDueRemindersQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.due(organizationId: string, query?: ListDueRemindersQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; dueAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; dueAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.due(organizationId: string, query?: ListDueRemindersQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; dueAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListDueRemindersQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.reminder\"; id: string; tenantId: string; issueId: string | null; goalId: string | null; eventId: string | null; remindAt: number | null; offsetMinutesBeforeDue: number | null; recurrence: { freq: \"daily\" | \"weekly\" | \"monthly\" | \"yearly\"; interval: number; byWeekday: number[]; until: number | null; count: number | null; } | null; channel: string; createdBy: string; active: boolean; createdAt: number; updatedAt: number; dueAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reminders.ts",
+          "symbol": "due"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

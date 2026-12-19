@@ -1,0 +1,707 @@
+{
+  "batchId": "docs-bill-api-recurring-invoices-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/recurring-invoices",
+      "kind": "endpoint",
+      "title": "List organization Recurring Invoices",
+      "summary": "Returns a cursor-paginated list of recurring invoice profiles in the target organization workspace for an authorized integration caller.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"active\" | \"paused\" | \"stopped\" | \"expired\"",
+            "required": false,
+            "default": null,
+            "description": "Optional schedule status filter:\n- `active`: Schedule is running and generates invoices on each due cycle.\n- `paused`: Temporarily suspended until resumed; skips cycles while paused.\n- `stopped`: Permanently halted by a workspace user; cannot be resumed.\n- `expired`: Reached endAt or maxCycles and completed all scheduled cycles."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier returning only recurring profiles for that customer."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoiceList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/recurring-invoices\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"active\" \\| \"paused\" \\| \"stopped\" \\| \"expired\"` | No | Optional schedule status filter: - `active`: Schedule is running and generates invoices on each due cycle. - `paused`: Temporarily suspended until resumed; skips cycles while paused. - `stopped`: Permanently halted by a workspace user; cannot be resumed. - `expired`: Reached endAt or maxCycles and completed all scheduled cycles. |\n| `customerId` | query | `string` | No | Optional customer identifier returning only recurring profiles for that customer. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_get_recurring_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/recurring-invoices",
+      "kind": "endpoint",
+      "title": "Create an organization Recurring Invoice",
+      "summary": "Creates a new recurring invoice schedule profile in the target organization workspace on behalf of an integrated 876 service.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/RecurringInvoiceCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/recurring-invoices\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `profileName` | `string` | Yes | Workspace display label identifying this recurring billing schedule (1 through 200 characters). |\n| `frequency` | `RecurringInvoiceFrequency` | Yes | Billing cadence specifying the interval unit and count between generated invoices. |\n| `startAt` | `integer` | Yes | Unix epoch timestamp in seconds for the first scheduled invoice generation date. |\n| `endAt` | `integer \\| null` | No | Optional Unix epoch timestamp in seconds after which no further invoices generate, or null for indefinite billing; must not precede startAt. |\n| `maxCycles` | `integer \\| null` | No | Optional maximum count of invoices to generate before automatically expiring, or null for unlimited cycles. |\n| `generationMode` | `\"draft\" \\| \"finalize\" \\| \"finalize-and-send\"` | Yes | Automation level applied whenever the schedule generates a cycle invoice: - `draft`: Creates each generated invoice in DRAFT status for manual review. - `finalize`: Automatically finalizes each generated invoice into OPEN status. - `finalize-and-send`: Finalizes each generated invoice and queues customer email delivery automatically. |\n| `autoApplyCredits` | `boolean` | No | When true, automatically applies available customer credits in the same currency whenever a cycle invoice finalizes. |\n| `customerId` | `string` | Yes | Opaque identifier of the customer billed on each generated cycle. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code for generated invoices; normalized to uppercase. |\n| `paymentTermId` | `string \\| null` | No | Optional workspace payment term identifier controlling dueAt on generated invoices. |\n| `salespersonId` | `string \\| null` | No | Optional salesperson identifier copied onto every generated invoice. |\n| `priceListId` | `string \\| null` | No | Optional catalog price list identifier applied to line items on generated invoices. |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Optional tax calculation mode applied to generated invoices: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `notes` | `string \\| null` | No | Optional customer-facing notes copied onto every generated invoice. |\n| `terms` | `string \\| null` | No | Optional payment terms copied onto every generated invoice. |\n| `discountAmount` | `integer \\| string` | No | Optional document-level discount deducted after tax (does not reduce calculated tax) in smallest currency units, copied onto each generated invoice. |\n| `lines` | `DocumentLineCreateInput[]` | Yes | Ordered template line items (1 through 100) copied onto every generated invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Recurring Invoice |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_recurring_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+      "kind": "endpoint",
+      "title": "Delete an organization Recurring Invoice",
+      "summary": "Deletes a recurring invoice profile in the target organization workspace while keeping historical generated invoices.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedRecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_delete_recurring_invoices_recurringInvoiceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+      "kind": "endpoint",
+      "title": "Retrieve an organization Recurring Invoice",
+      "summary": "Returns one recurring invoice profile from the target organization workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_get_recurring_invoices_recurringInvoiceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+      "kind": "endpoint",
+      "title": "Update an organization Recurring Invoice",
+      "summary": "Partially updates schedule settings or template lines on a non-terminal organization recurring invoice profile.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/RecurringInvoiceUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `profileName` | `string` | No | Workspace display label identifying this recurring billing schedule (1 through 200 characters). |\n| `frequency` | `RecurringInvoiceFrequency` | No | Billing cadence specifying the interval unit and count between generated invoices. |\n| `startAt` | `integer` | No | Unix epoch timestamp in seconds for the first scheduled invoice generation date. |\n| `endAt` | `integer \\| null` | No | Optional Unix epoch timestamp in seconds after which no further invoices generate, or null for indefinite billing; must not precede startAt. |\n| `maxCycles` | `integer \\| null` | No | Optional maximum count of invoices to generate before automatically expiring, or null for unlimited cycles. |\n| `generationMode` | `\"draft\" \\| \"finalize\" \\| \"finalize-and-send\"` | No | Automation level applied whenever the schedule generates a cycle invoice: - `draft`: Creates each generated invoice in DRAFT status for manual review. - `finalize`: Automatically finalizes each generated invoice into OPEN status. - `finalize-and-send`: Finalizes each generated invoice and queues customer email delivery automatically. |\n| `autoApplyCredits` | `boolean` | No | When true, automatically applies available customer credits in the same currency whenever a cycle invoice finalizes. |\n| `customerId` | `string` | No | Opaque identifier of the customer billed on each generated cycle. |\n| `currency` | `string` | No | Three-letter ISO 4217 currency code for generated invoices; normalized to uppercase. |\n| `paymentTermId` | `string \\| null` | No | Optional workspace payment term identifier controlling dueAt on generated invoices. |\n| `salespersonId` | `string \\| null` | No | Optional salesperson identifier copied onto every generated invoice. |\n| `priceListId` | `string \\| null` | No | Optional catalog price list identifier applied to line items on generated invoices. |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Optional tax calculation mode applied to generated invoices: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `notes` | `string \\| null` | No | Optional customer-facing notes copied onto every generated invoice. |\n| `terms` | `string \\| null` | No | Optional payment terms copied onto every generated invoice. |\n| `discountAmount` | `integer \\| string` | No | Optional document-level discount deducted after tax (does not reduce calculated tax) in smallest currency units, copied onto each generated invoice. |\n| `lines` | `DocumentLineCreateInput[]` | No | Ordered template line items (1 through 100) copied onto every generated invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_patch_recurring_invoices_recurringInvoiceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/invoices",
+      "kind": "endpoint",
+      "title": "List organization generated invoices",
+      "summary": "Returns the child invoices previously generated by the specified organization recurring invoice profile.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/invoices",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/invoices\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Invoice list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_get_recurring_invoices_recurringInvoiceId_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/pause",
+      "kind": "endpoint",
+      "title": "Pause an organization Recurring Invoice",
+      "summary": "Temporarily pauses an active organization recurring invoice profile so scheduled cycles are skipped until resumed.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/pause",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/pause\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_recurring_invoices_recurringInvoiceId_pause"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/resume",
+      "kind": "endpoint",
+      "title": "Resume an organization Recurring Invoice",
+      "summary": "Resumes a paused organization recurring invoice profile back to `active` status.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/resume",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target recurring invoice schedule profile."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/resume\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.invoices.read` or `billing.invoices.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `recurringInvoiceId` | path | `string` | Yes | Opaque identifier of the target recurring invoice schedule profile. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Recurring Invoice |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_recurring_invoices_recurringInvoiceId_resume"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

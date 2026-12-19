@@ -336,6 +336,21 @@ describe('software relations across Projects', () => {
     ])
   })
 
+  it('refuses a contract relation between kinds it cannot join', async () => {
+    const { stored } = fixture()
+    const result = await service.relate('org_1', 'prj_a', 'swent_a', {
+      toEntityId: 'swent_local',
+      type: 'raises',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/software-relation-kinds-invalid')
+    expect(result.error?.message).toBe(
+      'A raises relation cannot join a feature to a feature. It joins api-endpoint or sdk-method to error.'
+    )
+    expect(stored.size).toBe(0)
+    expect(mocks.repository.createRelation).not.toHaveBeenCalled()
+  })
+
   it('does not discover another Project implicitly', async () => {
     const { stored } = fixture()
     const result = await service.relate('org_1', 'prj_a', 'swent_a', {

@@ -1,0 +1,427 @@
+{
+  "batchId": "docs-bill-sdk-subscriptions-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/subscriptions",
+      "kind": "sdk-resource",
+      "title": "Subscriptions",
+      "summary": "The subscriptions resource of the 876 Billing SDK, with 11 methods.",
+      "fields": {
+        "name": "subscriptions",
+        "package": "@876/billing",
+        "methods": [
+          "subscriptions.create",
+          "subscriptions.bill",
+          "subscriptions.generateAdvanceInvoice",
+          "subscriptions.upcomingInvoice",
+          "subscriptions.previewProration",
+          "subscriptions.pause",
+          "subscriptions.resume",
+          "subscriptions.cancel",
+          "subscriptions.reactivate",
+          "subscriptions.extend",
+          "subscriptions.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`subscriptions` is a resource of `@876/billing`. Call its methods on the client as `client.subscriptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `subscriptions.create`\n- `subscriptions.bill`\n- `subscriptions.generateAdvanceInvoice`\n- `subscriptions.upcomingInvoice`\n- `subscriptions.previewProration`\n- `subscriptions.pause`\n- `subscriptions.resume`\n- `subscriptions.cancel`\n- `subscriptions.reactivate`\n- `subscriptions.extend`\n- `subscriptions.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.create",
+      "kind": "sdk-method",
+      "title": "Create a subscription",
+      "summary": "Create a subscription with subscriptions.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SubscriptionCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.create(params: SubscriptionCreateParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionCreated>>",
+        "returns": {
+          "type": "Result<SubscriptionCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.create(params: SubscriptionCreateParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SubscriptionCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.bill",
+      "kind": "sdk-method",
+      "title": "Bill subscriptions",
+      "summary": "Bill subscriptions with subscriptions.bill in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.bill",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.bill(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.bill(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "bill"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.generateAdvanceInvoice",
+      "kind": "sdk-method",
+      "title": "Generate advance invoice",
+      "summary": "Generate advance invoice with subscriptions.generateAdvanceInvoice in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.generateAdvanceInvoice",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<SubscriptionManualInvoiceParams, \"advance\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.generateAdvanceInvoice(subscriptionId: string, params?: Omit<SubscriptionManualInvoiceParams, \"advance\">, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.generateAdvanceInvoice(subscriptionId: string, params?: Omit<SubscriptionManualInvoiceParams, \"advance\">, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `Omit<SubscriptionManualInvoiceParams, \"advance\">` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "generateAdvanceInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.upcomingInvoice",
+      "kind": "sdk-method",
+      "title": "Upcoming invoice",
+      "summary": "Upcoming invoice with subscriptions.upcomingInvoice in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.upcomingInvoice",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.upcomingInvoice(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<UpcomingInvoice>>",
+        "returns": {
+          "type": "Result<UpcomingInvoice>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.upcomingInvoice(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<UpcomingInvoice>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<UpcomingInvoice>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "upcomingInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.previewProration",
+      "kind": "sdk-method",
+      "title": "Preview proration",
+      "summary": "Preview proration with subscriptions.previewProration in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.previewProration",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionProrationPreviewParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.previewProration(subscriptionId: string, params: SubscriptionProrationPreviewParams, options?: RequestOptions | undefined): Promise<Result<ProrationPreview>>",
+        "returns": {
+          "type": "Result<ProrationPreview>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.previewProration(subscriptionId: string, params: SubscriptionProrationPreviewParams, options?: RequestOptions | undefined): Promise<Result<ProrationPreview>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionProrationPreviewParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ProrationPreview>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "previewProration"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.pause",
+      "kind": "sdk-method",
+      "title": "Pause subscriptions",
+      "summary": "Pause subscriptions with subscriptions.pause in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.pause",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionPauseParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.pause(subscriptionId: string, params: SubscriptionPauseParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.pause(subscriptionId: string, params: SubscriptionPauseParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionPauseParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "pause"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.resume",
+      "kind": "sdk-method",
+      "title": "Resume subscriptions",
+      "summary": "Resume subscriptions with subscriptions.resume in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.resume",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionResumeParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.resume(subscriptionId: string, params: SubscriptionResumeParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.resume(subscriptionId: string, params: SubscriptionResumeParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionResumeParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "resume"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

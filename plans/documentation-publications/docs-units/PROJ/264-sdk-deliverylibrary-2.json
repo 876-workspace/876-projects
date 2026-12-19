@@ -1,0 +1,491 @@
+{
+  "batchId": "docs-proj-sdk-deliverylibrary-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.listCapabilities",
+      "kind": "sdk-method",
+      "title": "List capabilities",
+      "summary": "List capabilities with deliveryLibrary.listCapabilities in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.listCapabilities",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ offeringId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.listCapabilities(organizationId: string, query?: { offeringId?: string | undefined; }, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>>",
+        "returns": {
+          "type": "Result<DeliveryLibraryListEnvelope<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.listCapabilities(organizationId: string, query?: { offeringId?: string | undefined; }, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `{ offeringId?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeliveryLibraryListEnvelope<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "listCapabilities"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.createCapability",
+      "kind": "sdk-method",
+      "title": "Create capability",
+      "summary": "Create capability with deliveryLibrary.createCapability in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.createCapability",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "CreateCapabilityInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.createCapability(organizationId: string, body: CreateCapabilityInput, options?: RequestOptions): Promise<Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.createCapability(organizationId: string, body: CreateCapabilityInput, options?: RequestOptions): Promise<Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `CreateCapabilityInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "createCapability"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.updateCapability",
+      "kind": "sdk-method",
+      "title": "Update capability",
+      "summary": "Update capability with deliveryLibrary.updateCapability in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.updateCapability",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "Partial<Omit<CreateCapabilityInput, \"offeringId\">>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.updateCapability(organizationId: string, capabilityId: string, body: Partial<Omit<CreateCapabilityInput, \"offeringId\">>, options?: RequestOptions): Promise<Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.updateCapability(organizationId: string, capabilityId: string, body: Partial<Omit<CreateCapabilityInput, \"offeringId\">>, options?: RequestOptions): Promise<Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `body` | `Partial<Omit<CreateCapabilityInput, \"offeringId\">>` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ prices: { object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }[]; object: \"projects.delivery-library.capability\"; id: string; offeringId: string | null; name: string; description: string; kind: \"integration\" | \"base\" | \"addon\"; requirements: { title: string; summary: string; acceptanceCriteria: string[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\"; exclusions: string[]; }[]; effortMinHours: number; effortMaxHours: number; integrationTarget: { name: string; setup: string; access: string; } | null; starters: { object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "updateCapability"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.deleteCapability",
+      "kind": "sdk-method",
+      "title": "Delete capability",
+      "summary": "Delete capability with deliveryLibrary.deleteCapability in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.deleteCapability",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.deleteCapability(organizationId: string, capabilityId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.deleteCapability(organizationId: string, capabilityId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "deleteCapability"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.addPriceLink",
+      "kind": "sdk-method",
+      "title": "Add price link",
+      "summary": "Add price link with deliveryLibrary.addPriceLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.addPriceLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "CreatePriceLinkInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.addPriceLink(organizationId: string, capabilityId: string, body: CreatePriceLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.addPriceLink(organizationId: string, capabilityId: string, body: CreatePriceLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `body` | `CreatePriceLinkInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.capability-price\"; id: string; capabilityId: string; billingItemId: string; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "addPriceLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.removePriceLink",
+      "kind": "sdk-method",
+      "title": "Remove price link",
+      "summary": "Remove price link with deliveryLibrary.removePriceLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.removePriceLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "priceLinkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.removePriceLink(organizationId: string, capabilityId: string, priceLinkId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.removePriceLink(organizationId: string, capabilityId: string, priceLinkId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `priceLinkId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "removePriceLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.addStarterLink",
+      "kind": "sdk-method",
+      "title": "Add starter link",
+      "summary": "Add starter link with deliveryLibrary.addStarterLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.addStarterLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "CreateStarterLinkInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.addStarterLink(organizationId: string, capabilityId: string, body: CreateStarterLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.addStarterLink(organizationId: string, capabilityId: string, body: CreateStarterLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `body` | `CreateStarterLinkInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.capability-starter\"; id: string; capabilityId: string; path: string; commitSha: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "addStarterLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.removeStarterLink",
+      "kind": "sdk-method",
+      "title": "Remove starter link",
+      "summary": "Remove starter link with deliveryLibrary.removeStarterLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.removeStarterLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capabilityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "starterLinkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.removeStarterLink(organizationId: string, capabilityId: string, starterLinkId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.removeStarterLink(organizationId: string, capabilityId: string, starterLinkId: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capabilityId` | `string` | Yes |  |\n| `starterLinkId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "removeStarterLink"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

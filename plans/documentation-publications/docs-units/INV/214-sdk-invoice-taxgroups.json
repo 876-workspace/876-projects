@@ -1,0 +1,168 @@
+{
+  "batchId": "docs-inv-sdk-invoice-taxgroups",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/taxGroups",
+      "kind": "sdk-resource",
+      "title": "Tax groups",
+      "summary": "The taxGroups resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "taxGroups",
+        "package": "@876/invoice",
+        "methods": [
+          "taxGroups.list",
+          "taxGroups.create",
+          "taxGroups.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxGroups` is a resource of `@876/invoice`. Call its methods on the client as `client.taxGroups.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxGroups.list`\n- `taxGroups.create`\n- `taxGroups.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "taxGroups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxGroups.list",
+      "kind": "sdk-method",
+      "title": "List tax groups",
+      "summary": "List tax groups with taxGroups.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.list",
+        "parameters": [],
+        "signature": "taxGroups.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxGroups.create",
+      "kind": "sdk-method",
+      "title": "Create a tax group",
+      "summary": "Create a tax group with taxGroups.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxGroupCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxGroups.create(params: TaxGroupCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.create(params: TaxGroupCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxGroupCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxGroups.update",
+      "kind": "sdk-method",
+      "title": "Update a tax group",
+      "summary": "Update a tax group with taxGroups.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxGroups",
+        "qualifiedName": "taxGroups.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxGroupUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxGroups.update(id: string, params: TaxGroupUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxGroups.update(id: string, params: TaxGroupUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `TaxGroupUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

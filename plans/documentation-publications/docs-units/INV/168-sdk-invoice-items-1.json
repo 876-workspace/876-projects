@@ -1,0 +1,412 @@
+{
+  "batchId": "docs-inv-sdk-invoice-items-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/items",
+      "kind": "sdk-resource",
+      "title": "Items",
+      "summary": "The items resource of the 876 Invoice SDK, with 44 methods.",
+      "fields": {
+        "name": "items",
+        "package": "@876/invoice",
+        "methods": [
+          "items.list",
+          "items.counts",
+          "items.viewFields",
+          "items.create",
+          "items.import",
+          "items.clone",
+          "items.retrieve",
+          "items.update",
+          "items.adjustStock",
+          "items.getPreferences",
+          "items.updatePreferences",
+          "items.searchVariants",
+          "items.listVariants",
+          "items.retrieveVariant",
+          "items.generateVariants",
+          "items.updateVariant",
+          "items.adjustVariantStock",
+          "items.listMedia",
+          "items.attachMedia",
+          "items.reorderMedia",
+          "items.removeMedia",
+          "items.listVariantMedia",
+          "items.attachVariantMedia",
+          "items.reorderVariantMedia",
+          "items.removeVariantMedia",
+          "items.listUnits",
+          "items.createUnit",
+          "items.updateUnit",
+          "items.listStockLevels",
+          "items.setStockLevel",
+          "items.setVariantStockLevel",
+          "items.listStockMovements",
+          "items.retrieveSalesSummary",
+          "items.listIdentifiers",
+          "items.retrieveIdentifier",
+          "items.createIdentifier",
+          "items.updateIdentifier",
+          "items.deleteIdentifier",
+          "items.listVariantIdentifiers",
+          "items.retrieveVariantIdentifier",
+          "items.createVariantIdentifier",
+          "items.updateVariantIdentifier",
+          "items.deleteVariantIdentifier",
+          "items.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`items` is a resource of `@876/invoice`. Call its methods on the client as `client.items.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `items.list`\n- `items.counts`\n- `items.viewFields`\n- `items.create`\n- `items.import`\n- `items.clone`\n- `items.retrieve`\n- `items.update`\n- `items.adjustStock`\n- `items.getPreferences`\n- `items.updatePreferences`\n- `items.searchVariants`\n- `items.listVariants`\n- `items.retrieveVariant`\n- `items.generateVariants`\n- `items.updateVariant`\n- `items.adjustVariantStock`\n- `items.listMedia`\n- `items.attachMedia`\n- `items.reorderMedia`\n- `items.removeMedia`\n- `items.listVariantMedia`\n- `items.attachVariantMedia`\n- `items.reorderVariantMedia`\n- `items.removeVariantMedia`\n- `items.listUnits`\n- `items.createUnit`\n- `items.updateUnit`\n- `items.listStockLevels`\n- `items.setStockLevel`\n- `items.setVariantStockLevel`\n- `items.listStockMovements`\n- `items.retrieveSalesSummary`\n- `items.listIdentifiers`\n- `items.retrieveIdentifier`\n- `items.createIdentifier`\n- `items.updateIdentifier`\n- `items.deleteIdentifier`\n- `items.listVariantIdentifiers`\n- `items.retrieveVariantIdentifier`\n- `items.createVariantIdentifier`\n- `items.updateVariantIdentifier`\n- `items.deleteVariantIdentifier`\n- `items.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "items"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.list",
+      "kind": "sdk-method",
+      "title": "List items",
+      "summary": "List items with items.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.list(params?: any, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.list(params?: any, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.counts",
+      "kind": "sdk-method",
+      "title": "Counts items",
+      "summary": "Counts items with items.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with items.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.viewFields",
+        "parameters": [
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.viewFields(init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.viewFields(init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.create",
+      "kind": "sdk-method",
+      "title": "Create an item",
+      "summary": "Create an item with items.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ItemCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.create(params: ItemCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.create(params: ItemCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ItemCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.import",
+      "kind": "sdk-method",
+      "title": "Import items",
+      "summary": "Import items with items.import in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.import",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ItemImportRequest",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.import(params: ItemImportRequest): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.import(params: ItemImportRequest): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ItemImportRequest` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "import"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.clone",
+      "kind": "sdk-method",
+      "title": "Clone items",
+      "summary": "Clone items with items.clone in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.clone",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "string",
+            "required": false,
+            "default": "crypto.randomUUID()"
+          }
+        ],
+        "signature": "items.clone(itemId: string, idempotencyKey?: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.clone(itemId: string, idempotencyKey?: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `idempotencyKey` | `string` | No | `crypto.randomUUID()` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an item",
+      "summary": "Retrieve an item with items.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.retrieve",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.retrieve(itemId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.retrieve(itemId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

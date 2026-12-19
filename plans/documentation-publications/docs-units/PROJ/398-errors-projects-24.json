@@ -1,0 +1,467 @@
+{
+  "batchId": "docs-proj-errors-projects-24",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/duplicate-evidence-scope",
+      "kind": "error",
+      "title": "Duplicate evidence scope",
+      "summary": "This duplicate and canonical Issue do not share a safe evidence scope.",
+      "fields": {
+        "code": "projects/duplicate-evidence-scope",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence"
+        ],
+        "status": 409,
+        "meaning": "This duplicate and canonical Issue do not share a safe evidence scope.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/duplicate-evidence-scope` · HTTP 409\n\nThis duplicate and canonical Issue do not share a safe evidence scope."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/duplicate-evidence-scope"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/entries-already-billed",
+      "kind": "error",
+      "title": "Entries already billed",
+      "summary": "These entries were already billed under different invoices.",
+      "fields": {
+        "code": "projects/entries-already-billed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts"
+        ],
+        "status": 409,
+        "meaning": "These entries were already billed under different invoices.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/entries-already-billed` · HTTP 409\n\nThese entries were already billed under different invoices."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/entries-already-billed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/event-not-found",
+      "kind": "error",
+      "title": "Event not found",
+      "summary": "The event could not be found.",
+      "fields": {
+        "code": "projects/event-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/events/:eventId",
+          "GET /v1/organizations/:organizationId/events/:eventId",
+          "PATCH /v1/organizations/:organizationId/events/:eventId",
+          "POST /v1/organizations/:organizationId/events/:eventId/attendees",
+          "DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId",
+          "PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId"
+        ],
+        "status": 404,
+        "meaning": "The event could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/events/:eventId.",
+          "Returned by GET /v1/organizations/:organizationId/events/:eventId.",
+          "Returned by PATCH /v1/organizations/:organizationId/events/:eventId.",
+          "Returned by POST /v1/organizations/:organizationId/events/:eventId/attendees.",
+          "Returned by DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId.",
+          "Returned by PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/event-not-found` · HTTP 404\n\nThe event could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/events/:eventId`\n- `GET /v1/organizations/:organizationId/events/:eventId`\n- `PATCH /v1/organizations/:organizationId/events/:eventId`\n- `POST /v1/organizations/:organizationId/events/:eventId/attendees`\n- `DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId`\n- `PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/event-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-acceptance-actor-invalid",
+      "kind": "error",
+      "title": "Execution acceptance actor invalid",
+      "summary": "The accepting execution must be a different execution in the same run.",
+      "fields": {
+        "code": "projects/execution-acceptance-actor-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/accept"
+        ],
+        "status": 422,
+        "meaning": "The accepting execution must be a different execution in the same run.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/accept."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-acceptance-actor-invalid` · HTTP 422\n\nThe accepting execution must be a different execution in the same run."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/accept`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-acceptance-actor-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-brief-run-mismatch",
+      "kind": "error",
+      "title": "Execution brief run mismatch",
+      "summary": "Brief {briefKey} belongs to Run {briefRunId}, not Run {runId}. Omit runId to use the Brief's Run.",
+      "fields": {
+        "code": "projects/execution-brief-run-mismatch",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications"
+        ],
+        "status": 422,
+        "meaning": "Brief {briefKey} belongs to Run {briefRunId}, not Run {runId}. Omit runId to use the Brief's Run.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-brief-run-mismatch` · HTTP 422\n\nBrief {briefKey} belongs to Run {briefRunId}, not Run {runId}. Omit runId to use the Brief's Run."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-brief-run-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-max-depth",
+      "kind": "error",
+      "title": "Execution max depth",
+      "summary": "This delegation would exceed the maximum execution delegation depth.",
+      "fields": {
+        "code": "projects/execution-max-depth",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "This delegation would exceed the maximum execution delegation depth.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-max-depth` · HTTP 422\n\nThis delegation would exceed the maximum execution delegation depth."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-max-depth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-not-found",
+      "kind": "error",
+      "title": "Execution not found",
+      "summary": "The agent execution could not be found.",
+      "fields": {
+        "code": "projects/execution-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "GET /internal/reconciliation/drain",
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures",
+          "GET /v1/organizations/:organizationId/delivery/attribution",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId",
+          "PATCH /v1/organizations/:organizationId/delivery/executions/:executionId",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/changes",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId/delegations",
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId/notices",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/notices/seen",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/report",
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-binding",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update",
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId/usage",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/usage",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize"
+        ],
+        "status": 404,
+        "meaning": "The agent execution could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/attribution.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/executions/:executionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/changes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId/delegations.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId/notices.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/notices/seen.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/report.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-binding.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId/usage.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/usage.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-not-found` · HTTP 404\n\nThe agent execution could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "140 endpoints return it, among them:\n- `GET /internal/delivery/reconcile`\n- `GET /internal/reconciliation/drain`\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures`\n- `GET /v1/organizations/:organizationId/delivery/attribution`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId`\n- `PATCH /v1/organizations/:organizationId/delivery/executions/:executionId`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/accept`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/changes`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId/delegations`\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId/notices`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/notices/seen`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/report`\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-binding`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update`\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId/usage`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/usage`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-parent-cycle",
+      "kind": "error",
+      "title": "Execution parent cycle",
+      "summary": "Execution parent relationships cannot contain cycles.",
+      "fields": {
+        "code": "projects/execution-parent-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions"
+        ],
+        "status": 422,
+        "meaning": "Execution parent relationships cannot contain cycles.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-parent-cycle` · HTTP 422\n\nExecution parent relationships cannot contain cycles."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-parent-cycle"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

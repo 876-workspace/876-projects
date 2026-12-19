@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
+import { isSuccessfulRun } from '@876/projects/contracts'
 import { Badge } from '@/design-system/primitives/badge'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import {
@@ -177,7 +178,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
             </h4>
             <Badge
               tone={
-                run.status === 'completed'
+                isSuccessfulRun(run)
                   ? 'positive'
                   : isFailed
                     ? 'negative'

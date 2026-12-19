@@ -1,0 +1,87 @@
+{
+  "object": "projects.docs-discovery",
+  "adapters": [
+    "typescript-sdk",
+    "express-routes",
+    "nextjs-routes",
+    "openapi",
+    "errors"
+  ],
+  "packages": [
+    {
+      "path": ".",
+      "name": "@876/api",
+      "sdk": false,
+      "reason": "exports no client with a resource"
+    }
+  ],
+  "containers": [
+    "."
+  ],
+  "entities": [
+    {
+      "key": "api-resource:./openapi.json",
+      "kind": "api-resource",
+      "name": "openapi.json",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/application.ts",
+        "name": "openapi.json",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:d3257b9a939fb47d6722aa5e50f9511f28ccb52ecf23303da064ddcf547327b2",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 1
+      }
+    },
+    {
+      "key": "endpoint:./GET /openapi.json",
+      "kind": "api-endpoint",
+      "name": "GET /openapi.json",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/application.ts",
+        "name": "GET /openapi.json",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d865d55d05fb2e2268bcf75af4d45d1c854b1aa5583f869d5e59d094e09cefdf",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./openapi.json",
+      "details": {
+        "method": "GET",
+        "path": "/openapi.json",
+        "resource": "openapi.json",
+        "middleware": [
+          "helmet",
+          "cors",
+          "requestContext",
+          "express.json",
+          "express.urlencoded",
+          "compression",
+          "envelope",
+          "buildRoutes",
+          "notFoundHandler",
+          "errorHandler"
+        ],
+        "handler": "(_req, res) => { res.json( buildOpenApiDocument({ version: '0.1.0', serverUrl: `http://localhost:${settings.port}`, }) ) }",
+        "line": 67
+      }
+    }
+  ],
+  "unmatched": {
+    "methods": [],
+    "endpoints": [
+      "endpoint:./GET /openapi.json"
+    ]
+  },
+  "counts": {
+    "api-resource": 1,
+    "api-endpoint": 1
+  },
+  "references": [],
+  "warnings": []
+}

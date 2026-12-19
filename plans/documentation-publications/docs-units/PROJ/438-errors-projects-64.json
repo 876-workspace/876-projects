@@ -1,0 +1,349 @@
+{
+  "batchId": "docs-proj-errors-projects-64",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/timer-not-found",
+      "kind": "error",
+      "title": "Timer not found",
+      "summary": "There is no running timer for this user.",
+      "fields": {
+        "code": "projects/timer-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/time-entries/timer/stop"
+        ],
+        "status": 404,
+        "meaning": "There is no running timer for this user.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/time-entries/timer/stop."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timer-not-found` · HTTP 404\n\nThere is no running timer for this user."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/time-entries/timer/stop`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timer-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timesheet-forbidden",
+      "kind": "error",
+      "title": "Timesheet forbidden",
+      "summary": "Only the timesheet owner can perform this action.",
+      "fields": {
+        "code": "projects/timesheet-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit"
+        ],
+        "status": 403,
+        "meaning": "Only the timesheet owner can perform this action.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timesheet-forbidden` · HTTP 403\n\nOnly the timesheet owner can perform this action."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timesheet-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timesheet-not-found",
+      "kind": "error",
+      "title": "Timesheet not found",
+      "summary": "The timesheet could not be found.",
+      "fields": {
+        "code": "projects/timesheet-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/timesheets/:timesheetId",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve",
+          "GET /v1/organizations/:organizationId/timesheets/:timesheetId/events",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit"
+        ],
+        "status": 404,
+        "meaning": "The timesheet could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/timesheets/:timesheetId.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve.",
+          "Returned by GET /v1/organizations/:organizationId/timesheets/:timesheetId/events.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timesheet-not-found` · HTTP 404\n\nThe timesheet could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/timesheets/:timesheetId`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve`\n- `GET /v1/organizations/:organizationId/timesheets/:timesheetId/events`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timesheet-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timesheet-note-required",
+      "kind": "error",
+      "title": "Timesheet note required",
+      "summary": "A note is required to reject a timesheet.",
+      "fields": {
+        "code": "projects/timesheet-note-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject"
+        ],
+        "status": 400,
+        "meaning": "A note is required to reject a timesheet.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timesheet-note-required` · HTTP 400\n\nA note is required to reject a timesheet."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timesheet-note-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timesheet-self-approval",
+      "kind": "error",
+      "title": "Timesheet self approval",
+      "summary": "The submitter cannot approve their own timesheet.",
+      "fields": {
+        "code": "projects/timesheet-self-approval",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject"
+        ],
+        "status": 403,
+        "meaning": "The submitter cannot approve their own timesheet.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timesheet-self-approval` · HTTP 403\n\nThe submitter cannot approve their own timesheet."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timesheet-self-approval"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timesheet-transition-invalid",
+      "kind": "error",
+      "title": "Timesheet transition invalid",
+      "summary": "This timesheet cannot move from its current status.",
+      "fields": {
+        "code": "projects/timesheet-transition-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject",
+          "POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit"
+        ],
+        "status": 422,
+        "meaning": "This timesheet cannot move from its current status.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timesheet-transition-invalid` · HTTP 422\n\nThis timesheet cannot move from its current status."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/approve`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/recall`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/reject`\n- `POST /v1/organizations/:organizationId/timesheets/:timesheetId/submit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timesheet-transition-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/transition-not-allowed",
+      "kind": "error",
+      "title": "Transition not allowed",
+      "summary": "This state change is not allowed by the workflow blueprint.",
+      "fields": {
+        "code": "projects/transition-not-allowed",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/integration/work-items/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef"
+        ],
+        "status": 422,
+        "meaning": "This state change is not allowed by the workflow blueprint.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/transition-not-allowed` · HTTP 422\n\nThis state change is not allowed by the workflow blueprint."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/integration/work-items/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/transition-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/transition-requirements-unmet",
+      "kind": "error",
+      "title": "Transition requirements unmet",
+      "summary": "This transition requires additional fields, a comment, or a permission.",
+      "fields": {
+        "code": "projects/transition-requirements-unmet",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/integration/work-items/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef"
+        ],
+        "status": 400,
+        "meaning": "This transition requires additional fields, a comment, or a permission.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/transition-requirements-unmet` · HTTP 400\n\nThis transition requires additional fields, a comment, or a permission."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/integration/work-items/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/transition-requirements-unmet"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

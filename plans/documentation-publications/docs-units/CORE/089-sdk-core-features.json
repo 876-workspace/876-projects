@@ -1,0 +1,179 @@
+{
+  "batchId": "docs-core-sdk-core-features",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/features",
+      "kind": "sdk-resource",
+      "title": "Features",
+      "summary": "The features resource of the 876 Core platform SDK, with 3 methods.",
+      "fields": {
+        "name": "features",
+        "package": "@876/core",
+        "methods": [
+          "features.evaluate",
+          "features.evaluateDetails",
+          "features.getExperiment"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`features` is a resource of `@876/core`. Call its methods on the client as `client.features.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `features.evaluate`\n- `features.evaluateDetails`\n- `features.getExperiment`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/features.evaluate",
+      "kind": "sdk-method",
+      "title": "Evaluate features",
+      "summary": "Evaluate features with features.evaluate in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "features",
+        "qualifiedName": "features.evaluate",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "features.evaluate(params: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }): Promise<LookupResult<PlatformList<PlatformFeature>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformFeature>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfeatures.evaluate(params: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }): Promise<LookupResult<PlatformList<PlatformFeature>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ userId?: string \\| undefined; visitorId?: string \\| undefined; organizationId?: string \\| undefined; appId?: string \\| undefined; appSlug?: string \\| undefined; includeGlobal?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformFeature>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/features.ts",
+          "symbol": "evaluate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/features.evaluateDetails",
+      "kind": "sdk-method",
+      "title": "Evaluate details",
+      "summary": "Evaluate details with features.evaluateDetails in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "features",
+        "qualifiedName": "features.evaluateDetails",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "features.evaluateDetails(params: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }): Promise<LookupResult<PlatformList<PlatformFeatureEvaluationDecision>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformFeatureEvaluationDecision>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfeatures.evaluateDetails(params: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; includeGlobal?: boolean | undefined; }): Promise<LookupResult<PlatformList<PlatformFeatureEvaluationDecision>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ userId?: string \\| undefined; visitorId?: string \\| undefined; organizationId?: string \\| undefined; appId?: string \\| undefined; appSlug?: string \\| undefined; includeGlobal?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformFeatureEvaluationDecision>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/features.ts",
+          "symbol": "evaluateDetails"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/features.getExperiment",
+      "kind": "sdk-method",
+      "title": "Get experiment",
+      "summary": "Get experiment with features.getExperiment in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "features",
+        "qualifiedName": "features.getExperiment",
+        "parameters": [
+          {
+            "name": "featureSlug",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "features.getExperiment(featureSlug: string, params?: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; }): Promise<PlatformExperimentDecision<T>>",
+        "returns": {
+          "type": "PlatformExperimentDecision<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfeatures.getExperiment(featureSlug: string, params?: { userId?: string | undefined; visitorId?: string | undefined; organizationId?: string | undefined; appId?: string | undefined; appSlug?: string | undefined; }): Promise<PlatformExperimentDecision<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `featureSlug` | `string` | Yes |  |\n| `params` | `{ userId?: string \\| undefined; visitorId?: string \\| undefined; organizationId?: string \\| undefined; appId?: string \\| undefined; appSlug?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `PlatformExperimentDecision<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/features.ts",
+          "symbol": "getExperiment"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

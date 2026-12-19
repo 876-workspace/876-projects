@@ -108,6 +108,7 @@ describe('application API results', () => {
 
     expect(fetchImplementation).toHaveBeenCalledWith('/api/items', {
       method: 'POST',
+      signal: expect.any(AbortSignal),
       body: '{"name":"Example"}',
       headers: new Headers({ 'content-type': 'application/json' }),
     })

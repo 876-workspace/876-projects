@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-core-errors-organization-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/organization/purge-billing-failed",
+      "kind": "error",
+      "title": "Purge billing failed",
+      "summary": "Billing could not remove this organization's data, so nothing was purged. Try the purge again.",
+      "fields": {
+        "code": "organization/purge-billing-failed",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "Billing could not remove this organization's data, so nothing was purged. Try the purge again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/purge-billing-failed` · HTTP 502\n\nBilling could not remove this organization's data, so nothing was purged. Try the purge again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/purge-billing-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/purge-storage-failed",
+      "kind": "error",
+      "title": "Purge storage failed",
+      "summary": "Storage could not remove this organization's files, so nothing was purged. Try the purge again.",
+      "fields": {
+        "code": "organization/purge-storage-failed",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "Storage could not remove this organization's files, so nothing was purged. Try the purge again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/purge-storage-failed` · HTTP 502\n\nStorage could not remove this organization's files, so nothing was purged. Try the purge again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/purge-storage-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/support-email-confirmation-invalid",
+      "kind": "error",
+      "title": "Support email confirmation invalid",
+      "summary": "This link has expired or was already used. Ask an admin to send a new one from Organization settings.",
+      "fields": {
+        "code": "organization/support-email-confirmation-invalid",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "This link has expired or was already used. Ask an admin to send a new one from Organization settings.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/support-email-confirmation-invalid` · HTTP 400\n\nThis link has expired or was already used. Ask an admin to send a new one from Organization settings."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/support-email-confirmation-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/support-email-not-set",
+      "kind": "error",
+      "title": "Support email not set",
+      "summary": "This organization has no support email to confirm.",
+      "fields": {
+        "code": "organization/support-email-not-set",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This organization has no support email to confirm.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/support-email-not-set` · HTTP 409\n\nThis organization has no support email to confirm."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/support-email-not-set"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/support-email-rate-limited",
+      "kind": "error",
+      "title": "Support email rate limited",
+      "summary": "Too many confirmation emails were sent today. Try again tomorrow.",
+      "fields": {
+        "code": "organization/support-email-rate-limited",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many confirmation emails were sent today. Try again tomorrow.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/support-email-rate-limited` · HTTP 429\n\nToo many confirmation emails were sent today. Try again tomorrow."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/support-email-rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the organization input and try again.",
+      "fields": {
+        "code": "organization/validation-failed",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the organization input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/validation-failed` · HTTP 400\n\nPlease check the organization input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

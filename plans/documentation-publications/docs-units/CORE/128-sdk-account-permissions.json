@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-core-sdk-account-permissions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/permissions",
+      "kind": "sdk-resource",
+      "title": "Permissions",
+      "summary": "The permissions resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "permissions",
+        "package": "@876/account",
+        "methods": [
+          "permissions.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`permissions` is a resource of `@876/account`. Call its methods on the client as `client.permissions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `permissions.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "permissions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/permissions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a permission",
+      "summary": "Retrieve a permission with permissions.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "permissions",
+        "qualifiedName": "permissions.retrieve",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "permissions.retrieve(requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npermissions.retrieve(requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+{
+  "batchId": "docs-proj-errors-projects-8",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/custom-module-field-key-taken",
+      "kind": "error",
+      "title": "Custom module field key taken",
+      "summary": "Another field in this module already uses that key.",
+      "fields": {
+        "code": "projects/custom-module-field-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields"
+        ],
+        "status": 409,
+        "meaning": "Another field in this module already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-field-key-taken` · HTTP 409\n\nAnother field in this module already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-field-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-field-not-found",
+      "kind": "error",
+      "title": "Custom module field not found",
+      "summary": "The custom module field could not be found.",
+      "fields": {
+        "code": "projects/custom-module-field-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field"
+        ],
+        "status": 404,
+        "meaning": "The custom module field could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-field-not-found` · HTTP 404\n\nThe custom module field could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-field-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-forbidden",
+      "kind": "error",
+      "title": "Custom module forbidden",
+      "summary": "Your role cannot access this custom module.",
+      "fields": {
+        "code": "projects/custom-module-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created"
+        ],
+        "status": 403,
+        "meaning": "Your role cannot access this custom module.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-forbidden` · HTTP 403\n\nYour role cannot access this custom module."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-form-changed",
+      "kind": "error",
+      "title": "Custom module form changed",
+      "summary": "This form changed. Reload it before submitting.",
+      "fields": {
+        "code": "projects/custom-module-form-changed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This form changed. Reload it before submitting.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-form-changed` · HTTP 409\n\nThis form changed. Reload it before submitting."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-form-changed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-form-retry-conflict",
+      "kind": "error",
+      "title": "Custom module form retry conflict",
+      "summary": "This submission was already used with different answers.",
+      "fields": {
+        "code": "projects/custom-module-form-retry-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This submission was already used with different answers.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-form-retry-conflict` · HTTP 409\n\nThis submission was already used with different answers."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-form-retry-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-form-too-many-fields",
+      "kind": "error",
+      "title": "Custom module form too many fields",
+      "summary": "Record intake forms support up to 100 custom properties.",
+      "fields": {
+        "code": "projects/custom-module-form-too-many-fields",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Record intake forms support up to 100 custom properties.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-form-too-many-fields` · HTTP 422\n\nRecord intake forms support up to 100 custom properties."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-form-too-many-fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-key-immutable",
+      "kind": "error",
+      "title": "Custom module key immutable",
+      "summary": "The custom module key cannot be changed after creation.",
+      "fields": {
+        "code": "projects/custom-module-key-immutable",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId"
+        ],
+        "status": 400,
+        "meaning": "The custom module key cannot be changed after creation.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-key-immutable` · HTTP 400\n\nThe custom module key cannot be changed after creation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-key-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-key-taken",
+      "kind": "error",
+      "title": "Custom module key taken",
+      "summary": "Another custom module already uses that key.",
+      "fields": {
+        "code": "projects/custom-module-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules"
+        ],
+        "status": 409,
+        "meaning": "Another custom module already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-key-taken` · HTTP 409\n\nAnother custom module already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

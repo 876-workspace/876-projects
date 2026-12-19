@@ -1,0 +1,60 @@
+{
+  "batchId": "docs-proj-api-public",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /public/changelog/:organizationSlug/:unitKey",
+      "kind": "endpoint",
+      "title": "Retrieve a changelog",
+      "summary": "Retrieve a changelog through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/public/changelog/:organizationSlug/:unitKey",
+        "params": [
+          {
+            "name": "organizationSlug",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "unitKey",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/release-unit-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /public/changelog/:organizationSlug/:unitKey\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationSlug` | path | `string` | Yes |  |\n| `unitKey` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/release-unit-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/releases/releases.routes.ts",
+          "symbol": "GET /public/changelog/:organizationSlug/:unitKey"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

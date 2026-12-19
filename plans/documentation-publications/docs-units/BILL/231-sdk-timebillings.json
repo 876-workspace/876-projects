@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-timebillings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/timeBillings",
+      "kind": "sdk-resource",
+      "title": "Time billings",
+      "summary": "The timeBillings resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "timeBillings",
+        "package": "@876/billing",
+        "methods": [
+          "timeBillings.list",
+          "timeBillings.unbilledSummary",
+          "timeBillings.writeOff"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timeBillings` is a resource of `@876/billing`. Call its methods on the client as `client.timeBillings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timeBillings.list`\n- `timeBillings.unbilledSummary`\n- `timeBillings.writeOff`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "timeBillings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/timeBillings.list",
+      "kind": "sdk-method",
+      "title": "List time billings",
+      "summary": "List time billings with timeBillings.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingTimeBillingListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.list(params?: BillingTimeBillingListParams, options?: RequestOptions | undefined): Promise<Result<List<BillingTimeBilling>>>",
+        "returns": {
+          "type": "Result<List<BillingTimeBilling>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.list(params?: BillingTimeBillingListParams, options?: RequestOptions | undefined): Promise<Result<List<BillingTimeBilling>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingTimeBillingListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingTimeBilling>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/timeBillings.unbilledSummary",
+      "kind": "sdk-method",
+      "title": "Unbilled summary",
+      "summary": "Unbilled summary with timeBillings.unbilledSummary in the 876 Billing SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.unbilledSummary",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "UnbilledSummaryParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.unbilledSummary(params?: UnbilledSummaryParams, options?: RequestOptions | undefined): Promise<Result<List<BillingTimeUnbilledSummary>>>",
+        "returns": {
+          "type": "Result<List<BillingTimeUnbilledSummary>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.unbilledSummary(params?: UnbilledSummaryParams, options?: RequestOptions | undefined): Promise<Result<List<BillingTimeUnbilledSummary>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `UnbilledSummaryParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingTimeUnbilledSummary>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "unbilledSummary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/timeBillings.writeOff",
+      "kind": "sdk-method",
+      "title": "Write off",
+      "summary": "Write off with timeBillings.writeOff in the 876 Billing SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.writeOff",
+        "parameters": [
+          {
+            "name": "ids",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.writeOff(ids: string[], options?: RequestOptions | undefined): Promise<Result<BillingTimeWriteOffResult>>",
+        "returns": {
+          "type": "Result<BillingTimeWriteOffResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.writeOff(ids: string[], options?: RequestOptions | undefined): Promise<Result<BillingTimeWriteOffResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ids` | `string[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingTimeWriteOffResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "writeOff"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

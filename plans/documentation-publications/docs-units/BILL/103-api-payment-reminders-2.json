@@ -1,0 +1,407 @@
+{
+  "batchId": "docs-bill-api-payment-reminders-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /invoices/{invoiceId}/reminders/pause-until",
+      "kind": "endpoint",
+      "title": "Send no automatic reminder for an invoice before a date",
+      "summary": "Pauses automatic payment reminders for one invoice until a promised payment date (`YYYY-MM-DD`), or clears the pause when `date` is `null`.",
+      "fields": {
+        "method": "PUT",
+        "path": "/invoices/{invoiceId}/reminders/pause-until",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the invoice whose automatic reminders are inspected or controlled."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceReminderPauseBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceReminders"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /invoices/{invoiceId}/reminders/pause-until\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the invoice whose automatic reminders are inspected or controlled. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `date` | `string \\| null` | Yes | Workspace calendar date (YYYY-MM-DD) before which automatic reminders are suppressed, or null to clear the pause. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_invoices_invoiceId_reminders_pause_until"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/reminders/resume",
+      "kind": "endpoint",
+      "title": "Resume automatic reminders for an invoice",
+      "summary": "Clears any stopped state on an invoice so future automatic payment reminders resume according to the workspace reminder policy.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/reminders/resume",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the invoice whose automatic reminders are inspected or controlled."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceReminders"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/reminders/resume\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the invoice whose automatic reminders are inspected or controlled. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_invoiceId_reminders_resume"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/reminders/stop",
+      "kind": "endpoint",
+      "title": "Stop automatic reminders for an invoice",
+      "summary": "Stops all future automatic payment reminders for one invoice until explicitly resumed, without deleting historical sent reminders.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/reminders/stop",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the invoice whose automatic reminders are inspected or controlled."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceReminders"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/reminders/stop\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the invoice whose automatic reminders are inspected or controlled. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_invoiceId_reminders_stop"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /reminder-policy",
+      "kind": "endpoint",
+      "title": "Retrieve the automatic payment reminder policy",
+      "summary": "Returns the workspace automatic invoice payment reminder policy, revision counter, automatic payment receipt switch, weekend deferral setting, and configured…",
+      "fields": {
+        "method": "GET",
+        "path": "/reminder-policy",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ReminderPolicy"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /reminder-policy\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_reminder_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /reminder-policy",
+      "kind": "endpoint",
+      "title": "Replace the automatic payment reminder policy",
+      "summary": "Saves the whole policy with up to 5 reminders and raises its revision, so reminders queued under the previous policy are skipped.",
+      "fields": {
+        "method": "PUT",
+        "path": "/reminder-policy",
+        "auth": "Requires a tenant OAuth token with the `settings:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ReminderPolicyUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ReminderPolicy"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /reminder-policy\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `enabled` | `boolean` | Yes | Turns automatic payment reminders on or off across the workspace. |\n| `skipWeekends` | `boolean` | Yes | When true, automatic reminders scheduled for Saturday or Sunday are deferred to Monday in the workspace time zone. |\n| `sendPaymentReceiptAutomatically` | `boolean` | Yes | Turns automatic receipt emailing on or off when payments settle. |\n| `rules` | `ReminderRuleInput[]` | Yes | Replacement list of up to 5 reminder schedule rules. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_reminder_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /reminder-policy/preview",
+      "kind": "endpoint",
+      "title": "Preview reminder dates for a due date",
+      "summary": "Computes the workspace calendar dates on which active automatic payment reminder rules would fire for a hypothetical invoice due date.",
+      "fields": {
+        "method": "GET",
+        "path": "/reminder-policy/preview",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "dueDate",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Hypothetical invoice due date in YYYY-MM-DD format used to compute preview send dates."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ReminderSchedulePreview"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /reminder-policy/preview\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `dueDate` | query | `string` | Yes | Hypothetical invoice due date in YYYY-MM-DD format used to compute preview send dates. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_reminder_policy_preview"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

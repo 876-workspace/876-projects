@@ -1,0 +1,1552 @@
+{
+  "object": "projects.docs-discovery",
+  "adapters": [
+    "typescript-sdk",
+    "express-routes",
+    "nextjs-routes",
+    "openapi",
+    "errors"
+  ],
+  "packages": [
+    {
+      "path": ".",
+      "name": "@876/storage",
+      "sdk": true,
+      "reason": "exports client createStorageOperatorClient with 7 resources"
+    }
+  ],
+  "containers": [
+    "."
+  ],
+  "entities": [
+    {
+      "key": "sdk:./@876/storage",
+      "kind": "sdk",
+      "name": "@876/storage",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/index.ts",
+        "name": "createStorageOperatorClient",
+        "kind": "package",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a28c01491b1e9e71e0357c0656b4b3f87870c121049ae5399ba1e1d55a1ff526",
+      "fingerprintType": "sdk-signature",
+      "details": {
+        "package": "@876/storage",
+        "version": "0.0.0",
+        "client": "createStorageOperatorClient",
+        "entries": [
+          "src/index.ts",
+          "src/service.ts",
+          "src/operator.ts",
+          "src/server/organization-logo.ts",
+          "src/metrics/index.ts",
+          "src/server/issued-document.ts"
+        ],
+        "classification": "exports client createStorageOperatorClient with 7 resources"
+      }
+    },
+    {
+      "key": "type:./StorageUsageListParams",
+      "kind": "type",
+      "name": "StorageUsageListParams",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/operations.ts",
+        "name": "StorageUsageListParams",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b4ed2408af8a0b662685cd2214073bb77c0966445df03f26a458a6af71a04431",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "sort",
+            "type": "\"used_desc\" | \"used_asc\" | \"percent_desc\" | undefined",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "organizationOnly",
+            "type": "boolean | undefined",
+            "required": false
+          },
+          {
+            "name": "organizationIds",
+            "type": "readonly string[] | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "sdk-resource:./usage",
+      "kind": "sdk-resource",
+      "name": "usage",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/operator.ts",
+        "name": "usage",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3c5b7ea13eaa2345ca7c8a3962619c60b29b880599475d35cf04f41f4366d763",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "usage.list",
+          "usage.purposes"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./usage.list",
+      "kind": "sdk-method",
+      "name": "usage.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/operations.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:82ae5d1205c1f269c698c4ec64d90742c125b4dab12db76e07abe5d76ed15924",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./usage",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./StorageUsageListParams"
+        }
+      ],
+      "details": {
+        "signature": "usage.list(params?: StorageUsageListParams): Promise<StorageResult<unknown>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "StorageUsageListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "StorageResult<unknown>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/admin/usage{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./usage.purposes",
+      "kind": "sdk-method",
+      "name": "usage.purposes",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/operations.ts",
+        "name": "purposes",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:447436b92ad5df45d3fee6cf8567ed84768b7e1d4dcc42e15b6ef2649f91abc2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./usage",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./GET /v1/admin/usage/{organization_id}/purposes"
+        }
+      ],
+      "details": {
+        "signature": "usage.purposes(organizationId: string): Promise<StorageResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<unknown>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/admin/usage/{}/purposes"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./metrics",
+      "kind": "sdk-resource",
+      "name": "metrics",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/operator.ts",
+        "name": "metrics",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:eb2e60cfab5023ff8bed4e68856735c8b45bde9ba339719c9b0d1d0f4a43542c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "metrics.query"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./metrics.query",
+      "kind": "sdk-method",
+      "name": "metrics.query",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/operations.ts",
+        "name": "query",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:fb433b9dfaf3830996a81b8d2bfd9eccb0228094c142c7f81ec36490df9f4a4f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./metrics",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/admin/metrics/query"
+        }
+      ],
+      "details": {
+        "signature": "metrics.query(input: { metrics: MetricRequest[]; organizationId?: string | undefined; }): Promise<StorageResult<unknown>>",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "{ metrics: MetricRequest[]; organizationId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<unknown>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/admin/metrics/query"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./uploads",
+      "kind": "sdk-resource",
+      "name": "uploads",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "uploads",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:78c836e22aaf3cf89857da8407d22b4de65a43e9c4d80e1fd653524730c9ca98",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "uploads.create",
+          "uploads.complete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./uploads.create",
+      "kind": "sdk-method",
+      "name": "uploads.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/uploads.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b464e7822aef2c3a17af5bdcb8eadd56a5a48c1f56ab67712076405807c6eff7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./uploads",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/uploads"
+        }
+      ],
+      "details": {
+        "signature": "uploads.create(params: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/uploads"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./uploads.complete",
+      "kind": "sdk-method",
+      "name": "uploads.complete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/uploads.ts",
+        "name": "complete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d53162c345bd225b6c1e798e1426d93761e17b7e2a003f7bd39e7c9598cb83de",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./uploads",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/uploads/{session_id}/complete"
+        }
+      ],
+      "details": {
+        "signature": "uploads.complete(sessionId: string): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/uploads/{}/complete"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./files",
+      "kind": "sdk-resource",
+      "name": "files",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "files",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8820e7e13857ecbb522372d0d526b5d87735637b8bf02dfe35da071ef3045ea2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "files.retrieve",
+          "files.createReadUrl",
+          "files.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./files.retrieve",
+      "kind": "sdk-method",
+      "name": "files.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/files.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c660c9d3851dcd9fd34ae915d1b66efa984a062aa9b615a48b0bf2bb88dd2aab",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./files",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./GET /v1/files/{file_id}"
+        }
+      ],
+      "details": {
+        "signature": "files.retrieve(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/files/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./files.createReadUrl",
+      "kind": "sdk-method",
+      "name": "files.createReadUrl",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/files.ts",
+        "name": "createReadUrl",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9e467967936c410d1f924a448025c6c734a5b3b775212213ba391e83586571ad",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./files",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/files/{file_id}/read-url"
+        }
+      ],
+      "details": {
+        "signature": "files.createReadUrl(fileId: string, caller: z.infer<any>, params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/files/{}/read-url"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./files.delete",
+      "kind": "sdk-method",
+      "name": "files.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/files.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1387d859e2078606239ccc66fdb588b9b8a63bc610e9e60993de49ebd2af8dfb",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./files",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./DELETE /v1/files/{file_id}"
+        }
+      ],
+      "details": {
+        "signature": "files.delete(fileId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "DELETE",
+          "path": "/v1/files/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./resourceLinks",
+      "kind": "sdk-resource",
+      "name": "resourceLinks",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "resourceLinks",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7959a98adf5483ee3e6e855bfe1187fb23e5781f651af9e1b373e2c455681186",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "resourceLinks.create",
+          "resourceLinks.list",
+          "resourceLinks.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./resourceLinks.create",
+      "kind": "sdk-method",
+      "name": "resourceLinks.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/resource-links.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a34a008fd13151faaa477931fe0a4f2a3ce3d029649df2f098da5e73e73137f6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./resourceLinks",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/resource-links"
+        }
+      ],
+      "details": {
+        "signature": "resourceLinks.create(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/resource-links"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./resourceLinks.list",
+      "kind": "sdk-method",
+      "name": "resourceLinks.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/resource-links.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3955e4f8cd4e48d96c8dd51157b891d5d9a889940a532b1183dff17f10f9df5b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./resourceLinks",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./GET /v1/resource-links"
+        }
+      ],
+      "details": {
+        "signature": "resourceLinks.list(params: z.infer<any>, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/resource-links?{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./resourceLinks.delete",
+      "kind": "sdk-method",
+      "name": "resourceLinks.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/resource-links.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d090692c8da8f27bc4ea8b56cda8d1348ed0e0759016183c354cbed08eeaa0c4",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./resourceLinks",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./DELETE /v1/resource-links/{link_id}"
+        }
+      ],
+      "details": {
+        "signature": "resourceLinks.delete(linkId: string, caller: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "caller",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "DELETE",
+          "path": "/v1/resource-links/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./quotas",
+      "kind": "sdk-resource",
+      "name": "quotas",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "quotas",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:6d48baf56ce7158774d55118719c0de482e6fd7c239779a220c63f45780e7433",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "quotas.list",
+          "quotas.applyEntitlement"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./quotas.list",
+      "kind": "sdk-method",
+      "name": "quotas.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/quotas.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:32b8959af5703f1a7c7d4f318e362dfe0bd694499b0d4d5a14e6a6cd58d51841",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./quotas",
+      "details": {
+        "signature": "quotas.list(params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/admin/quotas{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./quotas.applyEntitlement",
+      "kind": "sdk-method",
+      "name": "quotas.applyEntitlement",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/quotas.ts",
+        "name": "applyEntitlement",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:285cb05a9744eb9107c6ddb82061152450056e70f7449cbfa8d9216295b4f807",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./quotas",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./PUT /v1/admin/quotas/organizations/{organization_id}/entitlement"
+        }
+      ],
+      "details": {
+        "signature": "quotas.applyEntitlement(snapshot: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "snapshot",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "PUT",
+          "path": "/v1/admin/quotas/organizations/{}/entitlement"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./reconciliation",
+      "kind": "sdk-resource",
+      "name": "reconciliation",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "reconciliation",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:965557d0ad20349f259e6b370d8da3e85bae84db5f7fe89801928cbb36037df3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/storage",
+      "details": {
+        "methods": [
+          "reconciliation.run",
+          "reconciliation.report"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./reconciliation.run",
+      "kind": "sdk-method",
+      "name": "reconciliation.run",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reconciliation.ts",
+        "name": "run",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7d19f8bcea1766aa2c889652b2dc93bfc1954160a994afcdc94ad8c1d96370c6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reconciliation",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./POST /v1/admin/reconciliation"
+        }
+      ],
+      "details": {
+        "signature": "reconciliation.run(): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/admin/reconciliation"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./reconciliation.report",
+      "kind": "sdk-method",
+      "name": "reconciliation.report",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reconciliation.ts",
+        "name": "report",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bd59a7e6dd044342476c5e1ebbab3be694c387582421376a6f3681379f9f7f38",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reconciliation",
+      "relations": [
+        {
+          "type": "implements",
+          "toKey": "endpoint:./GET /v1/admin/reconciliation/latest"
+        }
+      ],
+      "details": {
+        "signature": "reconciliation.report(): Promise<StorageResult<z.infer<any>>>",
+        "parameters": [],
+        "returns": "StorageResult<z.infer<any>>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/admin/reconciliation/latest"
+        }
+      }
+    },
+    {
+      "key": "api-resource:./uploads",
+      "kind": "api-resource",
+      "name": "uploads",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "uploads",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:9e9806deb20fa22066bf01fb107c0d430813630bfc60309e0bd6b2b29a2f0a08",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 2
+      }
+    },
+    {
+      "key": "api-resource:./resource-links",
+      "kind": "api-resource",
+      "name": "resource-links",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "resource-links",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:c078973c5b0eba0883458182d24a5508e9ffefe34402c99a44a96986ecdb2970",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 3
+      }
+    },
+    {
+      "key": "api-resource:./quotas",
+      "kind": "api-resource",
+      "name": "quotas",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "quotas",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:83c5e1595b6698291f42e9322fba43ebdfb451c73ddec2d94d485861c2e285d3",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 1
+      }
+    },
+    {
+      "key": "api-resource:./usage",
+      "kind": "api-resource",
+      "name": "usage",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "usage",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:cc69d4545b0831e28e11a077f57891e24bba7b7b8994b0d26ddb23fa84481bbf",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 1
+      }
+    },
+    {
+      "key": "api-resource:./files",
+      "kind": "api-resource",
+      "name": "files",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "files",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:a21d5c9c11bb69eaef28a86d01ad09d8bff9e9832965b7349ca81fb6126939f1",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 6
+      }
+    },
+    {
+      "key": "api-resource:./admin",
+      "kind": "api-resource",
+      "name": "admin",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "admin",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:ae5747c1f8bbb65debf2c9ef8341cc406ea9cfcf2adced03d48dd41ee833d11f",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 11
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/admin/metrics/query",
+      "kind": "api-endpoint",
+      "name": "POST /v1/admin/metrics/query",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/admin/metrics/query",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5f407c768f0b0f23e456f3c778492e165182ffd97c017f1712d02ea9b1c0fc4c",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "POST",
+        "path": "/v1/admin/metrics/query",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-query_metrics",
+        "summary": "Query storage metrics"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/admin/organizations/{organization_id}/purge",
+      "kind": "api-endpoint",
+      "name": "POST /v1/admin/organizations/{organization_id}/purge",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/admin/organizations/{organization_id}/purge",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:4e503c6efa46fd61dae37ad1f53cb99924f575df1c80e2b88753a6a4c9b4de0b",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "POST",
+        "path": "/v1/admin/organizations/{organization_id}/purge",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "organizations-purge_organization_storage",
+        "summary": "Purge an organization's storage data"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/quotas",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/quotas",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/quotas",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1acca83590ed9b430bce1af8939debca1045243fa7d0d64d8de6c8b70e1526b8",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/quotas",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "quotas-list_quotas",
+        "summary": "List storage quotas"
+      }
+    },
+    {
+      "key": "endpoint:./PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+      "kind": "api-endpoint",
+      "name": "PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d9563ed8aa0a178c8cfcc9cdfd1b1bd0f5fa35d94d83a29fc1505f84025977f5",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "PUT",
+        "path": "/v1/admin/quotas/organizations/{organization_id}/entitlement",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "quotas-put_entitlement",
+        "summary": "Apply an organization storage entitlement"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/admin/reconciliation",
+      "kind": "api-endpoint",
+      "name": "POST /v1/admin/reconciliation",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/admin/reconciliation",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:664eeba20c56750777c4f8513e37410f15673595229e989e0ed01720f9fa7075",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "POST",
+        "path": "/v1/admin/reconciliation",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "reconciliation-create_reconciliation",
+        "summary": "Queue an object reconciliation"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/reconciliation/latest",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/reconciliation/latest",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/reconciliation/latest",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:afdf2ba11141ed25efd95d666fd040fc4403bbb8de3e6e2c50231d3137bf05e5",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/reconciliation/latest",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "reconciliation-retrieve_latest_reconciliation",
+        "summary": "Retrieve the latest reconciliation report"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/usage",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/usage",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/usage",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:4abf2e827632fb3db43bf51e2a1b740e1f7fef96e632afdf581f9dd91118be8c",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/usage",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-list_usage",
+        "summary": "List storage usage by subject"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/usage/{organization_id}/members",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/usage/{organization_id}/members",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/usage/{organization_id}/members",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:02e3804748b5e53e24cd2e1f117d0117571d2b1fe105b5aadb94c66389982d5c",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/usage/{organization_id}/members",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-list_member_usage",
+        "summary": "List per-member usage for an organization"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/usage/{organization_id}/purposes",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/usage/{organization_id}/purposes",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/usage/{organization_id}/purposes",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:69ddf59c6c66bcbbc4267fdc49ecb5e57e9a76eabb3055e17b68f46081f20f7b",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/usage/{organization_id}/purposes",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-list_purpose_usage",
+        "summary": "List an organization's usage by purpose"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/admin/usage/organizations",
+      "kind": "api-endpoint",
+      "name": "GET /v1/admin/usage/organizations",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/admin/usage/organizations",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:69d5b8f06c2cb3e55f3a488b9bbfb2d42c5561fb4c0019ee27822cf28b9705e9",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "GET",
+        "path": "/v1/admin/usage/organizations",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-list_organization_usage",
+        "summary": "List storage usage by organization"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/admin/usage/recompute",
+      "kind": "api-endpoint",
+      "name": "POST /v1/admin/usage/recompute",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/admin/usage/recompute",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:52daf10860962d7a49da426303512bd1efc4dc60a4fbafcebfa4fcc3c46c41dc",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./admin",
+      "details": {
+        "method": "POST",
+        "path": "/v1/admin/usage/recompute",
+        "resource": "admin",
+        "framework": "openapi",
+        "operationId": "usage-recompute_usage",
+        "summary": "Recompute usage counters"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/files",
+      "kind": "api-endpoint",
+      "name": "GET /v1/files",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/files",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:15a7cd4d80cc882e1f0db3dcf8bce9c26c0e555473b05a1d39436d11d333e00f",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "GET",
+        "path": "/v1/files",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-list_files",
+        "summary": "List files for administration"
+      }
+    },
+    {
+      "key": "endpoint:./DELETE /v1/files/{file_id}",
+      "kind": "api-endpoint",
+      "name": "DELETE /v1/files/{file_id}",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "DELETE /v1/files/{file_id}",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:feeeb09bcd813d584b1344fa6ed24c2cf380bb982a222a99221706eb2dbb3c21",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "DELETE",
+        "path": "/v1/files/{file_id}",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-delete_file",
+        "summary": "Delete a file"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/files/{file_id}",
+      "kind": "api-endpoint",
+      "name": "GET /v1/files/{file_id}",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/files/{file_id}",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:87a92773236d78a17bb8c9c7be4707fcaaab13a7793468324c2f888b27a0ae27",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "GET",
+        "path": "/v1/files/{file_id}",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-retrieve_file",
+        "summary": "Retrieve a file"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/files/{file_id}/read-url",
+      "kind": "api-endpoint",
+      "name": "POST /v1/files/{file_id}/read-url",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/files/{file_id}/read-url",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0b67bbabaf165e6fbf54b71ed136ebb1d4872c0c611da02866f544737b25fbde",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/read-url",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-create_file_read_url",
+        "summary": "Create a file read URL"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/files/{file_id}/retain-agreement",
+      "kind": "api-endpoint",
+      "name": "POST /v1/files/{file_id}/retain-agreement",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/files/{file_id}/retain-agreement",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:58c93b29b3d4dcee8cdaae91f90c1d94cb3e503603a3f272b1028a9c439b51b4",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/retain-agreement",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-retain_agreement_file"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/files/{file_id}/verify-agreement",
+      "kind": "api-endpoint",
+      "name": "POST /v1/files/{file_id}/verify-agreement",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/files/{file_id}/verify-agreement",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d05519f34fd5b3777c16ce4289bafbe1e70188dfcafb9ee905ee2fcf380280fe",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./files",
+      "details": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/verify-agreement",
+        "resource": "files",
+        "framework": "openapi",
+        "operationId": "files-verify_agreement_file"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/organizations/{organization_id}/usage",
+      "kind": "api-endpoint",
+      "name": "GET /v1/organizations/{organization_id}/usage",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/organizations/{organization_id}/usage",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:306303edd788bfd9317e5fb2ac14a27d2d6538c2c20b52237db0219c09513f47",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./usage",
+      "details": {
+        "method": "GET",
+        "path": "/v1/organizations/{organization_id}/usage",
+        "resource": "usage",
+        "framework": "openapi",
+        "operationId": "usage-retrieve_organization_usage",
+        "summary": "Retrieve an organization's storage usage"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/quotas/{subject_type}/{subject_id}",
+      "kind": "api-endpoint",
+      "name": "GET /v1/quotas/{subject_type}/{subject_id}",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/quotas/{subject_type}/{subject_id}",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:19291f9661a8a318dc8347d9fbbfee0c5fd24a4a549edb17ec47b5f4c16e2cec",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./quotas",
+      "details": {
+        "method": "GET",
+        "path": "/v1/quotas/{subject_type}/{subject_id}",
+        "resource": "quotas",
+        "framework": "openapi",
+        "operationId": "quotas-retrieve_quota",
+        "summary": "Retrieve a subject's quota and usage"
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/resource-links",
+      "kind": "api-endpoint",
+      "name": "GET /v1/resource-links",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "GET /v1/resource-links",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d644c1d7518b38ff07e1d2e321a2d4bf75f0449f703abd723a5e1528c2448494",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./resource-links",
+      "details": {
+        "method": "GET",
+        "path": "/v1/resource-links",
+        "resource": "resource-links",
+        "framework": "openapi",
+        "operationId": "resource_links-list_resource_links"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/resource-links",
+      "kind": "api-endpoint",
+      "name": "POST /v1/resource-links",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/resource-links",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:22b38f9a3195ef3c8d710fbe64599fc1fae0f570166bb92fa2e805f0ee691812",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./resource-links",
+      "details": {
+        "method": "POST",
+        "path": "/v1/resource-links",
+        "resource": "resource-links",
+        "framework": "openapi",
+        "operationId": "resource_links-create_resource_link"
+      }
+    },
+    {
+      "key": "endpoint:./DELETE /v1/resource-links/{link_id}",
+      "kind": "api-endpoint",
+      "name": "DELETE /v1/resource-links/{link_id}",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "DELETE /v1/resource-links/{link_id}",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:907f24c21c71942d23053fb198f5d01fd46d4e156e9c577a8c1512d8a2c2060e",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./resource-links",
+      "details": {
+        "method": "DELETE",
+        "path": "/v1/resource-links/{link_id}",
+        "resource": "resource-links",
+        "framework": "openapi",
+        "operationId": "resource_links-delete_resource_link"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/uploads",
+      "kind": "api-endpoint",
+      "name": "POST /v1/uploads",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/uploads",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d60428cab19482977cc258dc0b2cd8e5c1fefe08d80e23fc1b9728ada38f9d73",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./uploads",
+      "details": {
+        "method": "POST",
+        "path": "/v1/uploads",
+        "resource": "uploads",
+        "framework": "openapi",
+        "operationId": "uploads-create_upload",
+        "summary": "Open an upload session"
+      }
+    },
+    {
+      "key": "endpoint:./POST /v1/uploads/{session_id}/complete",
+      "kind": "api-endpoint",
+      "name": "POST /v1/uploads/{session_id}/complete",
+      "adapter": "openapi",
+      "container": ".",
+      "symbol": {
+        "path": "/home/claude/876-projects/plans/documentation-publications/discovery/storage-openapi.json",
+        "name": "POST /v1/uploads/{session_id}/complete",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:849ef82e94f9cd44bdb76689549c6acf76f7fe7e1b76f0898900de4efefa692e",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./uploads",
+      "details": {
+        "method": "POST",
+        "path": "/v1/uploads/{session_id}/complete",
+        "resource": "uploads",
+        "framework": "openapi",
+        "operationId": "uploads-complete_upload",
+        "summary": "Complete an upload"
+      }
+    }
+  ],
+  "unmatched": {
+    "methods": [
+      "sdk-method:./usage.list",
+      "sdk-method:./quotas.list"
+    ],
+    "endpoints": [
+      "endpoint:./POST /v1/admin/organizations/{organization_id}/purge",
+      "endpoint:./GET /v1/admin/quotas",
+      "endpoint:./GET /v1/admin/usage",
+      "endpoint:./GET /v1/admin/usage/{organization_id}/members",
+      "endpoint:./GET /v1/admin/usage/organizations",
+      "endpoint:./POST /v1/admin/usage/recompute",
+      "endpoint:./GET /v1/files",
+      "endpoint:./POST /v1/files/{file_id}/retain-agreement",
+      "endpoint:./POST /v1/files/{file_id}/verify-agreement",
+      "endpoint:./GET /v1/organizations/{organization_id}/usage",
+      "endpoint:./GET /v1/quotas/{subject_type}/{subject_id}"
+    ]
+  },
+  "counts": {
+    "sdk": 1,
+    "type": 1,
+    "sdk-resource": 7,
+    "sdk-method": 15,
+    "api-resource": 6,
+    "api-endpoint": 24
+  },
+  "references": [],
+  "warnings": []
+}

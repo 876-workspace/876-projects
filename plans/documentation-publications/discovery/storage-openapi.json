@@ -1,0 +1,2683 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "876 Storage API",
+    "version": "1.0.0",
+    "description": "Owns upload sessions, R2 object verification, file metadata, read URLs, and deletion."
+  },
+  "x-generated": "static source read by scripts/docs/fastapi-static-openapi.py; not app.openapi()",
+  "paths": {
+    "/v1/admin/metrics/query": {
+      "post": {
+        "operationId": "usage-query_metrics",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/metrics/router.py",
+          "symbol": "query_metrics",
+          "line": 202
+        },
+        "summary": "Query storage metrics",
+        "description": "Answers storage usage metrics for every organization, or one when organizationId is given. Each item succeeds or fails on its own.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/organizations/{organization_id}/purge": {
+      "post": {
+        "operationId": "organizations-purge_organization_storage",
+        "tags": [
+          "Organizations"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/organization_purge/router.py",
+          "symbol": "purge_organization_storage",
+          "line": 26
+        },
+        "summary": "Purge an organization's storage data",
+        "description": "Called by the identity API when an organization is purged. Queues every file the organization owns for the reclaim sweep, issued documents included, and deletes its quota, usage and audit rows. Idempotent: a repeat answers what is still waiting for the sweep, then zeros.",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPurgeResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/quotas": {
+      "get": {
+        "operationId": "quotas-list_quotas",
+        "tags": [
+          "Quotas"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "list_quotas",
+          "line": 54
+        },
+        "summary": "List storage quotas",
+        "description": "Returns quotas and current usage, filtered by subject type or usage band.",
+        "parameters": [
+          {
+            "name": "subject_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "organization",
+                    "user"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "usage_band",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UsageBand"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/StorageQuotaListItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/quotas/organizations/{organization_id}/entitlement": {
+      "put": {
+        "operationId": "quotas-put_entitlement",
+        "tags": [
+          "Quotas"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "put_entitlement",
+          "line": 34
+        },
+        "summary": "Apply an organization storage entitlement",
+        "description": "Idempotently applies an entitlement snapshot delivered by the identity API's outbox. A snapshot with an equal or lower entitlement_version returns the stored quota unchanged.",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageQuotaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid entitlement snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/invalid-request"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/reconciliation": {
+      "post": {
+        "operationId": "reconciliation-create_reconciliation",
+        "tags": [
+          "Reconciliation"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/reconciliation/router.py",
+          "symbol": "create_reconciliation",
+          "line": 85
+        },
+        "summary": "Queue an object reconciliation",
+        "description": "Commits a queued reconciliation report and schedules a dry-run bucket comparison under an advisory lock, committing progress per page. Always a dry run: nothing is deleted or repaired.",
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationReportResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/reconciliation/latest": {
+      "get": {
+        "operationId": "reconciliation-retrieve_latest_reconciliation",
+        "tags": [
+          "Reconciliation"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/reconciliation/router.py",
+          "symbol": "retrieve_latest_reconciliation",
+          "line": 112
+        },
+        "summary": "Retrieve the latest reconciliation report",
+        "description": "Returns the most recently started reconciliation report.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationReportResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No report has been recorded yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/reconciliation-report-not-found"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/usage": {
+      "get": {
+        "operationId": "usage-list_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "list_usage",
+          "line": 35
+        },
+        "summary": "List storage usage by subject",
+        "description": "Returns consumption per quota subject, sortable by absolute or proportional use and filterable by how close each subject is to its limit.",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "used_desc",
+                "used_asc",
+                "percent_desc"
+              ]
+            }
+          },
+          {
+            "name": "usage_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "ok",
+                "near_limit",
+                "over_limit"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "organization_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "organization_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationId"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/StorageQuotaUsageResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sort or status filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/invalid-request"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/usage/organizations": {
+      "get": {
+        "operationId": "usage-list_organization_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/usage/organizations.py",
+          "symbol": "list_organization_usage",
+          "line": 80
+        },
+        "summary": "List storage usage by organization",
+        "description": "Operator view of every organization holding ready files, in id order, each with the same purpose and app breakdown as the organization endpoint. Page with `starting_after`.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/OrganizationUsageResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/usage/recompute": {
+      "post": {
+        "operationId": "usage-recompute_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "recompute_usage",
+          "line": 119
+        },
+        "summary": "Recompute usage counters",
+        "description": "Re-derives counters from the files and sessions themselves. The counters are a cache maintained by increments and decrements, so they can drift.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageRecomputeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/UsageRecomputeResultResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither a subject nor 'all' was given.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/invalid-request"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/usage/{organization_id}/members": {
+      "get": {
+        "operationId": "usage-list_member_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "list_member_usage",
+          "line": 87
+        },
+        "summary": "List per-member usage for an organization",
+        "description": "Returns owned bytes, which count against a member's cap, separately from uploaded bytes, which are attribution only and may include organization-owned files.",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/StorageMemberUsageResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/usage/{organization_id}/purposes": {
+      "get": {
+        "operationId": "usage-list_purpose_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/metrics/router.py",
+          "symbol": "list_purpose_usage",
+          "line": 269
+        },
+        "summary": "List an organization's usage by purpose",
+        "description": "Ready, undeleted files that count toward the organization, grouped by purpose and owning app, largest first.",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/PurposeUsageResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/files": {
+      "get": {
+        "operationId": "files-list_files",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "list_files",
+          "line": 222
+        },
+        "summary": "List files for administration",
+        "description": "Returns files filtered by owner, uploader, source app, purpose, category, or status. Soft-deleted rows are excluded unless include_deleted is set.",
+        "parameters": [
+          {
+            "name": "owner_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "organization",
+                    "user",
+                    "platform"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "source_app_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "library",
+                    "attachment",
+                    "system"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "file_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "uploaded",
+                    "ready",
+                    "failed",
+                    "deleted"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "quota_org_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "include_deleted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-list-of": {
+                    "$ref": "#/components/schemas/FileResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/files/{file_id}": {
+      "delete": {
+        "operationId": "files-delete_file",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "delete_file",
+          "line": 87
+        },
+        "summary": "Delete a file",
+        "description": "Soft-deletes file metadata. Object bytes are reclaimed asynchronously.",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeleteResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "File is protected by retention.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "File not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/file-not-found",
+          "storage/file-retained"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "files-retrieve_file",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "retrieve_file",
+          "line": 201
+        },
+        "summary": "Retrieve a file",
+        "description": "Returns active file metadata. Soft-deleted files are excluded.",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "File not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/file-not-found"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/files/{file_id}/read-url": {
+      "post": {
+        "operationId": "files-create_file_read_url",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "create_file_read_url",
+          "line": 159
+        },
+        "summary": "Create a file read URL",
+        "description": "Returns the stable URL for a public asset or mints a short-lived signed GET URL.",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadUrlResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ready file not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Storage provider failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/file-not-found"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/files/{file_id}/retain-agreement": {
+      "post": {
+        "operationId": "files-retain_agreement_file",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "retain_agreement_file",
+          "line": 59
+        },
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/file-not-found"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/files/{file_id}/verify-agreement": {
+      "post": {
+        "operationId": "files-verify_agreement_file",
+        "tags": [
+          "Files"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "verify_agreement_file",
+          "line": 28
+        },
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/file-not-found",
+          "storage/object-changed",
+          "storage/upload-verification-failed"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/organizations/{organization_id}/usage": {
+      "get": {
+        "operationId": "usage-retrieve_organization_usage",
+        "tags": [
+          "Usage"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/usage/organizations.py",
+          "symbol": "retrieve_organization_usage",
+          "line": 51
+        },
+        "summary": "Retrieve an organization's storage usage",
+        "description": "Returns the quota counters with exempt bytes separated, and the organization's ready files grouped by purpose and by owning app. Exempt files (issued-document archive) are reported but never counted against the limit. The caller must assert the organization it acts for.",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationUsageResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller did not assert this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/forbidden"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/quotas/{subject_type}/{subject_id}": {
+      "get": {
+        "operationId": "quotas-retrieve_quota",
+        "tags": [
+          "Quotas"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "retrieve_quota",
+          "line": 103
+        },
+        "summary": "Retrieve a subject's quota and usage",
+        "description": "Returns the enforced limit alongside current consumption so a product app can render remaining space without deriving it from a rejection message.",
+        "parameters": [
+          {
+            "name": "subject_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "organization",
+                "user"
+              ]
+            }
+          },
+          {
+            "name": "subject_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageQuotaUsageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No quota for that subject.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          "storage/quota-not-found"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/resource-links": {
+      "post": {
+        "operationId": "resource_links-create_resource_link",
+        "tags": [
+          "Resource links"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "create_resource_link",
+          "line": 60
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResourceLinkCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceLinkResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "resource_links-list_resource_links",
+        "tags": [
+          "Resource links"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "list_resource_links",
+          "line": 105
+        },
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "relation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceLinkListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/resource-links/{link_id}": {
+      "delete": {
+        "operationId": "resource_links-delete_resource_link",
+        "tags": [
+          "Resource links"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "delete_resource_link",
+          "line": 140
+        },
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedResourceLinkResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/uploads": {
+      "post": {
+        "operationId": "uploads-create_upload",
+        "tags": [
+          "Uploads"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/uploads/router.py",
+          "symbol": "create_upload",
+          "line": 118
+        },
+        "summary": "Open an upload session",
+        "description": "Creates pending file metadata and returns a presigned R2 PUT bound to size and media type.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid owner or request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Storage uploads are suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Upload route not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The applicable storage quota is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Storage provider failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/v1/uploads/{session_id}/complete": {
+      "post": {
+        "operationId": "uploads-complete_upload",
+        "tags": [
+          "Uploads"
+        ],
+        "x-source": {
+          "path": "apps/storage-api/domains/uploads/router.py",
+          "symbol": "complete_upload",
+          "line": 252
+        },
+        "summary": "Complete an upload",
+        "description": "Verifies the uploaded R2 object with HEAD and finalizes the file idempotently.",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadComplete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object has not been uploaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The upload session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The uploaded object did not match the signed declaration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Storage provider failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DeletedResourceLinkResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "resource_link"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "deleted": {
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Machine-readable Storage error code."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable error message."
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "FileDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "file"
+            ],
+            "description": "Object discriminator. Always 'file'.",
+            "default": "file"
+          },
+          "id": {
+            "type": "string",
+            "description": "Identifier of the deleted file."
+          },
+          "deleted": {
+            "enum": [
+              true
+            ],
+            "description": "Always true.",
+            "default": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "FileResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "file"
+            ],
+            "description": "Object discriminator. Always 'file'.",
+            "default": "file"
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable Storage file identifier."
+          },
+          "owner_type": {
+            "enum": [
+              "organization",
+              "user",
+              "platform"
+            ],
+            "description": "Type of entity that owns the file."
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Opaque identifier for the owning entity."
+          },
+          "source_app_id": {
+            "type": "string",
+            "description": "Opaque identifier for the app that created the file."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "Stable server-assigned purpose."
+          },
+          "category": {
+            "enum": [
+              "library",
+              "attachment",
+              "system"
+            ],
+            "description": "How the file is managed."
+          },
+          "audience": {
+            "enum": [
+              "private",
+              "organization",
+              "app",
+              "public"
+            ],
+            "description": "Who may read the bytes."
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "uploaded",
+              "ready",
+              "failed",
+              "deleted"
+            ],
+            "description": "Current file lifecycle status."
+          },
+          "original_name": {
+            "type": "string",
+            "description": "Original client filename retained as metadata only."
+          },
+          "content_type": {
+            "type": "string",
+            "description": "Verified media type."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "description": "Verified size in bytes."
+          },
+          "version_id": {
+            "type": "string",
+            "description": "Server-generated immutable version identifier."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable URL for a ready public asset; otherwise null."
+          },
+          "created_at": {
+            "type": "integer",
+            "description": "Unix timestamp when the file was created."
+          },
+          "updated_at": {
+            "type": "integer",
+            "description": "Unix timestamp when the file was last updated."
+          }
+        },
+        "required": [
+          "id",
+          "owner_type",
+          "owner_id",
+          "source_app_id",
+          "purpose",
+          "category",
+          "audience",
+          "status",
+          "original_name",
+          "content_type",
+          "size_bytes",
+          "version_id",
+          "url",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "health"
+            ],
+            "description": "Object discriminator.",
+            "default": "health"
+          },
+          "status": {
+            "enum": [
+              "ok"
+            ],
+            "description": "Service health status.",
+            "default": "ok"
+          },
+          "service": {
+            "enum": [
+              "@876/storage-api"
+            ],
+            "description": "Service package name.",
+            "default": "@876/storage-api"
+          }
+        }
+      },
+      "ListObject": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "Always 'list'.",
+            "default": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/T"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "has_more",
+          "url"
+        ]
+      },
+      "OrganizationPurgeResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "storage_organization_purge"
+            ],
+            "description": "Object discriminator.",
+            "default": "storage_organization_purge"
+          },
+          "organization_id": {
+            "type": "string",
+            "description": "Organization whose storage data was purged."
+          },
+          "files_queued": {
+            "type": "integer",
+            "description": "Files whose bytes now wait for the reclaim sweep, issued documents included."
+          },
+          "bytes_queued": {
+            "type": "integer",
+            "description": "Recorded size of the queued files."
+          },
+          "files_removed": {
+            "type": "integer",
+            "description": "File rows whose bytes were already reclaimed, now deleted."
+          },
+          "quota_rows": {
+            "type": "integer",
+            "description": "Quota rows removed."
+          },
+          "usage_rows": {
+            "type": "integer",
+            "description": "Usage counter rows removed."
+          },
+          "audit_events": {
+            "type": "integer",
+            "description": "Audit events removed."
+          }
+        },
+        "required": [
+          "organization_id",
+          "files_queued",
+          "bytes_queued",
+          "files_removed",
+          "quota_rows",
+          "usage_rows",
+          "audit_events"
+        ]
+      },
+      "ReadUrlRequest": {
+        "type": "object",
+        "properties": {
+          "expires_in": {
+            "type": "integer",
+            "description": "Signed URL lifetime in seconds.",
+            "minimum": 1,
+            "maximum": 3600,
+            "default": 300
+          }
+        }
+      },
+      "ReadUrlResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "read_url"
+            ],
+            "description": "Object discriminator.",
+            "default": "read_url"
+          },
+          "url": {
+            "type": "string",
+            "description": "Stable public URL or short-lived signed read URL."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix expiry for signed URLs; null for stable public URLs."
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ]
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "readiness"
+            ],
+            "description": "Object discriminator.",
+            "default": "readiness"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "description": "Database readiness status."
+          },
+          "service": {
+            "enum": [
+              "@876/storage-api"
+            ],
+            "description": "Service package name.",
+            "default": "@876/storage-api"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ReconciliationMissingSample": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "Ready file whose object was not listed."
+          },
+          "bucket": {
+            "type": "string",
+            "description": "Bucket the file row names."
+          },
+          "object_key": {
+            "type": "string",
+            "description": "Object key the file row names."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "description": "Verified size recorded on the file."
+          }
+        },
+        "required": [
+          "file_id",
+          "bucket",
+          "object_key",
+          "size_bytes"
+        ]
+      },
+      "ReconciliationOrganization": {
+        "type": "object",
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "description": "Organization, or 'unattributed' for keys outside an organization."
+          },
+          "physical_bytes": {
+            "type": "integer",
+            "description": "Listed object bytes attributed to the organization."
+          },
+          "logical_bytes": {
+            "type": "integer",
+            "description": "Bytes of ready, non-deleted files for the organization."
+          },
+          "drift_bytes": {
+            "type": "integer",
+            "description": "Physical minus logical bytes."
+          },
+          "orphan_objects": {
+            "type": "integer",
+            "description": "Orphaned objects attributed to the organization."
+          },
+          "orphan_bytes": {
+            "type": "integer",
+            "description": "Bytes of those orphaned objects."
+          },
+          "missing_objects": {
+            "type": "integer",
+            "description": "Ready files of the organization with no object."
+          },
+          "missing_bytes": {
+            "type": "integer",
+            "description": "Recorded bytes of those files."
+          }
+        },
+        "required": [
+          "organization_id",
+          "physical_bytes",
+          "logical_bytes",
+          "drift_bytes",
+          "orphan_objects",
+          "orphan_bytes",
+          "missing_objects",
+          "missing_bytes"
+        ]
+      },
+      "ReconciliationOrphanSample": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "Bucket holding the object."
+          },
+          "object_key": {
+            "type": "string",
+            "description": "Server-generated object key."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "description": "Listed object size."
+          },
+          "reason": {
+            "enum": [
+              "no_file_row",
+              "purged_file_row"
+            ],
+            "description": "Why the object counts as orphaned."
+          }
+        },
+        "required": [
+          "bucket",
+          "object_key",
+          "size_bytes",
+          "reason"
+        ]
+      },
+      "ReconciliationReportResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "storage_reconciliation_report"
+            ],
+            "description": "Object discriminator.",
+            "default": "storage_reconciliation_report"
+          },
+          "id": {
+            "type": "string",
+            "description": "Report identifier."
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "description": "Outcome of the run."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Always true: reconciliation never deletes or repairs anything."
+          },
+          "trigger": {
+            "enum": [
+              "api",
+              "cli"
+            ],
+            "description": "What started the run."
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Buckets that were listed."
+          },
+          "objects_scanned": {
+            "type": "integer",
+            "description": "Objects listed across the buckets."
+          },
+          "files_scanned": {
+            "type": "integer",
+            "description": "Ready file rows compared."
+          },
+          "physical_bytes": {
+            "type": "integer",
+            "description": "Total listed object bytes."
+          },
+          "logical_bytes": {
+            "type": "integer",
+            "description": "Total bytes of ready, non-deleted files."
+          },
+          "drift_bytes": {
+            "type": "integer",
+            "description": "Physical minus logical bytes."
+          },
+          "orphan_objects": {
+            "type": "integer",
+            "description": "Objects with no live file row."
+          },
+          "orphan_bytes": {
+            "type": "integer",
+            "description": "Bytes of orphaned objects."
+          },
+          "missing_objects": {
+            "type": "integer",
+            "description": "Ready files whose object is absent."
+          },
+          "missing_bytes": {
+            "type": "integer",
+            "description": "Recorded bytes of missing objects."
+          },
+          "orphan_samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationOrphanSample"
+            },
+            "description": "Up to 100 orphaned objects."
+          },
+          "missing_samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationMissingSample"
+            },
+            "description": "Up to 100 missing objects."
+          },
+          "by_organization": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationOrganization"
+            },
+            "description": "Totals per organization, largest drift first."
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a failed run stopped."
+          },
+          "started_at": {
+            "type": "integer",
+            "description": "Unix timestamp when the run started."
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix timestamp when the run finished."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "dry_run",
+          "trigger",
+          "buckets",
+          "objects_scanned",
+          "files_scanned",
+          "physical_bytes",
+          "logical_bytes",
+          "drift_bytes",
+          "orphan_objects",
+          "orphan_bytes",
+          "missing_objects",
+          "missing_bytes",
+          "orphan_samples",
+          "missing_samples",
+          "by_organization",
+          "error_code",
+          "started_at",
+          "completed_at"
+        ]
+      },
+      "ResourceLinkCreate": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "app_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resource_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "resource_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "owner_type": {
+            "enum": [
+              "organization",
+              "user",
+              "platform"
+            ]
+          },
+          "owner_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "file_id",
+          "app_id",
+          "resource_type",
+          "resource_id",
+          "relation",
+          "owner_type",
+          "owner_id",
+          "actor_user_id"
+        ]
+      },
+      "ResourceLinkListResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "list"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceLinkResponse"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ResourceLinkResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "resource_link"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "file_id": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "file_id",
+          "app_id",
+          "resource_type",
+          "resource_id",
+          "relation",
+          "created_by",
+          "created_at"
+        ]
+      },
+      "StorageMemberUsageResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "storage_member_usage"
+            ],
+            "description": "Object discriminator.",
+            "default": "storage_member_usage"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Opaque identifier for the member."
+          },
+          "owned_bytes": {
+            "type": "integer",
+            "description": "Bytes of files this member owns. Counts against their cap."
+          },
+          "owned_files": {
+            "type": "integer",
+            "description": "Number of files this member owns."
+          },
+          "uploaded_bytes": {
+            "type": "integer",
+            "description": "Bytes of files this member uploaded, whoever owns them. Attribution only."
+          },
+          "uploaded_files": {
+            "type": "integer",
+            "description": "Number of files this member uploaded."
+          },
+          "limit_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member cap, or null when uncapped."
+          }
+        },
+        "required": [
+          "user_id",
+          "owned_bytes",
+          "owned_files",
+          "uploaded_bytes",
+          "uploaded_files",
+          "limit_bytes"
+        ]
+      },
+      "UploadComplete": {
+        "type": "object",
+        "properties": {}
+      },
+      "UploadCreate": {
+        "type": "object",
+        "properties": {
+          "route_key": {
+            "type": "string",
+            "description": "Server-declared upload route key."
+          },
+          "owner_type": {
+            "enum": [
+              "organization",
+              "user",
+              "platform"
+            ],
+            "description": "Type of owning entity."
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Opaque identifier for the owning entity."
+          },
+          "actor_user_id": {
+            "type": "string",
+            "description": "Opaque identifier for the authorized actor."
+          },
+          "source_app_id": {
+            "type": "string",
+            "description": "Opaque identifier for the calling app."
+          },
+          "quota_org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque organization identifier whose pool also applies."
+          },
+          "file_name": {
+            "type": "string",
+            "description": "Original filename retained as metadata only."
+          },
+          "content_type": {
+            "type": "string",
+            "description": "Declared media type."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "description": "Declared byte size."
+          }
+        },
+        "required": [
+          "route_key",
+          "owner_type",
+          "owner_id",
+          "actor_user_id",
+          "source_app_id",
+          "file_name",
+          "content_type",
+          "size_bytes"
+        ]
+      },
+      "UploadSessionResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "upload_session"
+            ],
+            "description": "Object discriminator.",
+            "default": "upload_session"
+          },
+          "id": {
+            "type": "string",
+            "description": "Upload session identifier."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "Stable file identifier created for the object."
+          },
+          "upload_url": {
+            "type": "string",
+            "description": "Short-lived presigned R2 PUT URL."
+          },
+          "upload_body": {
+            "enum": [
+              "raw",
+              "multipart"
+            ],
+            "description": "Required upload body encoding."
+          },
+          "method": {
+            "enum": [
+              "PUT"
+            ],
+            "description": "Required upload method.",
+            "default": "PUT"
+          },
+          "headers": {
+            "type": "object",
+            "description": "Exact signed headers that must be replayed."
+          },
+          "expires_at": {
+            "type": "integer",
+            "description": "Unix timestamp when the upload URL expires."
+          }
+        },
+        "required": [
+          "id",
+          "file_id",
+          "upload_url",
+          "upload_body",
+          "headers",
+          "expires_at"
+        ]
+      },
+      "UsageAppGroup": {
+        "type": "object",
+        "properties": {
+          "source_app_id": {
+            "type": "string",
+            "description": "App that created the files."
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "Verified bytes of ready, non-deleted files in this group."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Number of ready, non-deleted files in this group."
+          },
+          "exempt": {
+            "type": "boolean",
+            "description": "True for system records that never count against the quota."
+          }
+        },
+        "required": [
+          "source_app_id",
+          "bytes",
+          "files",
+          "exempt"
+        ]
+      },
+      "UsagePurposeGroup": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "description": "Upload route purpose the files were stored under."
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "Verified bytes of ready, non-deleted files in this group."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Number of ready, non-deleted files in this group."
+          },
+          "exempt": {
+            "type": "boolean",
+            "description": "True for system records that never count against the quota."
+          }
+        },
+        "required": [
+          "purpose",
+          "bytes",
+          "files",
+          "exempt"
+        ]
+      },
+      "UsageRecomputeRequest": {
+        "type": "object",
+        "properties": {
+          "subject_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotaSubjectType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Subject type to recompute."
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Subject identifier to recompute."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Recompute the least recently verified subjects instead.",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum subjects to recompute when 'all' is set.",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100
+          }
+        }
+      },
+      "UsageRecomputeResultResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "enum": [
+              "storage_usage_recompute"
+            ],
+            "description": "Object discriminator.",
+            "default": "storage_usage_recompute"
+          },
+          "subject_type": {
+            "$ref": "#/components/schemas/QuotaSubjectType",
+            "description": "Type of entity that was recomputed."
+          },
+          "subject_id": {
+            "type": "string",
+            "description": "Identifier of the subject that was recomputed."
+          },
+          "bytes_used": {
+            "type": "integer",
+            "description": "Recomputed verified bytes."
+          },
+          "bytes_reserved": {
+            "type": "integer",
+            "description": "Recomputed reserved bytes."
+          },
+          "files_count": {
+            "type": "integer",
+            "description": "Recomputed file count."
+          },
+          "delta_bytes": {
+            "type": "integer",
+            "description": "Change applied by the recompute; non-zero means drift was repaired."
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id",
+          "bytes_used",
+          "bytes_reserved",
+          "files_count",
+          "delta_bytes"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "serviceToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-876-service-token"
+      }
+    }
+  }
+}

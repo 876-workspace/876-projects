@@ -1,0 +1,399 @@
+{
+  "batchId": "docs-core-api-billing-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/accounts",
+      "kind": "endpoint",
+      "title": "List billing accounts",
+      "summary": "Returns billing accounts, optionally filtered by organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/accounts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(billingAccountSchema)"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/accounts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.read`.\n\nThe query is validated by `listBillingAccountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(billingAccountSchema)` | Accounts returned. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-list_billing_accounts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/accounts",
+      "kind": "endpoint",
+      "title": "Create billing account",
+      "summary": "Creates a billing account.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/accounts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "billingAccountCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "billingAccountSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/accounts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `billingAccountCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `billingAccountSchema` | Account created. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-create_billing_account"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /billing/accounts/:account_id",
+      "kind": "endpoint",
+      "title": "Delete billing account",
+      "summary": "Deletes a billing account.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/billing/accounts/:account_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('billing_account'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /billing/accounts/:account_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `account_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('billing_account'), id: z.string(), deleted: z.literal(true), })` | Account deleted. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-delete_billing_account"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/accounts/:account_id",
+      "kind": "endpoint",
+      "title": "Retrieve billing account",
+      "summary": "Returns a billing account by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/accounts/:account_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "billingAccountSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/accounts/:account_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `account_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `billingAccountSchema` | Account returned. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-get_billing_account"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /billing/accounts/:account_id",
+      "kind": "endpoint",
+      "title": "Update billing account",
+      "summary": "Updates a billing account.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/billing/accounts/:account_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "billingAccountUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "billingAccountSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /billing/accounts/:account_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `billingAccountUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `account_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `billingAccountSchema` | Account updated. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-update_billing_account"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/commercial-sync/cron",
+      "kind": "endpoint",
+      "title": "Schedule commercial sync",
+      "summary": "Claims and delivers one commercial sync outbox batch.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/commercial-sync/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "commercialSyncDispatchSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/commercial-sync/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `commercialSyncDispatchSchema` | Dispatched. |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-schedule_commercial_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/commercial-sync/dispatch",
+      "kind": "endpoint",
+      "title": "Dispatch commercial sync",
+      "summary": "Claims and delivers pending commercial sync outbox events to Billing.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/commercial-sync/dispatch",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "commercialSyncDispatchSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/commercial-sync/dispatch\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `commercialSyncDispatchSchema` | Dispatched. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-dispatch_commercial_sync"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/commercial-sync/failures",
+      "kind": "endpoint",
+      "title": "List commercial sync failures",
+      "summary": "Lists failed or pending commercial sync outbox rows.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/commercial-sync/failures",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "commercialSyncFailuresSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/commercial-sync/failures\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `commercialSyncFailuresSchema` | Failures returned. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-list_commercial_failures"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

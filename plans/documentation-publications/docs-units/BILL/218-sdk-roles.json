@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-bill-sdk-roles",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/roles",
+      "kind": "sdk-resource",
+      "title": "Roles",
+      "summary": "The roles resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "roles",
+        "package": "@876/billing",
+        "methods": [
+          "roles.list",
+          "roles.create",
+          "roles.retrieve",
+          "roles.update",
+          "roles.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`roles` is a resource of `@876/billing`. Call its methods on the client as `client.roles.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `roles.list`\n- `roles.create`\n- `roles.retrieve`\n- `roles.update`\n- `roles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "roles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/roles.list",
+      "kind": "sdk-method",
+      "title": "List roles",
+      "summary": "List roles with roles.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.list(options?: RequestOptions | undefined): Promise<Result<List<Role>>>",
+        "returns": {
+          "type": "Result<List<Role>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.list(options?: RequestOptions | undefined): Promise<Result<List<Role>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Role>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/roles.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/roles.create",
+      "kind": "sdk-method",
+      "title": "Create a role",
+      "summary": "Create a role with roles.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RoleCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.create(params: RoleCreateParams, options?: RequestOptions | undefined): Promise<Result<RoleCreated>>",
+        "returns": {
+          "type": "Result<RoleCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.create(params: RoleCreateParams, options?: RequestOptions | undefined): Promise<Result<RoleCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RoleCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RoleCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/roles.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/roles.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a role",
+      "summary": "Retrieve a role with roles.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.retrieve",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.retrieve(roleId: string, options?: RequestOptions | undefined): Promise<Result<Role>>",
+        "returns": {
+          "type": "Result<Role>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.retrieve(roleId: string, options?: RequestOptions | undefined): Promise<Result<Role>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Role>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/roles.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/roles.update",
+      "kind": "sdk-method",
+      "title": "Update a role",
+      "summary": "Update a role with roles.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.update",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RoleUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.update(roleId: string, params: RoleUpdateParams, options?: RequestOptions | undefined): Promise<Result<RoleCreated>>",
+        "returns": {
+          "type": "Result<RoleCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.update(roleId: string, params: RoleUpdateParams, options?: RequestOptions | undefined): Promise<Result<RoleCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `params` | `RoleUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RoleCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/roles.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/roles.delete",
+      "kind": "sdk-method",
+      "title": "Delete a role",
+      "summary": "Delete a role with roles.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.delete",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.delete(roleId: string, options?: RequestOptions | undefined): Promise<Result<RoleDeleted>>",
+        "returns": {
+          "type": "Result<RoleDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.delete(roleId: string, options?: RequestOptions | undefined): Promise<Result<RoleDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RoleDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/roles.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -15,6 +15,8 @@ export type DocsTab = {
   key: string
   label: string
   href: string
+  /** The doc set kind that places the tab in a layer, when `key` is a slug. */
+  layerKey?: string
 }
 
 export type DocsMenuItem = DocsSetMenu['groups'][number]['items'][number]
@@ -26,31 +28,45 @@ export function projectDocsBase(projectId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/docs`
 }
 
-export function docsProductHref(base: string, productKey: string): string {
-  return `${base}/products/${encodeURIComponent(productKey)}`
+/**
+ * Products no longer have pages of their own (D02): a product link opens
+ * the Project's Docs, where its publications are listed.
+ */
+export function docsProductHref(base: string, _productKey: string): string {
+  void _productKey
+  return base
 }
 
+/**
+ * A product's doc set is part of the Project's publication of that kind
+ * (D02), so it opens that publication.
+ */
 export function docsProductSetHref(
   base: string,
-  productKey: string,
+  _productKey: string,
   setKey: DocsSetKey
 ): string {
-  return `${docsProductHref(base, productKey)}/${encodeURIComponent(setKey)}`
+  void _productKey
+  return docsProjectSetHref(base, setKey)
 }
 
+/**
+ * The Project's publication of a doc set kind. The publication route
+ * resolves a kind to the project's own publication of that kind, so the
+ * link holds without the publication's slug.
+ */
 export function docsProjectSetHref(base: string, setKey: DocsSetKey): string {
-  return `${base}/sets/${encodeURIComponent(setKey)}`
+  return `${base}/${encodeURIComponent(setKey)}`
 }
 
-/** The doc set page for a product, or for the Project when `productKey` is null. */
+/** The publication for a doc set, for a product or for the Project itself. */
 export function docsSetHref(
   base: string,
-  productKey: string | null,
+  _productKey: string | null,
   setKey: DocsSetKey
 ): string {
-  return productKey === null
-    ? docsProjectSetHref(base, setKey)
-    : docsProductSetHref(base, productKey, setKey)
+  void _productKey
+  return docsProjectSetHref(base, setKey)
 }
 
 /** A menu item's link: the page, with the generated anchor when it has one. */

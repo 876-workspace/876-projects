@@ -1,0 +1,407 @@
+{
+  "batchId": "docs-work-sdk-work-syncconnections-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/syncConnections",
+      "kind": "sdk-resource",
+      "title": "Sync connections",
+      "summary": "The syncConnections resource of the 876 Work SDK, with 9 methods.",
+      "fields": {
+        "name": "syncConnections",
+        "package": "@876/work",
+        "methods": [
+          "syncConnections.list",
+          "syncConnections.retrieve",
+          "syncConnections.create",
+          "syncConnections.update",
+          "syncConnections.delete",
+          "syncConnections.setup",
+          "syncConnections.authorize",
+          "syncConnections.remoteCalendars",
+          "syncConnections.sync"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`syncConnections` is a resource of `@876/work`. Call its methods on the client as `client.syncConnections.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `syncConnections.list`\n- `syncConnections.retrieve`\n- `syncConnections.create`\n- `syncConnections.update`\n- `syncConnections.delete`\n- `syncConnections.setup`\n- `syncConnections.authorize`\n- `syncConnections.remoteCalendars`\n- `syncConnections.sync`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "syncConnections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.list",
+      "kind": "sdk-method",
+      "title": "List sync connections",
+      "summary": "List sync connections with syncConnections.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkSyncConnectionListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "syncConnections.list(organizationId: string, filter?: WorkSyncConnectionListFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.list(organizationId: string, filter?: WorkSyncConnectionListFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkSyncConnectionListFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a sync connection",
+      "summary": "Retrieve a sync connection with syncConnections.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.retrieve(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.retrieve(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.create",
+      "kind": "sdk-method",
+      "title": "Create a sync connection",
+      "summary": "Create a sync connection with syncConnections.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.update",
+      "kind": "sdk-method",
+      "title": "Update a sync connection",
+      "summary": "Update a sync connection with syncConnections.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.update(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.update(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.delete",
+      "kind": "sdk-method",
+      "title": "Delete a sync connection",
+      "summary": "Delete a sync connection with syncConnections.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.delete(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.delete(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.setup",
+      "kind": "sdk-method",
+      "title": "Setup sync connections",
+      "summary": "Setup sync connections with syncConnections.setup in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.setup",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.setup(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.setup(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "setup"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncConnections.authorize",
+      "kind": "sdk-method",
+      "title": "Authorize sync connections",
+      "summary": "Authorize sync connections with syncConnections.authorize in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncConnections",
+        "qualifiedName": "syncConnections.authorize",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncConnections.authorize(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncConnections.authorize(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-connections.ts",
+          "symbol": "authorize"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

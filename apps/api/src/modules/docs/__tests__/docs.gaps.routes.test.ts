@@ -7,6 +7,7 @@ import {
   docsGapsResponseSchema,
   type DocsGapsResult,
 } from '@876/projects/contracts'
+import { effectiveDocsPolicy } from './docs.policy.fixture.js'
 
 const mocks = vi.hoisted(() => ({
   compute: vi.fn(),
@@ -29,8 +30,11 @@ vi.mock('../../software/index.js', () => ({
   findEntityById: mocks.entityById,
   findEntityByKey: mocks.entityByKey,
 }))
+vi.mock('../docs.policy.js', () => ({
+  resolveDocsPolicy: mocks.preferences,
+}))
 vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: mocks.preferences,
+  resolveForProject: vi.fn(async () => []),
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,
@@ -138,9 +142,9 @@ beforeEach(() => {
   })
   mocks.entityById.mockResolvedValue(null)
   mocks.entityByKey.mockResolvedValue({ id: 'entity' })
-  mocks.preferences.mockResolvedValue([
-    { key: 'docs.depth', value: 'extensive' },
-  ])
+  mocks.preferences.mockResolvedValue(
+    effectiveDocsPolicy({ depth: 'extensive' })
+  )
   mocks.compute.mockResolvedValue(result)
   mocks.people.mockResolvedValue([
     {
@@ -172,9 +176,7 @@ it('returns entity gaps and one compact template per returned kind at the effect
     templates: { endpoint: compactDocsTemplate('endpoint', 'extensive') },
   })
   expect(mocks.entityByKey).toHaveBeenCalledWith('tenant', 'project-id', 'api')
-  expect(mocks.preferences).toHaveBeenCalledWith('org', 'project-id', [
-    'docs.depth',
-  ])
+  expect(mocks.preferences).toHaveBeenCalledWith('tenant', 'project-id')
   expect(mocks.compute).toHaveBeenCalledExactlyOnceWith({
     tenantId: 'tenant',
     projectId: 'project-id',

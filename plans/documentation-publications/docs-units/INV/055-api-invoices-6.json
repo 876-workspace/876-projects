@@ -1,0 +1,478 @@
+{
+  "batchId": "docs-inv-api-invoices-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/tasks",
+      "kind": "endpoint",
+      "title": "Create a task",
+      "summary": "Create a task through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/tasks",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/tasks\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `tasks`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `tasks.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.tasks"
+        },
+        {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/tasks/:taskId",
+      "kind": "endpoint",
+      "title": "Update a task",
+      "summary": "Update a task through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/tasks/:taskId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `tasks.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.update"
+        },
+        {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/tasks/:taskId/alerts",
+      "kind": "endpoint",
+      "title": "List alerts",
+      "summary": "List alerts through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/alerts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/tasks/:taskId/alerts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/tasks/:taskId/alerts",
+      "kind": "endpoint",
+      "title": "Create an alert",
+      "summary": "Create an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/alerts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/tasks/:taskId/alerts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `alerts`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.alerts"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Delete an alert",
+      "summary": "Delete an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.delete"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Update an alert",
+      "summary": "Update an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/tasks/:taskId/alerts/:alertId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.update"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/tasks/:taskId/assignments",
+      "kind": "endpoint",
+      "title": "List assignments",
+      "summary": "List assignments through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/assignments",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/tasks/:taskId/assignments\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `taskAssignments.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/tasks/:taskId/assignments",
+      "kind": "endpoint",
+      "title": "Create an assignment",
+      "summary": "Create an assignment through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/tasks/:taskId/assignments",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/tasks/:taskId/assignments\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `assignments`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `taskId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `taskAssignments.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.assignments"
+        },
+        {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

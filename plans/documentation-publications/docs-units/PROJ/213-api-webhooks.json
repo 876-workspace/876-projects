@@ -1,0 +1,30 @@
+{
+  "batchId": "docs-proj-api-webhooks",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/github",
+      "kind": "endpoint",
+      "title": "Run github",
+      "summary": "Run github through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/github",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/github\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/code/code.routes.ts",
+          "symbol": "POST /webhooks/github"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,372 @@
+{
+  "batchId": "docs-proj-errors-projects-65",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/unauthorized",
+      "kind": "error",
+      "title": "Unauthorized in projects",
+      "summary": "This request is missing valid credentials.",
+      "fields": {
+        "code": "projects/unauthorized",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "This request is missing valid credentials.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/unauthorized` · HTTP 401\n\nThis request is missing valid credentials."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/unknown-module",
+      "kind": "error",
+      "title": "Unknown module",
+      "summary": "This application module is not supported.",
+      "fields": {
+        "code": "projects/unknown-module",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/modules/:module"
+        ],
+        "status": 422,
+        "meaning": "This application module is not supported.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/modules/:module."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/unknown-module` · HTTP 422\n\nThis application module is not supported."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/modules/:module`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/unknown-module"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/usage-budget-exceeded",
+      "kind": "error",
+      "title": "Usage budget exceeded",
+      "summary": "The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an…",
+      "fields": {
+        "code": "projects/usage-budget-exceeded",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations"
+        ],
+        "status": 409,
+        "meaning": "The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/usage-budget-exceeded` · HTTP 409\n\nThe {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/usage-budget-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/verification-not-found",
+      "kind": "error",
+      "title": "Verification not found",
+      "summary": "The verification check could not be found.",
+      "fields": {
+        "code": "projects/verification-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/verifications/:checkId",
+          "PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId",
+          "GET /v1/organizations/:organizationId/runs/delivery/verifications/:checkId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId"
+        ],
+        "status": 404,
+        "meaning": "The verification check could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/verifications/:checkId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/verifications/:checkId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/verification-not-found` · HTTP 404\n\nThe verification check could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/verifications/:checkId`\n- `PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId`\n- `GET /v1/organizations/:organizationId/runs/delivery/verifications/:checkId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/verification-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/verification-provenance-invalid",
+      "kind": "error",
+      "title": "Verification provenance invalid",
+      "summary": "Runtime telemetry cannot satisfy verification. Record verification from observed product evidence.",
+      "fields": {
+        "code": "projects/verification-provenance-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications",
+          "PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId"
+        ],
+        "status": 422,
+        "meaning": "Runtime telemetry cannot satisfy verification. Record verification from observed product evidence.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/verification-provenance-invalid` · HTTP 422\n\nRuntime telemetry cannot satisfy verification. Record verification from observed product evidence."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications`\n- `PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/verification-provenance-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/waiver-authorization-required",
+      "kind": "error",
+      "title": "Waiver authorization required",
+      "summary": "Request an authorized operator waiver or satisfy the requirement.",
+      "fields": {
+        "code": "projects/waiver-authorization-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications",
+          "PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 403,
+        "meaning": "Request an authorized operator waiver or satisfy the requirement.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/waiver-authorization-required` · HTTP 403\n\nRequest an authorized operator waiver or satisfy the requirement."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/delivery/reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications`\n- `PATCH /v1/organizations/:organizationId/delivery/verifications/:checkId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/verifications/:checkId`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/waiver-authorization-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/walkthrough-not-found",
+      "kind": "error",
+      "title": "Walkthrough not found",
+      "summary": "The walkthrough could not be found.",
+      "fields": {
+        "code": "projects/walkthrough-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id",
+          "GET /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id"
+        ],
+        "status": 404,
+        "meaning": "The walkthrough could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/walkthrough-not-found` · HTTP 404\n\nThe walkthrough could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id`\n- `GET /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/walkthroughs/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/walkthrough-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/webhook-delivery-not-found",
+      "kind": "error",
+      "title": "Webhook delivery not found",
+      "summary": "The webhook delivery could not be found.",
+      "fields": {
+        "code": "projects/webhook-delivery-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /internal/webhook-deliveries/:deliveryId/replay"
+        ],
+        "status": 404,
+        "meaning": "The webhook delivery could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /internal/webhook-deliveries/:deliveryId/replay."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/webhook-delivery-not-found` · HTTP 404\n\nThe webhook delivery could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /internal/webhook-deliveries/:deliveryId/replay`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/webhook-delivery-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

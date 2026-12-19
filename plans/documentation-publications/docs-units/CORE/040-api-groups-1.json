@@ -1,0 +1,496 @@
+{
+  "batchId": "docs-core-api-groups-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/groups",
+      "kind": "endpoint",
+      "title": "List organization groups",
+      "summary": "Lists IAM groups in the organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/groups",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(orgGroupSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/groups\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`.\n\nThe query is validated by `listOrgGroupsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(orgGroupSchema)` | Groups returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-list_org_groups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/groups",
+      "kind": "endpoint",
+      "title": "Create organization group",
+      "summary": "Creates an IAM group.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/groups",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "orgGroupCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "orgGroupSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/groups\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `orgGroupCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `orgGroupSchema` | Group created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-create_org_group"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/groups/:group_id",
+      "kind": "endpoint",
+      "title": "Delete organization group",
+      "summary": "Archives or soft-deletes an IAM group per DELETION_MODE.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/groups/:group_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgGroupSchema .pick({ object: true, id: true }) .extend({ deleted: orgGroupSchema.shape.object })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/groups/:group_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgGroupSchema .pick({ object: true, id: true }) .extend({ deleted: orgGroupSchema.shape.object })` | Group deleted. |\n| 404 |  | Group not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-delete_org_group"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/groups/:group_id",
+      "kind": "endpoint",
+      "title": "Retrieve organization group",
+      "summary": "Returns one IAM group.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/groups/:group_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgGroupSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/groups/:group_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgGroupSchema` | Group returned. |\n| 404 |  | Group not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-retrieve_org_group"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/groups/:group_id",
+      "kind": "endpoint",
+      "title": "Update organization group",
+      "summary": "Updates an IAM group.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/groups/:group_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "orgGroupUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgGroupSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/groups/:group_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `orgGroupUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgGroupSchema` | Group updated. |\n| 404 |  | Group not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-update_org_group"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/groups/:group_id/apps",
+      "kind": "endpoint",
+      "title": "List group app assignments",
+      "summary": "Lists explicit app assignments for a group.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/groups/:group_id/apps",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(orgGroupAppAssignmentSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/groups/:group_id/apps\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(orgGroupAppAssignmentSchema)` | Group app assignments returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-list_group_apps"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/groups/:group_id/apps",
+      "kind": "endpoint",
+      "title": "Assign app to group",
+      "summary": "Assigns an entitled app and organization role to a group.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/groups/:group_id/apps",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "orgGroupAppAssignSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "orgGroupAppAssignmentSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/groups/:group_id/apps\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `orgGroupAppAssignSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `orgGroupAppAssignmentSchema` | Group app assigned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-assign_group_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/groups/:group_id/apps/:app_id",
+      "kind": "endpoint",
+      "title": "Remove group app assignment",
+      "summary": "Removes an app assignment from a group.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/groups/:group_id/apps/:app_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "orgGroupAppAssignmentSchema .pick({ object: true, id: true }) .extend({ deleted: orgGroupAppAssignmentSchema.shape.objec"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/groups/:group_id/apps/:app_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `group_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `orgGroupAppAssignmentSchema .pick({ object: true, id: true }) .extend({ deleted: orgGroupAppAssignmentSchema.shape.objec` | Group app assignment removed. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/groups/groups.routes.ts",
+          "symbol": "groups-remove_group_app"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

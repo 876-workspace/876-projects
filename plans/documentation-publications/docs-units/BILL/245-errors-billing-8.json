@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-8",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/item-category-inactive",
+      "kind": "error",
+      "title": "Item category inactive",
+      "summary": "This category is archived. Choose an active category.",
+      "fields": {
+        "code": "billing/item-category-inactive",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This category is archived. Choose an active category.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-category-inactive` · HTTP 422\n\nThis category is archived. Choose an active category."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-category-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-category-name-conflict",
+      "kind": "error",
+      "title": "Item category name conflict",
+      "summary": "A category with this name already exists under the same parent.",
+      "fields": {
+        "code": "billing/item-category-name-conflict",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A category with this name already exists under the same parent.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-category-name-conflict` · HTTP 409\n\nA category with this name already exists under the same parent."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-category-name-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-category-not-found",
+      "kind": "error",
+      "title": "Item category not found",
+      "summary": "The item category was not found.",
+      "fields": {
+        "code": "billing/item-category-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The item category was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-category-not-found` · HTTP 404\n\nThe item category was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-category-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-has-variants",
+      "kind": "error",
+      "title": "Item has variants",
+      "summary": "Item-level identifiers are unavailable for items with variants.",
+      "fields": {
+        "code": "billing/item-has-variants",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Item-level identifiers are unavailable for items with variants.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-has-variants` · HTTP 409\n\nItem-level identifiers are unavailable for items with variants."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-has-variants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-not-found",
+      "kind": "error",
+      "title": "Item not found",
+      "summary": "The selected item was not found.",
+      "fields": {
+        "code": "billing/item-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The selected item was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-not-found` · HTTP 404\n\nThe selected item was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-unit-name-conflict",
+      "kind": "error",
+      "title": "Item unit name conflict",
+      "summary": "An item unit with this name already exists.",
+      "fields": {
+        "code": "billing/item-unit-name-conflict",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An item unit with this name already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-unit-name-conflict` · HTTP 409\n\nAn item unit with this name already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-unit-name-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-unit-not-found",
+      "kind": "error",
+      "title": "Item unit not found",
+      "summary": "The item unit was not found.",
+      "fields": {
+        "code": "billing/item-unit-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The item unit was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-unit-not-found` · HTTP 404\n\nThe item unit was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-unit-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-variant-not-found",
+      "kind": "error",
+      "title": "Item variant not found",
+      "summary": "The selected item variant was not found.",
+      "fields": {
+        "code": "billing/item-variant-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The selected item variant was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-variant-not-found` · HTTP 404\n\nThe selected item variant was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-variant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

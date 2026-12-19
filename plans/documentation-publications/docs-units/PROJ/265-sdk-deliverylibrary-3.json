@@ -1,0 +1,467 @@
+{
+  "batchId": "docs-proj-sdk-deliverylibrary-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.createSelection",
+      "kind": "sdk-method",
+      "title": "Create selection",
+      "summary": "Create selection with deliveryLibrary.createSelection in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.createSelection",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "CreateSelectionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.createSelection(organizationId: string, body: CreateSelectionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.createSelection(organizationId: string, body: CreateSelectionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `CreateSelectionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "createSelection"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.listSelections",
+      "kind": "sdk-method",
+      "title": "List selections",
+      "summary": "List selections with deliveryLibrary.listSelections in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.listSelections",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.listSelections(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>>",
+        "returns": {
+          "type": "Result<DeliveryLibraryListEnvelope<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.listSelections(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeliveryLibraryListEnvelope<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "listSelections"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.getSelection",
+      "kind": "sdk-method",
+      "title": "Get selection",
+      "summary": "Get selection with deliveryLibrary.getSelection in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.getSelection",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "selectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.getSelection(organizationId: string, selectionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.getSelection(organizationId: string, selectionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `selectionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "getSelection"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.previewSelection",
+      "kind": "sdk-method",
+      "title": "Preview selection",
+      "summary": "Preview selection with deliveryLibrary.previewSelection in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.previewSelection",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "selectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.previewSelection(organizationId: string, selectionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.selection-preview\"; selectionId: string; lines: { capabilityId: string; capabilityName: string; priceLinkId: string; billingItemId: string; itemName: string | null; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; quantity: number; unitAmount: string | null; currency: string | null; lineAmount: string | null; }[]; unpricedCapabilityIds: string[]; totalsByCurrency: { currency: string; amount: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.selection-preview\"; selectionId: string; lines: { capabilityId: string; capabilityName: string; priceLinkId: string; billingItemId: string; itemName: string | null; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; quantity: number; unitAmount: string | null; currency: string | null; lineAmount: string | null; }[]; unpricedCapabilityIds: string[]; totalsByCurrency: { currency: string; amount: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.previewSelection(organizationId: string, selectionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.selection-preview\"; selectionId: string; lines: { capabilityId: string; capabilityName: string; priceLinkId: string; billingItemId: string; itemName: string | null; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; quantity: number; unitAmount: string | null; currency: string | null; lineAmount: string | null; }[]; unpricedCapabilityIds: string[]; totalsByCurrency: { currency: string; amount: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `selectionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.selection-preview\"; selectionId: string; lines: { capabilityId: string; capabilityName: string; priceLinkId: string; billingItemId: string; itemName: string | null; pricing: \"fixed\" | \"per_unit\"; unitLabel: string | null; quantity: number; unitAmount: string | null; currency: string | null; lineAmount: string | null; }[]; unpricedCapabilityIds: string[]; totalsByCurrency: { currency: string; amount: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "previewSelection"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.generateSelection",
+      "kind": "sdk-method",
+      "title": "Generate selection",
+      "summary": "Generate selection with deliveryLibrary.generateSelection in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.generateSelection",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "selectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "GenerateSelectionInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.generateSelection(organizationId: string, selectionId: string, body?: GenerateSelectionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.generation\"; mode: \"initial\" | \"change-order\"; alreadyGenerated: boolean; selection: { object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }; counts: { goals: number; issues: number; acceptanceCriteria: number; resourcePins: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.generation\"; mode: \"initial\" | \"change-order\"; alreadyGenerated: boolean; selection: { object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }; counts: { goals: number; issues: number; acceptanceCriteria: number; resourcePins: number; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.generateSelection(organizationId: string, selectionId: string, body?: GenerateSelectionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.generation\"; mode: \"initial\" | \"change-order\"; alreadyGenerated: boolean; selection: { object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }; counts: { goals: number; issues: number; acceptanceCriteria: number; resourcePins: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `selectionId` | `string` | Yes |  |\n| `body` | `GenerateSelectionInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.generation\"; mode: \"initial\" | \"change-order\"; alreadyGenerated: boolean; selection: { object: \"projects.delivery-library.engagement-selection\"; id: string; engagementId: string; offeringId: string; capabilities: { capabilityId: string; quantity: number; }[]; starters: { capabilityId: string; path: string; commitSha: string; }[]; catalogRows: { offeringId: string; capabilityIds: string[]; priceLinkIds: string[]; starterIds: string[]; }; status: \"superseded\" | \"selected\" | \"generating\" | \"generated\"; supersedesId: string | null; projectId: string | null; baselineId: string | null; quoteId: string | null; changeOrderId: string | null; generated: { goals: { id: string; key: string; name: string; capabilityId: string; }[]; issues: { issueId: string; identifier: string; title: string; capabilityId: string; acceptanceCriterionIds: string[]; }[]; resourcePinIds: string[]; pinsCreated: boolean; } | null; createdAt: number; updatedAt: number; }; counts: { goals: number; issues: number; acceptanceCriteria: number; resourcePins: number; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "generateSelection"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.listResources",
+      "kind": "sdk-method",
+      "title": "List resources",
+      "summary": "List resources with deliveryLibrary.listResources in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.listResources",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListDeliveryResourcesInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.listResources(organizationId: string, query?: ListDeliveryResourcesInput | undefined, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; title: string; summary: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }>>>",
+        "returns": {
+          "type": "Result<DeliveryLibraryListEnvelope<{ kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; title: string; summary: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }>>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.listResources(organizationId: string, query?: ListDeliveryResourcesInput | undefined, options?: RequestOptions): Promise<Result<DeliveryLibraryListEnvelope<{ kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; title: string; summary: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListDeliveryResourcesInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeliveryLibraryListEnvelope<{ kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; title: string; summary: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }>>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "listResources"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.syncLibrary",
+      "kind": "sdk-method",
+      "title": "Sync library",
+      "summary": "Sync library with deliveryLibrary.syncLibrary in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.syncLibrary",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "SyncDeliveryLibraryInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.syncLibrary(organizationId: string, body?: SyncDeliveryLibraryInput, options?: RequestOptions): Promise<Result<{ object: \"delivery-library-sync\"; organizationId: string; repositoryId: string; headCommitSha: string; channel: \"stable\" | \"canary\"; dryRun: boolean; guidanceAvailable: boolean; guidance: { slug: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\"; guidanceId: string | null; revisionId: string | null; action: \"created\" | \"updated\" | \"unchanged\" | \"planned-create\" | \"planned-update\" | \"skipped\"; commitSha: string; checksum: string; }[]; counts: { guidanceCreated: number; guidanceUpdated: number; guidanceUnchanged: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"delivery-library-sync\"; organizationId: string; repositoryId: string; headCommitSha: string; channel: \"stable\" | \"canary\"; dryRun: boolean; guidanceAvailable: boolean; guidance: { slug: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\"; guidanceId: string | null; revisionId: string | null; action: \"created\" | \"updated\" | \"unchanged\" | \"planned-create\" | \"planned-update\" | \"skipped\"; commitSha: string; checksum: string; }[]; counts: { guidanceCreated: number; guidanceUpdated: number; guidanceUnchanged: number; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.syncLibrary(organizationId: string, body?: SyncDeliveryLibraryInput, options?: RequestOptions): Promise<Result<{ object: \"delivery-library-sync\"; organizationId: string; repositoryId: string; headCommitSha: string; channel: \"stable\" | \"canary\"; dryRun: boolean; guidanceAvailable: boolean; guidance: { slug: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\"; guidanceId: string | null; revisionId: string | null; action: \"created\" | \"updated\" | \"unchanged\" | \"planned-create\" | \"planned-update\" | \"skipped\"; commitSha: string; checksum: string; }[]; counts: { guidanceCreated: number; guidanceUpdated: number; guidanceUnchanged: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `SyncDeliveryLibraryInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"delivery-library-sync\"; organizationId: string; repositoryId: string; headCommitSha: string; channel: \"stable\" | \"canary\"; dryRun: boolean; guidanceAvailable: boolean; guidance: { slug: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\"; guidanceId: string | null; revisionId: string | null; action: \"created\" | \"updated\" | \"unchanged\" | \"planned-create\" | \"planned-update\" | \"skipped\"; commitSha: string; checksum: string; }[]; counts: { guidanceCreated: number; guidanceUpdated: number; guidanceUnchanged: number; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "syncLibrary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.generateDiscovery",
+      "kind": "sdk-method",
+      "title": "Generate discovery",
+      "summary": "Generate discovery with deliveryLibrary.generateDiscovery in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.generateDiscovery",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "GenerateDiscoveryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.generateDiscovery(organizationId: string, body: GenerateDiscoveryInput, options?: RequestOptions): Promise<Result<{ offeringId: string; mode: \"ai\" | \"catalog-baseline\"; status: \"draft\"; requiresHumanReview: true; questions: { topic: string; question: string; whyItMatters: string; blueprintCapability: string | null; }[]; assumptionsToConfirm: string[]; documentsToRequest: { type: \"content\" | \"access\" | \"brand assets\" | \"references\"; reason: string; docType?: string | undefined; title?: string | undefined; required?: boolean | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ offeringId: string; mode: \"ai\" | \"catalog-baseline\"; status: \"draft\"; requiresHumanReview: true; questions: { topic: string; question: string; whyItMatters: string; blueprintCapability: string | null; }[]; assumptionsToConfirm: string[]; documentsToRequest: { type: \"content\" | \"access\" | \"brand assets\" | \"references\"; reason: string; docType?: string | undefined; title?: string | undefined; required?: boolean | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.generateDiscovery(organizationId: string, body: GenerateDiscoveryInput, options?: RequestOptions): Promise<Result<{ offeringId: string; mode: \"ai\" | \"catalog-baseline\"; status: \"draft\"; requiresHumanReview: true; questions: { topic: string; question: string; whyItMatters: string; blueprintCapability: string | null; }[]; assumptionsToConfirm: string[]; documentsToRequest: { type: \"content\" | \"access\" | \"brand assets\" | \"references\"; reason: string; docType?: string | undefined; title?: string | undefined; required?: boolean | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `GenerateDiscoveryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ offeringId: string; mode: \"ai\" | \"catalog-baseline\"; status: \"draft\"; requiresHumanReview: true; questions: { topic: string; question: string; whyItMatters: string; blueprintCapability: string | null; }[]; assumptionsToConfirm: string[]; documentsToRequest: { type: \"content\" | \"access\" | \"brand assets\" | \"references\"; reason: string; docType?: string | undefined; title?: string | undefined; required?: boolean | undefined; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "generateDiscovery"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

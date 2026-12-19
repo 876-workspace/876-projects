@@ -1,0 +1,2188 @@
+{
+  "batchId": "docs-bill-api-approvals-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /approval-rules",
+      "kind": "endpoint",
+      "title": "List approval threshold rules",
+      "summary": "List approval threshold rules through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/approval-rules",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "type": "\"INVOICE\" | \"QUOTE\" | \"CREDIT_NOTE\" | \"EXPENSE\" | \"REFUND\" | \"INVOICE_WRITE_OFF\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "approval_rule"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "documentType": {
+                          "type": "string",
+                          "enum": [
+                            "INVOICE",
+                            "QUOTE",
+                            "CREDIT_NOTE",
+                            "EXPENSE",
+                            "REFUND",
+                            "INVOICE_WRITE_OFF"
+                          ]
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "currency": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "minAmount": {
+                          "type": "string"
+                        },
+                        "requiredApprovals": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "approverRoleIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "approverUserIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "createdBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "name",
+                        "documentType",
+                        "enabled",
+                        "currency",
+                        "minAmount",
+                        "requiredApprovals",
+                        "approverRoleIds",
+                        "approverUserIds",
+                        "createdBy",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /approval-rules\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | query | `\"INVOICE\" \\| \"QUOTE\" \\| \"CREDIT_NOTE\" \\| \"EXPENSE\" \\| \"REFUND\" \\| \"INVOICE_WRITE_OFF\"` | No |  |\n| `enabled` | query | `\"true\" \\| \"false\"` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Approval threshold rules |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_approval_rules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /approval-rules",
+      "kind": "endpoint",
+      "title": "Create an approval threshold rule",
+      "summary": "Create an approval threshold rule through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/approval-rules",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "documentType": {
+              "type": "string",
+              "enum": [
+                "INVOICE",
+                "QUOTE",
+                "CREDIT_NOTE",
+                "EXPENSE",
+                "REFUND",
+                "INVOICE_WRITE_OFF"
+              ]
+            },
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minAmount": {
+              "default": "0",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ]
+            },
+            "requiredApprovals": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "approverRoleIds": {
+              "default": [],
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "approverUserIds": {
+              "default": [],
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "name",
+            "documentType"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_rule"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "QUOTE",
+                      "CREDIT_NOTE",
+                      "EXPENSE",
+                      "REFUND",
+                      "INVOICE_WRITE_OFF"
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minAmount": {
+                    "type": "string"
+                  },
+                  "requiredApprovals": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "approverRoleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "approverUserIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "createdBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "documentType",
+                  "enabled",
+                  "currency",
+                  "minAmount",
+                  "requiredApprovals",
+                  "approverRoleIds",
+                  "approverUserIds",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /approval-rules\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes |  |\n| `documentType` | `\"INVOICE\" \\| \"QUOTE\" \\| \"CREDIT_NOTE\" \\| \"EXPENSE\" \\| \"REFUND\" \\| \"INVOICE_WRITE_OFF\"` | Yes |  |\n| `enabled` | `boolean` | No |  |\n| `currency` | `string \\| null` | No |  |\n| `minAmount` | `integer \\| string` | No |  |\n| `requiredApprovals` | `integer` | No |  |\n| `approverRoleIds` | `string[]` | No |  |\n| `approverUserIds` | `string[]` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Approval threshold rule created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_approval_rules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /approval-rules/{ruleId}",
+      "kind": "endpoint",
+      "title": "Delete an approval threshold rule",
+      "summary": "Delete an approval threshold rule through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/approval-rules/{ruleId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_rule"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /approval-rules/{ruleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `ruleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Approval threshold rule deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_approval_rules_ruleId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /approval-rules/{ruleId}",
+      "kind": "endpoint",
+      "title": "Retrieve an approval threshold rule",
+      "summary": "Retrieve an approval threshold rule through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/approval-rules/{ruleId}",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_rule"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "QUOTE",
+                      "CREDIT_NOTE",
+                      "EXPENSE",
+                      "REFUND",
+                      "INVOICE_WRITE_OFF"
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minAmount": {
+                    "type": "string"
+                  },
+                  "requiredApprovals": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "approverRoleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "approverUserIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "createdBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "documentType",
+                  "enabled",
+                  "currency",
+                  "minAmount",
+                  "requiredApprovals",
+                  "approverRoleIds",
+                  "approverUserIds",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /approval-rules/{ruleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `ruleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Approval threshold rule |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_approval_rules_ruleId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /approval-rules/{ruleId}",
+      "kind": "endpoint",
+      "title": "Update an approval threshold rule",
+      "summary": "Update an approval threshold rule through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/approval-rules/{ruleId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minAmount": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ]
+            },
+            "requiredApprovals": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "approverRoleIds": {
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "approverUserIds": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_rule"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "QUOTE",
+                      "CREDIT_NOTE",
+                      "EXPENSE",
+                      "REFUND",
+                      "INVOICE_WRITE_OFF"
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minAmount": {
+                    "type": "string"
+                  },
+                  "requiredApprovals": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "approverRoleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "approverUserIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "createdBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "documentType",
+                  "enabled",
+                  "currency",
+                  "minAmount",
+                  "requiredApprovals",
+                  "approverRoleIds",
+                  "approverUserIds",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /approval-rules/{ruleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `ruleId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `enabled` | `boolean` | No |  |\n| `currency` | `string \\| null` | No |  |\n| `minAmount` | `integer \\| string` | No |  |\n| `requiredApprovals` | `integer` | No |  |\n| `approverRoleIds` | `string[]` | No |  |\n| `approverUserIds` | `string[]` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Approval threshold rule updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_approval_rules_ruleId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /approvals",
+      "kind": "endpoint",
+      "title": "List document approval requests",
+      "summary": "List document approval requests through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/approvals",
+        "auth": "Requires a tenant OAuth token with the `billing:access` permission.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PENDING\" | \"APPROVED\" | \"REJECTED\" | \"CANCELED\" | \"EXPIRED\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "documentType",
+            "in": "query",
+            "type": "\"INVOICE\" | \"QUOTE\" | \"CREDIT_NOTE\" | \"EXPENSE\" | \"REFUND\" | \"INVOICE_WRITE_OFF\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "approval_request"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "ruleId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "documentType": {
+                          "type": "string",
+                          "enum": [
+                            "INVOICE",
+                            "QUOTE",
+                            "CREDIT_NOTE",
+                            "EXPENSE",
+                            "REFUND",
+                            "INVOICE_WRITE_OFF"
+                          ]
+                        },
+                        "documentId": {
+                          "type": "string"
+                        },
+                        "documentNumber": {
+                          "type": "string"
+                        },
+                        "documentCurrency": {
+                          "type": "string"
+                        },
+                        "documentTotalAmount": {
+                          "type": "string"
+                        },
+                        "contentMatchesCurrent": {
+                          "description": "Indicates whether the document still matches the commercial terms approved on this request. Included only on the newest approved or previously approved canceled request when listing a single document without a status filter.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PENDING",
+                            "APPROVED",
+                            "REJECTED",
+                            "CANCELED",
+                            "EXPIRED"
+                          ]
+                        },
+                        "requiredApprovals": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "approvalCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "preparedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "submittedBy": {
+                          "type": "string"
+                        },
+                        "submittedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "submitNote": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rejectionReason": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "action": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "refund",
+                                    "sales_receipt_refund",
+                                    "invoice_write_off"
+                                  ],
+                                  "description": "Which command is held.",
+                                  "examples": [
+                                    "refund"
+                                  ],
+                                  "x-enum-descriptions": {
+                                    "refund": "A refund of a payment or credit note.",
+                                    "sales_receipt_refund": "A refund of a sales receipt.",
+                                    "invoice_write_off": "A write-off of an invoice balance."
+                                  }
+                                },
+                                "salesReceiptId": {
+                                  "description": "Set for a sales receipt refund.",
+                                  "examples": [
+                                    "sr_01J9A4K2M8N5P7Q3R6S9"
+                                  ],
+                                  "type": "string"
+                                },
+                                "invoiceId": {
+                                  "description": "Set for a write-off.",
+                                  "examples": [
+                                    "inv_01J9A4K2M8N5P7Q3R6S9"
+                                  ],
+                                  "type": "string"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "The held command parameters.",
+                                  "examples": [
+                                    {
+                                      "reason": "Customer ceased operations."
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "params"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The refund or write-off held until the last approval, with money amounts as digit strings. Null for document approvals.",
+                          "examples": [
+                            {
+                              "kind": "invoice_write_off",
+                              "invoiceId": "inv_01J9A4K2M8N5P7Q3R6S9",
+                              "params": {
+                                "reason": "Customer ceased operations."
+                              }
+                            }
+                          ]
+                        },
+                        "resultId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The refund or written-off invoice posted by the final approval, otherwise null.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "expiresAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Unix epoch seconds after which a pending refund or write-off request expires. Null for document approvals.",
+                          "examples": [
+                            1789900000
+                          ]
+                        },
+                        "closedReason": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Why the request expired or was canceled as stale.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "decisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "object": {
+                                "type": "string",
+                                "const": "approval_decision"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "approverUserId": {
+                                "type": "string"
+                              },
+                              "decision": {
+                                "type": "string",
+                                "enum": [
+                                  "APPROVED",
+                                  "REJECTED"
+                                ]
+                              },
+                              "comment": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "decidedAt": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "object",
+                              "id",
+                              "approverUserId",
+                              "decision",
+                              "comment",
+                              "decidedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "ruleId",
+                        "documentType",
+                        "documentId",
+                        "documentNumber",
+                        "documentCurrency",
+                        "documentTotalAmount",
+                        "status",
+                        "requiredApprovals",
+                        "approvalCount",
+                        "preparedBy",
+                        "submittedBy",
+                        "submittedAt",
+                        "submitNote",
+                        "decidedAt",
+                        "decidedBy",
+                        "rejectionReason",
+                        "action",
+                        "resultId",
+                        "expiresAt",
+                        "closedReason",
+                        "createdAt",
+                        "updatedAt",
+                        "decisions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /approvals\n```\n\nWho can call it: Requires a tenant OAuth token with the `billing:access` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query | `\"PENDING\" \\| \"APPROVED\" \\| \"REJECTED\" \\| \"CANCELED\" \\| \"EXPIRED\"` | No |  |\n| `documentType` | query | `\"INVOICE\" \\| \"QUOTE\" \\| \"CREDIT_NOTE\" \\| \"EXPENSE\" \\| \"REFUND\" \\| \"INVOICE_WRITE_OFF\"` | No |  |\n| `documentId` | query | `string` | No |  |\n| `limit` | query | `integer` | No | Default 50. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Document approval requests |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_approvals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /approvals/{requestId}",
+      "kind": "endpoint",
+      "title": "Retrieve a document approval request",
+      "summary": "Retrieve a document approval request through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/approvals/{requestId}",
+        "auth": "Requires a tenant OAuth token with the `billing:access` permission.",
+        "params": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_request"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "ruleId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "QUOTE",
+                      "CREDIT_NOTE",
+                      "EXPENSE",
+                      "REFUND",
+                      "INVOICE_WRITE_OFF"
+                    ]
+                  },
+                  "documentId": {
+                    "type": "string"
+                  },
+                  "documentNumber": {
+                    "type": "string"
+                  },
+                  "documentCurrency": {
+                    "type": "string"
+                  },
+                  "documentTotalAmount": {
+                    "type": "string"
+                  },
+                  "contentMatchesCurrent": {
+                    "description": "Indicates whether the document still matches the commercial terms approved on this request. Included only on the newest approved or previously approved canceled request when listing a single document without a status filter.",
+                    "examples": [
+                      true
+                    ],
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "APPROVED",
+                      "REJECTED",
+                      "CANCELED",
+                      "EXPIRED"
+                    ]
+                  },
+                  "requiredApprovals": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "approvalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "preparedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "submittedBy": {
+                    "type": "string"
+                  },
+                  "submittedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "submitNote": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rejectionReason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "refund",
+                              "sales_receipt_refund",
+                              "invoice_write_off"
+                            ],
+                            "description": "Which command is held.",
+                            "examples": [
+                              "refund"
+                            ],
+                            "x-enum-descriptions": {
+                              "refund": "A refund of a payment or credit note.",
+                              "sales_receipt_refund": "A refund of a sales receipt.",
+                              "invoice_write_off": "A write-off of an invoice balance."
+                            }
+                          },
+                          "salesReceiptId": {
+                            "description": "Set for a sales receipt refund.",
+                            "examples": [
+                              "sr_01J9A4K2M8N5P7Q3R6S9"
+                            ],
+                            "type": "string"
+                          },
+                          "invoiceId": {
+                            "description": "Set for a write-off.",
+                            "examples": [
+                              "inv_01J9A4K2M8N5P7Q3R6S9"
+                            ],
+                            "type": "string"
+                          },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {},
+                            "description": "The held command parameters.",
+                            "examples": [
+                              {
+                                "reason": "Customer ceased operations."
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "params"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The refund or write-off held until the last approval, with money amounts as digit strings. Null for document approvals.",
+                    "examples": [
+                      {
+                        "kind": "invoice_write_off",
+                        "invoiceId": "inv_01J9A4K2M8N5P7Q3R6S9",
+                        "params": {
+                          "reason": "Customer ceased operations."
+                        }
+                      }
+                    ]
+                  },
+                  "resultId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The refund or written-off invoice posted by the final approval, otherwise null.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "expiresAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Unix epoch seconds after which a pending refund or write-off request expires. Null for document approvals.",
+                    "examples": [
+                      1789900000
+                    ]
+                  },
+                  "closedReason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why the request expired or was canceled as stale.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "decisions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "approval_decision"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "approverUserId": {
+                          "type": "string"
+                        },
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "APPROVED",
+                            "REJECTED"
+                          ]
+                        },
+                        "comment": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "approverUserId",
+                        "decision",
+                        "comment",
+                        "decidedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "ruleId",
+                  "documentType",
+                  "documentId",
+                  "documentNumber",
+                  "documentCurrency",
+                  "documentTotalAmount",
+                  "status",
+                  "requiredApprovals",
+                  "approvalCount",
+                  "preparedBy",
+                  "submittedBy",
+                  "submittedAt",
+                  "submitNote",
+                  "decidedAt",
+                  "decidedBy",
+                  "rejectionReason",
+                  "action",
+                  "resultId",
+                  "expiresAt",
+                  "closedReason",
+                  "createdAt",
+                  "updatedAt",
+                  "decisions"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /approvals/{requestId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `billing:access` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `requestId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Document approval request |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_approvals_requestId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /approvals/{requestId}/approve",
+      "kind": "endpoint",
+      "title": "Approve a pending document approval request",
+      "summary": "Approve a pending document approval request through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/approvals/{requestId}/approve",
+        "auth": "Requires a tenant OAuth token with the `billing:access` permission.",
+        "params": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "comment": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "approval_request"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "ruleId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "QUOTE",
+                      "CREDIT_NOTE",
+                      "EXPENSE",
+                      "REFUND",
+                      "INVOICE_WRITE_OFF"
+                    ]
+                  },
+                  "documentId": {
+                    "type": "string"
+                  },
+                  "documentNumber": {
+                    "type": "string"
+                  },
+                  "documentCurrency": {
+                    "type": "string"
+                  },
+                  "documentTotalAmount": {
+                    "type": "string"
+                  },
+                  "contentMatchesCurrent": {
+                    "description": "Indicates whether the document still matches the commercial terms approved on this request. Included only on the newest approved or previously approved canceled request when listing a single document without a status filter.",
+                    "examples": [
+                      true
+                    ],
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "APPROVED",
+                      "REJECTED",
+                      "CANCELED",
+                      "EXPIRED"
+                    ]
+                  },
+                  "requiredApprovals": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "approvalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "preparedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "submittedBy": {
+                    "type": "string"
+                  },
+                  "submittedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "submitNote": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rejectionReason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "refund",
+                              "sales_receipt_refund",
+                              "invoice_write_off"
+                            ],
+                            "description": "Which command is held.",
+                            "examples": [
+                              "refund"
+                            ],
+                            "x-enum-descriptions": {
+                              "refund": "A refund of a payment or credit note.",
+                              "sales_receipt_refund": "A refund of a sales receipt.",
+                              "invoice_write_off": "A write-off of an invoice balance."
+                            }
+                          },
+                          "salesReceiptId": {
+                            "description": "Set for a sales receipt refund.",
+                            "examples": [
+                              "sr_01J9A4K2M8N5P7Q3R6S9"
+                            ],
+                            "type": "string"
+                          },
+                          "invoiceId": {
+                            "description": "Set for a write-off.",
+                            "examples": [
+                              "inv_01J9A4K2M8N5P7Q3R6S9"
+                            ],
+                            "type": "string"
+                          },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {},
+                            "description": "The held command parameters.",
+                            "examples": [
+                              {
+                                "reason": "Customer ceased operations."
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "params"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The refund or write-off held until the last approval, with money amounts as digit strings. Null for document approvals.",
+                    "examples": [
+                      {
+                        "kind": "invoice_write_off",
+                        "invoiceId": "inv_01J9A4K2M8N5P7Q3R6S9",
+                        "params": {
+                          "reason": "Customer ceased operations."
+                        }
+                      }
+                    ]
+                  },
+                  "resultId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The refund or written-off invoice posted by the final approval, otherwise null.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "expiresAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Unix epoch seconds after which a pending refund or write-off request expires. Null for document approvals.",
+                    "examples": [
+                      1789900000
+                    ]
+                  },
+                  "closedReason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why the request expired or was canceled as stale.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "decisions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "approval_decision"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "approverUserId": {
+                          "type": "string"
+                        },
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "APPROVED",
+                            "REJECTED"
+                          ]
+                        },
+                        "comment": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "approverUserId",
+                        "decision",
+                        "comment",
+                        "decidedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "ruleId",
+                  "documentType",
+                  "documentId",
+                  "documentNumber",
+                  "documentCurrency",
+                  "documentTotalAmount",
+                  "status",
+                  "requiredApprovals",
+                  "approvalCount",
+                  "preparedBy",
+                  "submittedBy",
+                  "submittedAt",
+                  "submitNote",
+                  "decidedAt",
+                  "decidedBy",
+                  "rejectionReason",
+                  "action",
+                  "resultId",
+                  "expiresAt",
+                  "closedReason",
+                  "createdAt",
+                  "updatedAt",
+                  "decisions"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /approvals/{requestId}/approve\n```\n\nWho can call it: Requires a tenant OAuth token with the `billing:access` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `requestId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `comment` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Approval recorded |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_approvals_requestId_approve"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "batchId": "docs-proj-errors-projects-67",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-not-found",
+      "kind": "error",
+      "title": "Workflow state not found",
+      "summary": "The workflow state could not be found.",
+      "fields": {
+        "code": "projects/workflow-state-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "GET /v1/organizations/:organizationId/home-dashboard",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "DELETE /v1/organizations/:organizationId/workflow-states/:id",
+          "GET /v1/organizations/:organizationId/workflow-states/:id",
+          "PATCH /v1/organizations/:organizationId/workflow-states/:id",
+          "PUT /v1/organizations/:organizationId/workflows/:workItemTypeId/blueprint"
+        ],
+        "status": 404,
+        "meaning": "The workflow state could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by GET /v1/organizations/:organizationId/home-dashboard.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by DELETE /v1/organizations/:organizationId/workflow-states/:id.",
+          "Returned by GET /v1/organizations/:organizationId/workflow-states/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/workflow-states/:id.",
+          "Returned by PUT /v1/organizations/:organizationId/workflows/:workItemTypeId/blueprint."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-not-found` · HTTP 404\n\nThe workflow state could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `GET /v1/organizations/:organizationId/home-dashboard`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `DELETE /v1/organizations/:organizationId/workflow-states/:id`\n- `GET /v1/organizations/:organizationId/workflow-states/:id`\n- `PATCH /v1/organizations/:organizationId/workflow-states/:id`\n- `PUT /v1/organizations/:organizationId/workflows/:workItemTypeId/blueprint`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-order-conflict",
+      "kind": "error",
+      "title": "Workflow state order conflict",
+      "summary": "List all active workspace workflow states and send their IDs once each, in category order.",
+      "fields": {
+        "code": "projects/workflow-state-order-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/workflow-states/reorder"
+        ],
+        "status": 409,
+        "meaning": "List all active workspace workflow states and send their IDs once each, in category order.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/workflow-states/reorder."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-order-conflict` · HTTP 409\n\nList all active workspace workflow states and send their IDs once each, in category order."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/workflow-states/reorder`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-order-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-replacement-invalid",
+      "kind": "error",
+      "title": "Workflow state replacement invalid",
+      "summary": "The replacement state must be another active state of this Team.",
+      "fields": {
+        "code": "projects/workflow-state-replacement-invalid",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The replacement state must be another active state of this Team.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-replacement-invalid` · HTTP 400\n\nThe replacement state must be another active state of this Team."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-replacement-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-replacement-required",
+      "kind": "error",
+      "title": "Workflow state replacement required",
+      "summary": "Choose a replacement state for the Issues in this state.",
+      "fields": {
+        "code": "projects/workflow-state-replacement-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Choose a replacement state for the Issues in this state.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-replacement-required` · HTTP 409\n\nChoose a replacement state for the Issues in this state."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-replacement-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-required",
+      "kind": "error",
+      "title": "Workflow state required",
+      "summary": "At least one workflow state must remain active.",
+      "fields": {
+        "code": "projects/workflow-state-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/workflow-states/:id"
+        ],
+        "status": 409,
+        "meaning": "At least one workflow state must remain active.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/workflow-states/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-required` · HTTP 409\n\nAt least one workflow state must remain active."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/workflow-states/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workspace-announcement-not-found",
+      "kind": "error",
+      "title": "Workspace announcement not found",
+      "summary": "Workspace announcement not found.",
+      "fields": {
+        "code": "projects/workspace-announcement-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/announcements/:announcementId/withdraw"
+        ],
+        "status": 404,
+        "meaning": "Workspace announcement not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/announcements/:announcementId/withdraw."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workspace-announcement-not-found` · HTTP 404\n\nWorkspace announcement not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/announcements/:announcementId/withdraw`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workspace-announcement-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workspace-url-key-unavailable",
+      "kind": "error",
+      "title": "Workspace URL key unavailable",
+      "summary": "This workspace URL key is not available. Choose a different key.",
+      "fields": {
+        "code": "projects/workspace-url-key-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This workspace URL key is not available. Choose a different key.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workspace-url-key-unavailable` · HTTP 409\n\nThis workspace URL key is not available. Choose a different key."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workspace-url-key-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

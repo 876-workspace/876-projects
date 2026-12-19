@@ -1,0 +1,237 @@
+{
+  "batchId": "docs-bill-sdk-bankdeposits",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankDeposits",
+      "kind": "sdk-resource",
+      "title": "Bank deposits",
+      "summary": "The bankDeposits resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "bankDeposits",
+        "package": "@876/billing",
+        "methods": [
+          "bankDeposits.list",
+          "bankDeposits.retrieve",
+          "bankDeposits.create",
+          "bankDeposits.void"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankDeposits` is a resource of `@876/billing`. Call its methods on the client as `client.bankDeposits.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankDeposits.list`\n- `bankDeposits.retrieve`\n- `bankDeposits.create`\n- `bankDeposits.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "bankDeposits"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDeposits.list",
+      "kind": "sdk-method",
+      "title": "List bank deposits",
+      "summary": "List bank deposits with bankDeposits.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDeposits",
+        "qualifiedName": "bankDeposits.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDeposits.list(options?: RequestOptions | undefined): Promise<Result<BankDepositList>>",
+        "returns": {
+          "type": "Result<BankDepositList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDeposits.list(options?: RequestOptions | undefined): Promise<Result<BankDepositList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDepositList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDeposits.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank deposit",
+      "summary": "Retrieve a bank deposit with bankDeposits.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDeposits",
+        "qualifiedName": "bankDeposits.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDeposits.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>",
+        "returns": {
+          "type": "Result<BankDeposit>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDeposits.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDeposit>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDeposits.create",
+      "kind": "sdk-method",
+      "title": "Create a bank deposit",
+      "summary": "Create a bank deposit with bankDeposits.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDeposits",
+        "qualifiedName": "bankDeposits.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BankDepositCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDeposits.create(params: BankDepositCreateParams, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>",
+        "returns": {
+          "type": "Result<BankDeposit>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDeposits.create(params: BankDepositCreateParams, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BankDepositCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDeposit>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankDeposits.void",
+      "kind": "sdk-method",
+      "title": "Void bank deposits",
+      "summary": "Void bank deposits with bankDeposits.void in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankDeposits",
+        "qualifiedName": "bankDeposits.void",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankDeposits.void(id: string, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>",
+        "returns": {
+          "type": "Result<BankDeposit>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankDeposits.void(id: string, options?: RequestOptions | undefined): Promise<Result<BankDeposit>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankDeposit>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

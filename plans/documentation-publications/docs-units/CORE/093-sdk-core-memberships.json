@@ -1,0 +1,127 @@
+{
+  "batchId": "docs-core-sdk-core-memberships",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/memberships",
+      "kind": "sdk-resource",
+      "title": "Memberships",
+      "summary": "The memberships resource of the 876 Core platform SDK, with 2 methods.",
+      "fields": {
+        "name": "memberships",
+        "package": "@876/core",
+        "methods": [
+          "memberships.listRouting",
+          "memberships.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`memberships` is a resource of `@876/core`. Call its methods on the client as `client.memberships.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `memberships.listRouting`\n- `memberships.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "memberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/memberships.listRouting",
+      "kind": "sdk-method",
+      "title": "List routing",
+      "summary": "List routing with memberships.listRouting in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "memberships",
+        "qualifiedName": "memberships.listRouting",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ userId: string; orgSlug?: string | undefined; status?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "memberships.listRouting(params: { userId: string; orgSlug?: string | undefined; status?: string | undefined; }): Promise<LookupResult<{ data: PlatformRoutingMembership[]; }>>",
+        "returns": {
+          "type": "LookupResult<{ data: PlatformRoutingMembership[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmemberships.listRouting(params: { userId: string; orgSlug?: string | undefined; status?: string | undefined; }): Promise<LookupResult<{ data: PlatformRoutingMembership[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ userId: string; orgSlug?: string \\| undefined; status?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<{ data: PlatformRoutingMembership[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "listRouting"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/memberships.list",
+      "kind": "sdk-method",
+      "title": "List memberships",
+      "summary": "List memberships with memberships.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "memberships",
+        "qualifiedName": "memberships.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CursorPageParams & { organizationId?: string | undefined; userId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "memberships.list(params: CursorPageParams & { organizationId?: string | undefined; userId?: string | undefined; }): Promise<LookupResult<PlatformList<PlatformMembership>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformMembership>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmemberships.list(params: CursorPageParams & { organizationId?: string | undefined; userId?: string | undefined; }): Promise<LookupResult<PlatformList<PlatformMembership>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CursorPageParams & { organizationId?: string \\| undefined; userId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformMembership>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/memberships.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

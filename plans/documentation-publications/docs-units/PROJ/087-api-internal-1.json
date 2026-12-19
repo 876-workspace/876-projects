@@ -1,0 +1,290 @@
+{
+  "batchId": "docs-proj-api-internal-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/agent-artifact-retention",
+      "kind": "endpoint",
+      "title": "List agent artifact retention",
+      "summary": "List agent artifact retention through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/agent-artifact-retention",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/agent-artifact-retention\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/agent-capture/agent-capture.internal-routes.ts",
+          "symbol": "GET /internal/agent-artifact-retention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/ai-catalog/sync",
+      "kind": "endpoint",
+      "title": "List sync",
+      "summary": "List sync through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/ai-catalog/sync",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/ai-catalog/sync\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.internal-routes.ts",
+          "symbol": "GET /internal/ai-catalog/sync"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/automation/drain",
+      "kind": "endpoint",
+      "title": "List drain",
+      "summary": "List drain through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/automation/drain",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/automation-subject-not-found",
+          "projects/invalid-request",
+          "projects/issue-template-fields-required",
+          "projects/template-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/automation/drain\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/automation-subject-not-found`\n- `projects/invalid-request`\n- `projects/issue-template-fields-required`\n- `projects/template-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/automation/automation.internal-routes.ts",
+          "symbol": "GET /internal/automation/drain"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /internal/automation/drain",
+      "kind": "endpoint",
+      "title": "Run drain",
+      "summary": "Run drain through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/internal/automation/drain",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "errors": [
+          "projects/automation-subject-not-found",
+          "projects/invalid-request",
+          "projects/issue-template-fields-required",
+          "projects/template-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /internal/automation/drain\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/automation-subject-not-found`\n- `projects/invalid-request`\n- `projects/issue-template-fields-required`\n- `projects/template-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/automation/automation.internal-routes.ts",
+          "symbol": "POST /internal/automation/drain"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/cycles/schedule",
+      "kind": "endpoint",
+      "title": "List schedule",
+      "summary": "List schedule through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/cycles/schedule",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/cycles/schedule\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/team-cycle-scheduler.internal-routes.ts",
+          "symbol": "GET /internal/cycles/schedule"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/daily-review/notify",
+      "kind": "endpoint",
+      "title": "List notify",
+      "summary": "List notify through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/daily-review/notify",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/daily-review/notify\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/behaviour/daily-review.routes.ts",
+          "symbol": "GET /internal/daily-review/notify"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /internal/daily-review/notify",
+      "kind": "endpoint",
+      "title": "Run notify",
+      "summary": "Run notify through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/internal/daily-review/notify",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /internal/daily-review/notify\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/behaviour/daily-review.routes.ts",
+          "symbol": "POST /internal/daily-review/notify"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/delivery/reconcile",
+      "kind": "endpoint",
+      "title": "List reconcile",
+      "summary": "List reconcile through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/delivery/reconcile",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/completion-blocked",
+          "projects/delivery-workflow-state-missing",
+          "projects/execution-not-found",
+          "projects/execution-required",
+          "projects/invalid-request",
+          "projects/invalid-run-transition",
+          "projects/issue-not-found",
+          "projects/run-immutable",
+          "projects/run-not-found",
+          "projects/waiver-authorization-required"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/delivery/reconcile\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/completion-blocked`\n- `projects/delivery-workflow-state-missing`\n- `projects/execution-not-found`\n- `projects/execution-required`\n- `projects/invalid-request`\n- `projects/invalid-run-transition`\n- `projects/issue-not-found`\n- `projects/run-immutable`\n- `projects/run-not-found`\n- `projects/waiver-authorization-required`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.recovery-routes.ts",
+          "symbol": "GET /internal/delivery/reconcile"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

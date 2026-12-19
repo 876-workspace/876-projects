@@ -1,0 +1,166 @@
+{
+  "batchId": "docs-proj-api-local",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /local/auth/login",
+      "kind": "endpoint",
+      "title": "Run login",
+      "summary": "Run login through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/local/auth/login",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /local/auth/login\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/local-access.routes.ts",
+          "symbol": "POST /local/auth/login"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /local/auth/logout",
+      "kind": "endpoint",
+      "title": "Run logout",
+      "summary": "Run logout through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/local/auth/logout",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /local/auth/logout\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/local-access.routes.ts",
+          "symbol": "POST /local/auth/logout"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /local/auth/session",
+      "kind": "endpoint",
+      "title": "List session",
+      "summary": "List session through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/local/auth/session",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /local/auth/session\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/local-access.routes.ts",
+          "symbol": "GET /local/auth/session"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /local/storage/:id/read",
+      "kind": "endpoint",
+      "title": "List read",
+      "summary": "List read through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/local/storage/:id/read",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /local/storage/:id/read\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/local-access.routes.ts",
+          "symbol": "GET /local/storage/:id/read"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /local/storage/:id/upload",
+      "kind": "endpoint",
+      "title": "Replace upload",
+      "summary": "Replace upload through the Projects API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/local/storage/:id/upload",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /local/storage/:id/upload\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/local-access.routes.ts",
+          "symbol": "PUT /local/storage/:id/upload"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

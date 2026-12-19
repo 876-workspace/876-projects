@@ -1,0 +1,435 @@
+{
+  "batchId": "docs-proj-sdk-layouts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/layouts",
+      "kind": "sdk-resource",
+      "title": "Layouts",
+      "summary": "The layouts resource of the 876 Projects SDK, with 7 methods.",
+      "fields": {
+        "name": "layouts",
+        "package": "@876/projects",
+        "methods": [
+          "layouts.list",
+          "layouts.create",
+          "layouts.retrieve",
+          "layouts.update",
+          "layouts.delete",
+          "layouts.makeDefault",
+          "layouts.resolve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`layouts` is a resource of `@876/projects`. Call its methods on the client as `client.layouts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `layouts.list`\n- `layouts.create`\n- `layouts.retrieve`\n- `layouts.update`\n- `layouts.delete`\n- `layouts.makeDefault`\n- `layouts.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "layouts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.list",
+      "kind": "sdk-method",
+      "title": "List layouts",
+      "summary": "List layouts with layouts.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListLayoutsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.list(organizationId: string, query?: ListLayoutsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.list(organizationId: string, query?: ListLayoutsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListLayoutsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.create",
+      "kind": "sdk-method",
+      "title": "Create a layout",
+      "summary": "Create a layout with layouts.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateLayoutInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.create(organizationId: string, input: CreateLayoutInput, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.create(organizationId: string, input: CreateLayoutInput, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateLayoutInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a layout",
+      "summary": "Retrieve a layout with layouts.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.update",
+      "kind": "sdk-method",
+      "title": "Update a layout",
+      "summary": "Update a layout with layouts.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateLayoutInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.update(organizationId: string, id: string, input: UpdateLayoutInput, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.update(organizationId: string, id: string, input: UpdateLayoutInput, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateLayoutInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.delete",
+      "kind": "sdk-method",
+      "title": "Delete a layout",
+      "summary": "Delete a layout with layouts.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.makeDefault",
+      "kind": "sdk-method",
+      "title": "Make default",
+      "summary": "Make default with layouts.makeDefault in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.makeDefault",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "layouts.makeDefault(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.makeDefault(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "makeDefault"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/layouts.resolve",
+      "kind": "sdk-method",
+      "title": "Resolve layouts",
+      "summary": "Resolve layouts with layouts.resolve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "layouts",
+        "qualifiedName": "layouts.resolve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ResolveLayoutQuery & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "layouts.resolve(organizationId: string, query: ResolveLayoutQuery & RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlayouts.resolve(organizationId: string, query: ResolveLayoutQuery & RequestOptions): Promise<Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ResolveLayoutQuery & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.layout\"; id: string | null; entity: LayoutEntity; workItemTypeId: string | null; name: string; version: number; isDefault: boolean; builtIn: boolean; sections: { key: string; title: string; columns: 2 | 1; fields: { fieldKey: string; width: 2 | 1; visible: boolean; }[]; }[]; rules: { key: string; when: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; then: { fieldKey: string; effect: \"disable\" | \"require\" | \"show\" | \"hide\"; }[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/layouts.ts",
+          "symbol": "resolve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "batchId": "docs-proj-sdk-releaseunits-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.createImpactGoal",
+      "kind": "sdk-method",
+      "title": "Create impact goal",
+      "summary": "Create impact goal with releaseUnits.createImpactGoal in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.createImpactGoal",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releaseUnits.createImpactGoal(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ goalId: string; issues: { issueId: string; identifier: string; unit: string; projectId: string; step: number; of: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ goalId: string; issues: { issueId: string; identifier: string; unit: string; projectId: string; step: number; of: number; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.createImpactGoal(organizationId: string, projectId: string, unitId: string, options?: RequestOptions): Promise<Result<{ goalId: string; issues: { issueId: string; identifier: string; unit: string; projectId: string; step: number; of: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ goalId: string; issues: { issueId: string; identifier: string; unit: string; projectId: string; step: number; of: number; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "createImpactGoal"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releaseUnits.compare",
+      "kind": "sdk-method",
+      "title": "Compare release units",
+      "summary": "Compare release units with releaseUnits.compare in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releaseUnits",
+        "qualifiedName": "releaseUnits.compare",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ from: string; to: string; } & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "releaseUnits.compare(organizationId: string, projectId: string, unitId: string, query: { from: string; to: string; } & RequestOptions): Promise<Result<{ unit: string; from: string; to: string; entries: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; breaking: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; migrations: string[]; billOfMaterials: { package: string; change: \"added\" | \"removed\" | \"version-changed\"; from: string | null; to: string | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ unit: string; from: string; to: string; entries: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; breaking: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; migrations: string[]; billOfMaterials: { package: string; change: \"added\" | \"removed\" | \"version-changed\"; from: string | null; to: string | null; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleaseUnits.compare(organizationId: string, projectId: string, unitId: string, query: { from: string; to: string; } & RequestOptions): Promise<Result<{ unit: string; from: string; to: string; entries: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; breaking: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; migrations: string[]; billOfMaterials: { package: string; change: \"added\" | \"removed\" | \"version-changed\"; from: string | null; to: string | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `query` | `{ from: string; to: string; } & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ unit: string; from: string; to: string; entries: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; breaking: { version: string; category: string; summary: string; breaking: boolean; userVisible: boolean; }[]; migrations: string[]; billOfMaterials: { package: string; change: \"added\" | \"removed\" | \"version-changed\"; from: string | null; to: string | null; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "compare"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

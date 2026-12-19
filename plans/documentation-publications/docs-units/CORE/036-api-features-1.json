@@ -1,0 +1,397 @@
+{
+  "batchId": "docs-core-api-features-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /features",
+      "kind": "endpoint",
+      "title": "List features",
+      "summary": "Returns a paginated list of all feature flags.",
+      "fields": {
+        "method": "GET",
+        "path": "/features",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(featureSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /features\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.read`.\n\nThe query is validated by `listFeaturesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(featureSchema)` | Features returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-list_features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /features",
+      "kind": "endpoint",
+      "title": "Create feature flag",
+      "summary": "Creates a new feature flag in PostHog and mirrors it locally.",
+      "fields": {
+        "method": "POST",
+        "path": "/features",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createFeatureBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "featureSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /features\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.write`.\n\nThe request body is validated by `createFeatureBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `featureSchema` | Feature created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-create_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /features/:feature_id",
+      "kind": "endpoint",
+      "title": "Delete feature flag",
+      "summary": "Deletes the feature flag from PostHog and removes the local mirror.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/features/:feature_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "featureDeletedSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /features/:feature_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `feature_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `featureDeletedSchema` | Feature deleted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-delete_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /features/:feature_id",
+      "kind": "endpoint",
+      "title": "Retrieve feature",
+      "summary": "Returns a single feature flag by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/features/:feature_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "featureSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /features/:feature_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `feature_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `featureSchema` | Feature returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-retrieve_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /features/:feature_id",
+      "kind": "endpoint",
+      "title": "Update feature metadata",
+      "summary": "Updates a feature flag.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/features/:feature_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateFeatureBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "featureSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /features/:feature_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.write`.\n\nThe request body is validated by `updateFeatureBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `feature_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `featureSchema` | Feature updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-update_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /features/:feature_id/grants",
+      "kind": "endpoint",
+      "title": "List feature overrides",
+      "summary": "Returns all organization and user overrides attached to a specific feature flag, with identity details.",
+      "fields": {
+        "method": "GET",
+        "path": "/features/:feature_id/grants",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "featureGrantsSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /features/:feature_id/grants\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `feature_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `featureGrantsSchema` | Feature grants returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-list_feature_grants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /features/evaluate",
+      "kind": "endpoint",
+      "title": "Evaluate feature flags",
+      "summary": "Resolves enabled feature flags for a user, organization, app, or combined context.",
+      "fields": {
+        "method": "GET",
+        "path": "/features/evaluate",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(featureSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /features/evaluate\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.read`.\n\nThe query is validated by `evaluateFeaturesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(featureSchema)` | Features evaluated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-evaluate_features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /features/evaluate/details",
+      "kind": "endpoint",
+      "title": "Explain feature evaluation decisions",
+      "summary": "Returns every applicable feature with its rollout source, global, parent, module entitlement, organization, user, and final evaluation state.",
+      "fields": {
+        "method": "GET",
+        "path": "/features/evaluate/details",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(featureEvaluationDecisionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /features/evaluate/details\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.read`.\n\nThe query is validated by `evaluateFeaturesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(featureEvaluationDecisionSchema)` | Feature evaluation decisions returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/features/features.routes.ts",
+          "symbol": "features-evaluate_feature_details"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

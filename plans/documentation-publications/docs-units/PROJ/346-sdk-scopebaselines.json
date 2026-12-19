@@ -1,0 +1,285 @@
+{
+  "batchId": "docs-proj-sdk-scopebaselines",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/scopeBaselines",
+      "kind": "sdk-resource",
+      "title": "Scope baselines",
+      "summary": "The scopeBaselines resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "scopeBaselines",
+        "package": "@876/projects",
+        "methods": [
+          "scopeBaselines.list",
+          "scopeBaselines.create",
+          "scopeBaselines.retrieve",
+          "scopeBaselines.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`scopeBaselines` is a resource of `@876/projects`. Call its methods on the client as `client.scopeBaselines.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `scopeBaselines.list`\n- `scopeBaselines.create`\n- `scopeBaselines.retrieve`\n- `scopeBaselines.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "scopeBaselines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/scopeBaselines.list",
+      "kind": "sdk-method",
+      "title": "List scope baselines",
+      "summary": "List scope baselines with scopeBaselines.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "scopeBaselines",
+        "qualifiedName": "scopeBaselines.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListScopeBaselinesInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "scopeBaselines.list(organizationId: string, engagementId: string, query?: ListScopeBaselinesInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nscopeBaselines.list(organizationId: string, engagementId: string, query?: ListScopeBaselinesInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `query` | `ListScopeBaselinesInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/baselines.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/scopeBaselines.create",
+      "kind": "sdk-method",
+      "title": "Create a scope baseline",
+      "summary": "Create a scope baseline with scopeBaselines.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "scopeBaselines",
+        "qualifiedName": "scopeBaselines.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateScopeBaselineInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "scopeBaselines.create(organizationId: string, engagementId: string, input: CreateScopeBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nscopeBaselines.create(organizationId: string, engagementId: string, input: CreateScopeBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `CreateScopeBaselineInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/baselines.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/scopeBaselines.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a scope baseline",
+      "summary": "Retrieve a scope baseline with scopeBaselines.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "scopeBaselines",
+        "qualifiedName": "scopeBaselines.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "baselineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "scopeBaselines.retrieve(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nscopeBaselines.retrieve(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `baselineId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/baselines.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/scopeBaselines.update",
+      "kind": "sdk-method",
+      "title": "Update a scope baseline",
+      "summary": "Update a scope baseline with scopeBaselines.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "scopeBaselines",
+        "qualifiedName": "scopeBaselines.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "baselineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateScopeBaselineInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "scopeBaselines.update(organizationId: string, baselineId: string, input: CreateScopeBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nscopeBaselines.update(organizationId: string, baselineId: string, input: CreateScopeBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `baselineId` | `string` | Yes |  |\n| `input` | `CreateScopeBaselineInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/baselines.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

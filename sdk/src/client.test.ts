@@ -95,7 +95,8 @@ describe('client / runtime', () => {
       credential: testCredential().credential,
       fetch: mockFetch,
     })
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
     expect(
       await client.delivery.runs.complete(
         'org',
@@ -111,7 +112,9 @@ describe('client / runtime', () => {
       error,
     })
     const [, init] = mockFetch.mock.calls[0] ?? []
-    expect(init?.signal).toBe(signal)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+    controller.abort()
+    expect(init?.signal?.aborted).toBe(true)
     expect(JSON.parse(String(init?.body))).toEqual({
       result: 'partial',
       completionSummary: 'Tracking gaps remain visible.',
@@ -185,12 +188,14 @@ describe('client / runtime', () => {
       'host',
       'initiatives',
       'issueDependencies',
+      'issueIntake',
       'issueRelations',
       'issueTemplates',
       'issues',
       'knowledge',
       'labels',
       'layouts',
+      'members',
       'metrics',
       'modules',
       'myWork',
@@ -233,6 +238,7 @@ describe('client / runtime', () => {
       'workItemTypes',
       'workflowStates',
       'workflows',
+      'workspaceAnnouncements',
     ])
   })
 
@@ -340,6 +346,7 @@ describe('client / runtime', () => {
       'http://projects.test/v1/tenants/org_1',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -428,6 +435,7 @@ describe('client / runtime', () => {
       'http://projects.test/v1/tenants/ensure',
       {
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',

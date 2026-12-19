@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-10",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-agreement-executed-file-required",
+      "kind": "error",
+      "title": "Customers agreement executed file required",
+      "summary": "An executed agreement requires a stored executed file and SHA-256 hash.",
+      "fields": {
+        "code": "projects/customers-agreement-executed-file-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An executed agreement requires a stored executed file and SHA-256 hash.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-agreement-executed-file-required` · HTTP 422\n\nAn executed agreement requires a stored executed file and SHA-256 hash."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-agreement-executed-file-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-agreement-immutable",
+      "kind": "error",
+      "title": "Customers agreement immutable",
+      "summary": "Executed agreements are immutable; create an amendment instead.",
+      "fields": {
+        "code": "projects/customers-agreement-immutable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Executed agreements are immutable; create an amendment instead.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-agreement-immutable` · HTTP 409\n\nExecuted agreements are immutable; create an amendment instead."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-agreement-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-agreement-invalid-transition",
+      "kind": "error",
+      "title": "Customers agreement invalid transition",
+      "summary": "The requested agreement status transition is not permitted.",
+      "fields": {
+        "code": "projects/customers-agreement-invalid-transition",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The requested agreement status transition is not permitted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-agreement-invalid-transition` · HTTP 422\n\nThe requested agreement status transition is not permitted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-agreement-invalid-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-agreement-not-found",
+      "kind": "error",
+      "title": "Customers agreement not found",
+      "summary": "The agreement could not be found.",
+      "fields": {
+        "code": "projects/customers-agreement-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The agreement could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-agreement-not-found` · HTTP 404\n\nThe agreement could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-agreement-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-agreement-parent-not-found",
+      "kind": "error",
+      "title": "Customers agreement parent not found",
+      "summary": "The referenced parent agreement could not be found.",
+      "fields": {
+        "code": "projects/customers-agreement-parent-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The referenced parent agreement could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-agreement-parent-not-found` · HTTP 404\n\nThe referenced parent agreement could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-agreement-parent-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-ai-invalid-output",
+      "kind": "error",
+      "title": "Customers AI invalid output",
+      "summary": "The AI service returned an invalid response.",
+      "fields": {
+        "code": "projects/customers-ai-invalid-output",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The AI service returned an invalid response.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-ai-invalid-output` · HTTP 502\n\nThe AI service returned an invalid response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-ai-invalid-output"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-ai-unavailable",
+      "kind": "error",
+      "title": "Customers AI unavailable",
+      "summary": "The AI service is currently unavailable.",
+      "fields": {
+        "code": "projects/customers-ai-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The AI service is currently unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-ai-unavailable` · HTTP 502\n\nThe AI service is currently unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-ai-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-approval-already-decided",
+      "kind": "error",
+      "title": "Customers approval already decided",
+      "summary": "This approval has already been decided.",
+      "fields": {
+        "code": "projects/customers-approval-already-decided",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This approval has already been decided.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-approval-already-decided` · HTTP 409\n\nThis approval has already been decided."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-approval-already-decided"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

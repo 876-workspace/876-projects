@@ -1,0 +1,542 @@
+{
+  "batchId": "docs-inv-api-chart-accounts-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/chart-accounts",
+      "kind": "endpoint",
+      "title": "List chart accounts",
+      "summary": "List chart accounts through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/chart-accounts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "classification",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "detailType",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "postingPolicy",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "isSystemAccount",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "exposeToInvoiceExpenses",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "accounting:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/chart-accounts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:read`.\n\nResource `chart-accounts`, operation `list`, served by `billing`.\n\nPagination: cursor."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `classification` | query |  | No |  |\n| `type` | query |  | No |  |\n| `detailType` | query |  | No |  |\n| `status` | query |  | No |  |\n| `parentId` | query |  | No |  |\n| `postingPolicy` | query |  | No |  |\n| `isSystemAccount` | query |  | No |  |\n| `currency` | query |  | No |  |\n| `exposeToInvoiceExpenses` | query |  | No |  |\n| `q` | query |  | No |  |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/chart-accounts",
+      "kind": "endpoint",
+      "title": "Create a chart account",
+      "summary": "Create a chart account through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/chart-accounts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "accounting:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/chart-accounts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:write`.\n\nResource `chart-accounts`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/chart-accounts/:chartAccountId",
+      "kind": "endpoint",
+      "title": "Delete a chart account",
+      "summary": "Delete a chart account through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/chart-accounts/:chartAccountId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "accounting:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/chart-accounts/:chartAccountId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:write`.\n\nResource `chart-accounts`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/chart-accounts/:chartAccountId",
+      "kind": "endpoint",
+      "title": "Retrieve a chart account",
+      "summary": "Retrieve a chart account through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/chart-accounts/:chartAccountId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "accounting:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/chart-accounts/:chartAccountId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:read`.\n\nResource `chart-accounts`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/chart-accounts/:chartAccountId",
+      "kind": "endpoint",
+      "title": "Update a chart account",
+      "summary": "Update a chart account through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/chart-accounts/:chartAccountId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "accounting:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/chart-accounts/:chartAccountId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:write`.\n\nResource `chart-accounts`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/chart-accounts/:chartAccountId/activate",
+      "kind": "endpoint",
+      "title": "Run activate",
+      "summary": "Run activate through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/chart-accounts/:chartAccountId/activate",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "accounting:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/chart-accounts/:chartAccountId/activate\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:write`.\n\nResource `chart-accounts`, operation `activate`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.activate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.activate"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/chart-accounts/:chartAccountId/deactivate",
+      "kind": "endpoint",
+      "title": "Run deactivate",
+      "summary": "Run deactivate through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/chart-accounts/:chartAccountId/deactivate",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "accounting:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/chart-accounts/:chartAccountId/deactivate\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:write`.\n\nResource `chart-accounts`, operation `deactivate`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.deactivate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.deactivate"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/chart-accounts/:chartAccountId/transactions",
+      "kind": "endpoint",
+      "title": "List transactions",
+      "summary": "List transactions through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/chart-accounts/:chartAccountId/transactions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "chartAccountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "accounting:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/chart-accounts/:chartAccountId/transactions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:read`.\n\nResource `chart-accounts`, operation `list`, served by `billing`.\n\nPagination: cursor."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `chartAccountId` | path | `string` | Yes |  |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/ledger/ledger.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/ledger/ledger.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-proj-api-corrections",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/corrections",
+      "kind": "endpoint",
+      "title": "Create a correction",
+      "summary": "Create a correction through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/corrections",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/finding-not-found",
+          "projects/invalid-request",
+          "projects/issue-project-required",
+          "projects/run-immutable",
+          "projects/run-task-not-found",
+          "projects/task-structural-wrapper",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/corrections\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/finding-not-found`\n- `projects/invalid-request`\n- `projects/issue-project-required`\n- `projects/run-immutable`\n- `projects/run-task-not-found`\n- `projects/task-structural-wrapper`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reviews/reviews.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/corrections"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

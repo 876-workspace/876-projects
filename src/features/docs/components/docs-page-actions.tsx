@@ -16,6 +16,8 @@ export function DocsPageActions({
   const [copied, setCopied] = useState(false)
   const mountedRef = useRef(true)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [linkCopied, setLinkCopied] = useState(false)
+  const linkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     mountedRef.current = true
@@ -24,6 +26,10 @@ export function DocsPageActions({
       if (resetTimerRef.current !== null) {
         clearTimeout(resetTimerRef.current)
         resetTimerRef.current = null
+      }
+      if (linkTimerRef.current !== null) {
+        clearTimeout(linkTimerRef.current)
+        linkTimerRef.current = null
       }
     }
   }, [])
@@ -47,6 +53,25 @@ export function DocsPageActions({
         }}
       >
         {copied ? 'Copied' : 'Copy as Markdown'}
+      </button>
+      <button
+        type="button"
+        className={actionClass}
+        onClick={() => {
+          const link = window.location.href
+          void navigator.clipboard.writeText(link).then(() => {
+            if (!mountedRef.current) return
+            setLinkCopied(true)
+            if (linkTimerRef.current !== null)
+              clearTimeout(linkTimerRef.current)
+            linkTimerRef.current = setTimeout(() => {
+              linkTimerRef.current = null
+              setLinkCopied(false)
+            }, 2000)
+          })
+        }}
+      >
+        {linkCopied ? 'Link copied' : 'Copy link'}
       </button>
       <a href={markdownHref} className={actionClass}>
         View as Markdown

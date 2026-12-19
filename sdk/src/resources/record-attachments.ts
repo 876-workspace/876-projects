@@ -1,3 +1,4 @@
+import { projectsFetch } from '../request-timeout.js'
 import { credentialHeaders } from '../credential-headers.js'
 import {
   recordAttachmentListEnvelopeSchema,
@@ -102,7 +103,7 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           } satisfies ClientError,
         }
-      const response = await (0, runtime.fetch)(
+      const response = await projectsFetch(runtime.fetch)(
         `${runtime.baseUrl}${root(org)}/${encodeURIComponent(fileId)}/content${toContentQuery(query)}`,
         {
           method: 'GET',

@@ -1,0 +1,249 @@
+{
+  "batchId": "docs-bill-sdk-importmappingtemplates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/importMappingTemplates",
+      "kind": "sdk-resource",
+      "title": "Import mapping templates",
+      "summary": "The importMappingTemplates resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "importMappingTemplates",
+        "package": "@876/billing",
+        "methods": [
+          "importMappingTemplates.list",
+          "importMappingTemplates.create",
+          "importMappingTemplates.update",
+          "importMappingTemplates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`importMappingTemplates` is a resource of `@876/billing`. Call its methods on the client as `client.importMappingTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `importMappingTemplates.list`\n- `importMappingTemplates.create`\n- `importMappingTemplates.update`\n- `importMappingTemplates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "importMappingTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/importMappingTemplates.list",
+      "kind": "sdk-method",
+      "title": "List import mapping templates",
+      "summary": "List import mapping templates with importMappingTemplates.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.list",
+        "parameters": [
+          {
+            "name": "module",
+            "type": "\"invoices\" | \"items\" | \"customers\" | \"quotes\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.list(module: \"invoices\" | \"items\" | \"customers\" | \"quotes\", options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.list(module: \"invoices\" | \"items\" | \"customers\" | \"quotes\", options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `module` | `\"invoices\" \\| \"items\" \\| \"customers\" \\| \"quotes\"` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/data-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/importMappingTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create an import mapping template",
+      "summary": "Create an import mapping template with importMappingTemplates.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.create(params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.create(params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/data-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/importMappingTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update an import mapping template",
+      "summary": "Update an import mapping template with importMappingTemplates.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.update(id: string, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.update(id: string, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/data-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/importMappingTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an import mapping template",
+      "summary": "Delete an import mapping template with importMappingTemplates.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.delete(id: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.delete(id: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/data-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

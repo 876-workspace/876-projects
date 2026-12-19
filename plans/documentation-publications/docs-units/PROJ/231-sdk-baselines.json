@@ -1,0 +1,337 @@
+{
+  "batchId": "docs-proj-sdk-baselines",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/baselines",
+      "kind": "sdk-resource",
+      "title": "Baselines",
+      "summary": "The baselines resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "baselines",
+        "package": "@876/projects",
+        "methods": [
+          "baselines.list",
+          "baselines.create",
+          "baselines.retrieve",
+          "baselines.delete",
+          "baselines.comparison"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`baselines` is a resource of `@876/projects`. Call its methods on the client as `client.baselines.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `baselines.list`\n- `baselines.create`\n- `baselines.retrieve`\n- `baselines.delete`\n- `baselines.comparison`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "baselines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/baselines.list",
+      "kind": "sdk-method",
+      "title": "List baselines",
+      "summary": "List baselines with baselines.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "baselines",
+        "qualifiedName": "baselines.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "baselines.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbaselines.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/baselines.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/baselines.create",
+      "kind": "sdk-method",
+      "title": "Create a baseline",
+      "summary": "Create a baseline with baselines.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "baselines",
+        "qualifiedName": "baselines.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateBaselineInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "baselines.create(organizationId: string, projectId: string, input: CreateBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbaselines.create(organizationId: string, projectId: string, input: CreateBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateBaselineInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/baselines.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/baselines.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a baseline",
+      "summary": "Retrieve a baseline with baselines.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "baselines",
+        "qualifiedName": "baselines.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "baselineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "baselines.retrieve(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbaselines.retrieve(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `baselineId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.baseline\"; id: string; tenantId: string; projectId: string; name: string; capturedBy: string | null; capturedAt: number; note: string | null; itemCount: number; items: { object: \"projects.baseline-item\"; id: string; baselineId: string; issueId: string; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; status: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/baselines.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/baselines.delete",
+      "kind": "sdk-method",
+      "title": "Delete a baseline",
+      "summary": "Delete a baseline with baselines.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "baselines",
+        "qualifiedName": "baselines.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "baselineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "baselines.delete(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbaselines.delete(organizationId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `baselineId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/baselines.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/baselines.comparison",
+      "kind": "sdk-method",
+      "title": "Comparison baselines",
+      "summary": "Comparison baselines with baselines.comparison in the 876 Projects SDK.",
+      "fields": {
+        "resource": "baselines",
+        "qualifiedName": "baselines.comparison",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "baselineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "baselines.comparison(organizationId: string, projectId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"baseline-comparison\"; baselineId: string; projectId: string; items: { object: \"baseline-comparison-item\"; issueId: string; identifier: string; baselineStart: number | null; baselineFinish: number | null; currentStart: number | null; currentFinish: number | null; startVarianceMinutes: number | null; finishVarianceMinutes: number | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"baseline-comparison\"; baselineId: string; projectId: string; items: { object: \"baseline-comparison-item\"; issueId: string; identifier: string; baselineStart: number | null; baselineFinish: number | null; currentStart: number | null; currentFinish: number | null; startVarianceMinutes: number | null; finishVarianceMinutes: number | null; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbaselines.comparison(organizationId: string, projectId: string, baselineId: string, options?: RequestOptions): Promise<Result<{ object: \"baseline-comparison\"; baselineId: string; projectId: string; items: { object: \"baseline-comparison-item\"; issueId: string; identifier: string; baselineStart: number | null; baselineFinish: number | null; currentStart: number | null; currentFinish: number | null; startVarianceMinutes: number | null; finishVarianceMinutes: number | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `baselineId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"baseline-comparison\"; baselineId: string; projectId: string; items: { object: \"baseline-comparison-item\"; issueId: string; identifier: string; baselineStart: number | null; baselineFinish: number | null; currentStart: number | null; currentFinish: number | null; startVarianceMinutes: number | null; finishVarianceMinutes: number | null; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/baselines.ts",
+          "symbol": "comparison"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

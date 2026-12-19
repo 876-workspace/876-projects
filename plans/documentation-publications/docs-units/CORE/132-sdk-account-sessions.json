@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-core-sdk-account-sessions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/sessions",
+      "kind": "sdk-resource",
+      "title": "Sessions",
+      "summary": "The sessions resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "sessions",
+        "package": "@876/account",
+        "methods": [
+          "sessions.stepUp"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`sessions` is a resource of `@876/account`. Call its methods on the client as `client.sessions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `sessions.stepUp`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/sessions.stepUp",
+      "kind": "sdk-method",
+      "title": "Step up",
+      "summary": "Step up with sessions.stepUp in the 876 Core account SDK.",
+      "fields": {
+        "resource": "sessions",
+        "qualifiedName": "sessions.stepUp",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "sessions.stepUp(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsessions.stepUp(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/sessions.ts",
+          "symbol": "stepUp"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

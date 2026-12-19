@@ -1,3 +1,4 @@
+import { projectsFetch } from '../request-timeout.js'
 import { credentialHeaders } from '../credential-headers.js'
 import {
   reportDefinitionListResponseSchema,
@@ -38,7 +39,7 @@ async function requestText(
         message: 'The Projects client is not configured.',
       },
     }
-  const response = await (0, runtime.fetch)(`${runtime.baseUrl}${path}`, {
+  const response = await projectsFetch(runtime.fetch)(`${runtime.baseUrl}${path}`, {
     method: 'GET',
     headers: {
       ...credential.data,

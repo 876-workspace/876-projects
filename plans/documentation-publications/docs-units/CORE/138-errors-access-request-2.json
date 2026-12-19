@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-access-request-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/access-request/self-approval",
+      "kind": "error",
+      "title": "Self approval",
+      "summary": "You can't approve your own request. Ask another approver, or use break-glass access if this is an emergency.",
+      "fields": {
+        "code": "access-request/self-approval",
+        "namespace": "access-request",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You can't approve your own request. Ask another approver, or use break-glass access if this is an emergency.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-request/self-approval` · HTTP 403\n\nYou can't approve your own request. Ask another approver, or use break-glass access if this is an emergency."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-request/self-approval"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

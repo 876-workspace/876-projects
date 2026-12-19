@@ -1,0 +1,384 @@
+{
+  "batchId": "docs-bill-sdk-payments-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/payments",
+      "kind": "sdk-resource",
+      "title": "Payments",
+      "summary": "The payments resource of the 876 Billing SDK, with 10 methods.",
+      "fields": {
+        "name": "payments",
+        "package": "@876/billing",
+        "methods": [
+          "payments.list",
+          "payments.listCustomFields",
+          "payments.counts",
+          "payments.viewFields",
+          "payments.exportCsv",
+          "payments.create",
+          "payments.retrieve",
+          "payments.update",
+          "payments.apply",
+          "payments.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`payments` is a resource of `@876/billing`. Call its methods on the client as `client.payments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `payments.list`\n- `payments.listCustomFields`\n- `payments.counts`\n- `payments.viewFields`\n- `payments.exportCsv`\n- `payments.create`\n- `payments.retrieve`\n- `payments.update`\n- `payments.apply`\n- `payments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "payments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.list",
+      "kind": "sdk-method",
+      "title": "List payments",
+      "summary": "List payments with payments.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ListParams & RequestOptions & ResourceViewListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "payments.list(params?: ListParams & RequestOptions & ResourceViewListParams): Promise<Result<List<Payment>>>",
+        "returns": {
+          "type": "Result<List<Payment>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.list(params?: ListParams & RequestOptions & ResourceViewListParams): Promise<Result<List<Payment>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ListParams & RequestOptions & ResourceViewListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Payment>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.listCustomFields",
+      "kind": "sdk-method",
+      "title": "List custom fields",
+      "summary": "List custom fields with payments.listCustomFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.listCustomFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.listCustomFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.listCustomFields(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "listCustomFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.counts",
+      "kind": "sdk-method",
+      "title": "Counts payments",
+      "summary": "Counts payments with payments.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with payments.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.viewFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with payments.exportCsv in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ResourceViewListParams & { q?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.exportCsv(__0?: ResourceViewListParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>",
+        "returns": {
+          "type": "Result<DownloadedFile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.exportCsv(__0?: ResourceViewListParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ResourceViewListParams & { q?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DownloadedFile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.create",
+      "kind": "sdk-method",
+      "title": "Create a payment",
+      "summary": "Create a payment with payments.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.create(params: PaymentCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentCreated>>",
+        "returns": {
+          "type": "Result<PaymentCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.create(params: PaymentCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment",
+      "summary": "Retrieve a payment with payments.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.retrieve",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.retrieve(paymentId: string, options?: RequestOptions | undefined): Promise<Result<Payment>>",
+        "returns": {
+          "type": "Result<Payment>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.retrieve(paymentId: string, options?: RequestOptions | undefined): Promise<Result<Payment>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Payment>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

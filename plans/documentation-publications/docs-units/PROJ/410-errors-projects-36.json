@@ -1,0 +1,495 @@
+{
+  "batchId": "docs-proj-errors-projects-36",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/invalid-issue-assignee",
+      "kind": "error",
+      "title": "Invalid issue assignee",
+      "summary": "The assignee must be an active workspace member.",
+      "fields": {
+        "code": "projects/invalid-issue-assignee",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/archive",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/reorder",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/restore",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "The assignee must be an active workspace member.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/archive.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/reorder.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/restore.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-issue-assignee` · HTTP 422\n\nThe assignee must be an active workspace member."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/archive`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/reorder`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/restore`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-issue-assignee"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-issue-filter",
+      "kind": "error",
+      "title": "Invalid issue filter",
+      "summary": "This issue filter is invalid. Remove the filter and try again.",
+      "fields": {
+        "code": "projects/invalid-issue-filter",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/integration/exports/work-items.csv",
+          "GET /v1/integration/work-items",
+          "GET /v1/organizations/:organizationId/exports/work-items.csv",
+          "GET /v1/organizations/:organizationId/home-dashboard",
+          "GET /v1/organizations/:organizationId/issues",
+          "GET /v1/organizations/:organizationId/issues/neighbours",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone",
+          "POST /v1/organizations/:organizationId/projects/:projectId/save-as-template"
+        ],
+        "status": 422,
+        "meaning": "This issue filter is invalid. Remove the filter and try again.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/integration/exports/work-items.csv.",
+          "Returned by GET /v1/integration/work-items.",
+          "Returned by GET /v1/organizations/:organizationId/exports/work-items.csv.",
+          "Returned by GET /v1/organizations/:organizationId/home-dashboard.",
+          "Returned by GET /v1/organizations/:organizationId/issues.",
+          "Returned by GET /v1/organizations/:organizationId/issues/neighbours.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/save-as-template."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-issue-filter` · HTTP 422\n\nThis issue filter is invalid. Remove the filter and try again."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/integration/exports/work-items.csv`\n- `GET /v1/integration/work-items`\n- `GET /v1/organizations/:organizationId/exports/work-items.csv`\n- `GET /v1/organizations/:organizationId/home-dashboard`\n- `GET /v1/organizations/:organizationId/issues`\n- `GET /v1/organizations/:organizationId/issues/neighbours`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`\n- `POST /v1/organizations/:organizationId/projects/:projectId/save-as-template`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-issue-filter"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-parent-goal",
+      "kind": "error",
+      "title": "Invalid parent goal",
+      "summary": "Choose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level.",
+      "fields": {
+        "code": "projects/invalid-parent-goal",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/goals",
+          "PATCH /v1/integration/goals/:goalId",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/goals",
+          "PATCH /v1/organizations/:organizationId/goals/:id",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 400,
+        "meaning": "Choose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/goals.",
+          "Returned by PATCH /v1/integration/goals/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/goals.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-parent-goal` · HTTP 400\n\nChoose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/goals`\n- `PATCH /v1/integration/goals/:goalId`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/goals`\n- `PATCH /v1/organizations/:organizationId/goals/:id`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-parent-goal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-period",
+      "kind": "error",
+      "title": "Invalid period",
+      "summary": "The report period is invalid. The end must be after the start.",
+      "fields": {
+        "code": "projects/invalid-period",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created"
+        ],
+        "status": 422,
+        "meaning": "The report period is invalid. The end must be after the start.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-period` · HTTP 422\n\nThe report period is invalid. The end must be after the start."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-period"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-project-key",
+      "kind": "error",
+      "title": "Invalid project key",
+      "summary": "A project key must be 2 to 10 uppercase letters or digits.",
+      "fields": {
+        "code": "projects/invalid-project-key",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone"
+        ],
+        "status": 400,
+        "meaning": "A project key must be 2 to 10 uppercase letters or digits.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-project-key` · HTTP 400\n\nA project key must be 2 to 10 uppercase letters or digits."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-project-key"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-project-lead",
+      "kind": "error",
+      "title": "Invalid project lead",
+      "summary": "The Project lead must be an active workspace member.",
+      "fields": {
+        "code": "projects/invalid-project-lead",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/members"
+        ],
+        "status": 422,
+        "meaning": "The Project lead must be an active workspace member.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/members."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-project-lead` · HTTP 422\n\nThe Project lead must be an active workspace member."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/members`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-project-lead"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-project-logo",
+      "kind": "error",
+      "title": "Invalid project logo",
+      "summary": "Choose a valid PNG, WebP or SVG image up to 256 KB.",
+      "fields": {
+        "code": "projects/invalid-project-logo",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/integration/projects/:projectId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId"
+        ],
+        "status": 422,
+        "meaning": "Choose a valid PNG, WebP or SVG image up to 256 KB.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-project-logo` · HTTP 422\n\nChoose a valid PNG, WebP or SVG image up to 256 KB."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/integration/projects/:projectId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-project-logo"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "The request could not be processed.",
+      "fields": {
+        "code": "projects/invalid-request",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/automation/drain",
+          "POST /internal/automation/drain",
+          "GET /internal/delivery/reconcile",
+          "GET /internal/issues/close-stale",
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "POST /v1/integration/goals",
+          "PATCH /v1/integration/goals/:goalId",
+          "POST /v1/integration/time-entries",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "GET /v1/organizations/:organizationId/agent-routing",
+          "PUT /v1/organizations/:organizationId/agent-routing",
+          "POST /v1/organizations/:organizationId/announcements",
+          "POST /v1/organizations/:organizationId/automation-rules",
+          "PATCH /v1/organizations/:organizationId/automation-rules/:id",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "PATCH /v1/organizations/:organizationId/capacity/:capacityId",
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/code/automation/suggested-rules",
+          "POST /v1/organizations/:organizationId/corrections",
+          "POST /v1/organizations/:organizationId/custom-fields",
+          "PATCH /v1/organizations/:organizationId/custom-fields/:id",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder",
+          "POST /v1/organizations/:organizationId/cycles",
+          "PATCH /v1/organizations/:organizationId/cycles/:id",
+          "POST /v1/organizations/:organizationId/cycles/:id/issues",
+          "DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId",
+          "GET /v1/organizations/:organizationId/daily-review",
+          "POST /v1/organizations/:organizationId/daily-review/notify",
+          "POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer"
+        ],
+        "status": 400,
+        "meaning": "The request could not be processed.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/automation/drain.",
+          "Returned by POST /internal/automation/drain.",
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /v1/integration/goals.",
+          "Returned by PATCH /v1/integration/goals/:goalId.",
+          "Returned by POST /v1/integration/time-entries.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by GET /v1/organizations/:organizationId/agent-routing.",
+          "Returned by PUT /v1/organizations/:organizationId/agent-routing.",
+          "Returned by POST /v1/organizations/:organizationId/announcements.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules.",
+          "Returned by PATCH /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by PATCH /v1/organizations/:organizationId/capacity/:capacityId.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/code/automation/suggested-rules.",
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by POST /v1/organizations/:organizationId/custom-fields.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-fields/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder.",
+          "Returned by POST /v1/organizations/:organizationId/cycles.",
+          "Returned by PATCH /v1/organizations/:organizationId/cycles/:id.",
+          "Returned by POST /v1/organizations/:organizationId/cycles/:id/issues.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId.",
+          "Returned by GET /v1/organizations/:organizationId/daily-review.",
+          "Returned by POST /v1/organizations/:organizationId/daily-review/notify.",
+          "Returned by POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-request` · HTTP 400\n\nThe request could not be processed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "309 endpoints return it, among them:\n- `GET /internal/automation/drain`\n- `POST /internal/automation/drain`\n- `GET /internal/delivery/reconcile`\n- `GET /internal/issues/close-stale`\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `POST /v1/integration/goals`\n- `PATCH /v1/integration/goals/:goalId`\n- `POST /v1/integration/time-entries`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `GET /v1/organizations/:organizationId/agent-routing`\n- `PUT /v1/organizations/:organizationId/agent-routing`\n- `POST /v1/organizations/:organizationId/announcements`\n- `POST /v1/organizations/:organizationId/automation-rules`\n- `PATCH /v1/organizations/:organizationId/automation-rules/:id`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `PATCH /v1/organizations/:organizationId/capacity/:capacityId`\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/code/automation/suggested-rules`\n- `POST /v1/organizations/:organizationId/corrections`\n- `POST /v1/organizations/:organizationId/custom-fields`\n- `PATCH /v1/organizations/:organizationId/custom-fields/:id`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder`\n- `POST /v1/organizations/:organizationId/cycles`\n- `PATCH /v1/organizations/:organizationId/cycles/:id`\n- `POST /v1/organizations/:organizationId/cycles/:id/issues`\n- `DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId`\n- `GET /v1/organizations/:organizationId/daily-review`\n- `POST /v1/organizations/:organizationId/daily-review/notify`\n- `POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

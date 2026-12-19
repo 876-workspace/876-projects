@@ -1,0 +1,359 @@
+{
+  "batchId": "docs-proj-errors-projects-21",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/dependency-cycle",
+      "kind": "error",
+      "title": "Dependency cycle",
+      "summary": "This dependency would create a planning cycle.",
+      "fields": {
+        "code": "projects/dependency-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/dependencies",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/goals/:id/dependencies",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/dependencies",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "This dependency would create a planning cycle.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/dependencies.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/dependencies.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/dependencies.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/dependency-cycle` · HTTP 422\n\nThis dependency would create a planning cycle."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/dependencies`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/goals/:id/dependencies`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/dependencies`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/dependency-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/deploy-freeze",
+      "kind": "error",
+      "title": "Deploy freeze",
+      "summary": "Production deploys are frozen for {scope} until {until}: {reason}. Wait, or ask someone with deployments.promote to override with a reason.",
+      "fields": {
+        "code": "projects/deploy-freeze",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments"
+        ],
+        "status": 409,
+        "meaning": "Production deploys are frozen for {scope} until {until}: {reason}. Wait, or ask someone with deployments.promote to override with a reason.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/deploy-freeze` · HTTP 409\n\nProduction deploys are frozen for {scope} until {until}: {reason}. Wait, or ask someone with deployments.promote to override with a reason."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/deploy-freeze"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/deployment-not-found",
+      "kind": "error",
+      "title": "Deployment not found",
+      "summary": "The deployment could not be found.",
+      "fields": {
+        "code": "projects/deployment-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/deployments/:deploymentId"
+        ],
+        "status": 404,
+        "meaning": "The deployment could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/deployments/:deploymentId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/deployment-not-found` · HTTP 404\n\nThe deployment could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/deployments/:deploymentId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/deployment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/deployment-not-released",
+      "kind": "error",
+      "title": "Deployment not released",
+      "summary": "Only a released Release can be deployed to production. {unit} {version} is {status}.",
+      "fields": {
+        "code": "projects/deployment-not-released",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments"
+        ],
+        "status": 409,
+        "meaning": "Only a released Release can be deployed to production. {unit} {version} is {status}.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/deployment-not-released` · HTTP 409\n\nOnly a released Release can be deployed to production. {unit} {version} is {status}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/deployments`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/deployment-not-released"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/development-link-execution-mismatch",
+      "kind": "error",
+      "title": "Development link execution mismatch",
+      "summary": "The agent execution does not belong to the development link run and issue.",
+      "fields": {
+        "code": "projects/development-link-execution-mismatch",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/development-links/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/development-links",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "The agent execution does not belong to the development link run and issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/development-links/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/development-links.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/development-link-execution-mismatch` · HTTP 422\n\nThe agent execution does not belong to the development link run and issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/development-links/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/development-links`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/development-link-execution-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/development-link-not-found",
+      "kind": "error",
+      "title": "Development link not found",
+      "summary": "The development link could not be found.",
+      "fields": {
+        "code": "projects/development-link-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/development-links/:id",
+          "PATCH /v1/organizations/:organizationId/development-links/:id"
+        ],
+        "status": 404,
+        "meaning": "The development link could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/development-links/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/development-links/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/development-link-not-found` · HTTP 404\n\nThe development link could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/development-links/:id`\n- `PATCH /v1/organizations/:organizationId/development-links/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/development-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/development-link-run-mismatch",
+      "kind": "error",
+      "title": "Development link run mismatch",
+      "summary": "The Run does not belong to the development link issue.",
+      "fields": {
+        "code": "projects/development-link-run-mismatch",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/development-links/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/development-links",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "The Run does not belong to the development link issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/development-links/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/development-links.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/development-link-run-mismatch` · HTTP 422\n\nThe Run does not belong to the development link issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/development-links/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/development-links`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/development-link-run-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/discussion-locked",
+      "kind": "error",
+      "title": "Discussion locked",
+      "summary": "Replies are turned off for this post.",
+      "fields": {
+        "code": "projects/discussion-locked",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId"
+        ],
+        "status": 409,
+        "meaning": "Replies are turned off for this post.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/discussion-locked` · HTTP 409\n\nReplies are turned off for this post."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/discussion-locked"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { projectsFetch } from '../request-timeout.js'
 import { promotionLinkSchema, promotionPreviewSchema, promotionReceiptSchema, type PromotionPlanInput } from '../types/milestone-promotion.js'
 import { request } from '../request.js'
 import { credentialHeaders } from '../credential-headers.js'
@@ -181,7 +182,7 @@ export function createProjectsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           },
         }
-      const response = await (0, runtime.fetch)(
+      const response = await projectsFetch(runtime.fetch)(
         `${runtime.baseUrl}/v1/organizations/${encodeURIComponent(organizationId)}${projectLogoPath(projectId, fileId)}`,
         {
           headers: {

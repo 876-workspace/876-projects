@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-core-errors-role",
+  "units": [
+    {
+      "unitKey": "error:apps/api/role/duplicate-name",
+      "kind": "error",
+      "title": "Duplicate name",
+      "summary": "A role with this name already exists.",
+      "fields": {
+        "code": "role/duplicate-name",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A role with this name already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/duplicate-name` · HTTP 409\n\nA role with this name already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/duplicate-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/role/in-use",
+      "kind": "error",
+      "title": "In use",
+      "summary": "This role is currently assigned to one or more members.",
+      "fields": {
+        "code": "role/in-use",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This role is currently assigned to one or more members.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/in-use` · HTTP 409\n\nThis role is currently assigned to one or more members."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/role/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Role not found.",
+      "fields": {
+        "code": "role/not-found",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Role not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/not-found` · HTTP 404\n\nRole not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/role/super-admin-required",
+      "kind": "error",
+      "title": "Super admin required",
+      "summary": "This action requires a super admin role.",
+      "fields": {
+        "code": "role/super-admin-required",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This action requires a super admin role.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/super-admin-required` · HTTP 403\n\nThis action requires a super admin role."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/super-admin-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/role/system-immutable",
+      "kind": "error",
+      "title": "System immutable",
+      "summary": "System roles cannot be modified.",
+      "fields": {
+        "code": "role/system-immutable",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "System roles cannot be modified.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/system-immutable` · HTTP 400\n\nSystem roles cannot be modified."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/system-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/role/unknown-permission",
+      "kind": "error",
+      "title": "Unknown permission",
+      "summary": "One or more permissions are not recognized.",
+      "fields": {
+        "code": "role/unknown-permission",
+        "namespace": "role",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "One or more permissions are not recognized.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`role/unknown-permission` · HTTP 400\n\nOne or more permissions are not recognized."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/roles.ts",
+          "symbol": "role/unknown-permission"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

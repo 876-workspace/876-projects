@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-crm-sdk-crm-modulelabels",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/moduleLabels",
+      "kind": "sdk-resource",
+      "title": "Module labels",
+      "summary": "The moduleLabels resource of the 876 CRM SDK, with 1 method.",
+      "fields": {
+        "name": "moduleLabels",
+        "package": "@876/crm",
+        "methods": [
+          "moduleLabels.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`moduleLabels` is a resource of `@876/crm`. Call its methods on the client as `client.moduleLabels.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `moduleLabels.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "moduleLabels"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/moduleLabels.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a module label",
+      "summary": "Retrieve a module label with moduleLabels.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "moduleLabels",
+        "qualifiedName": "moduleLabels.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "moduleLabels.retrieve(organizationId: string): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmoduleLabels.retrieve(organizationId: string): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
