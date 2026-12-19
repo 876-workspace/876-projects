@@ -130,8 +130,8 @@ describe('usage snapshots', () => {
     const { snapshot } = await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1300 })
     expect(reader).toHaveBeenCalledOnce()
     expect(snapshot.accounts[0]).toMatchObject({
-      quota: 'available', freshness: 'fresh', collectorHealth: 'failing', authentication: 'unknown',
-      windows: [expect.objectContaining({ state: 'needs-verification', quota: 'unknown' }), expect.objectContaining({ quota: 'available' })],
+      quota: 'unknown', freshness: 'fresh', collectorHealth: 'failing', authentication: 'unknown',
+      windows: [expect.objectContaining({ state: 'needs-verification', quota: 'unknown' }), expect.objectContaining({ quota: 'unknown', status: 'unreadable' })],
     })
     expect(formatUsageSnapshot(snapshot)).toContain('gemini/weekly: needs verification')
     expect(formatUsageSnapshot(snapshot)).not.toContain('100% used')
@@ -159,6 +159,48 @@ describe('usage snapshots', () => {
     reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: now, resetsAt: 90_000 }] })
     const recovered = await at(now)
     expect(recovered.snapshot.accounts[0]).toMatchObject({ lastError: null, windows: [{ status: 'fresh', reason: null }] })
+  })
+
+  it('never shows a failing reader as available, and says why, since when and until when', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'failed', message: 'The reader did not finish within 15s' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', collectorHealth: 'failing',
+      lastError: { reason: 'reader-failed', at: 1100, message: 'The reader did not finish within 15s' },
+      lastSuccessAt: 1000, nextRetryAt: 1400,
+      windows: [{ quota: 'unknown', status: 'unreadable' }],
+    })
+    const text = formatUsageSnapshot(snapshot)
+    expect(text).toContain('quota unknown')
+    expect(text).toContain('last error reader-failed: The reader did not finish within 15s (1970-01-01T00:18:20.000Z)')
+    expect(text).toContain('last success 1970-01-01T00:16:40.000Z')
+    expect(text).toContain('next retry 1970-01-01T00:23:20.000Z')
+  })
+
+  it('shows a signed-out account as unknown with an auth-required reason', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'auth-required' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', authentication: 'auth-required', lastError: { reason: 'auth-required', at: 1100 },
+    })
+    expect(formatUsageSnapshot(snapshot)).toContain('last error auth-required')
+  })
+
+  it('keeps a spent window exhausted while its reset is ahead, even when the reader fails', async () => {
+    await deps.ledger.record([{ ...row, state: 'exhausted', usedPercent: 100, resetsAt: 90_000, observedAt: 1000 }])
+    reader.mockResolvedValue({ status: 'failed', message: 'boom' })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({ quota: 'exhausted', lastError: { reason: 'reader-failed' } })
+  })
+
+  it('shows why stored readings are unreadable when no reader has run in this process', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000, unreadableReason: 'auth-required', unreadableAt: 1100 }])
+    const { snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1200, signal: AbortSignal.abort() })
+    expect(snapshot.accounts[0]).toMatchObject({
+      quota: 'unknown', lastError: { reason: 'auth-required', at: 1100 }, lastSuccessAt: 1000, nextRetryAt: null,
+    })
   })
 
   it('retries a signed-out account every 15 minutes', async () => {
