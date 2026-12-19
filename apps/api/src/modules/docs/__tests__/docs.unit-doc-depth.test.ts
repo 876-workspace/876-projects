@@ -236,11 +236,6 @@ vi.mock('../../../db/index.js', () => ({
     softwareEntity: outerPrisma.softwareEntity,
   },
 }))
-vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: vi.fn(async () =>
-    state.approvalEnabled ? [{ key: 'docs.approval', value: 'on' }] : []
-  ),
-}))
 vi.mock('../docs.hierarchy.repository.js', () => ({
   lockDocsHierarchy: vi.fn(),
 }))
@@ -525,7 +520,7 @@ describe('docs.write advances owner entity docDepth', () => {
     })
     expect(tx.softwareEntity.update).not.toHaveBeenCalled()
 
-    // Through writeBatch with docs.approval = on (no publishedRevisionId yet): does not raise.
+    // Through writeBatch with review required by the policy (no publishedRevisionId yet): does not raise.
     state.forcePageUnitStatusAfterUpdate = null
     state.approvalEnabled = true
     seedEntity({
@@ -536,10 +531,13 @@ describe('docs.write advances owner entity docDepth', () => {
     })
     state.unitEntityMap.set(secondValidUnit.unitKey, 'sent_approval_pending')
 
-    const pending = await writeBatch(ORG_ID, TENANT_ID, PROJECT_ID, {
-      batchId: 'batch-approval-pending',
-      units: [secondValidUnit],
-    })
+    const pending = await writeBatch(
+      ORG_ID,
+      TENANT_ID,
+      PROJECT_ID,
+      { batchId: 'batch-approval-pending', units: [secondValidUnit] },
+      { requireReview: state.approvalEnabled }
+    )
     expect(pending.published[0]?.status).toBe('awaiting-approval')
     expect(state.entities.get('sent_approval_pending')).toMatchObject({
       docDepth: 'stub',

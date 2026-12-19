@@ -1,4 +1,8 @@
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import {
+  docsOrganizationPolicyInputSchema,
+  docsProjectPolicyInputSchema,
+} from '@876/projects/contracts'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
 import { applyPatch } from './docs.apply.js'
 import {
@@ -33,6 +37,7 @@ import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
 import * as publicationsService from './docs.publications.js'
+import * as policyService from './docs.policy.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
@@ -646,5 +651,80 @@ export async function systemMap(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await readSystemMap(params.organizationId, readableSet, actor)
+  )
+}
+
+function policyActor(res: Response): string | null {
+  const locals = res.locals as {
+    projectsAuth?: { userId?: string | null }
+    projectsDelegation?: { executionId?: string }
+  }
+  return (
+    locals.projectsAuth?.userId ??
+    locals.projectsDelegation?.executionId ??
+    null
+  )
+}
+
+const organizationParamsSchema = z.object({
+  organizationId: z.string().trim().min(1),
+})
+
+export async function getOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveOrganizationPolicy(params.organizationId)
+  )
+}
+
+export async function updateOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsOrganizationPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateOrganizationPolicy(
+      params.organizationId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveProjectPolicy(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function updateProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsProjectPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateProjectPolicy(
+      params.organizationId,
+      params.projectId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getEffectivePolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveEffectivePolicy(
+      params.organizationId,
+      params.projectId
+    )
   )
 }

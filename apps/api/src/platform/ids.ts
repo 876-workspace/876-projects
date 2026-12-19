@@ -98,6 +98,7 @@ export const ENTITY_PREFIXES = {
   docsAlias: 'dal_',
   docsPageRelease: 'drel_',
   docsPublication: 'dpbk_',
+  docsPolicy: 'dpol_',
   docsGeneratedSource: 'dgen_',
   docsSearchDocument: 'dsch_',
   docsPageLink: 'dlnk_',

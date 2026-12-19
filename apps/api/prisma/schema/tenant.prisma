@@ -105,6 +105,7 @@ model Tenant {
   docsAlias                       DocsAlias[]
   docsPageReleases                DocsPageRelease[]
   docsPublications                DocsPublication[]
+  docsPolicies                    DocsPolicy[]
   docsGeneratedSources            DocsGeneratedSource[]
   docsSearchDocuments             DocsSearchDocument[]
   docsPageLinks                   DocsPageLink[]

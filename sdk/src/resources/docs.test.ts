@@ -20,6 +20,10 @@ import {
   docsPublicationDetailSchema,
   docsPublicationListSchema,
 } from '../types/docs-publications.js'
+import {
+  docsEffectivePolicySchema,
+  docsPolicyRecordSchema,
+} from '../types/docs-policy.js'
 import { createDocsResource } from './docs.js'
 import {
   docsGapsResponseSchema,
@@ -424,7 +428,9 @@ describe('docs bulk archive, restore and delete resource', () => {
 
   it('records page reads and fetches page-read analytics summaries', async () => {
     const signal = new AbortController().signal
-    await resource.recordPageRead('org/1', 'project/key', 'page/ref', { signal })
+    await resource.recordPageRead('org/1', 'project/key', 'page/ref', {
+      signal,
+    })
     expect(request).toHaveBeenLastCalledWith(
       expect.anything(),
       {
@@ -485,5 +491,78 @@ describe('docs publications resource', () => {
       },
       docsPublicationDetailSchema
     )
+  })
+})
+
+describe('docs policy resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('reads and writes the organization and project policy', async () => {
+    await resource.policy.retrieveOrganization('org/1')
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/docs/policy',
+        signal: undefined,
+      },
+      docsPolicyRecordSchema
+    )
+    await resource.policy.updateOrganization('org_1', {
+      floor: {
+        enforcement: 'required',
+        scope: 'contracts',
+        allowDisabled: false,
+      },
+    })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'PUT',
+        path: '/v1/organizations/org_1/docs/policy',
+        body: {
+          floor: {
+            enforcement: 'required',
+            scope: 'contracts',
+            allowDisabled: false,
+          },
+        },
+        signal: undefined,
+      },
+      docsPolicyRecordSchema
+    )
+    await resource.policy.update('org_1', 'prj_1', { enforcement: 'strict' })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'PUT',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/policy',
+        body: { enforcement: 'strict' },
+        signal: undefined,
+      },
+      docsPolicyRecordSchema
+    )
+    await resource.policy.effective('org_1', 'prj_1')
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/policy/effective',
+        signal: undefined,
+      },
+      docsEffectivePolicySchema
+    )
+  })
+  it('refuses a project policy value outside the enum before sending', () => {
+    expect(() =>
+      resource.policy.update('org_1', 'prj_1', {
+        enforcement: 'lenient' as never,
+      })
+    ).toThrow()
   })
 })

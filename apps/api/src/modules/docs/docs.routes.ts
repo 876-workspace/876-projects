@@ -53,6 +53,28 @@ export function createDocsRouter(): Router {
   router.get('/pages', readDocs, controller.listNav)
   router.get('/catalog', readDocs, controller.catalog)
   router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)
+  // Documentation policy (D08): reads with Docs read access; writes need
+  // project edit for people and documentation.manage for agents.
+  const policyRead = [
+    requireInternalKeyOrSession({
+      module: 'documentation',
+      anyPermission: ['projects.view', 'docs.maintain'],
+    }),
+    docsTeamAuthorization({ access: 'read' }),
+  ]
+  router.get('/policy', policyRead, controller.getProjectPolicy)
+  router.get('/policy/effective', policyRead, controller.getEffectivePolicy)
+  router.put(
+    '/policy',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'projects.edit',
+      }),
+      docsTeamAuthorization(),
+    ],
+    controller.updateProjectPolicy
+  )
   router.get('/publications', readDocs, controller.listPublications)
   router.get(
     '/publications/:publicationRef',
@@ -108,6 +130,22 @@ export function createOrganizationDocsRouter(): Router {
       organizationDocsTeamAuthorization(),
     ],
     controller.systemMap
+  )
+  router.get(
+    '/policy',
+    requireInternalKeyOrSession({
+      module: 'documentation',
+      permission: 'settings.view',
+    }),
+    controller.getOrganizationPolicy
+  )
+  router.put(
+    '/policy',
+    requireInternalKeyOrSession({
+      module: 'documentation',
+      permission: 'settings.edit',
+    }),
+    controller.updateOrganizationPolicy
   )
   return router
 }
