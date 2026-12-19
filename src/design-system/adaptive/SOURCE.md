@@ -29,6 +29,13 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `adaptive/states/` | `adaptive/states/` | Phase 1 |
 | `theme/adaptive.css` | `theme/adaptive.css` | Phase 1 |
 | `theme/phone-screens.css` | `theme/phone-screens.css` | Phase 1 |
+| `adaptive/overlay/` (with `presentations/`) | `adaptive/overlay/` | Phase 2 |
+| `adaptive/actions/` | `adaptive/actions/` | Phase 2 |
+| `adaptive/page-header/` | `adaptive/page-header/` | Phase 2 |
+| `adaptive/form/` | `adaptive/form/` | Phase 2 |
+| `adaptive/shell/` | `adaptive/shell/` | Phase 2 (copied with the overlays and actions it is entangled with; wired into the Projects shell in Phase 3) |
+| `adaptive/no-arbitrary-values.test.ts` | `adaptive/no-arbitrary-values.test.ts` | Phase 2 |
+| `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
 
 ## Vendored shared modules (D05)
 
@@ -48,7 +55,7 @@ Kept as Projects' own version instead of the Console copy:
 | Projects path | Why |
 | --- | --- |
 | `components/ui/lib/list-view.ts` | Projects' version is a superset: it adds the `grid` view and defaults to the first allowed option. Console's callers only use `table`, `list` and `cards`, so they work with it unchanged. |
-| `components/ui/icons.ts` | Projects keeps its own icon list. Icons the layer uses are added to it as each phase needs them. |
+| `components/ui/icons.ts` | Projects keeps its own icon list. Icons the layer uses are added to it, with Console's alias, as each phase needs them. Added so far: `Funnel` (Phase 2). |
 
 `components/ui/styles.css` imports `tab-bar/tab-bar.css`, as `@876/ui/styles.css` does.
 
@@ -61,7 +68,7 @@ These are the only edits allowed inside copied layer files (D05). Apply them aft
 | `@876/core/utils` | `@/lib/utils` |
 | `@876/ui/<path>` | `@/components/ui/<path>` |
 
-Files rewritten so far: `states/empty.tsx`, `states/list-states.tsx`.
+Files rewritten so far: `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`.
 
 ## Intentional differences
 
@@ -70,6 +77,10 @@ Files rewritten so far: `states/empty.tsx`, `states/list-states.tsx`.
 | `app/dev/adaptive/page.tsx`, `sections.ts` | Lists only the sections that exist in Projects so far; adds a `states` section. | Later phases add overlays, actions, shell, lists, records and PWA. Console shows list states inside its lists section; Projects shows them on their own until Phase 4 brings the lists section. |
 | `app/dev/adaptive/_sections/states-section.tsx` | Projects only. | As above. |
 | `tests/ui/projects/adaptive/*.spec.ts` | Project names `projects-phone-*` instead of `console-phone-*`. | Projects' Playwright projects (`playwright.config.ts`). |
+| `adaptive/actions/projects-common-actions.ts` (and its test) | Projects only: `createIssueAction`, `createGoalAction`, `openSearchAction` and `OPEN_SEARCH_COMMAND`. | Console's tests and gallery use its Users, Organizations and Apps header actions from `app/(app)/{users,orgs,apps}/_lib/`. Projects has no such pages; these are its equivalents. |
+| `adaptive/actions/place-actions.test.ts`, `adaptive/page-header/page-header.test.tsx` | The Console header cases (Users, Organizations, Apps) are replaced by Issues and Goals headers built from `projects-common-actions.ts`. | As above. The rest of each test is unchanged. |
+| `app/dev/adaptive/_sections/actions-section.tsx`, `tests/ui/projects/adaptive/actions.spec.ts` | Header switcher offers Fixtures, Issues and Goals instead of Fixtures, Users, Organizations and Apps; the Search command replaces Sync from code. | As above. |
+| `tests/ui/projects/adaptive/*.spec.ts` | Screenshot projects are `projects-phone-ios` and `projects-desktop-chromium`. | Projects' Playwright project names. |
 | `app/layout.tsx`, `app/(app)/layout.tsx` | `EnvironmentScript` in the root `<head>`; `EnvironmentProvider` around the signed-in `Shell`, seeded by `resolveInitialEnvironment()`. | Same placement as Console's root and `(app)` layouts (Console D03). |
 
 ## Tokens added to `theme/tokens.css` (D04)
