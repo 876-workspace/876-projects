@@ -255,6 +255,8 @@ const store = vi.hoisted(() => {
             }))
         },
       },
+      // No stored documentation policy: the built-in default applies.
+      docsPolicy: { findMany: async () => [] },
       docsProjectConfig: {
         findFirst: async ({ where }: { where?: Row } = {}) => {
           for (const row of configs.values()) {

@@ -30,8 +30,8 @@ export function DocsReaderHeader({
   projectName: string
   /** Null: the set belongs to the Project itself. */
   product: { key: string; name: string } | null
-  /** The doc set or view being read; null on a product's own page. */
-  current: { key: string; label: string } | null
+  /** The publication or view being read; null on the project's own page. */
+  current: { key: string; label: string; layerKey?: string } | null
   /** The doc sets to switch between; one or none shows a plain label. */
   sets: readonly DocsTab[]
   /** Viewers with `docs.maintain` (D04); the same check as the Maintain toggle. */

@@ -79,3 +79,11 @@ export async function reconcileUnitPages(
     })
   }
 }
+
+/** Marks a page's live sections possibly stale, so coverage reads it as outdated (D05). */
+export function markPageSectionsStale(tenantId: string, pageId: string) {
+  return prisma.docsSection.updateMany({
+    where: { tenantId, pageId },
+    data: { possiblyStale: true },
+  })
+}

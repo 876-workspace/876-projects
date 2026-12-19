@@ -15,5 +15,6 @@
     "customConditions": ["projects-source"],
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/discovery/__fixtures__/**"]
 }

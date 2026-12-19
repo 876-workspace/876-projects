@@ -20,7 +20,7 @@ import {
 import { readCollectorEntry } from './docs-collectors.js'
 import { isPathWithinBriefScope } from '@876/projects/agent-authority'
 import {
-  documentationBriefWriteCapability,
+  workerDocsWriteCapability,
   requireReadCapability,
   requireToolCapability,
   requireWriteCapability,
@@ -31,6 +31,7 @@ import { lenientSchema } from './lenient.js'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
 import { docsRequirementLine } from './docs-requirement-line.js'
+import { discoverAndPostContracts } from './discovery/post.js'
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -66,6 +67,38 @@ export function formatDocsGaps(data: DocsGapsResponse): string {
 }
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
+/**
+ * The entity work of a check (D09): one line per required change with its
+ * publication, missing fields and reason; unrelated gaps as a count that
+ * never blocks (D10).
+ */
+export function requiredChangeLines(data: CheckData): string[] {
+  const changes = data.requiredChanges ?? []
+  const gaps = data.unrelatedGaps ?? { count: 0, items: [] }
+  const lines = changes.map((change) => {
+    const publication = change.publication.exists
+      ? change.publication.slug
+      : `${change.publication.slug} (not provisioned yet; docs.write provisions it)`
+    const fields = change.missingFields.length
+      ? `; missing ${change.missingFields.join(', ')}`
+      : ''
+    const done = change.satisfied ? ' [draft saved]' : ''
+    return `${change.action} ${change.entityKey} in ${publication}${fields}${done}\n  ${change.reason}`
+  })
+  if (changes.length)
+    lines.unshift(
+      `Required documentation: ${changes.length} change${changes.length === 1 ? '' : 's'}${data.completionBlocked ? '; completion is blocked until each has a draft' : ''}.`
+    )
+  if (gaps.count)
+    lines.push(
+      `Unrelated gaps (do not block this change): ${gaps.count}, for example ${gaps.items
+        .slice(0, 3)
+        .map((gap) => gap.entityKey)
+        .join(', ')}.`
+    )
+  return lines
+}
+
 export function formatDocsCheck(data: CheckData): string {
   const depth = data.depth ?? 'standard'
   const requirements = data.requirements ?? []
@@ -132,6 +165,7 @@ export function formatDocsCheck(data: CheckData): string {
           : ''
       return `[${r.tier}] ${r.label}${stateSuffix} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
     }),
+    ...requiredChangeLines(data),
     ...rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
     ...decisionLines,
@@ -162,10 +196,15 @@ export function formatDocsWrite(data: WriteData): string {
   const approval =
     data.approvalEnabled ??
     data.published.some((unit) => unit.status === 'awaiting-approval')
+  const drafts =
+    data.published.length > 0 &&
+    data.published.every((unit) => unit.status === 'draft')
   const lines = [
-    approval
-      ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
-      : `Published ${data.published.length} pages.`,
+    drafts
+      ? `Saved ${data.published.length} pages as Run drafts. They publish after the pull request merges and the Run is finalized.`
+      : approval
+        ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
+        : `Published ${data.published.length} pages.`,
     ...data.published.map(
       (u) =>
         `${u.unitKey} ${u.status} (page ${u.pageId}, revision ${u.revisionId})`
@@ -454,6 +493,17 @@ export function registerDocsUnitTools(
         ...(executionId ? { executionId } : {}),
         ...(args.noImpact?.length ? { noImpact: args.noImpact } : {}),
       }
+      // D05: discovery runs first, so the check maps changed paths to the
+      // entities it just stored. Only sessions that may write docs store them.
+      const contracts =
+        workerDocsWriteCapability(config) ||
+        !requireWriteCapability(config, 'documentation.manage', {
+          projectId: ref,
+        })
+          ? await discoverAndPostContracts(client, config, ref, directory, {
+              changedPaths: paths.map((entry) => entry.path),
+            })
+          : null
       let result = await client.docs.checkUnits(config.organizationId, ref, {
         paths,
         ...extra,
@@ -482,7 +532,7 @@ export function registerDocsUnitTools(
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
       return toolSuccess(
-        `${formatDocsCheck(data)}${await docsRequirementLine(client, config, runId)}`,
+        `${formatDocsCheck(data)}${contracts ? `\n${contracts}` : ''}${await docsRequirementLine(client, config, runId)}`,
         data
       )
     })
@@ -519,7 +569,7 @@ export function registerDocsUnitTools(
           'Supply project or set PROJECTS_PROJECT_ID.'
         )
       let targetProjectRef = ref
-      const briefWriteCapability = documentationBriefWriteCapability(config)
+      const briefWriteCapability = workerDocsWriteCapability(config)
       if (briefWriteCapability) {
         const denial = requireToolCapability(
           config,
@@ -531,7 +581,7 @@ export function registerDocsUnitTools(
         if (!grantedProjectId) {
           return toolError(
             'auth/forbidden-capability',
-            'Documentation worker lacks a bound project scope.'
+            'The worker lacks a bound project scope.'
           )
         }
         if (ref !== grantedProjectId) {
@@ -545,21 +595,25 @@ export function registerDocsUnitTools(
           ) {
             return toolError(
               'auth/forbidden-capability',
-              `Project '${ref}' is outside the documentation Brief's project scope.`
+              `Project '${ref}' is outside the Brief's project scope.`
             )
           }
           targetProjectRef = resolvedProject.data.id
         }
-        const scopeSpec = {
-          scopePaths: config.principal!.briefScopePaths ?? [],
-          forbiddenPaths: config.principal!.briefForbiddenPaths ?? [],
-        }
+        // A Brief with scopePaths limits sources to its scope; an
+        // implementation Brief without them accepts any repository path.
+        const scopePaths = config.principal!.briefScopePaths ?? []
+        const forbiddenPaths = config.principal!.briefForbiddenPaths ?? []
         for (const unit of args.units) {
           for (const source of unit.sources) {
-            if (!isPathWithinBriefScope(source.path, scopeSpec)) {
+            const allowed = isPathWithinBriefScope(source.path, {
+              scopePaths: scopePaths.length > 0 ? scopePaths : ['**'],
+              forbiddenPaths,
+            })
+            if (!allowed) {
               return toolError(
                 'auth/forbidden-capability',
-                `Source path '${source.path}' in unit '${unit.unitKey}' is outside the documentation Brief's scope.`
+                `Source path '${source.path}' in unit '${unit.unitKey}' is outside the Brief's scope.`
               )
             }
           }

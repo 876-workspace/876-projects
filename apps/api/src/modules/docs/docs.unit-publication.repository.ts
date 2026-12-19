@@ -181,6 +181,25 @@ async function validateBatch(
   }
 }
 
+const DRAFT_NEEDS_RUN =
+  'Draft documentation needs a Run; start your session on the Run first.'
+
+async function resolveDraftRunTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string | null
+): Promise<{ runId: string; executionId: string }> {
+  const execution = executionId
+    ? await tx.execution.findFirst({
+        where: { tenantId, id: executionId },
+        select: { runId: true },
+      })
+    : null
+  if (!executionId || !execution?.runId)
+    throw new PublicationEvidenceError(DRAFT_NEEDS_RUN)
+  return { runId: execution.runId, executionId }
+}
+
 export async function publishBatch(
   organizationId: string,
   tenantId: string,
@@ -189,6 +208,14 @@ export async function publishBatch(
   fingerprint: string,
   unitHooks: {
     approvalEnabled: boolean
+    /**
+     * Set from the verified caller (D09): a delegated worker without
+     * `documentation.manage`. Staged revisions stay Run drafts that
+     * post-merge reconcile promotes, never published here.
+     */
+    draftOnly?: boolean
+    /** The verified Execution behind a draft-only write. */
+    executionId?: string | null
     prepare: (tx: Prisma.TransactionClient) => Promise<UnitBatch>
     finalize: (
       tx: Prisma.TransactionClient,
@@ -231,6 +258,9 @@ export async function publishBatch(
       })
       await lockDocsHierarchy(tx, tenantId, projectId)
       await validateBatch(tx, tenantId, projectId, input)
+      const draftRun = unitHooks.draftOnly
+        ? await resolveDraftRunTx(tx, tenantId, unitHooks.executionId ?? null)
+        : null
       const drafts = []
       for (const patch of input.patches) {
         if (patch.pageRef) {
@@ -258,13 +288,16 @@ export async function publishBatch(
         drafts.push(result.data)
       }
       for (const draft of drafts) {
-        if (unitHooks.approvalEnabled) {
+        if (unitHooks.approvalEnabled || draftRun) {
+          // Approval wins when on; otherwise a draft-only write stays a Run
+          // draft with its runId so reconcilePostMerge promotes it.
           await tx.docsRevision.update({
             where: { id: draft.revisionId },
             data: {
               state: 'draft',
-              awaitingApproval: true,
-              runId: null,
+              awaitingApproval: unitHooks.approvalEnabled,
+              runId: draftRun?.runId ?? null,
+              ...(draftRun ? { executionId: draftRun.executionId } : {}),
               publicationBoundary: publication.boundary,
               publicationRevision: publication.revision,
               publicationEvidence: publication.evidence,

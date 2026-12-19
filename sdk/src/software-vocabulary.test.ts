@@ -50,7 +50,7 @@ describe('Software Entity vocabulary', () => {
   })
 
   it('places every kind in one of five families', () => {
-    expect(SOFTWARE_ENTITY_KINDS).toHaveLength(19)
+    expect(SOFTWARE_ENTITY_KINDS).toHaveLength(25)
     for (const kind of SOFTWARE_ENTITY_KINDS)
       expect(SOFTWARE_KIND_FAMILIES).toContain(softwareKindFamily(kind))
     expect(softwareKindFamily('business-rule')).toBe('behaviour')
@@ -60,6 +60,8 @@ describe('Software Entity vocabulary', () => {
     expect(softwareKindFamily('capability')).toBe('product')
     expect(softwareKindFamily('setting')).toBe('behaviour')
     expect(softwareKindFamily('lifecycle')).toBe('behaviour')
+    expect(softwareKindFamily('sdk-method')).toBe('contracts')
+    expect(softwareKindFamily('error')).toBe('contracts')
   })
 
   it('labels the code boundary and the product part differently', () => {

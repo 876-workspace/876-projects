@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
 import {
-  DOCS_DEPTHS,
   docsProjectProfileSchema,
   docsUnitSourceSchema,
   docsWriteUnitsResultSchema,
@@ -26,7 +25,6 @@ import { publishBatch } from './docs.unit-publication.repository.js'
 import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
-import { resolveForProject } from '../preferences/index.js'
 import {
   listEntityStatements,
   renderBusinessRuleFieldsFromStatements,
@@ -41,13 +39,6 @@ import {
   lintDocsUnit,
   validateDocsUnitMarkdoc,
 } from './docs.content-contracts.js'
-
-function parseDocsDepth(value: unknown): DocsDepth {
-  return typeof value === 'string' &&
-    (DOCS_DEPTHS as readonly string[]).includes(value)
-    ? (value as DocsDepth)
-    : 'standard'
-}
 
 /** Activity on the Execution that counts a unit's refused writes (D09). */
 const REFUSED_EVENT = 'docs.unit-refused'
@@ -261,19 +252,18 @@ export async function writeBatch(
   organizationId: string,
   tenantId: string,
   projectId: string,
-  input: DocsWriteUnitsInput
+  input: DocsWriteUnitsInput,
+  options: {
+    draftOnly?: boolean
+    /** From the documentation policy (publishing.requireReview). */
+    requireReview?: boolean
+    /** From the documentation policy (depth). */
+    depth?: DocsDepth
+  } = {}
 ) {
-  const preferences = await resolveForProject(organizationId, projectId, [
-    'docs.approval',
-    'docs.depth',
-  ])
-  const approvalEnabled =
-    (preferences ?? []).find((preference) => preference.key === 'docs.approval')
-      ?.value === 'on'
-  const depth = parseDocsDepth(
-    (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-      ?.value
-  )
+  const draftOnly = options.draftOnly === true
+  const approvalEnabled = options.requireReview === true
+  const depth = options.depth ?? 'standard'
   const fingerprint = fingerprintJsonContract(
     'docs-unit-batch',
     input
@@ -306,6 +296,8 @@ export async function writeBatch(
     fingerprint,
     {
       approvalEnabled,
+      draftOnly,
+      executionId: input.executionId ?? null,
       prepare: async (tx) => {
         await lockDocsHierarchy(tx, tenantId, projectId)
         const src = await tx.projectSource.upsert({
@@ -596,7 +588,11 @@ export async function writeBatch(
             unitKey: unit.unitKey,
             pageId: page.id,
             revisionId: draft.revisionId,
-            status: approvalEnabled ? 'awaiting-approval' : 'published',
+            status: approvalEnabled
+              ? 'awaiting-approval'
+              : draftOnly
+                ? 'draft'
+                : 'published',
             missingFields: missingDocsFields(unit.kind, unit.fields, depth),
             findings: findingsByUnit.get(unit.unitKey) ?? [],
           })
