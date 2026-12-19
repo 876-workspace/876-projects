@@ -1,29 +1,52 @@
 'use client'
 
 import type { Cycle } from '@876/projects/contracts'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { RefreshCw } from '@/components/ui/icons'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { Overlay } from '@/design-system/adaptive/overlay/overlay'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { Pencil, RefreshCw, Trash } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 import { cyclesClient } from '@/lib/client/cycles'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { Badge } from '@/design-system/primitives/badge'
-import { Button } from '@/design-system/primitives/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/design-system/overlays/alert-dialog'
 import { Card, CardContent } from '@/design-system/data/card'
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
+const DELETE_ICON = createElement(Trash, { 'aria-hidden': true })
+
+/**
+ * The cycle record's header actions (D05), for viewers who may edit: Edit as
+ * the primary and Delete, which opens `cycle.delete`, in its own group.
+ */
+export function cycleRecordActions(cycle: {
+  id: string
+  canEdit: boolean
+}): PageAction[] {
+  if (!cycle.canEdit) return []
+  return [
+    {
+      id: 'cycle.edit',
+      kind: 'link',
+      href: `/cycles/${encodeURIComponent(cycle.id)}/edit`,
+      label: 'Edit',
+      icon: EDIT_ICON,
+      placement: 'primary',
+    },
+    {
+      id: 'cycle.delete',
+      kind: 'overlay',
+      overlay: 'cycle.delete',
+      label: 'Delete',
+      icon: DELETE_ICON,
+      tone: 'destructive',
+      placement: 'overflow',
+      group: 'danger',
+    },
+  ]
+}
 
 export function CycleHeader({
   cycle,
@@ -61,95 +84,56 @@ export function CycleHeader({
 
   return (
     <div className="flex flex-col gap-3">
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
+      <RecordDetail.Header
+        media={
           <IconTile tone="violet" variant="solid" size="xl">
             <RefreshCw aria-hidden="true" />
           </IconTile>
         }
-        eyebrow={
-          <Link href="/cycles" className="hover:text-fg">
-            Cycles
-          </Link>
-        }
         title={cycle.name}
-        status={
-          <Badge
-            tone={
-              cycle.status === 'completed'
-                ? 'positive'
-                : cycle.status === 'active'
-                  ? 'info'
-                  : 'neutral'
-            }
-          >
-            <span className="capitalize">{cycle.status}</span>
-          </Badge>
-        }
-        description={cycle.focus ?? undefined}
-        facts={[
+        back={{ href: '/cycles', label: 'Cycles' }}
+        status={{
+          label: cycle.status.charAt(0).toUpperCase() + cycle.status.slice(1),
+          tone:
+            cycle.status === 'completed'
+              ? 'positive'
+              : cycle.status === 'active'
+                ? 'info'
+                : 'neutral',
+        }}
+        meta={[
           projectName,
           `${formatDate(cycle.startsAt)} → ${formatDate(cycle.endsAt)}`,
           `${cycle.progress.completed}/${cycle.progress.total}`,
         ]}
-        actions={
-          canEdit ? (
-            <>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  router.push(`/cycles/${encodeURIComponent(cycle.id)}/edit`)
-                }
-              >
-                Edit
-              </Button>
-              <AlertDialog
-                open={deleteOpen}
-                onOpenChange={(open) => {
-                  if (pending) return
-                  setDeleteError(null)
-                  setDeleteOpen(open)
-                }}
-              >
-                <AlertDialogTrigger
-                  render={<Button type="button" variant="destructive" />}
-                >
-                  Delete
-                </AlertDialogTrigger>
-                <AlertDialogContent size="sm">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete {cycle.name}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Move or unassign all Issues before deleting this cycle.
-                      Deleting a cycle does not delete any Issues.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  {deleteError ? (
-                    <p role="alert" className="text-bad-fg">
-                      {deleteError}
-                    </p>
-                  ) : null}
-                  <AlertDialogFooter>
-                    <AlertDialogCancel disabled={pending}>
-                      Cancel
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      type="button"
-                      variant="destructive"
-                      disabled={pending}
-                      onClick={() => void removeCycle()}
-                    >
-                      {pending ? 'Deleting…' : 'Delete cycle'}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          ) : undefined
-        }
+        actions={cycleRecordActions({ id: cycle.id, canEdit })}
       />
+      {canEdit ? (
+        <Overlay
+          id="cycle.delete"
+          intent="confirm"
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            if (pending) return
+            setDeleteError(null)
+            setDeleteOpen(open)
+          }}
+          title={`Delete ${cycle.name}?`}
+          description="Move or unassign all Issues before deleting this cycle. Deleting a cycle does not delete any Issues."
+          submit={{
+            label: 'Delete cycle',
+            destructive: true,
+            pending,
+            onSelect: () => void removeCycle(),
+          }}
+        >
+          {deleteError ? (
+            <p role="alert" className="text-bad-fg">
+              {deleteError}
+            </p>
+          ) : null}
+        </Overlay>
+      ) : null}
       <Card>
         <CardContent>
           <dl className="text-small grid gap-4 sm:grid-cols-2">
