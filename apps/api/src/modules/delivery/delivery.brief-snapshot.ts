@@ -1,4 +1,5 @@
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
+import { resolveDocsPolicy } from '../docs/docs.policy.js'
 import { guidanceResolveInputSchema } from '@876/projects/guidance'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -125,9 +126,8 @@ export async function takeBriefSnapshot(
       'briefs.detailLevel',
       'reports.style',
       'delegation.briefSizeLimits',
-      'docs.depth',
-      'docs.gate',
     ])
+    const docsPolicy = await resolveDocsPolicy(tenantId, projectId)
 
     const decisions = await gatherBriefDecisions(tenantId, brief)
 
@@ -163,6 +163,8 @@ export async function takeBriefSnapshot(
     return {
       takenAt,
       preferences,
+      docsDepth: docsPolicy.depth,
+      docsGate: docsPolicy.gate,
       decisions,
       guidance,
     }

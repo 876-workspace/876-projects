@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, writeFile, symlink, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   collectErrorRegistry,
@@ -8,7 +9,6 @@ import {
   collectOpenApi,
   collectSchema,
   collectStatistics,
-  collectTypedoc,
   readCollectorEntry,
   redactContract,
   collectDocsSnapshot,
@@ -285,557 +285,54 @@ describe('bounded authoritative collectors', () => {
     ).toThrow('Composed registries')
   })
 
-  const typedocFixture = {
-    schemaVersion: '2.0',
-    id: 0,
-    name: '@876/projects',
-    packageName: '@876/projects',
-    packageVersion: '0.4.2',
-    kind: 1,
-    children: [
-      {
-        id: 10,
-        name: 'Release',
-        kind: 256,
-        children: [
-          {
-            id: 11,
-            name: 'id',
-            kind: 1024,
-            type: { type: 'intrinsic', name: 'string' },
-            comment: {
-              summary: [{ kind: 'text', text: 'Release identifier.' }],
-            },
-          },
-          {
-            id: 12,
-            name: 'version',
-            kind: 1024,
-            type: { type: 'intrinsic', name: 'string' },
-            comment: { summary: [{ kind: 'text', text: 'Semantic version.' }] },
-          },
-          {
-            id: 13,
-            name: 'publishedAt',
-            kind: 1024,
-            flags: { isOptional: true },
-            type: {
-              type: 'union',
-              types: [
-                { type: 'intrinsic', name: 'string' },
-                { type: 'literal', value: null },
-              ],
-            },
-            comment: {
-              summary: [{ kind: 'text', text: 'Publication timestamp.' }],
-            },
-          },
-        ],
-      },
-      {
-        id: 20,
-        name: 'ReleaseList',
-        kind: 256,
-        children: [
-          {
-            id: 21,
-            name: 'hasMore',
-            kind: 1024,
-            type: { type: 'intrinsic', name: 'boolean' },
-            comment: { summary: [{ kind: 'text', text: 'More items exist.' }] },
-          },
-        ],
-      },
-      {
-        id: 30,
-        name: 'CreateReleaseInput',
-        kind: 256,
-        children: [
-          {
-            id: 31,
-            name: 'version',
-            kind: 1024,
-            type: { type: 'intrinsic', name: 'string' },
-            comment: { summary: [{ kind: 'text', text: 'Tag version.' }] },
-          },
-          {
-            id: 32,
-            name: 'notes',
-            kind: 1024,
-            flags: { isOptional: true },
-            type: { type: 'intrinsic', name: 'string' },
-            comment: { summary: [{ kind: 'text', text: 'Release notes.' }] },
-          },
-          {
-            id: 33,
-            name: 'options',
-            kind: 1024,
-            flags: { isOptional: true },
-            type: {
-              type: 'reflection',
-              declaration: {
-                id: 34,
-                name: '__type',
-                kind: 65536,
-                children: [
-                  {
-                    id: 35,
-                    name: 'dryRun',
-                    kind: 1024,
-                    flags: { isOptional: true },
-                    defaultValue: 'false',
-                    type: { type: 'intrinsic', name: 'boolean' },
-                    comment: {
-                      summary: [{ kind: 'text', text: 'Validate only.' }],
-                    },
-                  },
-                ],
-              },
-            },
-            comment: { summary: [{ kind: 'text', text: 'Creation options.' }] },
-          },
-        ],
-      },
-      {
-        id: 40,
-        name: 'ReleasesResource',
-        kind: 128,
-        sources: [{ fileName: 'sdk/src/resources/releases.ts' }],
-        children: [
-          {
-            id: 41,
-            name: 'create',
-            kind: 2048,
-            sources: [{ fileName: 'sdk/src/resources/releases.ts' }],
-            signatures: [
-              {
-                id: 42,
-                name: 'create',
-                kind: 4096,
-                comment: {
-                  blockTags: [
-                    {
-                      tag: '@returns',
-                      content: [{ kind: 'text', text: 'The created release.' }],
-                    },
-                  ],
-                },
-                parameters: [
-                  {
-                    id: 43,
-                    name: 'organizationId',
-                    kind: 32768,
-                    type: { type: 'intrinsic', name: 'string' },
-                    comment: {
-                      summary: [{ kind: 'text', text: 'Organization ID.' }],
-                    },
-                  },
-                  {
-                    id: 44,
-                    name: 'projectId',
-                    kind: 32768,
-                    type: { type: 'intrinsic', name: 'string' },
-                    comment: {
-                      summary: [{ kind: 'text', text: 'Project ID.' }],
-                    },
-                  },
-                  {
-                    id: 45,
-                    name: 'input',
-                    kind: 32768,
-                    type: {
-                      type: 'reference',
-                      target: 30,
-                      name: 'CreateReleaseInput',
-                    },
-                    comment: {
-                      summary: [{ kind: 'text', text: 'Release payload.' }],
-                    },
-                  },
-                ],
-                type: {
-                  type: 'reference',
-                  name: 'Promise',
-                  typeArguments: [
-                    {
-                      type: 'reference',
-                      name: 'Result',
-                      typeArguments: [
-                        { type: 'reference', target: 10, name: 'Release' },
-                      ],
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-          {
-            id: 46,
-            name: 'retrieve',
-            kind: 2048,
-            sources: [{ fileName: 'sdk/src/resources/releases.ts' }],
-            signatures: [
-              {
-                id: 47,
-                name: 'retrieve',
-                kind: 4096,
-                comment: {
-                  blockTags: [
-                    {
-                      tag: '@returns',
-                      content: [
-                        { kind: 'text', text: 'The matching release.' },
-                      ],
-                    },
-                  ],
-                },
-                parameters: [
-                  {
-                    id: 48,
-                    name: 'releaseId',
-                    kind: 32768,
-                    type: { type: 'intrinsic', name: 'string' },
-                    comment: {
-                      summary: [{ kind: 'text', text: 'Release ID.' }],
-                    },
-                  },
-                ],
-                type: {
-                  type: 'reference',
-                  name: 'Promise',
-                  typeArguments: [
-                    {
-                      type: 'reference',
-                      name: 'Result',
-                      typeArguments: [
-                        { type: 'reference', target: 10, name: 'Release' },
-                      ],
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-          {
-            id: 49,
-            name: 'list',
-            kind: 2048,
-            sources: [{ fileName: 'sdk/src/resources/releases.ts' }],
-            signatures: [
-              {
-                id: 50,
-                name: 'list',
-                kind: 4096,
-                parameters: [],
-                type: {
-                  type: 'reference',
-                  name: 'Promise',
-                  typeArguments: [
-                    {
-                      type: 'reference',
-                      name: 'Result',
-                      typeArguments: [
-                        { type: 'reference', target: 20, name: 'ReleaseList' },
-                      ],
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-      {
-        id: 60,
-        name: 'guidance',
-        kind: 32,
-        sources: [{ fileName: 'sdk/src/resources/guidance.ts' }],
-        type: {
-          type: 'reflection',
-          declaration: {
-            id: 61,
-            name: '__type',
-            kind: 65536,
-            children: [
-              {
-                id: 62,
-                name: 'resolve',
-                kind: 2048,
-                sources: [{ fileName: 'sdk/src/resources/guidance.ts' }],
-                signatures: [
-                  {
-                    id: 63,
-                    name: 'resolve',
-                    kind: 4096,
-                    parameters: [
-                      {
-                        id: 64,
-                        name: 'topic',
-                        kind: 32768,
-                        defaultValue: '"general"',
-                        type: { type: 'intrinsic', name: 'string' },
-                        comment: {
-                          summary: [{ kind: 'text', text: 'Guidance topic.' }],
-                        },
-                      },
-                    ],
-                    type: {
-                      type: 'reference',
-                      name: 'Promise',
-                      typeArguments: [{ type: 'intrinsic', name: 'string' }],
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      },
-    ],
-  }
-
-  it('collects TypeDoc resources, methods, most-returned object attributes and flattened nested parameters', async () => {
-    const collected = collectTypedoc(JSON.stringify(typedocFixture))
-    expect(collected.package).toEqual({
-      name: '@876/projects',
-      version: '0.4.2',
-    })
-    expect(collected.resources).toHaveLength(2)
-
-    const releases = collected.resources.find((r) => r.name === 'releases')!
-    expect(releases.importPath).toBe('@876/projects')
-    expect(releases.object).toEqual([
-      {
-        name: 'id',
-        type: 'string',
-        required: true,
-        nullable: false,
-        description: 'Release identifier.',
-      },
-      {
-        name: 'version',
-        type: 'string',
-        required: true,
-        nullable: false,
-        description: 'Semantic version.',
-      },
-      {
-        name: 'publishedAt',
-        type: 'string',
-        required: false,
-        nullable: true,
-        description: 'Publication timestamp.',
-      },
-    ])
-    expect(releases.methods.map((m) => m.name)).toEqual([
-      'releases.create',
-      'releases.retrieve',
-      'releases.list',
-    ])
-    const createMethod = releases.methods[0]!
-    expect(createMethod.signature).toBe(
-      'releases.create(organizationId: string, projectId: string, input: CreateReleaseInput): Promise<Result<Release>>'
-    )
-    expect(createMethod.source).toBe('sdk/src/resources/releases.ts')
-    expect(createMethod.returns).toEqual({
-      type: 'Promise<Result<Release>>',
-      description: 'The created release.',
-    })
-    expect(createMethod.parameters).toEqual([
-      {
-        name: 'organizationId',
-        type: 'string',
-        required: true,
-        default: null,
-        description: 'Organization ID.',
-      },
-      {
-        name: 'projectId',
-        type: 'string',
-        required: true,
-        default: null,
-        description: 'Project ID.',
-      },
-      {
-        name: 'input',
-        type: 'CreateReleaseInput',
-        required: true,
-        default: null,
-        description: 'Release payload.',
-      },
-      {
-        name: 'input.version',
-        type: 'string',
-        required: true,
-        default: null,
-        description: 'Tag version.',
-      },
-      {
-        name: 'input.notes',
-        type: 'string',
-        required: false,
-        default: null,
-        description: 'Release notes.',
-      },
-      {
-        name: 'input.options',
-        type: '{ dryRun?: boolean }',
-        required: false,
-        default: null,
-        description: 'Creation options.',
-      },
-      {
-        name: 'input.options.dryRun',
-        type: 'boolean',
-        required: false,
-        default: 'false',
-        description: 'Validate only.',
-      },
-    ])
-
-    const guidance = collected.resources.find((r) => r.name === 'guidance')!
-    expect(guidance.methods).toEqual([
-      {
-        name: 'guidance.resolve',
-        signature: 'guidance.resolve(topic: string): Promise<string>',
-        parameters: [
-          {
-            name: 'topic',
-            type: 'string',
-            required: false,
-            default: '"general"',
-            description: 'Guidance topic.',
-          },
-        ],
-        returns: {
-          type: 'Promise<string>',
-          description: '',
-        },
-        source: 'sdk/src/resources/guidance.ts',
-      },
-    ])
-
-    const root = await mkdtemp(join(tmpdir(), 'docs-typedoc-'))
-    try {
-      await writeFile(
-        join(root, 'typedoc.json'),
-        JSON.stringify(typedocFixture)
-      )
-      const snap = await collectDocsSnapshot({
-        key: 'typedoc',
-        directory: root,
-        path: 'typedoc.json',
-        sourceId: 'source',
-        revision: null,
-      })
-      expect(snap.collectorKey).toBe('typedoc')
-      expect(snap.payload).toEqual(collected)
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  })
-
-  it('rejects an unsupported TypeDoc major version', () => {
-    expect(() =>
-      collectTypedoc(
-        JSON.stringify({ ...typedocFixture, schemaVersion: '1.0' })
-      )
-    ).toThrow('Unsupported TypeDoc version 1.0; expected 2.x')
-  })
-
-  it('collects real TypeDoc 0.28 output for sdk/src/resources/docs.ts with bounded types and stable second run', async () => {
-    const fixtureText = readFileSync(
-      new URL(
-        './__fixtures__/docs/docs-resource-typedoc.json',
-        import.meta.url
+  it('collects the SDK reference from package source with the compiler API', async () => {
+    const snapshot = await collectDocsSnapshot({
+      key: 'typedoc',
+      directory: fileURLToPath(
+        new URL('./discovery/__fixtures__/repo', import.meta.url)
       ),
-      'utf8'
-    )
-    expect(Buffer.byteLength(fixtureText, 'utf8')).toBeLessThanOrEqual(
-      300 * 1024
-    )
-
-    const first = collectTypedoc(fixtureText)
-    const second = collectTypedoc(fixtureText)
-    expect(second).toEqual(first)
-
-    expect(first.package).toEqual({
-      name: '@876/projects',
-      version: null,
+      path: 'packages/sdk/package.json',
+      sourceId: 'source_1',
+      revision: 'abc123',
     })
-    expect(first.resources).toHaveLength(1)
-    const docs = first.resources[0]!
-    expect(docs.name).toBe('docs')
-    expect(docs.importPath).toBe('@876/projects')
-    expect(docs.methods).toHaveLength(21)
-    expect(docs.object.map((attr) => attr.name)).toEqual([
-      'approval',
-      'incomplete',
-      'object',
-      'page',
-      'parents',
-      'placement',
-      'publication',
-      'sections',
+    expect(snapshot.collectorKey).toBe('typedoc')
+    expect(snapshot.collectorVersion).toBe('2')
+    if (snapshot.collectorKey !== 'typedoc') throw new Error('typedoc')
+    expect(snapshot.payload.package).toEqual({
+      name: '@acme/sdk',
+      version: '1.2.0',
+    })
+    const issues = snapshot.payload.resources.find((r) => r.name === 'issues')
+    expect(issues?.methods.map((m) => m.name)).toEqual([
+      'issues.list',
+      'issues.retrieve',
+      'issues.close',
     ])
-
-    for (const attr of docs.object) {
-      expect(attr.type.length).toBeGreaterThan(0)
-      expect(attr.type.length).toBeLessThanOrEqual(2000)
-    }
-
-    const boundedReturnMethods: string[] = []
-    const boundedParamTypes: string[] = []
-    for (const method of docs.methods) {
-      expect(method.source).toBe('sdk/src/resources/docs.ts')
-      expect(method.signature.length).toBeLessThanOrEqual(4000)
-      expect(method.returns.type.length).toBeLessThanOrEqual(2000)
-      if (method.returns.type.endsWith('...')) {
-        boundedReturnMethods.push(method.name)
-      }
-      for (const param of method.parameters) {
-        expect(param.type.length).toBeLessThanOrEqual(2000)
-        if (param.type.endsWith('...')) {
-          boundedParamTypes.push(`${method.name}:${param.name}`)
-        }
-      }
-    }
-
-    expect(boundedReturnMethods).toEqual([
-      'docs.approve',
-      'docs.checkUnits',
-      'docs.page',
-      'docs.pageByKey',
-      'docs.reviewDraft',
+    expect(issues?.methods[2]?.parameters).toEqual([
+      expect.objectContaining({ name: 'issueId', required: true }),
+      expect.objectContaining({
+        name: 'reason',
+        required: false,
+        default: "'done'",
+      }),
     ])
-    expect(boundedParamTypes).toEqual([
-      'docs.collect:input',
-      'docs.collect:input.snapshot',
+    expect(issues?.object.map((attribute) => attribute.name)).toEqual([
+      'id',
+      'title',
+      'status',
+      'project',
     ])
-
-    const root = await mkdtemp(join(tmpdir(), 'docs-real-typedoc-'))
-    try {
-      await writeFile(join(root, 'docs-resource.json'), fixtureText)
-      const snap1 = await collectDocsSnapshot({
+    await expect(
+      collectDocsSnapshot({
         key: 'typedoc',
-        directory: root,
-        path: 'docs-resource.json',
-        sourceId: 'source',
+        directory: fileURLToPath(
+          new URL('./discovery/__fixtures__/repo', import.meta.url)
+        ),
+        path: 'packages/utils',
+        sourceId: 'source_1',
         revision: null,
       })
-      const snap2 = await collectDocsSnapshot({
-        key: 'typedoc',
-        directory: root,
-        path: 'docs-resource.json',
-        sourceId: 'source',
-        revision: null,
-      })
-      expect(snap1.payload).toEqual(first)
-      expect(snap2.fingerprint).toBe(snap1.fingerprint)
-      expect(snap2.payload).toEqual(snap1.payload)
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
+    ).rejects.toThrow('no client resource with methods')
   })
 
   const prismaSoftwareFixture = `

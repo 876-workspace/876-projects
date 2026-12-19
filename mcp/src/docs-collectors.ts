@@ -12,7 +12,6 @@ import {
   openApiSnapshotSchema,
   schemaSnapshotSchema,
   statisticsSnapshotSchema,
-  typedocSnapshotSchema,
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
   type CollectSoftwareCatalogOutput,
@@ -21,9 +20,12 @@ import {
   type ErrorCatalogSnapshot,
   type McpRegistrySnapshot,
   type SchemaSnapshot,
-  type TypedocSnapshot,
 } from '@876/projects/contracts'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
+import {
+  discoverTypescriptSdk,
+  sdkReferenceSnapshot,
+} from './discovery/typescript-sdk.js'
 
 export async function readCollectorEntry(
   directory: string,
@@ -180,11 +182,20 @@ export function collectErrorRegistry(text: string, owner: string | null) {
   })
 }
 
+/**
+ * Keys whose values are stack traces, database details or raw provider
+ * responses (D11). Outside a schema's `properties` their values never leave
+ * the machine; a schema that only names such a field is kept.
+ */
+const INTERNAL_DETAIL_KEY =
+  /^(?:stack|stackTrace|stack_trace|sql|sqlMessage|sqlState|dbError|databaseError|rawResponse|raw_response|providerResponse|provider_response)$/
+
 export function redactContract(
   value: unknown,
   context = '',
   sensitiveParent = false,
-  depth = 0
+  depth = 0,
+  inProperties = false
 ): unknown {
   if (depth > 64) throw new Error('Contract nesting exceeds collector bounds.')
   const sensitive =
@@ -202,13 +213,16 @@ export function redactContract(
           ['example', 'examples', 'default', 'value'].includes(key)
         )
           return [key, '[redacted]']
+        if (!inProperties && INTERNAL_DETAIL_KEY.test(key))
+          return [key, '[redacted]']
         return [
           key,
           redactContract(
             item,
             key === 'properties' ? '' : key,
             sensitive,
-            depth + 1
+            depth + 1,
+            key === 'properties'
           ),
         ]
       })
@@ -339,734 +353,6 @@ export function collectMcpTools(text: string): McpRegistrySnapshot {
   return {
     tools: [...parsed.data.tools].sort((a, b) => a.name.localeCompare(b.name)),
   }
-}
-
-interface TypeDocCommentPart {
-  kind?: string
-  text?: string
-}
-
-interface TypeDocCommentTag {
-  tag?: string
-  content?: TypeDocCommentPart[]
-}
-
-interface TypeDocComment {
-  summary?: TypeDocCommentPart[]
-  blockTags?: TypeDocCommentTag[]
-}
-
-interface TypeDocType {
-  type?: string
-  name?: string
-  value?: unknown
-  target?: number | unknown
-  typeArguments?: TypeDocType[]
-  elementType?: TypeDocType
-  elements?: TypeDocType[]
-  types?: TypeDocType[]
-  operator?: string
-  queryType?: TypeDocType
-  declaration?: TypeDocNode
-}
-
-interface TypeDocNode {
-  id?: number
-  name?: string
-  kind?: number
-  flags?: {
-    isPrivate?: boolean
-    isProtected?: boolean
-    isOptional?: boolean
-    isRest?: boolean
-    isExternal?: boolean
-  }
-  comment?: TypeDocComment
-  children?: TypeDocNode[]
-  signatures?: TypeDocNode[]
-  parameters?: TypeDocNode[]
-  type?: TypeDocType
-  defaultValue?: string
-  sources?: Array<{ fileName?: string; url?: string }>
-}
-
-const TYPEDOC_EXPECTED_MAJOR = '2'
-const MAX_TYPEDOC_TYPE_LENGTH = 2000
-const MAX_TYPEDOC_SIGNATURE_LENGTH = 4000
-const MAX_TYPEDOC_DESCRIPTION_LENGTH = 10000
-
-function boundText(text: string, maxLength: number): string {
-  if (text.length <= maxLength) return text
-  return `${text.slice(0, maxLength - 3).trimEnd()}...`
-}
-
-function declaredTypeName(node: TypeDocType | undefined): string | null {
-  if (!node || typeof node !== 'object') return null
-  if (
-    typeof node.name === 'string' &&
-    node.name.trim() &&
-    !node.name.startsWith('__')
-  ) {
-    return node.name.trim()
-  }
-  const declName = node.declaration?.name
-  if (
-    typeof declName === 'string' &&
-    declName.trim() &&
-    !declName.startsWith('__')
-  ) {
-    return declName.trim()
-  }
-  if (
-    node.target &&
-    typeof node.target === 'object' &&
-    'qualifiedName' in node.target &&
-    typeof (node.target as { qualifiedName?: unknown }).qualifiedName ===
-      'string'
-  ) {
-    const qualified = (
-      node.target as { qualifiedName: string }
-    ).qualifiedName.trim()
-    if (qualified && !qualified.startsWith('__')) return qualified
-  }
-  return null
-}
-
-function commentText(parts?: TypeDocCommentPart[]): string {
-  if (!Array.isArray(parts)) return ''
-  return parts
-    .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-    .join('')
-    .trim()
-}
-
-function commentTagText(
-  comment: TypeDocComment | undefined,
-  tags: string[]
-): string {
-  const block = comment?.blockTags?.find(
-    (item) => typeof item?.tag === 'string' && tags.includes(item.tag)
-  )
-  return commentText(block?.content)
-}
-
-function isNullNode(node: TypeDocType | undefined): boolean {
-  if (!node) return false
-  return (
-    (node.type === 'literal' && node.value === null) ||
-    (node.type === 'intrinsic' && node.name === 'null')
-  )
-}
-
-function isUndefinedNode(node: TypeDocType | undefined): boolean {
-  if (!node) return false
-  return (
-    (node.type === 'intrinsic' && node.name === 'undefined') ||
-    (node.type === 'literal' && node.value === undefined && 'value' in node)
-  )
-}
-
-function formatTypeDocType(
-  node: TypeDocType | undefined,
-  stripNullish = false,
-  depth = 0
-): string {
-  if (!node || typeof node !== 'object') return 'unknown'
-  if (depth > 12) return declaredTypeName(node) ?? 'object'
-  switch (node.type) {
-    case 'intrinsic':
-      return typeof node.name === 'string' && node.name ? node.name : 'unknown'
-    case 'literal':
-      if (node.value === null) return 'null'
-      if (typeof node.value === 'string') return JSON.stringify(node.value)
-      if (typeof node.value === 'number' || typeof node.value === 'boolean')
-        return String(node.value)
-      return 'unknown'
-    case 'reference': {
-      const base = declaredTypeName(node) ?? 'unknown'
-      if (Array.isArray(node.typeArguments) && node.typeArguments.length > 0) {
-        return `${base}<${node.typeArguments.map((arg) => formatTypeDocType(arg, false, depth + 1)).join(', ')}>`
-      }
-      return base
-    }
-    case 'array': {
-      const inner = formatTypeDocType(node.elementType, false, depth + 1)
-      return node.elementType?.type === 'union' ||
-        node.elementType?.type === 'intersection'
-        ? `(${inner})[]`
-        : `${inner}[]`
-    }
-    case 'union': {
-      const items = (node.types ?? []).filter(
-        (member) =>
-          !stripNullish || (!isNullNode(member) && !isUndefinedNode(member))
-      )
-      if (items.length === 0) return 'null'
-      return items
-        .map((member) => formatTypeDocType(member, false, depth + 1))
-        .join(' | ')
-    }
-    case 'intersection':
-      return (
-        (node.types ?? [])
-          .map((member) => formatTypeDocType(member, false, depth + 1))
-          .join(' & ') || 'unknown'
-      )
-    case 'tuple':
-      return `[${(node.elements ?? []).map((member) => formatTypeDocType(member, false, depth + 1)).join(', ')}]`
-    case 'typeOperator':
-      return `${node.operator ?? 'readonly'} ${formatTypeDocType(node.target as TypeDocType | undefined, false, depth + 1)}`.trim()
-    case 'query':
-      return `typeof ${formatTypeDocType(node.queryType, false, depth + 1)}`
-    case 'reflection': {
-      const declared = declaredTypeName(node)
-      if (declared) return declared
-      const sig = node.declaration?.signatures?.[0]
-      if (sig) {
-        const params = (sig.parameters ?? [])
-          .map(
-            (param) =>
-              `${param.name ?? 'arg'}${param.flags?.isOptional ? '?' : ''}: ${formatTypeDocType(param.type, false, depth + 1)}`
-          )
-          .join(', ')
-        return `(${params}) => ${formatTypeDocType(sig.type, false, depth + 1)}`
-      }
-      const children = node.declaration?.children ?? []
-      if (children.length > 0) {
-        const fields = children
-          .map(
-            (child) =>
-              `${child.name ?? 'field'}${child.flags?.isOptional ? '?' : ''}: ${formatTypeDocType(child.type, false, depth + 1)}`
-          )
-          .join('; ')
-        return `{ ${fields} }`
-      }
-      return 'object'
-    }
-    default:
-      return declaredTypeName(node) ?? 'unknown'
-  }
-}
-
-function formatBoundedTypeDocType(
-  node: TypeDocType | undefined,
-  stripNullish = false,
-  maxLength = MAX_TYPEDOC_TYPE_LENGTH
-): string {
-  const formatted = formatTypeDocType(node, stripNullish)
-  if (formatted.length <= maxLength) return formatted
-  if (
-    node?.type !== 'reference' ||
-    !Array.isArray(node.typeArguments) ||
-    node.typeArguments.length === 0
-  ) {
-    const declared = declaredTypeName(node)
-    if (declared && declared.length <= maxLength) return declared
-  }
-  return boundText(formatted, maxLength)
-}
-
-function isPublicNode(node: TypeDocNode): boolean {
-  if (!node.name || node.name.startsWith('#') || node.name.startsWith('_'))
-    return false
-  if (node.flags?.isPrivate || node.flags?.isProtected) return false
-  return true
-}
-
-function getMethodSignatureNode(node: TypeDocNode): TypeDocNode | null {
-  if (!isPublicNode(node)) return null
-  // Method (2048) or Function (64)
-  if (
-    (node.kind === 2048 || node.kind === 64) &&
-    Array.isArray(node.signatures) &&
-    node.signatures[0]
-  ) {
-    return node.signatures[0]
-  }
-  // Property (1024) or Variable (32) with reflection signature
-  if (
-    (node.kind === 1024 || node.kind === 32) &&
-    node.type?.type === 'reflection' &&
-    Array.isArray(node.type.declaration?.signatures) &&
-    node.type.declaration.signatures[0]
-  ) {
-    return node.type.declaration.signatures[0]
-  }
-  return null
-}
-
-function normalizeResourceName(rawName: string): string {
-  const withoutFactory = rawName.replace(/^create([A-Z]\w*)Resources?$/, '$1')
-  const withoutSuffix =
-    withoutFactory.replace(/Resources?$/, '') || withoutFactory
-  return withoutSuffix.replace(/^[A-Z]+/, (match) =>
-    match.length > 1 && match.length < withoutSuffix.length
-      ? match.slice(0, -1).toLowerCase() + match.slice(-1)
-      : match.toLowerCase()
-  )
-}
-
-function unwrapReturnType(
-  typeNode: TypeDocType | undefined
-): TypeDocType | undefined {
-  let current = typeNode
-  let depth = 0
-  while (
-    current &&
-    depth < 8 &&
-    current.type === 'reference' &&
-    (current.name === 'Promise' ||
-      current.name === 'Result' ||
-      current.name === 'Awaited') &&
-    Array.isArray(current.typeArguments) &&
-    current.typeArguments[0]
-  ) {
-    current = current.typeArguments[0]
-    depth += 1
-  }
-  return current
-}
-
-function resolveTypeProperties(
-  typeNode: TypeDocType | undefined,
-  byId: Map<number, TypeDocNode>,
-  byName: Map<string, TypeDocNode>,
-  visited = new Set<number | string>()
-): TypeDocNode[] {
-  if (!typeNode) return []
-  if (typeNode.type === 'reflection' && typeNode.declaration) {
-    return (typeNode.declaration.children ?? []).filter(
-      (child) =>
-        isPublicNode(child) &&
-        !getMethodSignatureNode(child) &&
-        child.kind !== 512
-    )
-  }
-  if (typeNode.type === 'reference') {
-    const key =
-      typeof typeNode.target === 'number'
-        ? typeNode.target
-        : typeof typeNode.name === 'string'
-          ? typeNode.name
-          : null
-    if (key === null || visited.has(key)) return []
-    visited.add(key)
-    const decl =
-      typeof typeNode.target === 'number'
-        ? byId.get(typeNode.target)
-        : typeof typeNode.name === 'string'
-          ? byName.get(typeNode.name)
-          : undefined
-    if (!decl) return []
-    if (Array.isArray(decl.children) && decl.children.length > 0) {
-      return decl.children.filter(
-        (child) =>
-          isPublicNode(child) &&
-          !getMethodSignatureNode(child) &&
-          child.kind !== 512
-      )
-    }
-    if (decl.type) {
-      return resolveTypeProperties(decl.type, byId, byName, visited)
-    }
-  }
-  if (typeNode.type === 'intersection' && Array.isArray(typeNode.types)) {
-    const seen = new Set<string>()
-    const merged: TypeDocNode[] = []
-    for (const part of typeNode.types) {
-      for (const prop of resolveTypeProperties(part, byId, byName, visited)) {
-        if (prop.name && !seen.has(prop.name)) {
-          seen.add(prop.name)
-          merged.push(prop)
-        }
-      }
-    }
-    return merged
-  }
-  if (typeNode.type === 'union' && Array.isArray(typeNode.types)) {
-    const nonNull = typeNode.types.filter(
-      (member) => !isNullNode(member) && !isUndefinedNode(member)
-    )
-    if (nonNull.length === 1) {
-      return resolveTypeProperties(nonNull[0], byId, byName, visited)
-    }
-  }
-  return []
-}
-
-function toTypedocAttribute(
-  prop: TypeDocNode
-): TypedocSnapshot['resources'][number]['object'][number] {
-  const nullable =
-    isNullNode(prop.type) ||
-    (prop.type?.type === 'union' &&
-      Array.isArray(prop.type.types) &&
-      prop.type.types.some((member) => isNullNode(member)))
-  const optionalInUnion =
-    prop.type?.type === 'union' &&
-    Array.isArray(prop.type.types) &&
-    prop.type.types.some((member) => isUndefinedNode(member))
-  return {
-    name: prop.name ?? 'field',
-    type: formatBoundedTypeDocType(prop.type, true),
-    required: !prop.flags?.isOptional && !optionalInUnion,
-    nullable: Boolean(nullable),
-    description: boundText(
-      commentText(prop.comment?.summary),
-      MAX_TYPEDOC_DESCRIPTION_LENGTH
-    ),
-  }
-}
-
-function extractFlattenedParameters(
-  params: TypeDocNode[],
-  byId: Map<number, TypeDocNode>,
-  byName: Map<string, TypeDocNode>
-): TypedocSnapshot['resources'][number]['methods'][number]['parameters'] {
-  const result: TypedocSnapshot['resources'][number]['methods'][number]['parameters'] =
-    []
-  function visitParam(
-    node: TypeDocNode,
-    prefix: string,
-    depth: number,
-    visitedTypes: Set<number | string>
-  ) {
-    if (result.length >= 100 || !node.name) return
-    const fullName = prefix ? `${prefix}.${node.name}` : node.name
-    const optionalInUnion =
-      node.type?.type === 'union' &&
-      Array.isArray(node.type.types) &&
-      node.type.types.some((member) => isUndefinedNode(member))
-    const rawDefault =
-      typeof node.defaultValue === 'string' &&
-      node.defaultValue.trim() &&
-      node.defaultValue.trim() !== '...'
-        ? node.defaultValue.trim()
-        : commentTagText(node.comment, ['@default', '@defaultValue']) || null
-    result.push({
-      name: fullName,
-      type: formatBoundedTypeDocType(
-        node.type,
-        Boolean(node.flags?.isOptional)
-      ),
-      required:
-        !node.flags?.isOptional && !optionalInUnion && rawDefault === null,
-      default:
-        rawDefault !== null
-          ? boundText(rawDefault, MAX_TYPEDOC_TYPE_LENGTH)
-          : null,
-      description: boundText(
-        commentText(node.comment?.summary),
-        MAX_TYPEDOC_DESCRIPTION_LENGTH
-      ),
-    })
-    if (depth >= 4 || result.length >= 100) return
-    const nextVisited = new Set(visitedTypes)
-    const nestedProps = resolveTypeProperties(
-      node.type,
-      byId,
-      byName,
-      nextVisited
-    )
-    for (const child of nestedProps) {
-      if (result.length >= 100) break
-      visitParam(child, fullName, depth + 1, nextVisited)
-    }
-  }
-  for (const param of params) {
-    if (result.length >= 100) break
-    visitParam(param, '', 0, new Set())
-  }
-  return result
-}
-
-function resolveTypeDocSourcePath(
-  sourceRef: { fileName?: string; url?: string } | undefined,
-  fileEntries: readonly string[],
-  fallbackPath: string
-): string {
-  const rawFile =
-    typeof sourceRef?.fileName === 'string' && sourceRef.fileName.trim()
-      ? sourceRef.fileName.trim().replace(/\\/g, '/')
-      : null
-  if (rawFile) {
-    for (const entry of fileEntries) {
-      if (rawFile === entry || rawFile.endsWith(`/${entry}`)) {
-        return entry
-      }
-    }
-    if (typeof sourceRef?.url === 'string') {
-      const match = /\/(?:blob|tree)\/[^/]+\/([^#?]+)/.exec(sourceRef.url)
-      const urlPath = match?.[1]?.trim()
-      if (urlPath && (rawFile === urlPath || rawFile.endsWith(`/${urlPath}`))) {
-        return urlPath
-      }
-    }
-    return rawFile
-  }
-  return fallbackPath
-}
-
-export function collectTypedoc(
-  text: string,
-  context: { path: string; owner: string | null } = {
-    path: 'typedoc.json',
-    owner: null,
-  }
-): TypedocSnapshot {
-  const parsed: unknown = JSON.parse(text)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Collector requires a TypeDoc JSON object.')
-  }
-  const raw = parsed as Record<string, unknown>
-  const rawVersion =
-    typeof raw.schemaVersion === 'string'
-      ? raw.schemaVersion.trim()
-      : typeof raw.typedocVersion === 'string'
-        ? raw.typedocVersion.trim()
-        : typeof raw.version === 'string'
-          ? raw.version.trim()
-          : ''
-  const major = rawVersion.split('.')[0] ?? ''
-  if (!rawVersion || major !== TYPEDOC_EXPECTED_MAJOR) {
-    throw new Error(
-      `Unsupported TypeDoc version ${rawVersion || 'unknown'}; expected ${TYPEDOC_EXPECTED_MAJOR}.x`
-    )
-  }
-
-  const packageName =
-    typeof raw.packageName === 'string' && raw.packageName.trim()
-      ? raw.packageName.trim()
-      : typeof raw.name === 'string' && raw.name.trim()
-        ? raw.name.trim()
-        : 'package'
-  const packageVersion =
-    typeof raw.packageVersion === 'string' && raw.packageVersion.trim()
-      ? raw.packageVersion.trim()
-      : null
-
-  const rawFilesEntries =
-    raw.files &&
-    typeof raw.files === 'object' &&
-    'entries' in raw.files &&
-    raw.files.entries &&
-    typeof raw.files.entries === 'object'
-      ? Object.values(raw.files.entries as Record<string, unknown>)
-          .filter(
-            (entry): entry is string =>
-              typeof entry === 'string' && Boolean(entry.trim())
-          )
-          .map((entry) => entry.trim().replace(/\\/g, '/'))
-          .sort((a, b) => b.length - a.length)
-      : []
-
-  const root = raw as unknown as TypeDocNode
-  const byId = new Map<number, TypeDocNode>()
-  const byName = new Map<string, TypeDocNode>()
-
-  function indexTree(node: TypeDocNode) {
-    if (typeof node.id === 'number') byId.set(node.id, node)
-    if (
-      typeof node.name === 'string' &&
-      node.name &&
-      (node.kind === 128 || node.kind === 256 || node.kind === 2097152) &&
-      !byName.has(node.name)
-    ) {
-      byName.set(node.name, node)
-    }
-    for (const child of node.children ?? []) indexTree(child)
-    for (const sig of node.signatures ?? []) indexTree(sig)
-    for (const param of node.parameters ?? []) indexTree(param)
-    if (node.type?.declaration) indexTree(node.type.declaration)
-  }
-  indexTree(root)
-
-  const declarations: Array<{ node: TypeDocNode; moduleName: string | null }> =
-    []
-  function collectExportedDeclarations(
-    node: TypeDocNode,
-    moduleName: string | null
-  ) {
-    for (const child of node.children ?? []) {
-      if (
-        child.flags?.isPrivate ||
-        child.flags?.isProtected ||
-        child.flags?.isExternal
-      )
-        continue
-      // Module (2)
-      if (child.kind === 2) {
-        collectExportedDeclarations(child, child.name ?? moduleName)
-      } else {
-        declarations.push({ node: child, moduleName })
-      }
-    }
-  }
-  collectExportedDeclarations(root, null)
-
-  const resourcesByName = new Map<
-    string,
-    TypedocSnapshot['resources'][number]
-  >()
-  for (const { node, moduleName } of declarations) {
-    if (resourcesByName.size >= 200) break
-    if (!isPublicNode(node)) continue
-
-    let memberNodes: TypeDocNode[] = []
-    let fallbackPropertyNodes: TypeDocNode[] = []
-
-    if (node.kind === 128 || node.kind === 256) {
-      // Class or Interface
-      const publicChildren = (node.children ?? []).filter(
-        (child) => isPublicNode(child) && child.kind !== 512
-      )
-      const methodChildren = publicChildren.filter((child) =>
-        Boolean(getMethodSignatureNode(child))
-      )
-      if (methodChildren.length === 0) continue
-      memberNodes = methodChildren
-      fallbackPropertyNodes = publicChildren.filter(
-        (child) => !getMethodSignatureNode(child) && child.kind === 1024
-      )
-    } else if (node.kind === 32 || node.kind === 4) {
-      // Exported variable/object of functions or namespace of functions
-      const candidateChildren =
-        node.type?.type === 'reflection' && node.type.declaration?.children
-          ? node.type.declaration.children
-          : (node.children ?? [])
-      const publicChildren = candidateChildren.filter(
-        (child) => isPublicNode(child) && child.kind !== 512
-      )
-      const methodChildren = publicChildren.filter((child) =>
-        Boolean(getMethodSignatureNode(child))
-      )
-      if (
-        methodChildren.length === 0 ||
-        methodChildren.length !== publicChildren.length
-      )
-        continue
-      memberNodes = methodChildren
-    } else if (
-      node.kind === 64 &&
-      /^create[A-Z]\w*Resources?$/.test(node.name ?? '')
-    ) {
-      // Resource factory returning an object of methods
-      const returnType = node.signatures?.[0]?.type
-      const candidateChildren =
-        returnType?.type === 'reflection' && returnType.declaration?.children
-          ? returnType.declaration.children
-          : []
-      const publicChildren = candidateChildren.filter(
-        (child) => isPublicNode(child) && child.kind !== 512
-      )
-      const methodChildren = publicChildren.filter((child) =>
-        Boolean(getMethodSignatureNode(child))
-      )
-      if (methodChildren.length === 0) continue
-      memberNodes = methodChildren
-    } else {
-      continue
-    }
-
-    const resourceName = normalizeResourceName(node.name!)
-    const importPath =
-      moduleName && moduleName.startsWith(`${packageName}/`)
-        ? moduleName
-        : packageName
-
-    const returnTypeCounts = new Map<
-      string,
-      { count: number; props: TypeDocNode[] }
-    >()
-    const methods: TypedocSnapshot['resources'][number]['methods'] = []
-
-    for (const member of memberNodes.slice(0, 100)) {
-      const sig = getMethodSignatureNode(member)
-      if (!sig || !member.name) continue
-      const params = sig.parameters ?? []
-      const paramsSig = params
-        .map(
-          (param) =>
-            `${param.flags?.isRest ? '...' : ''}${param.name ?? 'arg'}${param.flags?.isOptional ? '?' : ''}: ${formatBoundedTypeDocType(param.type)}`
-        )
-        .join(', ')
-      const returnTypeStr = formatBoundedTypeDocType(sig.type)
-      const signature = boundText(
-        `${resourceName}.${member.name}(${paramsSig}): ${returnTypeStr}`,
-        MAX_TYPEDOC_SIGNATURE_LENGTH
-      )
-      const returnDescription = boundText(
-        commentTagText(sig.comment, ['@returns', '@return']) ||
-          commentTagText(member.comment, ['@returns', '@return']) ||
-          '',
-        MAX_TYPEDOC_DESCRIPTION_LENGTH
-      )
-      const sourceRef =
-        member.sources?.[0] ?? sig.sources?.[0] ?? node.sources?.[0]
-      const rawSource = resolveTypeDocSourcePath(
-        sourceRef,
-        rawFilesEntries,
-        context.path
-      )
-      const source = normalizeRepositoryPath(rawSource)
-
-      methods.push({
-        name: `${resourceName}.${member.name}`,
-        signature,
-        parameters: extractFlattenedParameters(params, byId, byName),
-        returns: {
-          type: returnTypeStr,
-          description: returnDescription,
-        },
-        source,
-      })
-
-      const unwrapped = unwrapReturnType(sig.type)
-      const props = resolveTypeProperties(unwrapped, byId, byName)
-      if (props.length > 0 && unwrapped) {
-        const typeKey =
-          unwrapped.type === 'reference' && typeof unwrapped.target === 'number'
-            ? `id:${unwrapped.target}`
-            : formatTypeDocType(unwrapped, true)
-        const existing = returnTypeCounts.get(typeKey)
-        if (existing) {
-          existing.count += 1
-        } else {
-          returnTypeCounts.set(typeKey, { count: 1, props })
-        }
-      }
-    }
-
-    if (methods.length === 0) continue
-
-    let bestProps: TypeDocNode[] = fallbackPropertyNodes
-    let bestCount = 0
-    for (const entry of returnTypeCounts.values()) {
-      if (entry.count > bestCount) {
-        bestCount = entry.count
-        bestProps = entry.props
-      }
-    }
-
-    const objectAttributes = bestProps
-      .slice(0, 200)
-      .map((prop) => toTypedocAttribute(prop))
-
-    resourcesByName.set(resourceName, {
-      name: resourceName,
-      importPath,
-      object: objectAttributes,
-      methods,
-    })
-  }
-
-  return typedocSnapshotSchema.parse({
-    package: {
-      name: packageName,
-      version: packageVersion,
-    },
-    resources: [...resourcesByName.values()],
-  })
 }
 
 function stripPrismaComment(line: string): string {
@@ -1348,11 +634,6 @@ export function collectSchema(text: string): SchemaSnapshot {
 export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
   { key: 'statistics', version: '1', collect: collectStatistics },
   {
-    key: 'typedoc',
-    version: '1',
-    collect: (text, context) => collectTypedoc(text, context),
-  },
-  {
     key: 'schema',
     version: '1',
     collect: (text) => collectSchema(text),
@@ -1389,16 +670,13 @@ export async function collectDocsSnapshot(
   collectors: readonly DocsCollector[] = DEFAULT_DOCS_COLLECTORS
 ): Promise<DocsCollectorSnapshot> {
   const started = performance.now()
+  if (input.key === 'typedoc') return sdkReferenceCollection(input, started)
   let text: string | null
   try {
     text = await readCollectorEntry(
       input.directory,
       input.path,
-      input.key === 'openapi' ||
-        input.key === 'typedoc' ||
-        input.key === 'mcp-tools'
-        ? 8388608
-        : 1048576
+      input.key === 'openapi' || input.key === 'mcp-tools' ? 8388608 : 1048576
     )
   } catch (error) {
     if (
@@ -1435,6 +713,57 @@ export async function collectDocsSnapshot(
     trust: 'client-observed',
     collectedAt: Math.floor(Date.now() / 1000),
     collectorLatencyMs: performance.now() - started,
+    fingerprint: fingerprintJsonContract('collector-snapshot', payload)
+      .fingerprint,
+    sourceEvidence: input.sourceEvidence,
+    payload,
+  })
+  if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_DOCS_SNAPSHOT_BYTES)
+    throw new Error(
+      'Normalized collector snapshot exceeds 3 MB; collect a bounded API contract instead.'
+    )
+  return snapshot
+}
+
+/**
+ * The SDK reference snapshot, read from the package source with the
+ * TypeScript compiler API (D06). `path` is the package directory or its
+ * package.json. The collector key stays `typedoc` because stored generated
+ * pages name that generator.
+ */
+async function sdkReferenceCollection(
+  input: Parameters<typeof collectDocsSnapshot>[0],
+  started: number
+): Promise<DocsCollectorSnapshot> {
+  normalizeRepositoryPath(input.path)
+  const container =
+    input.path === 'package.json'
+      ? '.'
+      : input.path.replace(/\/package\.json$/, '').replace(/\/$/, '')
+  const root = await realpath(input.directory)
+  const discovery = await discoverTypescriptSdk({
+    root,
+    container,
+    override: 'sdk',
+  })
+  if (!discovery)
+    throw new Error(
+      `${input.path}: the SDK collector needs a package directory with a package.json.`
+    )
+  if (discovery.resources.length === 0)
+    throw new Error(
+      `${discovery.packageName}: no client resource with methods was found from its entry points.`
+    )
+  const payload = redactContract(sdkReferenceSnapshot(discovery))
+  const snapshot = docsCollectorSnapshotSchema.parse({
+    collectorKey: 'typedoc',
+    collectorVersion: '2',
+    sourceId: input.sourceId,
+    sourcePath: input.path,
+    observedRevision: input.revision,
+    trust: 'client-observed',
+    collectedAt: Math.floor(Date.now() / 1000),
+    collectorLatencyMs: Math.min(performance.now() - started, 60000),
     fingerprint: fingerprintJsonContract('collector-snapshot', payload)
       .fingerprint,
     sourceEvidence: input.sourceEvidence,

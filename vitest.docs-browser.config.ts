@@ -18,7 +18,10 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/features/docs/components/docs-hub.browser.test.tsx'],
+    include: [
+      'src/features/docs/components/docs-hub.browser.test.tsx',
+      'src/features/docs/components/docs-publications.browser.test.tsx',
+    ],
     browser: {
       enabled: true,
       headless: true,

@@ -82,6 +82,7 @@ describe('settings navigation registry', () => {
       '/settings/templates',
       '/settings/teams',
       '/settings/docs-teamspaces',
+      '/settings/documentation',
       '/settings/automation',
       '/settings/modules',
       '/settings/agents',

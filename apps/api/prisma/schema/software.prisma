@@ -35,6 +35,7 @@ model SoftwareEntity {
   incomingRelations SoftwareEntityRelation[] @relation("SoftwareRelationTo")
   links             SoftwareEntityLink[]
   docsPages         DocsPage[]
+  docsPublications  DocsPublication[]
   releaseUnit       ReleaseUnit?
   statements        SoftwareStatement[]
   examples          SoftwareExample[]

@@ -9,7 +9,6 @@ import {
   homeDestinationSchema,
   modelSelectorSchema,
 } from './catalog.js'
-import { resolvePreference } from './resolver.js'
 
 describe('PREFERENCE_CATALOG', () => {
   it('validates actual holiday dates and normalizes them for the Gantt response', () => {
@@ -29,75 +28,9 @@ describe('PREFERENCE_CATALOG', () => {
     expect(ganttHolidayDates(undefined)).toEqual([])
   })
 
-  it('defaults docs.depth to standard, enforced and agent-visible', () => {
-    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.depth')!
-    expect(definition).toMatchObject({
-      default: 'standard',
-      group: 'docs',
-      enforced: true,
-      agentVisible: true,
-      agentLabel: 'docs depth',
-    })
-    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
-    for (const value of ['basic', 'standard', 'extensive'])
-      expect(definition.schema.safeParse(value).success).toBe(true)
-    expect(definition.schema.safeParse('other').success).toBe(false)
-  })
-  it('defaults docs.gate to off, enforced and agent-visible', () => {
-    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.gate')!
-    expect(definition).toMatchObject({
-      default: 'off',
-      group: 'docs',
-      label: 'Finish work without documentation',
-      description:
-        'Whether a Run can complete successfully while required documentation is missing. Off: never blocked; what is missing is still shown. Contracts: blocked while a public interface is undocumented. All: blocked while any required page is missing.',
-      enforced: true,
-      agentVisible: true,
-      agentLabel: 'docs gate',
-    })
-    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
-    for (const value of ['off', 'contracts', 'all'])
-      expect(definition.schema.safeParse(value).success).toBe(true)
-    expect(definition.schema.safeParse('other').success).toBe(false)
-  })
-  it('keeps Docs approval off by default and honors an organization lock', () => {
-    const definition = PREFERENCE_CATALOG.find(
-      (d) => d.key === 'docs.approval'
-    )!
-    expect(definition).toMatchObject({
-      default: 'off',
-      group: 'docs',
-      enforced: true,
-      agentVisible: true,
-      agentLabel: 'docs approval',
-    })
-    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
-    expect(definition.schema.safeParse('on').success).toBe(true)
-    expect(definition.schema.safeParse(true).success).toBe(false)
-    expect(
-      resolvePreference(
-        definition,
-        [
-          {
-            key: definition.key,
-            scopeType: 'organization',
-            scopeId: 'org',
-            value: 'on',
-            locked: true,
-            revision: 1,
-          },
-          {
-            key: definition.key,
-            scopeType: 'project',
-            scopeId: 'project',
-            value: 'off',
-            locked: false,
-            revision: 1,
-          },
-        ],
-        { organizationId: 'org', projectId: 'project', teamIds: [] }
-      )
-    ).toMatchObject({ value: 'on' })
+  it('leaves documentation depth, gate and review to the documentation policy', () => {
+    for (const key of ['docs.depth', 'docs.gate', 'docs.approval'])
+      expect(PREFERENCE_CATALOG.find((d) => d.key === key)).toBeUndefined()
   })
   it('keeps completeness checking opt-in at organization, team and project scopes', () => {
     const definition = PREFERENCE_CATALOG.find(
@@ -162,13 +95,10 @@ describe('PREFERENCE_CATALOG', () => {
       'updates.weekly-digest',
       'planning.ganttHolidays',
       'views.personal',
-      'docs.depth',
       'calendar.personalDisplay',
       'appearance.interfaceFontSize',
       'interaction.personalControls',
-      'docs.gate',
       'appearance.personalTheme',
-      'docs.approval',
       'docs.stoppedKinds',
       'planning.enforceProjectDateBoundaries',
       'planning.completenessCheck',

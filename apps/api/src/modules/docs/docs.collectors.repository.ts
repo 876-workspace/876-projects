@@ -1,6 +1,7 @@
 import {
   DOCS_TEMPLATES,
   docsProjectProfileSchema,
+  docsSetForPage,
   docsUnitKey,
   errorCatalogSnapshotSchema,
   errorAnnotationSchema,
@@ -17,6 +18,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import { provisionPublicationTx } from './docs.publications.repository.js'
 import {
   resolvePublicationTx,
   type PublicationInput,
@@ -173,6 +175,58 @@ export function annotationsForProject(
     take: 2000,
   })
 }
+/**
+ * Stores a propose-only annotation as a draft (D11). The published
+ * annotation, its version and its fingerprint stay as they are.
+ */
+export function draftErrorAnnotation(
+  tenantId: string,
+  projectId: string,
+  code: string,
+  input: ErrorAnnotationPatch,
+  provenance: DocsProvenance,
+  executionId: string | null
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${projectId + ':' + code}))`
+    )
+    const where = { tenantId_projectId_code: { tenantId, projectId, code } }
+    const previous = await tx.docsErrorAnnotation.findUnique({ where })
+    const { expectedVersion: _expectedVersion, ...patch } = input
+    void _expectedVersion
+    const base = previous?.draftAnnotation ?? previous?.annotation ?? {}
+    const draft = errorAnnotationSchema.parse({
+      ...errorAnnotationSchema.parse(base),
+      ...patch,
+    })
+    const now = BigInt(Math.floor(Date.now() / 1000))
+    const row = await tx.docsErrorAnnotation.upsert({
+      where,
+      create: {
+        id: generateId('docsErrorAnnotation'),
+        tenantId,
+        projectId,
+        code,
+        annotation: errorAnnotationSchema.parse({}),
+        version: 0,
+        draftAnnotation: draft,
+        draftProvenance: provenance,
+        draftedAt: now,
+        draftExecutionId: executionId,
+        updatedAt: now,
+      },
+      update: {
+        draftAnnotation: draft,
+        draftProvenance: provenance,
+        draftedAt: now,
+        draftExecutionId: executionId,
+      },
+    })
+    return { row, draft }
+  })
+}
+
 export function annotateError(
   tenantId: string,
   projectId: string,
@@ -226,6 +280,11 @@ export function annotateError(
         provenance,
         requestFingerprint,
         version: { increment: 1 },
+        // Publishing supersedes a waiting draft.
+        draftAnnotation: Prisma.DbNull,
+        draftProvenance: Prisma.DbNull,
+        draftedAt: null,
+        draftExecutionId: null,
         updatedAt: BigInt(Math.floor(Date.now() / 1000)),
       },
     })
@@ -258,6 +317,15 @@ export async function ensureReferenceSection(
           id: generateId('docsPage'),
           tenantId,
           projectId,
+          // Generated reference pages have no unit kind, so the publication
+          // comes from the generator, not the insert trigger (D02).
+          publicationId: (
+            await provisionPublicationTx(tx, {
+              tenantId,
+              projectId,
+              kind: 'api-reference',
+            })
+          ).publication.id,
           key: 'api',
           title: 'API Reference',
           summary: 'Interfaces, schemas and error recovery.',
@@ -285,6 +353,15 @@ export async function ensureReferenceSection(
           id: generateId('docsPage'),
           tenantId,
           projectId,
+          publicationId: (
+            await provisionPublicationTx(tx, {
+              tenantId,
+              projectId,
+              kind:
+                docsSetForPage({ unitKind: null, generator }) ??
+                'api-reference',
+            })
+          ).publication.id,
           key,
           title:
             generator === 'openapi'
@@ -374,9 +451,9 @@ export async function publishReferenceCategory(
       where: { id: pageId },
       data: { publishedRevisionId: revisionId },
     })
-    await tx.docsPublication.create({
+    await tx.docsPageRelease.create({
       data: {
-        id: generateId('docsPublication'),
+        id: generateId('docsPageRelease'),
         tenantId,
         projectId,
         pageId,
