@@ -94,6 +94,8 @@ Phase numbers are fixed once imported, so the documentation phase keeps number 8
 | Phase 9: Usage and fleet context for orchestrators | PROJ-1002 | `09-orchestrator-usage-and-fleet-context.md` | Phase 3 |
 | Phase 10: Remove the launcher's process code | PROJ-1003 | `10-remove-launcher-process-code.md` | Phase 6 decision |
 | Phase 8: Rex runtime documentation | PROJ-998 | `08-rex-runtime-documentation.md` | Phase 10 |
+| Phase 11: Offline launches keep the profile's access | PROJ-1005 | `11-offline-launch-full-access.md` | now, parallel |
+| Phase 12: Failing usage readers shown as unknown | PROJ-1004 | `12-usage-reader-failures.md` | now, parallel |
 
 Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase 4: if Rex cannot report exits reliably or leaks secrets, stop and record why.
 
