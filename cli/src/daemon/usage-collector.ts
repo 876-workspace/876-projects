@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, open, rm, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { sanitizeActivityText } from '@876/projects/agent-activity'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
@@ -208,8 +209,21 @@ export type UsageRead =
   | { status: 'read'; rows: LedgerRow[]; complete?: false; detectedPlan?: DetectedPlan }
   | { status: 'auth-required' | 'unsupported' }
   /** The provider limited the read itself; `retryAt` is the time it gave. */
-  | { status: 'rate-limited'; retryAt: number | null }
-  | { status: 'failed'; rows?: LedgerRow[] }
+  | { status: 'rate-limited'; retryAt: number | null; message?: string }
+  | { status: 'failed'; rows?: LedgerRow[]; message?: string }
+
+export const USAGE_ERROR_MESSAGE_MAX = 200
+
+/** What a failed reader said, as one line without URLs or secrets; null when it said nothing. */
+export function usageErrorMessage(...texts: string[]): string | null {
+  const lines = texts.join('\n')
+    .replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return sanitizeActivityText(lines.slice(0, 3).join(' '), USAGE_ERROR_MESSAGE_MAX)
+}
 
 const READ_LIMITED_RE =
   /too many requests|rate[ _-]?limit(?:ed|[ _-]exceeded|[ _-]error)|\b(?:HTTP|status)(?: status)?(?: code)?:?\s*429\b/i
@@ -231,7 +245,9 @@ const read = (rows: LedgerRow[], detectedPlan?: DetectedPlan): UsageRead => ({
   rows,
   ...(detectedPlan ? { detectedPlan } : {}),
 })
-const failed = { status: 'failed' } as const
+const failed = (message?: string | null): UsageRead =>
+  ({ status: 'failed', ...(message ? { message } : {}) })
+const timedOutMessage = (timeoutMs: number) => `The reader did not finish within ${Math.round(timeoutMs / 1000)}s`
 
 /** Reads the provider's quota view using a status command or RPC. */
 export async function readHarnessUsage(
@@ -268,10 +284,12 @@ export async function readHarnessUsage(
     })
     if (parsed.class === 'auth') return { status: 'auth-required' }
     const output = `${result.stdout}\n${result.stderr}`
+    const message = usageErrorMessage(result.stderr, result.stdout) ??
+      (result.exitCode === null ? undefined : `The reader exited with code ${result.exitCode}`)
     if (READ_LIMITED_RE.test(output) && !QUOTA_SPENT_RE.test(output))
-      return { status: 'rate-limited', retryAt: readRetryAt(output, deps.now) }
-    if (parsed.class !== 'quota') return failed
-    return { status: 'failed', rows: [
+      return { status: 'rate-limited', retryAt: readRetryAt(output, deps.now), ...(message ? { message } : {}) }
+    if (parsed.class !== 'quota') return failed(message ?? 'The reader returned no usage')
+    return { status: 'failed', ...(message ? { message } : {}), rows: [
       normalizeLedgerRow({
         harnessKey: subject.harness,
         accountRef: subject.accountRef,
@@ -287,6 +305,12 @@ export async function readHarnessUsage(
         observedAt: deps.now,
       }),
     ] }
+  }
+  /** A reader that hangs may be waiting at a sign-in prompt, which its output shows. */
+  const timedOut = (result: RunResult): UsageRead => {
+    const signedOut = failure({ ...result, exitCode: 1 })
+    if (signedOut.status === 'auth-required') return signedOut
+    return failed(timedOutMessage(timeoutMs))
   }
   if (
     (subject.t3InstanceId && deps.t3Source) ||
@@ -321,11 +345,11 @@ export async function readHarnessUsage(
         return response
       },
     })
-    if (deps.signal?.aborted) return failed
+    if (deps.signal?.aborted) return failed('The read was cancelled')
     if (!optional.length) {
       if (authRequired) return { status: 'auth-required' }
       const rateLimit = limited as { retryAt: number | null } | null
-      return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed
+      return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed('The usage endpoint returned no readings')
     }
     // Independent endpoints and T3 observations can return partial results.
     return {
@@ -339,7 +363,7 @@ export async function readHarnessUsage(
       [binaryOf('agy'), '-p', '/usage', '--output-format', 'json'],
       { env: subject.env, timeoutMs, signal: deps.signal }
     )
-    if (result.timedOut) return failed
+    if (result.timedOut) return timedOut(result)
     if (result.exitCode !== 0) return failure(result)
     const rows = readAgyUsage(result.stdout, ctx)
     const agyLabel = readAgyTier(result.stdout)
@@ -362,10 +386,15 @@ export async function readHarnessUsage(
       [binaryOf('claude'), '-p', '/usage'],
       { env: subject.env, timeoutMs, signal: deps.signal }
     )
-    if (result.timedOut) return failed
+    if (result.timedOut) return timedOut(result)
     if (result.exitCode !== 0) return failure(result)
     const rows = readClaudeUsage(result.stdout, ctx)
-    return rows.length ? read(rows) : failure(result)
+    if (rows.length) return read(rows)
+    // A signed-out claude still exits 0 with a cost summary and no quota.
+    const auth = await deps.run([binaryOf('claude'), 'auth', 'status'], { env: subject.env, timeoutMs, signal: deps.signal })
+      .catch(() => null)
+    if (auth && !auth.timedOut && /"loggedIn"\s*:\s*false/.test(auth.stdout)) return { status: 'auth-required' }
+    return failure(result)
   }
   if (subject.harness === 'codex') {
     // OpenAI App Server account/rateLimits/read, verified 2026-11-15:
@@ -383,7 +412,7 @@ export async function readHarnessUsage(
         ].map((event) => JSON.stringify(event)).join('\n') + '\n',
       }
     )
-    if (rpc.timedOut) return failed
+    if (rpc.timedOut) return timedOut(rpc)
     for (const line of rpc.stdout.split('\n')) {
       try {
         const event = JSON.parse(line)
