@@ -97,6 +97,7 @@ Phase numbers are fixed once imported, so the documentation phase keeps number 8
 | Phase 11: Offline launches keep the profile's access | PROJ-1005 | `11-offline-launch-full-access.md` | now, parallel |
 | Phase 12: Failing usage readers shown as unknown | PROJ-1004 | `12-usage-reader-failures.md` | now, parallel |
 | Phase 13: Projects API request timeouts | PROJ-1011 | `13-projects-api-request-timeouts.md` | now, on Codex when its window resets |
+| Phase 14: Late exit facts accepted after the server ends an execution | PROJ-999 | `14-late-exit-facts-accepted.md` | now, on Duet (cloud) |
 
 Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase 4: if Rex cannot report exits reliably or leaks secrets, stop and record why.
 
