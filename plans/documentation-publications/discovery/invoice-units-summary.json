@@ -1,0 +1,42 @@
+{
+  "service": "invoice",
+  "discovered": {
+    "endpoints": 552,
+    "sdks": {
+      "@876/invoice": {
+        "resources": 80,
+        "methods": 490
+      }
+    },
+    "errors": 10
+  },
+  "written": {
+    "skipped.duplicate-operation": 2,
+    "introduction": 1,
+    "endpoint": 548,
+    "sdk-resource": 80,
+    "sdk-method": 490,
+    "error": 10
+  },
+  "gaps": {
+    "endpoint.dataScope": 548,
+    "endpoint.errors": 548,
+    "endpoint.example": 548,
+    "endpoint.permissions": 72,
+    "endpoint.requestBody": 284,
+    "endpoint.responses": 548,
+    "endpoint.sideEffects": 548,
+    "error.causes": 10,
+    "error.meaning": 3,
+    "error.resolution": 10,
+    "error.retryable": 10,
+    "error.status": 5,
+    "sdk-method.endpoint": 490,
+    "sdk-method.errors": 490,
+    "sdk-method.examples": 490,
+    "sdk-method.since": 490,
+    "sdk-resource.description": 80,
+    "sdk-resource.object": 80
+  },
+  "files": 229
+}

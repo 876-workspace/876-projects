@@ -1,0 +1,40 @@
+{
+  "service": "work",
+  "discovered": {
+    "endpoints": 85,
+    "sdks": {
+      "@876/work": {
+        "resources": 17,
+        "methods": 70
+      }
+    },
+    "errors": 35
+  },
+  "written": {
+    "introduction": 1,
+    "endpoint": 85,
+    "sdk-resource": 17,
+    "sdk-method": 70,
+    "error": 35
+  },
+  "gaps": {
+    "endpoint.auth": 11,
+    "endpoint.dataScope": 85,
+    "endpoint.errors": 85,
+    "endpoint.example": 85,
+    "endpoint.permissions": 14,
+    "endpoint.requestBody": 40,
+    "endpoint.responses": 85,
+    "endpoint.sideEffects": 85,
+    "error.causes": 35,
+    "error.resolution": 35,
+    "error.retryable": 1,
+    "sdk-method.endpoint": 70,
+    "sdk-method.errors": 70,
+    "sdk-method.examples": 70,
+    "sdk-method.since": 70,
+    "sdk-resource.description": 17,
+    "sdk-resource.object": 17
+  },
+  "files": 41
+}

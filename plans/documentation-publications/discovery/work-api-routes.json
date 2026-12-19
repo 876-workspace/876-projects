@@ -1,0 +1,2545 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "apps/work-api",
+    "version": "source"
+  },
+  "x-generated": "static source read by scripts/docs/api-router-static-openapi.ts; routes declared through createApiRouter only",
+  "paths": {
+    "/v1/internal/notifications/run": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/notification-outbox/notification-outbox.routes.ts",
+          "line": 5
+        },
+        "x-security": {
+          "tier": "scheduler"
+        }
+      }
+    },
+    "/v1/internal/sync/run": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-scheduler.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "scheduler"
+        }
+      }
+    },
+    "/v1/organizations/:organizationId/alerts": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "line": 5
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.alerts.read",
+          "sessionPermissions": [
+            "reminders.view",
+            "events.view",
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "line": 14
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.alerts.write",
+          "sessionPermissions": [
+            "reminders.create",
+            "events.edit",
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/alerts/:alertId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "line": 23
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.alerts.read",
+          "sessionPermissions": [
+            "reminders.view",
+            "events.view",
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "line": 32
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.alerts.write",
+          "sessionPermissions": [
+            "reminders.edit",
+            "events.edit",
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "line": 41
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.alerts.write",
+          "sessionPermissions": [
+            "reminders.delete",
+            "events.edit",
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/calendars": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.read",
+          "sessionPermissions": [
+            "calendars.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 16
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/calendars/:calendarId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 34
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.read",
+          "sessionPermissions": [
+            "calendars.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 43
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 52
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.delete"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/calendars/:calendarId/subscriptions": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.read",
+          "sessionPermissions": [
+            "calendars.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "line": 16
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/calendars/:calendarId/subscriptions/:subscriptionId": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "line": 25
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "line": 34
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/calendars/primary": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "line": 25
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.write",
+          "sessionPermissions": [
+            "calendars.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.read",
+          "sessionPermissions": [
+            "events.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 15
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events/:eventId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 51
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.read",
+          "sessionPermissions": [
+            "events.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 60
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 69
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.delete"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events/:eventId/participants": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "line": 5
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.read",
+          "sessionPermissions": [
+            "events.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "line": 14
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.invite"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events/:eventId/participants/:participantId": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "line": 23
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.invite"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "line": 41
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.invite"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events/:eventId/participants/:participantId/response": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "line": 32
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.respond"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/events/:eventId/recurrence": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 24
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.read",
+          "sessionPermissions": [
+            "events.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 33
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "line": 42
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.events.write",
+          "sessionPermissions": [
+            "events.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/exports": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/exports/exports.routes.ts",
+          "line": 5
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.calendars.read",
+          "sessionPermissions": [
+            "calendars.view",
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/my-work": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/my-work/my-work.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.my-work.read",
+          "sessionPermissions": [
+            "my-work.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/recurrence-rules": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view",
+            "events.view",
+            "reminders.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "line": 15
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit",
+            "events.edit",
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/recurrence-rules/:ruleId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "line": 24
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view",
+            "events.view",
+            "reminders.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "line": 33
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit",
+            "events.edit",
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "line": 42
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit",
+            "events.edit",
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/reminders": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.read",
+          "sessionPermissions": [
+            "reminders.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 15
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.write",
+          "sessionPermissions": [
+            "reminders.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/reminders/:reminderId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 51
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.read",
+          "sessionPermissions": [
+            "reminders.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 60
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.write",
+          "sessionPermissions": [
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 69
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.write",
+          "sessionPermissions": [
+            "reminders.delete"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/reminders/:reminderId/recurrence": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 24
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.read",
+          "sessionPermissions": [
+            "reminders.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 33
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.write",
+          "sessionPermissions": [
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts",
+          "line": 42
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.reminders.write",
+          "sessionPermissions": [
+            "reminders.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/resource-work": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/resource-work/resource-work.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.resource-work.read",
+          "sessionPermissions": [
+            "tasks.view",
+            "reminders.view",
+            "events.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 18
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 22
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.write"
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 69
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 74
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.write"
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 79
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/authorize": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 33
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 43
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 48
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId": {
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 53
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId/sync": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 63
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "line": 5
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.read",
+          "sessionPermissions": [
+            "calendars.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "line": 14
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "line": 23
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "line": 32
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.sync.write",
+          "sessionPermissions": [
+            "calendars.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/remote-calendars": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 38
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/:connectionId/sync": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 58
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/sync-connections/setup": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "line": 27
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/task-lists": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "line": 16
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/task-lists/:listId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "line": 25
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "line": 34
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-lists/task-lists.routes.ts",
+          "line": 43
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.delete"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 15
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.create"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 51
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 60
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 69
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.delete"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/assignments": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts",
+          "line": 6
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts",
+          "line": 15
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.assign"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/assignments/:assignmentId": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts",
+          "line": 24
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.assign"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts",
+          "line": 42
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.assign"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/assignments/:assignmentId/response": {
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-assignments/task-assignments.routes.ts",
+          "line": 33
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.respond"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/links": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-links/task-links.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-links/task-links.routes.ts",
+          "line": 16
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/links/:linkId": {
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/task-links/task-links.routes.ts",
+          "line": 25
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/organizations/:organizationId/tasks/:taskId/recurrence": {
+      "get": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 24
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.read",
+          "sessionPermissions": [
+            "tasks.view"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 33
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts",
+          "line": 42
+        },
+        "x-security": {
+          "tier": "integration",
+          "scope": "work.tasks.write",
+          "sessionPermissions": [
+            "tasks.edit"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/tenants": {
+      "post": {
+        "x-source": {
+          "path": "apps/work-api/src/modules/tenants/tenants.routes.ts",
+          "line": 7
+        },
+        "x-security": {
+          "tier": "operator"
+        }
+      }
+    }
+  }
+}

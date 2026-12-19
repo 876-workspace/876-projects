@@ -1,0 +1,43 @@
+{
+  "service": "crm",
+  "discovered": {
+    "endpoints": 206,
+    "sdks": {
+      "@876/crm": {
+        "resources": 38,
+        "methods": 163
+      }
+    },
+    "errors": 86
+  },
+  "written": {
+    "introduction": 1,
+    "endpoint": 206,
+    "sdk-resource": 38,
+    "sdk-method": 163,
+    "error": 86,
+    "reused": 7,
+    "reused.skipped-missing-source": 2,
+    "reused.skipped-old-endpoint-key": 8
+  },
+  "gaps": {
+    "endpoint.auth": 4,
+    "endpoint.dataScope": 206,
+    "endpoint.errors": 206,
+    "endpoint.example": 206,
+    "endpoint.permissions": 6,
+    "endpoint.requestBody": 96,
+    "endpoint.responses": 206,
+    "endpoint.sideEffects": 206,
+    "error.causes": 86,
+    "error.resolution": 86,
+    "error.retryable": 2,
+    "sdk-method.endpoint": 163,
+    "sdk-method.errors": 163,
+    "sdk-method.examples": 163,
+    "sdk-method.since": 163,
+    "sdk-resource.description": 38,
+    "sdk-resource.object": 38
+  },
+  "files": 97
+}

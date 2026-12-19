@@ -1,0 +1,3643 @@
+{
+  "object": "projects.docs-discovery",
+  "adapters": [
+    "typescript-sdk",
+    "express-routes",
+    "nextjs-routes",
+    "openapi",
+    "errors"
+  ],
+  "packages": [
+    {
+      "path": ".",
+      "name": "@876/work",
+      "sdk": true,
+      "reason": "exports client createWorkOperatorClient with 17 resources"
+    }
+  ],
+  "containers": [
+    "."
+  ],
+  "entities": [
+    {
+      "key": "sdk:./@876/work",
+      "kind": "sdk",
+      "name": "@876/work",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/index.ts",
+        "name": "createWorkOperatorClient",
+        "kind": "package",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f6bca6997dcf89ac0bbbea626a00a9bf0b60c5a9b35fe4bfea9c7d49a2c7a77d",
+      "fingerprintType": "sdk-signature",
+      "details": {
+        "package": "@876/work",
+        "version": "0.0.0",
+        "client": "createWorkOperatorClient",
+        "entries": [
+          "src/index.ts",
+          "src/browser-entry.ts",
+          "src/operator.ts",
+          "src/service.ts",
+          "src/integration.ts",
+          "src/session.ts"
+        ],
+        "classification": "exports client createWorkOperatorClient with 17 resources"
+      }
+    },
+    {
+      "key": "type:./WorkAlertListFilter",
+      "kind": "type",
+      "name": "WorkAlertListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkAlertListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b0dbb987e79a47358f2d44d1a98c3f8fb42c64ff223e6624493ff7b6b59e5eb7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "taskId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "eventId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkCalendarListFilter",
+      "kind": "type",
+      "name": "WorkCalendarListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkCalendarListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2b10ae4993a1c37bfedb14a75118a2eaeac07296d295055721f3ecbf8e20a7fc",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "userId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "visibility",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkEventListFilter",
+      "kind": "type",
+      "name": "WorkEventListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkEventListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:47ddf60bed10b11474a25d083708e97328eeb1fd67c4e181b6888ac0f347221a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "calendarId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "from",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "to",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkMyWorkFilter",
+      "kind": "type",
+      "name": "WorkMyWorkFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/my-work.ts",
+        "name": "WorkMyWorkFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:dc6c9a140e6c8d8d790e0773dfe06d8b725c0c1e6549f19af0dfe4ffdefa64be",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "from",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "to",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "userId",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkReminderListFilter",
+      "kind": "type",
+      "name": "WorkReminderListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkReminderListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:4a5e17cd27db74e6c31be4f93ed00e78ab4fa5be82986e2ddc03b277966be948",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "context",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkResourceWorkFilter",
+      "kind": "type",
+      "name": "WorkResourceWorkFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resource-work.ts",
+        "name": "WorkResourceWorkFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c87e65165631b15cbac76d6ae7691df26cd15232079247f17b313d994f8a0d86",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "from",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "to",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "context",
+            "type": "z.infer<any>",
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkSyncConnectionListFilter",
+      "kind": "type",
+      "name": "WorkSyncConnectionListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkSyncConnectionListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:312b33e9bb9be96f1caaf48b9024e039d45b5f59430a95b17b96e7d48d05130c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "userId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "provider",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkTaskListFilter",
+      "kind": "type",
+      "name": "WorkTaskListFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkTaskListFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:615f543a0c3be2233ed4a18809ac2265d7e62be46ab4b5a438e8140157f3e0b3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "context",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "listId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "parentTaskId",
+            "type": "string | null | undefined",
+            "required": false
+          },
+          {
+            "name": "priorityId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "assigneeId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "type:./WorkTaskListResourceFilter",
+      "kind": "type",
+      "name": "WorkTaskListResourceFilter",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/types.ts",
+        "name": "WorkTaskListResourceFilter",
+        "kind": "type",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:abd0dfe1fb17e20d66fc02e5a9283d16c01344a373bc9dd02943453ba693cd18",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "kind": "type",
+        "properties": [
+          {
+            "name": "context",
+            "type": "any",
+            "required": false
+          },
+          {
+            "name": "ownerUserId",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "type": "number | undefined",
+            "required": false
+          },
+          {
+            "name": "startingAfter",
+            "type": "string | undefined",
+            "required": false
+          },
+          {
+            "name": "endingBefore",
+            "type": "string | undefined",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "key": "sdk-resource:./workspace",
+      "kind": "sdk-resource",
+      "name": "workspace",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/operator.ts",
+        "name": "workspace",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:efd2f74b511f6bfc65f9c5300630465732aa5cee2ba9a5e9efd203842da56769",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "workspace.ensure"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./workspace.ensure",
+      "kind": "sdk-method",
+      "name": "workspace.ensure",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/workspace.ts",
+        "name": "ensure",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a7beb732692869db5449034c1a429acd0d7705e857ae0437a551b4fed6e8d150",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./workspace",
+      "details": {
+        "signature": "workspace.ensure(organizationId: string, connection?: { appId: string; scopes: readonly (\"work.tasks.read\" | \"work.tasks.write\" | \"work.reminders.read\" | \"work.reminders.write\" | \"work.calendars.read\" | \"work.calendars.write\" | \"work.events.read\" | \"work.events.write\" | \"work.alerts.read\" | \"work.alerts.write\" | \"work.my-work.read\" | \"work.resource-work.read\" | \"work.sync.read\" | \"work.sync.write\")[]; } | undefined): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connection",
+            "type": "{ appId: string; scopes: readonly (\"work.tasks.read\" | \"work.tasks.write\" | \"work.reminders.read\" | \"work.reminders.write\" | \"work.calendars.read\" | \"work.calendars.write\" | \"work.events.read\" | \"work.events.write\" | \"work.alerts.read\" | \"work.alerts.write\" | \"work.my-work.read\" | \"work.resource-work.read\" | \"work.sync.read\" | \"work.sync.write\")[]; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/tenants"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./tasks",
+      "kind": "sdk-resource",
+      "name": "tasks",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "tasks",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:47a5432cb54bc9852e5b140a23f735e4a967e3a8cb5c9bbcbf8f3c42957a2207",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "tasks.list",
+          "tasks.retrieve",
+          "tasks.create",
+          "tasks.update",
+          "tasks.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./tasks.list",
+      "kind": "sdk-method",
+      "name": "tasks.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/tasks.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:020e5ffd886a65109ab39b68d5e08d55241fe97f1245e576ae31b1709e8d570e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./tasks",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkTaskListFilter"
+        }
+      ],
+      "details": {
+        "signature": "tasks.list(organizationId: string, filter?: WorkTaskListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkTaskListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./tasks.retrieve",
+      "kind": "sdk-method",
+      "name": "tasks.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/tasks.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f04a4689288dac73902684b262e16caa53038ea11349d73db377f165ca0373b4",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./tasks",
+      "details": {
+        "signature": "tasks.retrieve(organizationId: string, taskId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./tasks.create",
+      "kind": "sdk-method",
+      "name": "tasks.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/tasks.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:707f60454fa68e705867661a030d57d1c30130016b4dc5b0f01146c10798b556",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./tasks",
+      "details": {
+        "signature": "tasks.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./tasks.update",
+      "kind": "sdk-method",
+      "name": "tasks.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/tasks.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:89ec6bec9b05cb952fb72ee186415b9dd3e25649c1daa6c2acb47b71d0615023",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./tasks",
+      "details": {
+        "signature": "tasks.update(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./tasks.delete",
+      "kind": "sdk-method",
+      "name": "tasks.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/tasks.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a416a96261978f334ed91fdc0b8c26b002d6f828da1298d700ca27d64760f0cd",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./tasks",
+      "details": {
+        "signature": "tasks.delete(organizationId: string, taskId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./taskLists",
+      "kind": "sdk-resource",
+      "name": "taskLists",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "taskLists",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7661f19701996b1e5f5bc1e066d626e3b6f937419b91baeb252cf6504b6bdc41",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "taskLists.list",
+          "taskLists.retrieve",
+          "taskLists.create",
+          "taskLists.update",
+          "taskLists.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./taskLists.list",
+      "kind": "sdk-method",
+      "name": "taskLists.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-lists.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d4b3c7845e115551ba830bb6f32a592a954884c8a00a59f7674f2b05f0282fb0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLists",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkTaskListResourceFilter"
+        }
+      ],
+      "details": {
+        "signature": "taskLists.list(organizationId: string, filter?: WorkTaskListResourceFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkTaskListResourceFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLists.retrieve",
+      "kind": "sdk-method",
+      "name": "taskLists.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-lists.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:260207fef90a6ef1b81a805b132d631906b47740105c563eba56412a98cc9a9b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLists",
+      "details": {
+        "signature": "taskLists.retrieve(organizationId: string, listId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLists.create",
+      "kind": "sdk-method",
+      "name": "taskLists.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-lists.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:740ed82caaa85f9bc5b359584458435829bfc6b06de5226628894c3b135affd7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLists",
+      "details": {
+        "signature": "taskLists.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLists.update",
+      "kind": "sdk-method",
+      "name": "taskLists.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-lists.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f14e51f7ba0f8d63bc263ba77ec5f437d4de0c1f6e7c2331fdb11d7287139968",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLists",
+      "details": {
+        "signature": "taskLists.update(organizationId: string, listId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLists.delete",
+      "kind": "sdk-method",
+      "name": "taskLists.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-lists.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:57e3bb6c529a426009a718c0b1c6737c437a872faf9d9c41ff38f3763394cd17",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLists",
+      "details": {
+        "signature": "taskLists.delete(organizationId: string, listId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./taskLinks",
+      "kind": "sdk-resource",
+      "name": "taskLinks",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "taskLinks",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c1f25527048a7c603ffc9c4606e391f8c6814bb53cf044eb36835f481afa6b35",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "taskLinks.list",
+          "taskLinks.create",
+          "taskLinks.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./taskLinks.list",
+      "kind": "sdk-method",
+      "name": "taskLinks.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-links.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7e99ffbc342272fde480f5be4dfcff3337d356568d1806a2ff70b8b20c5f0e16",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLinks",
+      "details": {
+        "signature": "taskLinks.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLinks.create",
+      "kind": "sdk-method",
+      "name": "taskLinks.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-links.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ea72a7a02ec81ef0847e9edb8f0895c191776bdc35e2e3037526c883bc71be12",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLinks",
+      "details": {
+        "signature": "taskLinks.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskLinks.delete",
+      "kind": "sdk-method",
+      "name": "taskLinks.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-links.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f267130bf1f24ce4ea91b91cf5291714d8ee0c0ecfadf12a47b35486a9576812",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskLinks",
+      "details": {
+        "signature": "taskLinks.delete(organizationId: string, taskId: string, linkId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./taskAssignments",
+      "kind": "sdk-resource",
+      "name": "taskAssignments",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "taskAssignments",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0fea74e6ddba95600690ffb3c5003ebe412a4964dc93eb67254bad7237a99b66",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "taskAssignments.list",
+          "taskAssignments.create",
+          "taskAssignments.update",
+          "taskAssignments.respond",
+          "taskAssignments.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./taskAssignments.list",
+      "kind": "sdk-method",
+      "name": "taskAssignments.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-assignments.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:55dec711b18dbf34629fb2fb04a7e32142f8762d18be30b96e76fe74b621f499",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskAssignments",
+      "details": {
+        "signature": "taskAssignments.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskAssignments.create",
+      "kind": "sdk-method",
+      "name": "taskAssignments.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-assignments.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:81e61d5fb51427d6bb69a46542062e5e3a40ad0f774fe03596fb71a710dcbf80",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskAssignments",
+      "details": {
+        "signature": "taskAssignments.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskAssignments.update",
+      "kind": "sdk-method",
+      "name": "taskAssignments.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-assignments.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:76653c47c5f8497ed30864f4b1eed51069dba4c72017918be6fbac65394326a6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskAssignments",
+      "details": {
+        "signature": "taskAssignments.update(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskAssignments.respond",
+      "kind": "sdk-method",
+      "name": "taskAssignments.respond",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-assignments.ts",
+        "name": "respond",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3f0da4cdd83f22f0ecdd274672c8e2ac1e0044d36c994922c137a1260a755a16",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskAssignments",
+      "details": {
+        "signature": "taskAssignments.respond(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./taskAssignments.delete",
+      "kind": "sdk-method",
+      "name": "taskAssignments.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/task-assignments.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5cb52276188225bc8c5ee89ff27f5d34cbaa9d963512f42d4831ce0e11ec0920",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./taskAssignments",
+      "details": {
+        "signature": "taskAssignments.delete(organizationId: string, taskId: string, assignmentId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./reminders",
+      "kind": "sdk-resource",
+      "name": "reminders",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "reminders",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e50d8fb28e0ac86cd7fa5b53163d3c3141bab4f5367eda9f936ff1d8bca3a986",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "reminders.list",
+          "reminders.retrieve",
+          "reminders.create",
+          "reminders.update",
+          "reminders.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./reminders.list",
+      "kind": "sdk-method",
+      "name": "reminders.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reminders.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e2a77a07f78660ae0617e2569b6c32824583153c03065e96724b5a5d90d90381",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reminders",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkReminderListFilter"
+        }
+      ],
+      "details": {
+        "signature": "reminders.list(organizationId: string, filter?: WorkReminderListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkReminderListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./reminders.retrieve",
+      "kind": "sdk-method",
+      "name": "reminders.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reminders.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e100ede7f2180860420a7153825fa6d7818811da28088a84393bc7cfb9f1749a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reminders",
+      "details": {
+        "signature": "reminders.retrieve(organizationId: string, reminderId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./reminders.create",
+      "kind": "sdk-method",
+      "name": "reminders.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reminders.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:39f6fe47b161b7ea8b2a0f5f8d7d4700d97f49d42e168c2165b730faf0b6ca71",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reminders",
+      "details": {
+        "signature": "reminders.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./reminders.update",
+      "kind": "sdk-method",
+      "name": "reminders.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reminders.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:14777e98f78c34248b98be189f584e00ad563d94700f473434d444614125f0c0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reminders",
+      "details": {
+        "signature": "reminders.update(organizationId: string, reminderId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./reminders.delete",
+      "kind": "sdk-method",
+      "name": "reminders.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/reminders.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:cc1b4b8aa2493b1aefcc2005fd053c0c34d966cf50c3ad3ddc99b6a45e3ed26d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./reminders",
+      "details": {
+        "signature": "reminders.delete(organizationId: string, reminderId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./recurrenceRules",
+      "kind": "sdk-resource",
+      "name": "recurrenceRules",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "recurrenceRules",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7a10fe57f75997b9e5b2a4fd297ae391afbd0567cb59cb0f46194512b7010f90",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "recurrenceRules.list",
+          "recurrenceRules.retrieve",
+          "recurrenceRules.create",
+          "recurrenceRules.update",
+          "recurrenceRules.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./recurrenceRules.list",
+      "kind": "sdk-method",
+      "name": "recurrenceRules.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/recurrence-rules.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bd6d76bfea4c3a3f6a482b6d32c8df595bdffc5639c25062c4b2d11dfa79187c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./recurrenceRules",
+      "details": {
+        "signature": "recurrenceRules.list(organizationId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./recurrenceRules.retrieve",
+      "kind": "sdk-method",
+      "name": "recurrenceRules.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/recurrence-rules.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bc0dbaafa8fbbfc221ea1ff03ffc93f9312989b80c835d1ce04b8294f1a2f98d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./recurrenceRules",
+      "details": {
+        "signature": "recurrenceRules.retrieve(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./recurrenceRules.create",
+      "kind": "sdk-method",
+      "name": "recurrenceRules.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/recurrence-rules.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e7328ea90545800f80ad1b0022b0f7099d57307e3b1649707c3de3948514d7d3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./recurrenceRules",
+      "details": {
+        "signature": "recurrenceRules.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./recurrenceRules.update",
+      "kind": "sdk-method",
+      "name": "recurrenceRules.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/recurrence-rules.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:66f40e4fa29db6f0f166d29969bdf05a2316bc32722ac7dfc45014277d7fff47",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./recurrenceRules",
+      "details": {
+        "signature": "recurrenceRules.update(organizationId: string, ruleId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./recurrenceRules.delete",
+      "kind": "sdk-method",
+      "name": "recurrenceRules.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/recurrence-rules.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3c45ed7868d2136f58b4817253ab7467ccf376e42dd15a0f51a9af88c94d7554",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./recurrenceRules",
+      "details": {
+        "signature": "recurrenceRules.delete(organizationId: string, ruleId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./alerts",
+      "kind": "sdk-resource",
+      "name": "alerts",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "alerts",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b0830878d2761f3efd9afd2ca01839f3092a996c9ba9906e7d823814ac501e6e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "alerts.list",
+          "alerts.retrieve",
+          "alerts.create",
+          "alerts.update",
+          "alerts.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./alerts.list",
+      "kind": "sdk-method",
+      "name": "alerts.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/alerts.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0c41ff7fb9414ea0cc66e4c3b0101727379298840ba71d925c55c68684c19ef3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./alerts",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkAlertListFilter"
+        }
+      ],
+      "details": {
+        "signature": "alerts.list(organizationId: string, filter?: WorkAlertListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkAlertListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./alerts.retrieve",
+      "kind": "sdk-method",
+      "name": "alerts.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/alerts.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f44971ce30e980ebdb152edc03bf135d4eabfefa61bcdaf9440b0ffe8af1798a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./alerts",
+      "details": {
+        "signature": "alerts.retrieve(organizationId: string, alertId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./alerts.create",
+      "kind": "sdk-method",
+      "name": "alerts.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/alerts.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:86d3b3ee2ec5c7205990f4d93fd5e41e70017298907d9c407a0f175a95b3ec15",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./alerts",
+      "details": {
+        "signature": "alerts.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./alerts.update",
+      "kind": "sdk-method",
+      "name": "alerts.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/alerts.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9a31adf6cd1251dd10f8e453bc8624b3654bc5293ddcff5ec624b36062c99d15",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./alerts",
+      "details": {
+        "signature": "alerts.update(organizationId: string, alertId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./alerts.delete",
+      "kind": "sdk-method",
+      "name": "alerts.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/alerts.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9d06fb47f1a44b080db7a99977ae44abc65aec3881d2ca18abe967e13f122b64",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./alerts",
+      "details": {
+        "signature": "alerts.delete(organizationId: string, alertId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./calendars",
+      "kind": "sdk-resource",
+      "name": "calendars",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "calendars",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b099495a36e3ea6c3cccc32c21d39c4133917d015053b479fea08dde74d0f7b6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "calendars.list",
+          "calendars.retrieve",
+          "calendars.create",
+          "calendars.ensurePrimary",
+          "calendars.update",
+          "calendars.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.list",
+      "kind": "sdk-method",
+      "name": "calendars.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:213e79ea819fe06a7cc9030731bb4c6eaf788ae37655f3c70f7ccffd1e3f0785",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkCalendarListFilter"
+        }
+      ],
+      "details": {
+        "signature": "calendars.list(organizationId: string, filter?: WorkCalendarListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkCalendarListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.retrieve",
+      "kind": "sdk-method",
+      "name": "calendars.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:89af2f771a881aa8210556d336501c2d40f9961ff8479a64b946fe44998e1276",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "details": {
+        "signature": "calendars.retrieve(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.create",
+      "kind": "sdk-method",
+      "name": "calendars.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c53db6a0ffbeeb03001ba2bd12692315eb94dd34e24b5abaa82706b6395f96f4",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "details": {
+        "signature": "calendars.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.ensurePrimary",
+      "kind": "sdk-method",
+      "name": "calendars.ensurePrimary",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "ensurePrimary",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:66e310375be60c60dd777d5f79fdac8c313213143fa668f6391147425ea36315",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "details": {
+        "signature": "calendars.ensurePrimary(organizationId: string, input: { userId: string; timeZone: string; }): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ userId: string; timeZone: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.update",
+      "kind": "sdk-method",
+      "name": "calendars.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f55ccf591d71f285d6b122b17189938d44133f8d7a4a3ad51a5d120d1eb478ef",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "details": {
+        "signature": "calendars.update(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendars.delete",
+      "kind": "sdk-method",
+      "name": "calendars.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendars.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e78d7c61aa6690a11e416163591e170eacdb204e7362cfe7ca9971410e01298f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendars",
+      "details": {
+        "signature": "calendars.delete(organizationId: string, calendarId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./calendarSubscriptions",
+      "kind": "sdk-resource",
+      "name": "calendarSubscriptions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "calendarSubscriptions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c14232b7571e1cc0ddd9a117a87836e88442c11cc6b2f2992f5c22917d719356",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "calendarSubscriptions.list",
+          "calendarSubscriptions.create",
+          "calendarSubscriptions.update",
+          "calendarSubscriptions.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./calendarSubscriptions.list",
+      "kind": "sdk-method",
+      "name": "calendarSubscriptions.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendar-subscriptions.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:fe4c65c003778124de2e4b75349d79a66377cea437af7add68a71e0b4fe8009e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendarSubscriptions",
+      "details": {
+        "signature": "calendarSubscriptions.list(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendarSubscriptions.create",
+      "kind": "sdk-method",
+      "name": "calendarSubscriptions.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendar-subscriptions.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:79416c9f8b0510968c59ea391e63fb2ec7d86d5f4891bb530983d2d6e0440e62",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendarSubscriptions",
+      "details": {
+        "signature": "calendarSubscriptions.create(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendarSubscriptions.update",
+      "kind": "sdk-method",
+      "name": "calendarSubscriptions.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendar-subscriptions.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:de146ff95675cbaa0c44acafb85405de83df99cbd0da6bceff066689b65e9d7b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendarSubscriptions",
+      "details": {
+        "signature": "calendarSubscriptions.update(organizationId: string, calendarId: string, subscriptionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./calendarSubscriptions.delete",
+      "kind": "sdk-method",
+      "name": "calendarSubscriptions.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/calendar-subscriptions.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:36f38909292112f4b57498a8d0da46c54c006313b7e91c3b61334edf4f37f03c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./calendarSubscriptions",
+      "details": {
+        "signature": "calendarSubscriptions.delete(organizationId: string, calendarId: string, subscriptionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./events",
+      "kind": "sdk-resource",
+      "name": "events",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "events",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3b5e3d0b7aeb1bdeb4fa476add936e1e47d88009bde48b2876c515cbcb21cdd7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "events.list",
+          "events.retrieve",
+          "events.create",
+          "events.update",
+          "events.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./events.list",
+      "kind": "sdk-method",
+      "name": "events.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/events.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:101de54d36d34a96a0e1ab38955a0beb342a9e6ea9500e7b9f71da0191549a8e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./events",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkEventListFilter"
+        }
+      ],
+      "details": {
+        "signature": "events.list(organizationId: string, filter?: WorkEventResourceListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkEventResourceListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./events.retrieve",
+      "kind": "sdk-method",
+      "name": "events.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/events.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a9f2ab294663b96bbe4b9618ad84147bfa8f72d906a0aa97853188d2d84f0507",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./events",
+      "details": {
+        "signature": "events.retrieve(organizationId: string, eventId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./events.create",
+      "kind": "sdk-method",
+      "name": "events.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/events.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:21b172caea6247cfef03719c9b38ce92570662f80c4e0ec05c4e1d7f50d33489",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./events",
+      "details": {
+        "signature": "events.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./events.update",
+      "kind": "sdk-method",
+      "name": "events.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/events.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d18a3226ac6da8446e5cc1ec73cb4d0312877e6e6de72f488a7abad8cd32c832",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./events",
+      "details": {
+        "signature": "events.update(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./events.delete",
+      "kind": "sdk-method",
+      "name": "events.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/events.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ff06c1d7436b4369c79ecaddeba09914b5756f9d56632ba9ecc1ab9923b8826f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./events",
+      "details": {
+        "signature": "events.delete(organizationId: string, eventId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./eventParticipants",
+      "kind": "sdk-resource",
+      "name": "eventParticipants",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "eventParticipants",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:71d2ded4ef3224afc01c48fc60c8c2dbda6f388763b6272aa46dc1afa7f19a29",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "eventParticipants.list",
+          "eventParticipants.create",
+          "eventParticipants.update",
+          "eventParticipants.respond",
+          "eventParticipants.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./eventParticipants.list",
+      "kind": "sdk-method",
+      "name": "eventParticipants.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/event-participants.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:070bcd9b2784ccbae893a1c0d2c96a04f91a31ff9ac6f132f1651c163c3154a6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./eventParticipants",
+      "details": {
+        "signature": "eventParticipants.list(organizationId: string, eventId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./eventParticipants.create",
+      "kind": "sdk-method",
+      "name": "eventParticipants.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/event-participants.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0c90a5659d75d5fdc14f2845815986cfee5c027a5b74a324b9842a2bff3a7dbb",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./eventParticipants",
+      "details": {
+        "signature": "eventParticipants.create(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./eventParticipants.update",
+      "kind": "sdk-method",
+      "name": "eventParticipants.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/event-participants.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:448242b4c4ade6bc351389028dccd8d589c52512a6bd59b5901a696fd4f39c7d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./eventParticipants",
+      "details": {
+        "signature": "eventParticipants.update(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./eventParticipants.respond",
+      "kind": "sdk-method",
+      "name": "eventParticipants.respond",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/event-participants.ts",
+        "name": "respond",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:042cbb8d1f1f59bb91fa00a2848806141dec4d2fc685ded8ca4135680e91609e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./eventParticipants",
+      "details": {
+        "signature": "eventParticipants.respond(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./eventParticipants.delete",
+      "kind": "sdk-method",
+      "name": "eventParticipants.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/event-participants.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:10e8373d9fd6d997054d31c4971fd75ae760fec166034349f85cb1b1b8c92b7f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./eventParticipants",
+      "details": {
+        "signature": "eventParticipants.delete(organizationId: string, eventId: string, participantId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./myWork",
+      "kind": "sdk-resource",
+      "name": "myWork",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "myWork",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e6ed3f7f6b50a2984960df99d954d2c5707a4e294b2117a303d130708a72c0fd",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "myWork.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./myWork.retrieve",
+      "kind": "sdk-method",
+      "name": "myWork.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/my-work.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:44d8889b49fc2fe04acdd9c2b5018cc730aecdd4e0e3419c8223123b94b1601c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./myWork",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkMyWorkFilter"
+        }
+      ],
+      "details": {
+        "signature": "myWork.retrieve(organizationId: string, filter: WorkMyWorkFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkMyWorkFilter",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/organizations/{}/my-work?{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./resourceWork",
+      "kind": "sdk-resource",
+      "name": "resourceWork",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "resourceWork",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:965d913d53b18c042fcee7fad9acb9febdd8e33ae0e0c87208ca487e3d518ed2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "resourceWork.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./resourceWork.retrieve",
+      "kind": "sdk-method",
+      "name": "resourceWork.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/resource-work.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:279f55a2d6e5a3befee0e6362db3eb0714d03b5c77f1e32d0590b1daa9261bf8",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./resourceWork",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkResourceWorkFilter"
+        }
+      ],
+      "details": {
+        "signature": "resourceWork.retrieve(organizationId: string, filter: WorkResourceWorkFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkResourceWorkFilter",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>",
+        "request": {
+          "method": "GET",
+          "path": "/v1/organizations/{}/resource-work?{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./syncConnections",
+      "kind": "sdk-resource",
+      "name": "syncConnections",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "syncConnections",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0ccec14eb08621fe1f7a10d45071f4e2cda388ccc4d9bd71e4bf8d6e5e7cc0c7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "syncConnections.list",
+          "syncConnections.retrieve",
+          "syncConnections.create",
+          "syncConnections.update",
+          "syncConnections.delete",
+          "syncConnections.setup",
+          "syncConnections.authorize",
+          "syncConnections.remoteCalendars",
+          "syncConnections.sync"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.list",
+      "kind": "sdk-method",
+      "name": "syncConnections.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bebad7e44ec81833a8f7edc40dc4deb91a51339033d0624c29e200881a557007",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "relations": [
+        {
+          "type": "uses-type",
+          "toKey": "type:./WorkSyncConnectionListFilter"
+        }
+      ],
+      "details": {
+        "signature": "syncConnections.list(organizationId: string, filter?: WorkSyncConnectionListFilter): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkSyncConnectionListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.retrieve",
+      "kind": "sdk-method",
+      "name": "syncConnections.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:46f6caa805a26c4bf66ae553b4ad4c1c645663f05dec4049249eda9de93cd1df",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.retrieve(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.create",
+      "kind": "sdk-method",
+      "name": "syncConnections.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:026f6e1087d84b62dc6d6ba6290749f5b372a019190d6061eaf3e90e58013599",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.update",
+      "kind": "sdk-method",
+      "name": "syncConnections.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:398ed9c245a9dfe7ff6be20ca7d22cf96f7735fcc777cc4d4d0bff09640606f0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.update(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.delete",
+      "kind": "sdk-method",
+      "name": "syncConnections.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:527b79c27b7c911429e301f2b6051f41abba0c551439b5f088fbb4ac5439000a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.delete(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.setup",
+      "kind": "sdk-method",
+      "name": "syncConnections.setup",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "setup",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ae791b1eb62a7ece2f2d1624c14753e8cb3e3bffe042506bfa437ad1c8f6eb37",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.setup(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.authorize",
+      "kind": "sdk-method",
+      "name": "syncConnections.authorize",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "authorize",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2f44511141a5b787e7856a557295a111a0bf9cfea27e09c9d3034f9e533bdb8b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.authorize(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.remoteCalendars",
+      "kind": "sdk-method",
+      "name": "syncConnections.remoteCalendars",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "remoteCalendars",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:daa8c263bf3f3bb505d998de463384d55a04dfcc9d4c172aacf69d093c41e632",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.remoteCalendars(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncConnections.sync",
+      "kind": "sdk-method",
+      "name": "syncConnections.sync",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-connections.ts",
+        "name": "sync",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:215cdb33e7065b3bdc6fbca8eb91faff37cd4b99c3f19b4ea47860f1fc3c511d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncConnections",
+      "details": {
+        "signature": "syncConnections.sync(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./syncMappings",
+      "kind": "sdk-resource",
+      "name": "syncMappings",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "syncMappings",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f04f400edbcd0684433c96099802ddf76816c6d39b7a4df7ce166749b9af0537",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "syncMappings.list",
+          "syncMappings.create",
+          "syncMappings.update",
+          "syncMappings.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./syncMappings.list",
+      "kind": "sdk-method",
+      "name": "syncMappings.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-mappings.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f359d5367298a2be507584a67cd3784f0cc63455f4749b3fdd1683da58803c3d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncMappings",
+      "details": {
+        "signature": "syncMappings.list(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncMappings.create",
+      "kind": "sdk-method",
+      "name": "syncMappings.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-mappings.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a6bed40d5981cdde2af31b2e779ecc56aaa275d74abb11824177075199bd3fa6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncMappings",
+      "details": {
+        "signature": "syncMappings.create(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncMappings.update",
+      "kind": "sdk-method",
+      "name": "syncMappings.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-mappings.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:11c2d96569b5d432775c35221269b038375e1100362a6dc42f5a8a18342ea9e0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncMappings",
+      "details": {
+        "signature": "syncMappings.update(organizationId: string, connectionId: string, mappingId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "mappingId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-method:./syncMappings.delete",
+      "kind": "sdk-method",
+      "name": "syncMappings.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sync-mappings.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ca58f1b4220450d369a798a4829928a7b65be66e6097a01ab1a35cd1b38d38e5",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./syncMappings",
+      "details": {
+        "signature": "syncMappings.delete(organizationId: string, connectionId: string, mappingId: string): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "mappingId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>"
+      }
+    },
+    {
+      "key": "sdk-resource:./exports",
+      "kind": "sdk-resource",
+      "name": "exports",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources.ts",
+        "name": "exports",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9925e97714cff7ec3566e7bb29ccae3e1b065b2c5472bafb7cdd53fcc17e6922",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/work",
+      "details": {
+        "methods": [
+          "exports.create"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./exports.create",
+      "kind": "sdk-method",
+      "name": "exports.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/exports.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e5a76e66832b86a96caefb3a321ac41e01940b0192c25c0779aab2bbdc9c0402",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./exports",
+      "details": {
+        "signature": "exports.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "WorkResult<unknown>",
+        "request": {
+          "method": "POST",
+          "path": "/v1/organizations/{}/exports"
+        }
+      }
+    }
+  ],
+  "unmatched": {
+    "methods": [
+      "sdk-method:./workspace.ensure",
+      "sdk-method:./tasks.list",
+      "sdk-method:./tasks.retrieve",
+      "sdk-method:./tasks.create",
+      "sdk-method:./tasks.update",
+      "sdk-method:./tasks.delete",
+      "sdk-method:./taskLists.list",
+      "sdk-method:./taskLists.retrieve",
+      "sdk-method:./taskLists.create",
+      "sdk-method:./taskLists.update",
+      "sdk-method:./taskLists.delete",
+      "sdk-method:./taskLinks.list",
+      "sdk-method:./taskLinks.create",
+      "sdk-method:./taskLinks.delete",
+      "sdk-method:./taskAssignments.list",
+      "sdk-method:./taskAssignments.create",
+      "sdk-method:./taskAssignments.update",
+      "sdk-method:./taskAssignments.respond",
+      "sdk-method:./taskAssignments.delete",
+      "sdk-method:./reminders.list",
+      "sdk-method:./reminders.retrieve",
+      "sdk-method:./reminders.create",
+      "sdk-method:./reminders.update",
+      "sdk-method:./reminders.delete",
+      "sdk-method:./recurrenceRules.list",
+      "sdk-method:./recurrenceRules.retrieve",
+      "sdk-method:./recurrenceRules.create",
+      "sdk-method:./recurrenceRules.update",
+      "sdk-method:./recurrenceRules.delete",
+      "sdk-method:./alerts.list",
+      "sdk-method:./alerts.retrieve",
+      "sdk-method:./alerts.create",
+      "sdk-method:./alerts.update",
+      "sdk-method:./alerts.delete",
+      "sdk-method:./calendars.list",
+      "sdk-method:./calendars.retrieve",
+      "sdk-method:./calendars.create",
+      "sdk-method:./calendars.ensurePrimary",
+      "sdk-method:./calendars.update",
+      "sdk-method:./calendars.delete",
+      "sdk-method:./calendarSubscriptions.list",
+      "sdk-method:./calendarSubscriptions.create",
+      "sdk-method:./calendarSubscriptions.update",
+      "sdk-method:./calendarSubscriptions.delete",
+      "sdk-method:./events.list",
+      "sdk-method:./events.retrieve",
+      "sdk-method:./events.create",
+      "sdk-method:./events.update",
+      "sdk-method:./events.delete",
+      "sdk-method:./eventParticipants.list",
+      "sdk-method:./eventParticipants.create",
+      "sdk-method:./eventParticipants.update",
+      "sdk-method:./eventParticipants.respond",
+      "sdk-method:./eventParticipants.delete",
+      "sdk-method:./myWork.retrieve",
+      "sdk-method:./resourceWork.retrieve",
+      "sdk-method:./syncConnections.list",
+      "sdk-method:./syncConnections.retrieve",
+      "sdk-method:./syncConnections.create",
+      "sdk-method:./syncConnections.update",
+      "sdk-method:./syncConnections.delete",
+      "sdk-method:./syncConnections.setup",
+      "sdk-method:./syncConnections.authorize",
+      "sdk-method:./syncConnections.remoteCalendars",
+      "sdk-method:./syncConnections.sync",
+      "sdk-method:./syncMappings.list",
+      "sdk-method:./syncMappings.create",
+      "sdk-method:./syncMappings.update",
+      "sdk-method:./syncMappings.delete",
+      "sdk-method:./exports.create"
+    ],
+    "endpoints": []
+  },
+  "counts": {
+    "sdk": 1,
+    "type": 9,
+    "sdk-resource": 17,
+    "sdk-method": 70
+  },
+  "references": [],
+  "warnings": []
+}
