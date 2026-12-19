@@ -21,6 +21,9 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'execution.continued': 'Execution continued',
   'execution.delegated': 'Worker delegated',
   'execution.runtime-attribution-changed': 'Runtime attribution changed',
+  'execution.late-exit-recorded': 'Execution exit recorded late',
+  'execution.corrected-by-late-exit-fact':
+    'Execution corrected by late exit fact',
   'execution.started': 'Execution started',
   'execution.stage-changed': 'Execution stage changed',
   'execution.completed': 'Execution completed',

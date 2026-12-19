@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -49,7 +50,7 @@ export type OfflineExecution = {
   startedAt: number
   pid: number
   pidStartTime: string | null
-  exit?: { code: number | null; signal: string | null }
+  exit?: { code: number | null; signal: string | null; exitedAt?: number }
   executionId?: string
   resolvedParentId?: string
 }
@@ -57,12 +58,18 @@ export type OfflineExecution = {
 export async function readExitFile(
   path: string
 ): Promise<OfflineExecution['exit'] | null> {
-  let content: string
-  try {
-    content = (await readFile(path, 'utf8')).trim()
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+  const file = await open(path, 'r').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
     throw error
+  })
+  if (!file) return null
+  let content: string
+  let exitedAt: number
+  try {
+    content = (await file.readFile('utf8')).trim()
+    exitedAt = Math.floor((await file.stat()).mtimeMs / 1000)
+  } finally {
+    await file.close()
   }
   if (!/^\d+$/.test(content)) return null
   const code = Number(content)
@@ -71,9 +78,9 @@ export async function readExitFile(
     const signal = Object.entries(constants.signals).find(
       ([, value]) => value === code - 128
     )?.[0]
-    return signal ? { code: null, signal } : null
+    return signal ? { code: null, signal, exitedAt } : null
   }
-  return { code, signal: null }
+  return { code, signal: null, exitedAt }
 }
 
 const stateDir = (homeDir: string, env: NodeJS.ProcessEnv) =>
@@ -147,7 +154,14 @@ export async function recordOfflineExit(
 ): Promise<void> {
   await withSessionStateLock(homeDir, id, async () => {
     const record = await readOfflineExecution(homeDir, id)
-    if (record) await saveOfflineExecution(homeDir, { ...record, exit })
+    if (record)
+      await saveOfflineExecution(homeDir, {
+        ...record,
+        exit: {
+          ...exit,
+          exitedAt: exit.exitedAt ?? Math.floor(Date.now() / 1000),
+        },
+      })
   })
 }
 
@@ -272,11 +286,15 @@ async function syncExecution(
     executionId = result.data.id
   }
 
-  if (!record.exit) {
+  if (record.exit?.exitedAt === undefined) {
     const exit = await readExitFile(
       runExitPath(daemonPaths(homeDir, env).runs, record.id)
     )
-    if (exit) {
+    if (
+      exit &&
+      (!record.exit ||
+        (record.exit.code === exit.code && record.exit.signal === exit.signal))
+    ) {
       record.exit = exit
       await saveOfflineExecution(homeDir, record, env)
     }
@@ -294,7 +312,13 @@ async function syncExecution(
       ...(parentId ? { parentExecutionId: parentId } : {}),
       runtimeStatus: alive ? 'running' : record.exit ? 'exited' : 'lost',
       ...(record.exit
-        ? { exitCode: record.exit.code, signal: record.exit.signal }
+        ? {
+            exitCode: record.exit.code,
+            signal: record.exit.signal,
+            ...(record.exit.exitedAt !== undefined
+              ? { exitedAt: record.exit.exitedAt }
+              : {}),
+          }
         : {}),
       pid: record.pid,
       pidStartTime: record.pidStartTime,
@@ -318,8 +342,7 @@ async function syncExecution(
     },
     projectsRequestDeadline()
   )
-  if (result.error && result.error.code !== 'projects/runtime-status-terminal')
-    return result.error
+  if (result.error) return result.error
   if (alive)
     await saveOfflineExecution(
       homeDir,

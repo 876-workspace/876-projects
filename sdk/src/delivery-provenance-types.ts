@@ -234,6 +234,8 @@ export const DELIVERY_EVENT_TYPES = [
   'execution.continued',
   'execution.delegated',
   'execution.runtime-attribution-changed',
+  'execution.late-exit-recorded',
+  'execution.corrected-by-late-exit-fact',
   'execution.started',
   'execution.stage-changed',
   'execution.completed',

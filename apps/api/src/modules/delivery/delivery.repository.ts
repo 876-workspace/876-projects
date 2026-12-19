@@ -2819,6 +2819,7 @@ export async function updateProcessRuntime(params: {
   parentExecutionId?: string
   runtimeStatus?: string
   exitCode?: number | null
+  exitedAt?: bigint
   terminationReason?: string | null
   pid?: number | null
   pidStartTime?: string | null
@@ -2846,6 +2847,8 @@ export async function updateProcessRuntime(params: {
   updatedAt: bigint
 }): Promise<
   | { kind: 'updated'; runtimeStatus: string }
+  | { kind: 'late-exit' }
+  | { kind: 'unchanged' }
   | { kind: 'terminal'; currentStatus: string }
   | { kind: 'invalid-transition'; currentStatus: string }
   | { kind: 'launch-conflict' }
@@ -2854,7 +2857,7 @@ export async function updateProcessRuntime(params: {
   const result = await withRunTransaction(
     params.tenantId,
     params.runId,
-    async (tx) => {
+    async (tx, run) => {
       const execution = await tx.execution.findFirst({
         where: {
           id: params.executionId,
@@ -2869,7 +2872,218 @@ export async function updateProcessRuntime(params: {
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
-      if (TERMINAL_PROCESS_STATUSES.has(currentStatus)) {
+      const canceled =
+        currentStatus === 'cancelled' ||
+        execution.status === 'canceled' ||
+        execution.status === 'cancelled' ||
+        execution.sessionOutcome === 'cancelled'
+      const correctable =
+        currentStatus === 'lost' ||
+        currentStatus === 'startup_failed' ||
+        currentStatus === 'interrupted' ||
+        execution.status === 'interrupted'
+      const terminal = {
+        kind: 'terminal' as const,
+        currentStatus: TERMINAL_PROCESS_STATUSES.has(currentStatus)
+          ? currentStatus
+          : execution.status,
+      }
+      if (params.runtimeStatus === 'exited' && !params.heartbeat) {
+        if (currentStatus === 'exited')
+          return (params.exitCode ?? null) === (binding?.exitCode ?? null)
+            ? { kind: 'unchanged' as const }
+            : terminal
+        // Older execution-end callers can record a real exit before the
+        // process binding is updated. Do not replace a known terminal code.
+        if (
+          !canceled &&
+          !correctable &&
+          isTerminalExecutionStatus(execution.status) &&
+          execution.finishedAt != null &&
+          execution.exitCode != null
+        )
+          return params.exitCode === execution.exitCode
+            ? { kind: 'unchanged' as const }
+            : terminal
+
+        if (canceled || correctable) {
+          // Use the protected, per-Execution journal entry to dedupe cancelled
+          // executions too, whose runtime status must not be changed to exited.
+          const eventId = `devt_late_exit_${execution.id}`
+          const previous = await tx.deliveryEvent.findFirst({
+            where: { tenantId: params.tenantId, id: eventId },
+            select: { metadata: true },
+          })
+          if (previous) {
+            const priorCode = (previous.metadata as Prisma.JsonObject | null)
+              ?.exitCode
+            return params.exitCode === priorCode
+              ? { kind: 'unchanged' as const }
+              : terminal
+          }
+          if (params.exitCode == null || params.exitedAt === undefined)
+            return terminal
+
+          const exitCode = params.exitCode
+          const exitedAt = params.exitedAt
+          const corrected =
+            !canceled &&
+            !execution.accepted &&
+            !execution.sessionOutcome &&
+            ['queued', 'running', 'interrupted', 'failed'].includes(
+              execution.status
+            ) &&
+            !(await tx.executionReport.findFirst({
+              where: {
+                tenantId: params.tenantId,
+                executionId: execution.id,
+                status: 'final',
+                kind: { not: 'recovery' },
+              },
+              select: { id: true },
+            }))
+          const nextExecutionStatus = corrected
+            ? exitCode === 0
+              ? 'completed'
+              : 'failed'
+            : execution.status
+          const detail = {
+            evidenceProvenance: 'process',
+            message: corrected
+              ? 'Execution corrected by late exit fact'
+              : 'Late exit recorded without changing the execution verdict',
+            previousStatus: execution.status,
+            previousRuntimeStatus: currentStatus,
+            previousFinishedAt:
+              execution.finishedAt == null
+                ? null
+                : Number(execution.finishedAt),
+            previousRuntimeUpdatedAt:
+              binding?.runtimeUpdatedAt == null
+                ? null
+                : Number(binding.runtimeUpdatedAt),
+            previousExitCode: execution.exitCode ?? null,
+            previousRuntimeExitCode: binding?.exitCode ?? null,
+            previousTerminationReason: execution.terminationReason ?? null,
+            previousRuntimeTerminationReason:
+              binding?.terminationReason ?? null,
+            exitCode,
+            exitedAt: Number(exitedAt),
+            status: nextExecutionStatus,
+          }
+          if (binding) {
+            await tx.executionRuntimeBinding.update({
+              where: { executionId: execution.id },
+              data: canceled
+                ? { exitCode }
+                : {
+                    exitCode,
+                    runtimeStatus: 'exited',
+                    runtimeUpdatedAt: exitedAt,
+                    terminationReason: null,
+                  },
+            })
+          } else if (!canceled) {
+            await tx.executionRuntimeBinding.create({
+              data: {
+                executionId: execution.id,
+                tenantId: params.tenantId,
+                provider: params.provider ?? 'local',
+                authority: 'observed',
+                runtimeStatus: 'exited',
+                runtimeUpdatedAt: exitedAt,
+                exitCode,
+              },
+            })
+          }
+          await tx.execution.update({
+            where: { id: execution.id },
+            data: {
+              exitCode,
+              ...(corrected
+                ? {
+                    status: nextExecutionStatus,
+                    finishedAt: exitedAt,
+                    terminationReason: null,
+                  }
+                : {}),
+              updatedAt: params.updatedAt,
+            },
+          })
+          if (corrected) {
+            if (execution.status === 'queued' || execution.status === 'running')
+              await expirePendingAccessRequests(
+                tx,
+                params.tenantId,
+                [execution.id],
+                params.updatedAt
+              )
+            // Only annotate a daemon-authored synthetic report; do not change
+            // its result, finalization, or a worker's own report.
+            const recovery = await tx.executionReport.findFirst({
+              where: {
+                tenantId: params.tenantId,
+                executionId: execution.id,
+                kind: 'recovery',
+                title: { startsWith: 'Recovery report (synthetic):' },
+                OR: [
+                  { sourceRef: `daemon:recovery:${execution.id}` },
+                  {
+                    sourceRef: {
+                      startsWith: `daemon:recovery:${execution.id}:quota:`,
+                    },
+                  },
+                ],
+              },
+              orderBy: { sequence: 'desc' },
+              select: { id: true, bodyMarkdown: true },
+            })
+            if (recovery) {
+              const time = new Date(Number(exitedAt) * 1000).toISOString()
+              await tx.executionReport.update({
+                where: { id: recovery.id },
+                data: {
+                  bodyMarkdown: `${recovery.bodyMarkdown.trimEnd()}
+
+## Late exit fact
+
+The process exited with code ${exitCode} at ${time}. This is runtime evidence only; it does not verify the work.
+`,
+                  updatedAt: params.updatedAt,
+                },
+              })
+            }
+          }
+          await tx.deliveryEvent.create({
+            data: {
+              ...deliveryEventData(
+                params.tenantId,
+                run.projectId,
+                run.issueId,
+                run.id,
+                eventId,
+                {
+                  subjectType: 'execution',
+                  subjectId: execution.id,
+                  executionId: execution.id,
+                  eventType: corrected
+                    ? 'execution.corrected-by-late-exit-fact'
+                    : 'execution.late-exit-recorded',
+                  actorType: 'system',
+                  occurredAt: params.updatedAt,
+                }
+              ),
+              metadata: detail,
+            },
+          })
+          return { kind: 'late-exit' as const }
+        }
+      }
+      if (
+        canceled ||
+        correctable ||
+        TERMINAL_PROCESS_STATUSES.has(currentStatus)
+      ) {
         if (
           currentStatus === 'exited' &&
           params.runtimeStatus === undefined &&
@@ -2894,9 +3108,13 @@ export async function updateProcessRuntime(params: {
           })
           return { kind: 'updated' as const, runtimeStatus: currentStatus }
         }
-        if (params.runtimeStatus === currentStatus && !params.heartbeat)
-          return { kind: 'updated' as const, runtimeStatus: currentStatus }
-        return { kind: 'terminal' as const, currentStatus }
+        if (
+          TERMINAL_PROCESS_STATUSES.has(currentStatus) &&
+          params.runtimeStatus === currentStatus &&
+          !params.heartbeat
+        )
+          return { kind: 'unchanged' as const }
+        return terminal
       }
       const nextStatus = params.runtimeStatus ?? currentStatus
       if (
@@ -3007,7 +3225,7 @@ export async function updateProcessRuntime(params: {
       const runtimeUpdatedAt =
         params.runtimeStatus !== undefined &&
         params.runtimeStatus !== currentStatus
-          ? params.updatedAt
+          ? (params.exitedAt ?? params.updatedAt)
           : (binding?.runtimeUpdatedAt ?? params.updatedAt)
       const data = {
         runtimeStatus: nextStatus,

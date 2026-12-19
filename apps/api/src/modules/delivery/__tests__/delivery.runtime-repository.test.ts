@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       update: vi.fn(),
     },
+    deliveryEvent: { findFirst: vi.fn(), create: vi.fn() },
+    executionReport: { findFirst: vi.fn(), update: vi.fn() },
     executionLaunchProvenance: { updateMany: vi.fn(), upsert: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
@@ -41,6 +43,215 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
+  })
+
+  describe('late exits', () => {
+    const command = {
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_1',
+      runtimeStatus: 'exited',
+      exitCode: 0,
+      exitedAt: 175n,
+      updatedAt: 230n,
+    }
+    function prior(
+      status: string,
+      runtimeStatus: string | null,
+      exitCode: number | null = null
+    ) {
+      mocks.tx.execution.findFirst.mockResolvedValue({
+        id: 'agex_1',
+        status,
+        exitCode,
+        finishedAt: 200n,
+        terminationReason: 'server verdict',
+        runtimeBinding:
+          runtimeStatus === null
+            ? null
+            : {
+                runtimeStatus,
+                exitCode,
+                runtimeUpdatedAt: 200n,
+                terminationReason: 'runtime verdict',
+              },
+      })
+    }
+
+    beforeEach(() => {
+      mocks.tx.run.findFirst.mockResolvedValue({
+        id: 'run_1',
+        issueId: 'iss_1',
+        projectId: 'proj_1',
+      })
+      mocks.tx.deliveryEvent.findFirst.mockResolvedValue(null)
+      mocks.tx.executionReport.findFirst.mockReset().mockResolvedValue(null)
+    })
+
+    it.each([
+      ['interrupted', 'lost', 0, 'completed'],
+      ['failed', 'startup_failed', -1, 'failed'],
+      ['interrupted', null, 3, 'failed'],
+    ])(
+      'corrects %s / %s with real exit code %s',
+      async (status, runtimeStatus, exitCode, next) => {
+        prior(status, runtimeStatus)
+        mocks.tx.executionReport.findFirst
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({
+            id: 'report',
+            bodyMarkdown: '# Original report',
+          })
+        expect(await updateProcessRuntime({ ...command, exitCode })).toEqual({
+          kind: 'late-exit',
+        })
+        const args = {
+          data: expect.objectContaining({
+            runtimeStatus: 'exited',
+            runtimeUpdatedAt: 175n,
+            exitCode,
+          }),
+        }
+        if (runtimeStatus === null) {
+          expect(mocks.tx.executionRuntimeBinding.create).toHaveBeenCalledWith(
+            args
+          )
+        } else {
+          expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+            ...args,
+            where: { executionId: 'agex_1' },
+          })
+        }
+        expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+          where: { id: 'agex_1' },
+          data: {
+            status: next,
+            exitCode,
+            finishedAt: 175n,
+            terminationReason: null,
+            updatedAt: 230n,
+          },
+        })
+        expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            eventType: 'execution.corrected-by-late-exit-fact',
+            occurredAt: 230n,
+            metadata: expect.objectContaining({
+              previousStatus: status,
+              previousTerminationReason: 'server verdict',
+              previousFinishedAt: 200,
+              exitCode,
+              exitedAt: 175,
+              evidenceProvenance: 'process',
+            }),
+          }),
+        })
+        expect(mocks.tx.executionReport.update).toHaveBeenCalledWith({
+          where: { id: 'report' },
+          data: {
+            bodyMarkdown: expect.stringContaining(
+              `exited with code ${exitCode} at 1970-01-01T00:02:55.000Z`
+            ),
+            updatedAt: 230n,
+          },
+        })
+      }
+    )
+
+    it.each([
+      [{ runtimeStatus: 'running' }, 'lost'],
+      [{ heartbeat: true as const }, 'startup_failed'],
+      [{ runtimeStatus: 'running' }, null],
+      [{ runtimeStatus: 'running' }, 'running'],
+      [{ runtimeStatus: 'exited', exitCode: 0 }, 'lost'],
+    ])(
+      'rejects non-exits and incomplete late facts (%j from %s)',
+      async (input, state) => {
+        prior('interrupted', state)
+        expect(
+          await updateProcessRuntime({
+            tenantId: 'ten_1',
+            runId: 'run_1',
+            executionId: 'agex_1',
+            updatedAt: 230n,
+            ...input,
+          })
+        ).toEqual({
+          kind: 'terminal',
+          currentStatus: state === 'running' ? 'interrupted' : (state ?? 'interrupted'),
+        })
+        expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+        expect(mocks.tx.deliveryEvent.create).not.toHaveBeenCalled()
+      }
+    )
+
+    it('ignores the same real exit code without rewriting time and rejects a different code', async () => {
+      prior('completed', 'exited', 0)
+      expect(await updateProcessRuntime(command)).toEqual({ kind: 'unchanged' })
+      expect(await updateProcessRuntime({ ...command, exitCode: 1 })).toEqual({
+        kind: 'terminal',
+        currentStatus: 'exited',
+      })
+      expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+      expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+      expect(mocks.tx.deliveryEvent.create).not.toHaveBeenCalled()
+    })
+
+    it('does not replace a real exit already recorded by an execution-end caller', async () => {
+      prior('failed', 'running', 3)
+      expect(await updateProcessRuntime({ ...command, exitCode: 3 })).toEqual({
+        kind: 'unchanged',
+      })
+      expect(await updateProcessRuntime(command)).toEqual({
+        kind: 'terminal', currentStatus: 'failed',
+      })
+      expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+    })
+
+    it('retains a user cancellation and its time, storing only the late process fact', async () => {
+      prior('canceled', 'lost')
+      expect(await updateProcessRuntime(command)).toEqual({ kind: 'late-exit' })
+      expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'agex_1' },
+        data: { exitCode: 0, updatedAt: 230n },
+      })
+      expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+        where: { executionId: 'agex_1' },
+        data: { exitCode: 0 },
+      })
+      expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          eventType: 'execution.late-exit-recorded',
+          metadata: expect.objectContaining({
+            status: 'canceled',
+            exitCode: 0,
+            exitedAt: 175,
+          }),
+        }),
+      })
+      expect(mocks.tx.executionReport.findFirst).not.toHaveBeenCalled()
+      mocks.tx.deliveryEvent.findFirst.mockResolvedValue({
+        metadata: { exitCode: 0 },
+      })
+      expect(await updateProcessRuntime(command)).toEqual({ kind: 'unchanged' })
+      expect(await updateProcessRuntime({ ...command, exitCode: 7 })).toEqual({
+        kind: 'terminal',
+        currentStatus: 'lost',
+      })
+      expect(mocks.tx.execution.update).toHaveBeenCalledTimes(1)
+      expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves a final worker-authored report and its execution verdict intact', async () => {
+      prior('failed', 'lost')
+      mocks.tx.executionReport.findFirst.mockResolvedValueOnce({ id: 'real' })
+      expect(await updateProcessRuntime(command)).toEqual({ kind: 'late-exit' })
+      expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'agex_1' },
+        data: { exitCode: 0, updatedAt: 230n },
+      })
+      expect(mocks.tx.executionReport.update).not.toHaveBeenCalled()
+    })
   })
 
   const recordedLaunch = {

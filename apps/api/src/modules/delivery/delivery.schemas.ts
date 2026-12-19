@@ -302,6 +302,7 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   parentExecutionId: z.string().trim().min(1).optional(),
   status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
   runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
+  exitedAt: z.number().int().positive().max(253402300799).optional(),
   exitCode: z.number().int().nullable().optional(),
   signal: z.string().trim().min(1).max(64).nullable().optional(),
   endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
