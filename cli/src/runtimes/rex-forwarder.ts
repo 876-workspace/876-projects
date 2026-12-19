@@ -1,0 +1,398 @@
+import { readFile, rename, writeFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
+import { z } from 'zod'
+import { sanitizeActivityText } from '@876/projects/agent-activity'
+import type { Outbox } from '../daemon/outbox.js'
+import {
+  RexClient,
+  RexServerRestarted,
+  type RexBlock,
+  type RexEvent,
+  type RexExit,
+  type RexVersion,
+} from './rex-client.js'
+import { supportedRex } from './rex-config.js'
+
+const executionLabel = /^(?:agex_|offline-)[a-zA-Z0-9_-]+$/
+const trackedSchema = z.object({
+  executionId: z.string(),
+  pid: z.number().int().positive().nullable(),
+  label: z.string(),
+  terminal: z.boolean(),
+})
+const stateSchema = z.object({
+  instance: z.string().optional(),
+  tracked: z.record(z.string(), trackedSchema),
+  registrations: z.record(z.string(), z.string()),
+})
+type Tracked = z.infer<typeof trackedSchema>
+export type RexFacts = {
+  kind: 'rex'
+  version: string
+  apiRevision: number
+  healthy: boolean
+}
+
+type Options = {
+  client: Pick<
+    RexClient,
+    'version' | 'server' | 'list' | 'inspect' | 'process' | 'events' | 'close'
+  >
+  outbox: Pick<Outbox, 'enqueue'>
+  machineId: string
+  stateFile?: string
+  registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
+  closeExited?: boolean
+  log: (message: string) => void
+  now?: () => number
+  reconcileMs?: number
+  retryMs?: number
+}
+
+/** Observes Rex-owned processes. All Projects mutations are queued durably. */
+export class RexForwarder {
+  private tracked = new Map<string, Tracked>()
+  private registrations = new Map<string, string>()
+  private instance?: string
+  private factsValue?: RexFacts
+  private serial = Promise.resolve()
+  private warned = new Set<string>()
+  private controller = new AbortController()
+  private task?: Promise<void>
+  private initialized = false
+
+  constructor(private readonly options: Options) {}
+  get facts() {
+    return this.factsValue
+  }
+
+  private queue(work: () => Promise<void>) {
+    const next = this.serial.then(work)
+    this.serial = next.catch(() => {})
+    return next
+  }
+
+  private async load() {
+    if (this.initialized) return
+    if (this.options.stateFile) {
+      try {
+        const state = stateSchema.parse(
+          JSON.parse(await readFile(this.options.stateFile, 'utf8'))
+        )
+        this.instance = state.instance
+        this.tracked = new Map(Object.entries(state.tracked))
+        this.registrations = new Map(Object.entries(state.registrations))
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+    this.initialized = true
+  }
+
+  private async save() {
+    const file = this.options.stateFile
+    if (!file) return
+    const tmp = file + '.tmp'
+    await writeFile(
+      tmp,
+      JSON.stringify({
+        instance: this.instance,
+        tracked: Object.fromEntries(this.tracked),
+        registrations: Object.fromEntries(this.registrations),
+      }),
+      { mode: 0o600 }
+    )
+    await rename(tmp, file)
+  }
+
+  register(blockRef: string, executionId: string) {
+    return this.queue(async () => {
+      await this.load()
+      if (
+        !executionLabel.test(executionId) ||
+        !/^block:[a-f0-9-]+$/.test(blockRef)
+      )
+        return
+      this.registrations.set(blockRef, executionId)
+      await this.save()
+      if (this.facts?.healthy)
+        await this.adopt(await this.options.client.inspect(blockRef))
+    })
+  }
+
+  private async send(
+    ref: string,
+    entry: Tracked,
+    event: string,
+    body: object,
+    replace = false
+  ) {
+    await this.options.outbox.enqueue(
+      'rex:' + ref + ':' + event,
+      entry.executionId,
+      { kind: 'runtime-update', body },
+      replace
+    )
+  }
+
+  private async terminal(
+    ref: string,
+    entry: Tracked,
+    exit?: RexExit,
+    detail = 'Rex server restarted'
+  ) {
+    if (entry.terminal) return
+    const occurredAt = new Date(
+      this.options.now?.() ?? Date.now()
+    ).toISOString()
+    await this.send(ref, entry, 'terminal', {
+      provider: 'rex',
+      runtimeStatus: exit ? 'exited' : 'lost',
+      ...(exit
+        ? {
+            exitCode: exit.exit_code,
+            ...(exit.error ? { terminationReason: exit.error } : {}),
+            ...(exit.error?.startsWith('signal: ')
+              ? { signal: exit.error.slice(8) }
+              : {}),
+          }
+        : { terminationReason: detail }),
+      metadata: { rexRef: ref, rexExitedAt: occurredAt },
+    })
+    entry.terminal = true
+    await this.save()
+    // Recipe blocks are kept open until their exit is durably queued. A user
+    // terminal adopted through a hook remains under the user's control.
+    if (
+      exit &&
+      executionLabel.test(entry.label) &&
+      this.options.closeExited !== false
+    ) {
+      await this.options.client.close(ref).catch(() => {})
+    }
+  }
+
+  private async adopt(
+    block: RexBlock,
+    observedExit?: RexExit,
+    heartbeat = false
+  ) {
+    const ref = block.block_id
+    const label = block.label ?? ''
+    const id = executionLabel.test(label) ? label : this.registrations.get(ref)
+    if (!id || block.creator_name !== 'com.superlogical.terminal') return
+    let entry = this.tracked.get(ref)
+    if (entry?.terminal) return
+    const process = await this.options.client.process(ref)
+    const pid = process.child?.pid ?? null
+    if (!entry) {
+      entry = { executionId: id, label, pid, terminal: false }
+      await this.send(ref, entry, 'started', {
+        provider: 'rex',
+        runtimeStatus: 'running',
+        machineId: this.options.machineId,
+        threadRef: ref,
+        ...(pid ? { pid } : {}),
+        metadata: { rexRef: ref, rexLabel: sanitizeActivityText(label) ?? '' },
+      })
+      this.tracked.set(ref, entry)
+      await this.save()
+    }
+    if (pid && entry.pid && pid !== entry.pid) {
+      await this.terminal(ref, entry, undefined, 'Rex child PID changed')
+    } else if (observedExit || process.last_exit) {
+      await this.terminal(ref, entry, observedExit ?? process.last_exit!)
+    } else if (pid && !entry.pid) {
+      entry.pid = pid
+      await this.send(ref, entry, 'pid', { pid })
+      await this.save()
+    } else if (pid && heartbeat) {
+      await this.send(ref, entry, 'heartbeat', { heartbeat: true }, true)
+    }
+  }
+
+  private async lostAll() {
+    for (const [ref, entry] of this.tracked) await this.terminal(ref, entry)
+  }
+
+  /** A successful complete list is evidence of missing blocks. Failed queries are not. */
+  async reconcile() {
+    await this.load()
+    for (const [ref, id] of (await this.options.registrations?.()) ?? []) {
+      if (executionLabel.test(id)) this.registrations.set(ref, id)
+    }
+    const blocks = await this.options.client.list()
+    const present = new Set(blocks.map((block) => block.block_id))
+    for (const block of blocks) await this.adopt(block, undefined, true)
+    for (const [ref, entry] of this.tracked) {
+      if (!present.has(ref)) {
+        await this.terminal(ref, entry, undefined, 'Rex block disappeared')
+        this.tracked.delete(ref)
+        this.registrations.delete(ref)
+      }
+    }
+    await this.save()
+  }
+
+  async event(event: RexEvent) {
+    await this.load()
+    const entry = this.tracked.get(event.ref)
+    if (entry?.terminal) return
+    switch (event.type) {
+      case 'created':
+      case 'changed':
+        await this.adopt(await this.options.client.inspect(event.ref))
+        break
+      case 'exit':
+        if (entry) await this.terminal(event.ref, entry, event.exit)
+        else
+          await this.adopt(
+            await this.options.client.inspect(event.ref),
+            event.exit
+          )
+        break
+      case 'closed':
+        if (entry)
+          await this.terminal(event.ref, entry, undefined, 'Rex block closed')
+        break
+      case 'status':
+        if (entry) {
+          const status = event.status
+          await this.send(
+            event.ref,
+            entry,
+            'status',
+            {
+              metadata: {
+                rexProgramStatus: {
+                  state: sanitizeActivityText(status.state),
+                  ...(status.kind
+                    ? { kind: sanitizeActivityText(status.kind) }
+                    : {}),
+                  ...(status.progress !== undefined
+                    ? { progress: status.progress }
+                    : {}),
+                  ...(status.id !== undefined
+                    ? {
+                        id:
+                          status.id === ''
+                            ? ''
+                            : sanitizeActivityText(status.id),
+                      }
+                    : {}),
+                  ...(status.app
+                    ? { app: sanitizeActivityText(status.app) }
+                    : {}),
+                  occurredAt: new Date(
+                    this.options.now?.() ?? Date.now()
+                  ).toISOString(),
+                },
+              },
+            },
+            true
+          )
+        }
+        break
+    }
+  }
+
+  private health(version: RexVersion, healthy: boolean) {
+    this.factsValue = {
+      kind: 'rex',
+      version: version.rex_version,
+      apiRevision: version.api_revision,
+      healthy,
+    }
+  }
+
+  private warn(message: string) {
+    if (this.warned.has(message)) return
+    this.warned.add(message)
+    this.options.log(message)
+  }
+
+  start() {
+    this.task ??= this.run()
+    return this.task
+  }
+
+  async stop() {
+    this.controller.abort()
+    await this.task
+  }
+
+  private async run() {
+    const signal = this.controller.signal
+    let version: RexVersion | undefined
+    while (!signal.aborted) {
+      const connection = new AbortController()
+      const abort = () => connection.abort()
+      signal.addEventListener('abort', abort, { once: true })
+      let timer: ReturnType<typeof setInterval> | undefined
+      let reconcileError: unknown
+      let reconciling = false
+      try {
+        await this.queue(() => this.load())
+        version = await this.options.client.version()
+        const server = await this.options.client.server()
+        if (!supportedRex(version) || !supportedRex(server)) {
+          const unsupported = supportedRex(version) ? server : version
+          this.health(unsupported, false)
+          this.warn(
+            'Unsupported Rex version/API: ' +
+              unsupported.rex_version +
+              ' / ' +
+              unsupported.api_revision +
+              '; requires 1.0.x / 31'
+          )
+          return
+        }
+        await this.queue(async () => {
+          if (this.instance && this.instance !== server.instance_id)
+            await this.lostAll()
+          this.instance = server.instance_id
+          await this.save()
+          await this.reconcile()
+        })
+        this.health(server, true)
+        timer = setInterval(() => {
+          if (reconciling) return
+          reconciling = true
+          void this.queue(() => this.reconcile())
+            .catch((error) => {
+              reconcileError = error
+              connection.abort()
+            })
+            .finally(() => {
+              reconciling = false
+            })
+        }, this.options.reconcileMs ?? 60_000)
+        for await (const event of this.options.client.events(
+          connection.signal
+        )) {
+          if (signal.aborted) break
+          await this.queue(() => this.event(event)).catch(() => {
+            /* A block may close before inspect. Reconcile on the next list. */
+          })
+        }
+        if (reconcileError) throw reconcileError
+        if (!signal.aborted) this.health(server, false)
+      } catch (error) {
+        if (signal.aborted) break
+        if (error instanceof RexServerRestarted)
+          await this.queue(() => this.lostAll())
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !version)
+          return
+        if (version) this.health(version, false)
+        this.warn('Rex unavailable; waiting to reconnect')
+      } finally {
+        clearInterval(timer)
+        connection.abort()
+        signal.removeEventListener('abort', abort)
+      }
+      await delay(this.options.retryMs ?? 5000, undefined, { signal }).catch(
+        () => {}
+      )
+    }
+  }
+}

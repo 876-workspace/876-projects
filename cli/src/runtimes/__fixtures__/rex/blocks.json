@@ -1,0 +1,40 @@
+{
+  "blocks": [
+    {
+      "block_id": "block:01a29050-5e3b-7ea5-a2ba-03a0d4e8155f",
+      "label": "shell",
+      "creator_name": "com.superlogical.terminal",
+      "flavor": "com.superlogical.terminal.shell",
+      "host_id": "0da4f843-3ca1-44cc-9040-d7503dcc1ec5",
+      "placement": "placed",
+      "window_id": "window:01a29050-5e4d-7806-8b34-cf0b05e92f21"
+    },
+    {
+      "block_id": "block:01a29050-5f55-737d-a3dd-1689bdc34167",
+      "label": "offline-fixture-zero",
+      "creator_name": "com.superlogical.terminal",
+      "flavor": "com.superlogical.terminal.shell",
+      "host_id": "0da4f843-3ca1-44cc-9040-d7503dcc1ec5",
+      "placement": "placed",
+      "window_id": "window:01a29050-5f69-78ec-9275-de4852eb4692"
+    },
+    {
+      "block_id": "block:01a29050-5f9a-7872-b1e6-8dec932ced16",
+      "label": "offline-fixture-three",
+      "creator_name": "com.superlogical.terminal",
+      "flavor": "com.superlogical.terminal.shell",
+      "host_id": "0da4f843-3ca1-44cc-9040-d7503dcc1ec5",
+      "placement": "placed",
+      "window_id": "window:01a29050-5fad-7582-97d8-299255ff2ddb"
+    },
+    {
+      "block_id": "block:01a29050-5ff1-72bc-8b30-980a7294b0ed",
+      "label": "offline-fixture-kill",
+      "creator_name": "com.superlogical.terminal",
+      "flavor": "com.superlogical.terminal.shell",
+      "host_id": "0da4f843-3ca1-44cc-9040-d7503dcc1ec5",
+      "placement": "placed",
+      "window_id": "window:01a29050-6000-7275-9c2f-82e9503a39a5"
+    }
+  ]
+}

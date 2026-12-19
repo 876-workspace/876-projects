@@ -1132,7 +1132,7 @@ export class Engine {
       if (session.endedAt != null || session.state === 'ended') continue
       const runtime = session.runtime
       if (!runtime || runtime.machineId !== this.options.machineId) continue
-      if (runtime.provider === 't3') continue
+      if (runtime.provider === 't3' || runtime.provider === 'rex') continue
       if (this.byExecution(session.id)) continue
       const runtimeMeta = runtime as typeof runtime & {
         pidStartTime?: string | null
@@ -3216,6 +3216,7 @@ export class Engine {
     this.scanning = true
     try {
       for (const registered of await scanPidRegistry(this.options.homeDir)) {
+        if (registered.rexBlock) continue
         if (this.stopped) return
         const id = `pid:${registered.pid}:${registered.startTime}`
         const known = this.state.entries[id]

@@ -53,7 +53,7 @@ export async function watchWithDaemon(
   if (env.PROJECTS_DAEMON === 'off') return
   await within(
     clientFor(input.homeDir, env)
-      .call('watch.register', params, HOOK_DAEMON_WAIT_MS)
+      .call('watch.register', { ...params, ...(env.REX_BLOCK ? { rexBlock: env.REX_BLOCK } : {}) }, HOOK_DAEMON_WAIT_MS)
       .then(() => undefined),
     undefined
   )
