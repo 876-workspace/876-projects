@@ -325,6 +325,10 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     decisions: [],
     staleFromDecisions: [],
     releaseNotices: [],
+    affectedEntities: [],
+    requiredChanges: [],
+    unrelatedGaps: { count: 0, items: [] },
+    completionBlocked: false,
   }
   const check = vi
     .spyOn(client.docs, 'checkUnits')

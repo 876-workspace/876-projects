@@ -17,6 +17,15 @@ vi.mock('../docs.requirements.repository.js', () => ({
   runIsFeature: vi.fn(async () => false),
 }))
 import * as requirementsRepository from '../docs.requirements.repository.js'
+vi.mock('../docs.requirements.entities.js', () => ({
+  entityCheck: vi.fn(async () => ({
+    affectedEntities: [],
+    requiredChanges: [],
+    unrelatedGaps: { count: 0, items: [] },
+    completionBlocked: false,
+    boundPaths: new Set<string>(),
+  })),
+}))
 vi.mock('../docs.units.repository.js', () => ({
   checkState: vi.fn(),
   writeBatch: vi.fn(),
@@ -41,6 +50,7 @@ import { prisma } from '../../../db/index.js'
 import { resolveChangeRepository } from '../../delivery/delivery.attribution.js'
 import { listForTarget } from '../../delivery/delivery.decision-references.js'
 import {
+  referencePublicationKinds,
   checkUnits,
   missingUnit,
   suggestedKind,
@@ -633,4 +643,10 @@ it("owes one update of the owning entity's existing page for two of its files (D
     suggestedUnitKey: 'business-rule:apps/billing-api/how-refunds-work',
     entityKey: 'refunds',
   })
+})
+
+it('provisions the reference publications a docs.write batch writes into (D09)', () => {
+  expect(
+    referencePublicationKinds(['sdk-method', 'type', 'endpoint', 'how-to'])
+  ).toEqual(['sdk-reference', 'api-reference'])
 })
