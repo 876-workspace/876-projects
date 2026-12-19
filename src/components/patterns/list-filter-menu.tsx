@@ -151,7 +151,7 @@ export type ActiveFilterChip = {
 
 /**
  * Quiet left-aligned active filter chips matching the Console reference
- * (`Field Value ×`), rendered in one row under `ResourceToolbar`.
+ * (`Field Value ×`), rendered in one row in `PageHeader.Controls`.
  */
 export function ActiveFilterChips({
   chips,
@@ -409,7 +409,7 @@ export function UrlFilterMenu({
 }
 
 /**
- * URL-backed inline search input for `ResourceToolbar`'s `search` slot.
+ * URL-backed inline search input for `PageHeader.Controls`.
  * Preserves unrelated query params and resets pagination cursors.
  */
 export function UrlSearchControl({

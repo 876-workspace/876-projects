@@ -7,4 +7,3 @@
 // This barrel re-exports the shared utilities and hooks that are not
 // component-scoped.
 export * from './lib/utils.js'
-export * from './hooks/use-mobile.js'

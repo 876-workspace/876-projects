@@ -345,7 +345,7 @@ describe('RunsWorkspace', () => {
       />
     )
 
-    // Single ResourceToolbar, no nested Agent filters bar.
+    // Single PageHeader, no nested Agent filters bar.
     expect(
       container.querySelectorAll('[data-slot="page-header"]')
     ).toHaveLength(1)

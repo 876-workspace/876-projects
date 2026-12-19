@@ -1,132 +1,9 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Console design system: phone recipes (dock, capsule, chips, list rows,
-   phone search). Split from components.css so the phone shell has its own
-   file. Imported after components.css.
+   Console design system: phone recipes (grouped lists, bottom sheet, chips,
+   list rows, phone search). Split from components.css. Imported after
+   components.css.
    ───────────────────────────────────────────────────────────────────────── */
 @layer components {
-  /* ── Phone tab bar ────────────────────────────────────────────────────────
-     One bar on every screen (D05): the dock with Home, Users, Orgs, Requests
-     and More, and a separate round Search button beside it. */
-  .ds-dock-bar {
-    position: fixed;
-    inset-inline: var(--console-dock-inset);
-    bottom: var(--console-dock-bottom);
-    z-index: 40;
-    display: flex;
-    align-items: stretch;
-    gap: 8px;
-    height: var(--console-dock-height);
-  }
-  .ds-dock {
-    display: flex;
-    flex: 1 1 0;
-    min-width: 0;
-    align-items: stretch;
-    padding: 4px;
-    gap: 2px;
-    border: 1px solid var(--console-border);
-    border-radius: var(--console-dock-radius);
-    background: var(--console-dock-surface);
-    box-shadow: var(--console-shadow-dock);
-    -webkit-backdrop-filter: blur(24px) saturate(1.5);
-    backdrop-filter: blur(24px) saturate(1.5);
-  }
-  .ds-dock-search {
-    display: flex;
-    flex: none;
-    width: var(--console-dock-height);
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--console-border);
-    border-radius: var(--console-radius-pill);
-    background: var(--console-dock-surface);
-    box-shadow: var(--console-shadow-dock);
-    color: var(--console-fg);
-    -webkit-backdrop-filter: blur(24px) saturate(1.5);
-    backdrop-filter: blur(24px) saturate(1.5);
-    transition: transform 140ms ease;
-  }
-  .ds-dock-search:active {
-    transform: scale(0.95);
-  }
-  .ds-dock-tab {
-    position: relative;
-    display: flex;
-    flex: 1 1 0;
-    min-width: 44px;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    border-radius: var(--console-dock-tab-radius);
-    color: var(--console-fg-muted);
-    font-size: var(--console-dock-label-size);
-    font-weight: 500;
-    line-height: 1.1;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease,
-      transform 140ms ease;
-  }
-  .ds-dock-tab:active {
-    transform: scale(0.97);
-  }
-  .ds-dock-tab[aria-current='page'],
-  .ds-dock-tab[data-active='true'] {
-    background: var(--console-dock-active);
-    color: var(--console-dock-active-fg);
-  }
-  .ds-dock-badge {
-    position: absolute;
-    top: 3px;
-    left: calc(50% + 6px);
-    min-width: 16px;
-    height: 16px;
-    padding-inline: 4px;
-    border-radius: var(--console-radius-pill);
-    background: var(--console-dock-badge);
-    color: var(--console-on-tone);
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 16px;
-    text-align: center;
-  }
-
-  /* ── Collapsed title bar (phone) ──────────────────────────────────────────
-     Fades in when the large title scrolls out: the page name small and
-     centred, behind the back button and the capsule. */
-  .ds-titlebar {
-    position: fixed;
-    inset-inline: 0;
-    top: 0;
-    z-index: 44;
-    display: flex;
-    height: calc(
-      var(--console-phone-bar-top) + var(--console-phone-bar-height) + 4px
-    );
-    align-items: center;
-    justify-content: center;
-    padding: env(safe-area-inset-top, 0px) 76px 0;
-    border-bottom: 1px solid var(--console-divider);
-    background: color-mix(in oklab, var(--console-frame) 80%, transparent);
-    opacity: 0;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
-    backdrop-filter: blur(20px) saturate(1.6);
-    transition: opacity 160ms ease;
-  }
-  .ds-titlebar[data-visible='true'] {
-    opacity: 1;
-  }
-  .ds-titlebar-text {
-    overflow: hidden;
-    color: var(--console-fg);
-    font-size: 17px;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* Interactive buttons inside PageTitle (such as ViewHeading's view switcher)
      drop WebKit's native button appearance so iOS Safari keeps the heading's
      large bold type scale instead of reverting to default button styling. */
@@ -187,61 +64,6 @@
       color-mix(in oklab, var(--console-accent) 72%, var(--console-frame)) 62%,
       var(--console-frame) 100%
     );
-  }
-
-  /* ── Floating capsule (phone) ─────────────────────────────────────────────
-     One translucent pill fixed at the top right, holding the page's actions.
-     Content scrolls under it. The menu it opens grows out of its top right
-     corner (see floating-actions.tsx). */
-  .ds-capsule {
-    position: fixed;
-    top: var(--console-phone-bar-top);
-    right: var(--console-page-pad-right);
-    z-index: 45;
-    display: flex;
-    align-items: center;
-    height: var(--console-phone-bar-height);
-    padding: 4px;
-    border: 1px solid var(--console-border);
-    border-radius: var(--console-radius-pill);
-    background: color-mix(in oklab, var(--console-raised) 82%, transparent);
-    box-shadow: var(--console-shadow-pop);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
-    backdrop-filter: blur(20px) saturate(1.6);
-  }
-  .ds-capsule-button {
-    display: inline-flex;
-    width: 40px;
-    height: 40px;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--console-radius-pill);
-    color: var(--console-fg);
-    outline: none;
-    transition: background-color 120ms ease;
-  }
-  .ds-capsule-button:hover,
-  .ds-capsule-button:active,
-  .ds-capsule-button[aria-expanded='true'] {
-    background: var(--console-hover);
-  }
-  .ds-capsule-button:focus-visible {
-    box-shadow: 0 0 0 2px var(--console-focus);
-  }
-  .ds-capsule-button:disabled,
-  .ds-capsule-button[aria-disabled='true'] {
-    opacity: 0.5;
-    pointer-events: none;
-  }
-  .ds-capsule-divider {
-    width: 1px;
-    height: 20px;
-    background: var(--console-border-strong);
-  }
-  /* A lone button keeps the capsule's translucent look but is a plain circle. */
-  .ds-capsule[data-single='true'] {
-    width: 48px;
-    justify-content: center;
   }
 
   /* ── Status filter chips (phone) ──────────────────────────────────────────
@@ -359,32 +181,11 @@
   }
 }
 
-/* Phone page column. The dock floats over content, so a page must scroll
-   clear of it. At the top the large title sits just under the status bar
-   (--console-page-pad-top); a page with a top row (back button or actions
-   capsule) starts the title right under that row, as WhatsApp and iOS do.
-   The capsule mounts on body after hydration, so its in-flow marker is what
-   reserves the row from the first paint. Nothing scrolls sideways, and taps
-   get no grey flash. */
+/* Taps get no grey flash on a phone. The page column's top reserve and
+   dock clearance come from the top bar (adaptive.css) and AppShellMain. */
 @media (max-width: 47.99rem) {
-  [data-console-main] {
-    padding-bottom: var(--console-dock-clearance);
-    overflow-x: clip;
-  }
-  body:has(
-      [data-slot='page-back'],
-      [data-slot='context-back'],
-      [data-slot='floating-actions-marker']
-    )
-    [data-console-main] {
-    padding-top: var(--console-phone-bar-clearance);
-  }
   [data-console-ds] {
     -webkit-tap-highlight-color: transparent;
-  }
-  /* A page that draws its own back button replaces the section's. */
-  body:has([data-slot='page-back']) [data-slot='context-back'] {
-    display: none;
   }
 }
 

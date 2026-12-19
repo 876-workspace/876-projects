@@ -6,7 +6,6 @@ export {
 } from './phone-record-list'
 export { PhoneRecordRow } from './phone-record-row'
 export { PhoneRowActionSheet } from './phone-row-action-sheet'
-export { PhoneListSwitch } from './phone-list-switch'
 export {
   PhoneStatus,
   phoneStatus,

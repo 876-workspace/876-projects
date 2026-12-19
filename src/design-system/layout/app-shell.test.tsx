@@ -77,15 +77,12 @@ describe('AppShell phone layout contract', () => {
     )
   })
 
-  it('keeps phone.css from coercing main into a scroll container and strips native button chrome inside PageTitle', () => {
+  it('leaves the page column to AppShellMain and strips native button chrome inside PageTitle', () => {
     const phoneCss = readFileSync(
       resolve(process.cwd(), 'src/design-system/theme/phone.css'),
       'utf8'
     )
-    expect(phoneCss).toContain('overflow-x: clip;')
-    expect(phoneCss).not.toMatch(
-      /\[data-console-main\]\s*\{[^}]*overflow-x:\s*hidden/
-    )
+    expect(phoneCss).not.toContain('[data-console-main]')
     expect(phoneCss).toContain("[data-slot='page-title'] button")
     expect(phoneCss).toContain('appearance: none;')
   })

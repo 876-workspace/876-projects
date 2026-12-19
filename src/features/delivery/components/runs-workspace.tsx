@@ -169,7 +169,7 @@ function SelectedSessionDetails({
 }
 
 /**
- * Unified `/runs` workspace with one Console `ResourceToolbar` controlling
+ * Unified `/runs` workspace with one `PageHeader` controlling
  * list/grid switching (persisted in view preferences, no new query params),
  * filters, hide fields, grouping, and sorting.
  */
