@@ -83,8 +83,15 @@ function inspect(source: string, path: string) {
       ts.isPropertyAccessExpression(node) ||
       ts.isElementAccessExpression(node)
     )
-      if (property(node) === 'env' && property(node.expression) === 'process')
-        errors.push('deployment environment access')
+      if (property(node) === 'env' && property(node.expression) === 'process') {
+        // This one optional knob tunes HTTP request deadlines, not service discovery or credentials.
+        const timeoutOverride =
+          relative(root, path) === 'request-timeout.ts' &&
+          ts.isPropertyAccessExpression(node.parent) &&
+          node.parent.expression === node &&
+          node.parent.name.text === 'PROJECTS_API_TIMEOUT_MS'
+        if (!timeoutOverride) errors.push('deployment environment access')
+      }
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer &&

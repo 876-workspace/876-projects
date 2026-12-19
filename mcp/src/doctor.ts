@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import { execFile } from 'node:child_process'
 
 import { Client } from '@modelcontextprotocol/client'
@@ -255,7 +256,7 @@ async function defaultFetchMinClientVersion(
   apiUrl: string
 ): Promise<string | null> {
   try {
-    const response = await fetch(`${apiUrl.replace(/\/$/, '')}/health`, {
+    const response = await projectsFetch(fetch)(`${apiUrl.replace(/\/$/, '')}/health`, {
       signal: AbortSignal.timeout(10000),
     })
     if (!response.ok) return null

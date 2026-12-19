@@ -187,6 +187,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org%20special%2F1/issues',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -219,6 +220,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues?team_id=team_platform&updated_since=1700000000&starting_after=iss_start_1',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -249,6 +251,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues?status=todo,ready-for-qa',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -283,6 +286,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues?project=prj_1&limit=25',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -340,6 +344,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -397,6 +402,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues',
       {
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -430,6 +436,7 @@ describe('resources — issues', () => {
       'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12',
       {
         method: 'PATCH',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',

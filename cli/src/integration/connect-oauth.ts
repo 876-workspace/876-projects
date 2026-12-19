@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 
@@ -114,7 +115,7 @@ export async function discoverConnectEndpoints(
   const base = normalizeOrigin(origin)
   let response: Response
   try {
-    response = await fetchImpl(`${base}/.well-known/oauth-authorization-server`)
+    response = await projectsFetch(fetchImpl)(`${base}/.well-known/oauth-authorization-server`)
   } catch (error) {
     throw new ConnectError(
       'discovery-failed',
@@ -209,7 +210,7 @@ async function postForm(
 ): Promise<Record<string, unknown>> {
   let response: Response
   try {
-    response = await fetchImpl(url, {
+    response = await projectsFetch(fetchImpl)(url, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString(),

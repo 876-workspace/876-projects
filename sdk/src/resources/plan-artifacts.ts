@@ -1,3 +1,4 @@
+import { projectsFetch } from '../request-timeout.js'
 import { credentialHeaders } from '../credential-headers.js'
 import {
   planArtifactDetailSchema,
@@ -192,7 +193,7 @@ export function createPlanArtifactsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           } satisfies ClientError,
         }
-      const response = await (0, runtime.fetch)(
+      const response = await projectsFetch(runtime.fetch)(
         `${runtime.baseUrl}${item(org, project, ref)}/versions/${version}/content`,
         {
           method: 'GET',

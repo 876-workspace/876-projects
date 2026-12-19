@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import { createProjectsClient } from '@876/projects'
@@ -277,7 +278,7 @@ export function createLaunchProjectsClient(
     async ingestRuntimeEvents(token, events) {
       let response: Response
       try {
-        response = await fetchImpl(`${runtimeBase()}/events`, {
+        response = await projectsFetch(fetchImpl)(`${runtimeBase()}/events`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

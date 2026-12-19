@@ -264,6 +264,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects?include_archived=true',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -285,6 +286,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj_1/members',
       {
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -315,6 +317,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj_1/members/user%20special%2F1',
       {
         method: 'DELETE',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -340,6 +343,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj_1',
       {
         method: 'DELETE',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -369,6 +373,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects',
       {
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -392,6 +397,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects',
       {
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -416,6 +422,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj%201',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -445,6 +452,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj_1',
       {
         method: 'PATCH',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -524,6 +532,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/projects/prj_1/members',
       {
         method: 'GET',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -610,6 +619,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/comments/cmt_1',
       {
         method: 'PATCH',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
@@ -633,6 +643,7 @@ describe('resources — projects', () => {
       'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/comments/cmt_1',
       {
         method: 'DELETE',
+        signal: expect.any(AbortSignal),
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
