@@ -1,7 +1,7 @@
 import type { Issue } from '@876/projects/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { mockIssue, mockProject } from '../handlers.test-fixtures.js'
+import { mockGoal, mockIssue, mockProject } from '../handlers.test-fixtures.js'
 import { handleRead } from './read.js'
 import {
   allText,
@@ -99,6 +99,61 @@ describe('projects_read', () => {
       result.structuredContent as { records: { ref: string; ok: boolean }[] }
     ).records
     expect(records.map((r) => r.ref)).toEqual(['PROJ-1', 'PROJ-2'])
+  })
+
+  it('reads a Goal by key through refs', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    const retrieve = vi.spyOn(g.operator.goals, 'retrieve').mockResolvedValue({
+      data: {
+        ...mockGoal,
+        id: 'ms_product',
+        key: 'product-modules-and-navigation',
+        name: 'Product modules and navigation',
+      },
+      error: null,
+    })
+    vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(g.operator.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'goal',
+        refs: ['product-modules-and-navigation'],
+      },
+    })
+
+    expect(result.isError).not.toBe(true)
+    expect(retrieve).toHaveBeenCalledWith(
+      'org_test_123',
+      'product-modules-and-navigation'
+    )
+    expect(textOf(result)).toContain('goal.get: product-modules-and-navigation')
   })
 
   it('maps limit onto the operation and a cursor onto its paging name', async () => {
@@ -583,5 +638,107 @@ describe('projects_read', () => {
     } finally {
       await otherOrg.close()
     }
+  })
+
+  it('pages goal lists with the cursor returned by the previous page', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    const goals = [
+      { id: 'ms_1', key: 'first' },
+      { id: 'ms_2', key: 'second' },
+      { id: 'ms_3', key: 'third' },
+    ].map((goal) => ({
+      object: 'projects.goal' as const,
+      tenantId: 'tnt_123',
+      projectId: 'prj_console',
+      parentGoalId: null,
+      name: goal.key,
+      description: null,
+      status: 'open' as const,
+      startDate: null,
+      targetDate: null,
+      completedAt: null,
+      position: 0,
+      ownerUserId: null,
+      createdAt: 1788400000,
+      updatedAt: 1788400000,
+      ...goal,
+    }))
+    vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(g.operator.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+    const list = vi
+      .spyOn(g.operator.goals, 'listAll')
+      .mockImplementation(async (_org, query) => {
+        const start = query?.after
+          ? goals.findIndex((goal) => goal.id === query.after) + 1
+          : 0
+        const limit = query?.limit ?? 25
+        const slice = goals.slice(start, start + limit)
+        return {
+          data: {
+            object: 'list' as const,
+            data: slice,
+            has_more: start + slice.length < goals.length,
+            total_count: goals.length,
+            next_cursor: slice.at(-1)?.id,
+            url: '/goals/all',
+          },
+          error: null,
+        }
+      })
+
+    const first = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'goal', action: 'list', limit: 2 },
+    })
+    const firstPageCursor = (
+      first.structuredContent as { nextCursor?: string } | undefined
+    )?.nextCursor
+    expect(first.isError).not.toBe(true)
+    expect(firstPageCursor).toBe('ms_2')
+
+    const second = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'goal',
+        action: 'list',
+        limit: 2,
+        cursor: firstPageCursor!,
+      },
+    })
+    expect(second.isError).not.toBe(true)
+    expect(list).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ limit: 2, after: 'ms_2' })
+    )
+    expect(
+      (second.structuredContent as { goals?: { id: string }[] }).goals?.map(
+        (goal) => goal.id
+      )
+    ).toEqual(['ms_3'])
   })
 })

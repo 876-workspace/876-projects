@@ -1959,22 +1959,32 @@ export async function handleGoalsList(
         .join(', '),
     })
 
-  const { status, q } = parsed.data
-  const statusFilter = status !== undefined ? { status } : {}
+  const { status, q, limit, after } = parsed.data
+  const filters = {
+    ...(status !== undefined ? { status } : {}),
+    ...(q ? { q } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+    ...(after ? { after } : {}),
+  }
   const projectId = parsed.data.projectId ?? config.principal?.grant.projectId
   if (q && !projectId)
     return toolError('projects/invalid-request', 'Goal search needs a Project.')
   const result =
     projectId !== undefined && projectId !== null
-      ? await client.goals.list(config.organizationId, projectId, {
-          ...statusFilter,
-          ...(q ? { q } : {}),
-        })
-      : await client.goals.listAll(config.organizationId, statusFilter)
+      ? await client.goals.list(config.organizationId, projectId, filters)
+      : await client.goals.listAll(config.organizationId, filters)
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatGoalList(result.data.data), {
+  const nextCursor = result.data.has_more
+    ? (result.data.data.at(-1)?.id ?? result.data.next_cursor ?? null)
+    : null
+  const formatted = formatGoalList(result.data.data)
+  const text = nextCursor
+    ? `${formatted}\nMore: call again with cursor "${nextCursor}".`
+    : formatted
+  return toolSuccess(text, {
     goals: result.data.data,
+    nextCursor,
   })
 }
 

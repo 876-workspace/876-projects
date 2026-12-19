@@ -27,10 +27,13 @@ export async function listOrganizationGoals(
   }
   const rows = await repository.listOrganizationGoals(tenant.id, { ...query, projectId })
   const limit = query.limit ?? rows.length
+  const items = rows.slice(0, limit)
+  const hasMore = rows.length > limit
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeGoal),
-      hasMore: rows.length > limit,
+      items: items.map(serializeGoal),
+      hasMore,
+      ...(hasMore && items.length > 0 ? { nextCursor: items.at(-1)!.id } : {}),
       ...(query.limit === undefined ? { totalCount: rows.length } : {}),
     },
     error: null,

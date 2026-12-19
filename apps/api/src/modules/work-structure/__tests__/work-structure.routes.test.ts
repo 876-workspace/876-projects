@@ -12,6 +12,8 @@ const {
   issues,
   goalDetailsRepo,
   goalListRepo,
+  moduleState,
+  entitlements,
   taskListsRepo,
   cyclesRepo,
   automation,
@@ -48,6 +50,7 @@ const {
     updateDefaultWorkItemType: vi.fn(),
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
+    countProjectsDefaultingToWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
     listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
@@ -124,6 +127,8 @@ const {
     clearGoalCustomFieldValue: vi.fn(),
   },
   goalListRepo: { listOrganizationGoals: vi.fn() },
+  moduleState: { effectiveModules: vi.fn() },
+  entitlements: { resolveModules: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -157,6 +162,10 @@ vi.mock('../../projects/index.js', () => projects)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../goal-details.repository.js', () => goalDetailsRepo)
 vi.mock('../goal-list.repository.js', () => goalListRepo)
+vi.mock('../../module-state/module-state.service.js', () => moduleState)
+vi.mock('../../platform/module-entitlements.js', () => ({
+  resolveModuleEntitlements: entitlements.resolveModules,
+}))
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
 vi.mock('../cycles.repository.js', () => cyclesRepo)
 vi.mock('../goal-planning.service.js', () => goalPlanning)
@@ -344,6 +353,17 @@ beforeEach(() => {
   repository.countActiveWorkflowStates.mockResolvedValue(3)
   repository.countIssuesForWorkflowState.mockResolvedValue(0)
   repository.listGoals.mockResolvedValue([])
+  goalListRepo.listOrganizationGoals.mockResolvedValue([])
+  moduleState.effectiveModules.mockResolvedValue({
+    data: ['goals', 'issues', 'cycles', 'projects'],
+    error: null,
+  })
+  entitlements.resolveModules.mockResolvedValue([
+    'goals',
+    'issues',
+    'cycles',
+    'projects',
+  ])
   repository.retrieveGoal.mockResolvedValue(null)
   repository.retrieveGoalByKey.mockResolvedValue(null)
   repository.hasChildGoals.mockResolvedValue(false)
@@ -707,6 +727,28 @@ describe('workflow-state routes', () => {
 })
 
 describe('goal routes', () => {
+  it('publishes the next cursor for an organization Goal page', async () => {
+    goalListRepo.listOrganizationGoals.mockResolvedValue([
+      goalRow,
+      { ...goalRow, id: 'ms_2', key: 'v2', name: 'Version 2' },
+    ])
+
+    const { status, body } = await requestJson(
+      'GET',
+      `${ORG}/goals/all?projectId=${project.id}&limit=1`
+    )
+
+    expect(status).toBe(200)
+    expect(body.data).toMatchObject({
+      has_more: true,
+      next_cursor: goalRow.id,
+    })
+    expect(goalListRepo.listOrganizationGoals).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ projectId: project.id, limit: 1 })
+    )
+  })
+
   it('lists goals for the requested project', async () => {
     repository.listGoals.mockResolvedValue([goalRow])
 
@@ -949,6 +991,29 @@ describe('goal routes', () => {
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/goal-not-found')
+  })
+
+  it('reads a Goal by its normalized key', async () => {
+    repository.retrieveGoalByKey.mockResolvedValue({
+      ...goalRow,
+      key: 'product-modules-and-navigation',
+    })
+
+    const { status, body } = await requestJson(
+      'GET',
+      `${ORG}/goals/Product-Modules-And-Navigation`
+    )
+
+    expect(status).toBe(200)
+    expect(repository.retrieveGoalByKey).toHaveBeenCalledWith(
+      tenant.id,
+      null,
+      'Product-Modules-And-Navigation'
+    )
+    expect(body.data).toMatchObject({
+      id: goalRow.id,
+      key: 'product-modules-and-navigation',
+    })
   })
 
   it('completes a goal with a stamped completion second', async () => {
