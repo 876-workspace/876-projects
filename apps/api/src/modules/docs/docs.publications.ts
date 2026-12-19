@@ -1,5 +1,7 @@
 import {
+  DOCS_SETS,
   docsPublicationDetailSchema,
+  requiredPublicationKinds,
   docsPublicationListSchema,
   docsPublicationSchema,
   type DocsProvisionPublicationInput,
@@ -12,7 +14,9 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { prisma } from '../../db/index.js'
 import * as projects from '../projects/index.js'
+import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
+import { resolveDocsPolicy } from './docs.policy.js'
 import * as repository from './docs.publications.repository.js'
 
 async function scope(organizationId: string, projectRef: string) {
@@ -101,17 +105,36 @@ export async function listPublications(
 ): Promise<ServiceResult<DocsPublicationList>> {
   const resolved = await scope(organizationId, projectRef)
   if (!resolved.data) return resolved
-  const rows = await repository.listPublications(
-    resolved.data.tenantId,
-    resolved.data.projectId
-  )
-  return {
-    data: docsPublicationListSchema.parse({
-      object: 'list',
-      data: rows.map((row) =>
-        serializePublication(row.publication, row.pageCount)
-      ),
+  const { tenantId, projectId } = resolved.data
+  const [rows, policy, counts, project] = await Promise.all([
+    repository.listPublications(tenantId, projectId),
+    resolveDocsPolicy(tenantId, projectId),
+    software.countEntitiesByKind(tenantId, projectId),
+    prisma.project.findFirst({
+      where: { tenantId, id: projectId },
+      select: { name: true },
     }),
+  ])
+  const data = rows.map((row) =>
+    serializePublication(row.publication, row.pageCount)
+  )
+  const written = new Set(
+    data.filter((row) => row.pageCount > 0).map((row) => row.kind)
+  )
+  const missing = requiredPublicationKinds(policy, counts)
+    .filter((required) => !written.has(required.kind))
+    .map((required) => {
+      const label =
+        DOCS_SETS.find((set) => set.key === required.kind)?.label ??
+        required.kind
+      return {
+        kind: required.kind,
+        title: project?.name ? `${project.name} ${label}` : label,
+        reason: required.reason,
+      }
+    })
+  return {
+    data: docsPublicationListSchema.parse({ object: 'list', data, missing }),
     error: null,
   }
 }

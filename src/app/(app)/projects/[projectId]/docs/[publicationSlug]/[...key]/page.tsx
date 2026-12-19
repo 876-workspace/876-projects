@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import type { DocsPageDetail } from '@876/projects/contracts'
 import {
@@ -27,7 +27,15 @@ import {
   docsPagePanelExamples,
 } from '@/features/docs/components/docs-data'
 import { hasGeneratedCodeExamples } from '@/features/docs/components/docs-reference'
-import { placementTabs, projectDocsBase } from '@/features/docs/docs-catalog'
+import { decodeSegment, projectDocsBase } from '@/features/docs/docs-catalog'
+import { docsPageLocation } from '@/features/docs/docs-page-location'
+import {
+  NO_PUBLICATION,
+  findPublication,
+  publicationBase,
+  publicationPageHref,
+  publicationTabs,
+} from '@/features/docs/docs-publications'
 import { parseDocsLayerModeParam } from '@/features/docs/docs-layers'
 import {
   buildContinuousManifest,
@@ -36,6 +44,7 @@ import {
 } from '@/features/docs/docs-continuous'
 import {
   loadDocsCatalog,
+  loadDocsPublications,
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
 import {
@@ -63,11 +72,13 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ projectId: string; key: string[] }>
-}) {
+type Params = Promise<{
+  projectId: string
+  publicationSlug: string
+  key: string[]
+}>
+
+export async function generateMetadata({ params }: { params: Params }) {
   const { projectId, key } = await params
   const { orgId } = await requireProjectsContext()
   const result = await projects.docs.pageByKey(
@@ -83,7 +94,7 @@ export default async function DocsPageDetailPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ projectId: string; key: string[] }>
+  params: Params
   searchParams?: Promise<{ view?: string | string[] }>
 }) {
   const access = await requireAppAccess({
@@ -91,13 +102,35 @@ export default async function DocsPageDetailPage({
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { projectId, key } = await params
+  const { projectId, publicationSlug, key } = await params
   const view = searchParams ? (await searchParams).view : undefined
   const initialMode = parseDocsLayerModeParam(view) ?? undefined
   const base = projectDocsBase(projectId)
+  const segment = decodeSegment(publicationSlug)
   const pageKey = key.map(decodeURIComponent).join('/')
+  const publications = await loadDocsPublications(orgId, projectId)
+  const publicationList = publications.data?.data ?? []
+  const publication = findPublication(publicationList, segment)
+  // A link from before publications (D02): the segment starts the page key.
+  if (!publication && segment !== NO_PUBLICATION) {
+    const location = await docsPageLocation(
+      orgId,
+      projectId,
+      `${segment}/${pageKey}`
+    )
+    if (location) redirect(location)
+  }
+  // Page links stay inside the publication being read.
+  const pageBase = publicationBase(base, publication?.slug ?? NO_PUBLICATION)
   const result = await projects.docs.pageByKey(orgId, projectId, pageKey)
-  if (result.error?.code === 'projects/docs-page-not-found') notFound()
+  if (result.error?.code === 'projects/docs-page-not-found') {
+    // A page key that starts with a publication's slug or kind.
+    const location = publication
+      ? await docsPageLocation(orgId, projectId, `${segment}/${pageKey}`)
+      : null
+    if (location) redirect(location)
+    notFound()
+  }
   if (result.error)
     return (
       <Page>
@@ -107,6 +140,16 @@ export default async function DocsPageDetailPage({
       </Page>
     )
   const detail = result.data
+  // The page moved to another publication: open it there.
+  const placedKind = detail.placement?.set.key
+  if (publication && placedKind && placedKind !== publication.kind) {
+    const location = await docsPageLocation(orgId, projectId, pageKey)
+    if (
+      location &&
+      location !== publicationPageHref(base, publication.slug, pageKey)
+    )
+      redirect(location)
+  }
   const unit = unitMetaFromPage(detail.page)
   const archived = detail.page.lifecycle === 'archived'
   const hidden = !archived && isDocsPageHidden(detail, unit)
@@ -138,7 +181,7 @@ export default async function DocsPageDetailPage({
 
   const manifest =
     isReference && menuData && !archived && !hidden
-      ? buildContinuousManifest(menuData, base)
+      ? buildContinuousManifest(menuData, pageBase)
       : []
   const initialWindow =
     manifest.length > 0
@@ -191,7 +234,7 @@ export default async function DocsPageDetailPage({
             <DocsFeatureLinksData
               name={name}
               keys={docsFeatureKeys(fields[name])}
-              base={base}
+              base={pageBase}
               references={featureReferences}
             />
           </Suspense>,
@@ -219,13 +262,17 @@ export default async function DocsPageDetailPage({
           <DocsReaderHeader
             base={base}
             projectName={catalogData?.project.name ?? 'Project'}
-            product={placement?.product ?? null}
-            current={placement?.set ?? null}
-            sets={
-              placement && catalogData
-                ? placementTabs(base, catalogData, placement)
-                : []
+            product={null}
+            current={
+              publication
+                ? {
+                    key: publication.slug,
+                    label: publication.title,
+                    layerKey: publication.kind,
+                  }
+                : (placement?.set ?? null)
             }
+            sets={publicationTabs(base, publicationList)}
             canMaintain={canMaintain}
           />
           <DocsScrollProvider
@@ -238,7 +285,7 @@ export default async function DocsPageDetailPage({
                 menuData ? (
                   <DocsSetMenuNav
                     menu={menuData}
-                    base={base}
+                    base={pageBase}
                     activePageId={detail.page.id}
                   />
                 ) : (
@@ -276,7 +323,7 @@ export default async function DocsPageDetailPage({
               ) : continuous ? (
                 <DocsContinuousReader
                   projectId={projectId}
-                  base={base}
+                  base={pageBase}
                   manifest={manifest}
                   initialPages={initialPages}
                   initialStartIndex={initialWindow.targetIndex}
@@ -376,7 +423,7 @@ export default async function DocsPageDetailPage({
                   {menuData && !hidden ? (
                     <DocsPrevNext
                       menu={menuData}
-                      base={base}
+                      base={pageBase}
                       currentId={detail.page.id}
                     />
                   ) : null}
