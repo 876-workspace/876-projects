@@ -12,8 +12,24 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
+vi.mock('../../software/index.js', () => ({
+  countEntitiesByKind: vi.fn(async () => ({})),
+}))
+vi.mock('../docs.policy.js', () => ({
+  resolveDocsPolicy: vi.fn(async () => ({
+    enforcement: 'advisory',
+    scope: 'contracts',
+  })),
+}))
+vi.mock('../docs.reference-contracts.js', () => ({
+  apiIntroductionEvidence: vi.fn(),
+  introductionWithPages: vi.fn(() => []),
+}))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { docsPage: { count: vi.fn(async () => 3) } },
+  prisma: {
+    docsPage: { count: vi.fn(async () => 3) },
+    project: { findFirst: vi.fn(async () => ({ name: 'CRM' })) },
+  },
 }))
 vi.mock('../docs.publications.repository.js', () => mocks.repository)
 
@@ -61,6 +77,7 @@ describe('publications service', () => {
           updatedAt: 11,
         }),
       ],
+      missing: [],
     })
   })
 
