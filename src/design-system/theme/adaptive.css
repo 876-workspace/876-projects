@@ -1,0 +1,1366 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Adaptive layer: environment variants and native-feel base rules (D03, D10).
+
+   The inline environment script sets data-size, data-input, data-display and
+   data-perf on <html> before first paint; these variants read them, so
+   CSS-only adaptations are right even when the server's guess was wrong.
+   Visual values come from tokens.css (D09). Imported after phone.css.
+   ───────────────────────────────────────────────────────────────────────── */
+@custom-variant compact (&:where([data-size="compact"], [data-size="compact"] *));
+@custom-variant medium (&:where([data-size="medium"], [data-size="medium"] *));
+@custom-variant touch (&:where([data-input="touch"], [data-input="touch"] *));
+@custom-variant standalone (&:where([data-display="standalone"], [data-display="standalone"] *));
+@custom-variant lite (&:where([data-perf="lite"], [data-perf="lite"] *));
+
+/* Touch sizes: the same token names, larger under a finger. Kept here rather
+   than in tokens.css because they key off an environment attribute, not the
+   theme; tokens.json records them under each token's "touch" extension. */
+html[data-input='touch'] {
+  --console-control-h: var(--console-control-h-touch);
+  --console-row-h: var(--console-row-h-touch);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  :where(a, button, [role='button'], input, select, textarea, summary, label) {
+    touch-action: manipulation;
+  }
+  :where([data-console-ds]) :where(button, [role='button'], a) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-display='standalone'] {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* No iOS zoom when a field takes focus: every text input, select and
+   textarea is at least 16px on phones and touch screens. Outside a layer, so
+   it wins over a page's text-size utility on the field itself. */
+html[data-input='touch'] :where(input, select, textarea),
+html[data-size='compact'] :where(input, select, textarea) {
+  font-size: max(var(--console-input-font-size), 1em);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Motion (D09): reduced motion keeps opacity fades and drops movement; the
+   lite tier maps slow to normal.
+   ───────────────────────────────────────────────────────────────────────── */
+html[data-perf='lite'] {
+  --console-motion-slow: var(--console-motion-normal);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --console-motion-fast: 0ms;
+    --console-motion-normal: 0ms;
+    --console-motion-slow: 0ms;
+    --console-tab-switch: 0ms;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Overlays (D04). One recipe per presentation; values from tokens.css.
+   Reduced motion: every presentation fades instead of moving (O9).
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .ds-overlay-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--console-scrim);
+    transition: opacity var(--console-motion-normal)
+      var(--console-ease-standard);
+  }
+  .ds-overlay-scrim[data-starting-style],
+  .ds-overlay-scrim[data-ending-style] {
+    opacity: 0;
+  }
+
+  /* Shared header anatomy: × or Cancel | centred title | capsule or Save. */
+  .ds-overlay-header {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--console-overlay-header-h);
+    padding-inline: var(--console-overlay-gutter);
+    flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .ds-overlay-header:has(.ds-overlay-grabber) {
+    padding-top: calc(
+      var(--console-overlay-grabber-top) + var(--console-overlay-grabber-h)
+    );
+  }
+  .ds-overlay-header-leading {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .ds-overlay-header-title {
+    min-width: 0;
+    text-align: center;
+  }
+  .ds-overlay-header-trailing {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .ds-overlay-title {
+    overflow: hidden;
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ds-overlay-grabber {
+    position: absolute;
+    top: var(--console-overlay-grabber-top);
+    left: 50%;
+    width: var(--console-overlay-grabber-w);
+    height: var(--console-overlay-grabber-h);
+    border-radius: var(--console-radius-pill);
+    background: var(--console-border-strong);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .ds-overlay-close,
+  .ds-overlay-capsule-button {
+    display: inline-flex;
+    width: var(--console-overlay-close-size);
+    height: var(--console-overlay-close-size);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    color: var(--console-fg);
+    outline: none;
+    transition: background-color var(--console-motion-fast)
+      var(--console-ease-standard);
+  }
+  .ds-overlay-close {
+    background: var(--console-secondary);
+  }
+  .ds-overlay-close:hover,
+  .ds-overlay-capsule-button:hover,
+  .ds-overlay-capsule-button:active {
+    background: var(--console-hover);
+  }
+  .ds-overlay-close:focus-visible,
+  .ds-overlay-capsule-button:focus-visible,
+  .ds-overlay-text-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+  .ds-overlay-close svg,
+  .ds-overlay-capsule-button svg {
+    width: 20px;
+    height: 20px;
+  }
+  /* Same capsule as the phone top bar's (Phase 4 shares it). */
+  .ds-overlay-capsule {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-pill);
+    background: var(--console-overlay-surface);
+  }
+  .ds-overlay-capsule-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--console-border-strong);
+  }
+  .ds-overlay-text-button {
+    display: inline-flex;
+    min-height: var(--console-touch-target);
+    align-items: center;
+    padding-inline: 8px;
+    border-radius: var(--console-radius-control);
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    font-weight: 500;
+    outline: none;
+  }
+  .ds-overlay-text-button:disabled {
+    opacity: 0.5;
+  }
+  .ds-overlay-header-submit {
+    min-height: var(--console-control-h);
+    border-radius: var(--console-radius-pill);
+  }
+
+  .ds-overlay-body {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 16px;
+    overscroll-behavior: contain;
+  }
+  .ds-overlay-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Dialog: centred; on a phone centred in the space above the keyboard (O3). */
+  .ds-overlay-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 50;
+    display: flex;
+    width: calc(100vw - 2 * var(--console-overlay-edge));
+    max-width: var(--console-overlay-dialog-sm);
+    max-height: calc(100dvh - 2 * var(--console-overlay-edge));
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--console-modal-pad);
+    border-radius: var(--console-overlay-radius);
+    background: var(--console-overlay-surface);
+    box-shadow: var(--console-shadow-modal);
+    color: var(--console-fg);
+    outline: none;
+    transform: translate(-50%, -50%);
+    transition:
+      opacity var(--console-motion-normal) var(--console-ease-standard),
+      scale var(--console-motion-normal) var(--console-ease-enter);
+  }
+  .ds-overlay-dialog[data-size='md'] {
+    max-width: var(--console-overlay-dialog-md);
+  }
+  .ds-overlay-dialog[data-size='lg'] {
+    max-width: var(--console-overlay-dialog-lg);
+  }
+  .ds-overlay-dialog[data-starting-style],
+  .ds-overlay-dialog[data-ending-style] {
+    opacity: 0;
+    scale: 0.96;
+  }
+  html[data-size='compact'] .ds-overlay-dialog {
+    top: var(--console-overlay-edge);
+    bottom: max(var(--console-overlay-edge), var(--console-keyboard-inset));
+    height: fit-content;
+    margin-block: auto;
+    max-height: calc(
+      100dvh - var(--console-overlay-edge) -
+        max(var(--console-overlay-edge), var(--console-keyboard-inset))
+    );
+    transform: translateX(-50%);
+  }
+  .ds-overlay-dialog-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ds-overlay-dialog-title {
+    color: var(--console-fg);
+    font-size: var(--console-text-heading);
+    font-weight: 600;
+  }
+  .ds-overlay-dialog-description {
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+  }
+
+  /* Full screen (forms on phones). */
+  .ds-overlay-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: max(
+      env(safe-area-inset-bottom),
+      var(--console-keyboard-inset)
+    );
+    background: var(--console-frame);
+    color: var(--console-fg);
+    outline: none;
+    transition:
+      opacity var(--console-motion-slow) var(--console-ease-standard),
+      translate var(--console-motion-slow) var(--console-ease-enter);
+  }
+  .ds-overlay-fullscreen[data-starting-style],
+  .ds-overlay-fullscreen[data-ending-style] {
+    opacity: 0;
+    translate: 0 var(--console-overlay-header-h);
+  }
+  .ds-overlay-fullscreen > .ds-overlay-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--console-overlay-gutter);
+  }
+
+  /* Sheet with detents (O5). Base UI sets --drawer-snap-point-offset and
+     --drawer-swipe-movement-y; only the header starts a drag. */
+  .ds-overlay-sheet-viewport {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .ds-overlay-sheet {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: calc(
+      (100dvh - env(safe-area-inset-top) - var(--console-overlay-top-gap)) *
+        var(--ds-overlay-sheet-max, 1)
+    );
+    flex-direction: column;
+    border-radius: var(--console-overlay-radius) var(--console-overlay-radius) 0
+      0;
+    background: var(--console-frame);
+    box-shadow: var(--console-shadow-modal);
+    color: var(--console-fg);
+    outline: none;
+    transform: translateY(
+      calc(
+        var(--drawer-snap-point-offset, 0px) +
+          var(--drawer-swipe-movement-y, 0px)
+      )
+    );
+    transition: transform var(--console-motion-slow) var(--console-ease-enter);
+  }
+  .ds-overlay-sheet[data-swiping] {
+    transition-duration: 0ms;
+    user-select: none;
+  }
+  .ds-overlay-sheet[data-starting-style],
+  .ds-overlay-sheet[data-ending-style] {
+    transform: translateY(100%);
+  }
+  .ds-overlay-sheet-content {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--console-overlay-gutter)
+      calc(var(--console-overlay-gutter) + env(safe-area-inset-bottom));
+    touch-action: auto;
+  }
+  .ds-overlay-sheet > .ds-overlay-footer {
+    padding: 12px var(--console-overlay-gutter)
+      calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--console-border);
+  }
+
+  /* Popover and menu: grow out of the anchor's corner. */
+  .ds-overlay-positioner {
+    z-index: 50;
+    outline: none;
+  }
+  .ds-overlay-menu,
+  .ds-overlay-popover {
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-overlay-menu-radius);
+    background: var(--console-overlay-surface);
+    box-shadow: var(--console-shadow-pop);
+    color: var(--console-fg);
+    outline: none;
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--console-motion-normal) var(--console-ease-standard),
+      scale var(--console-motion-normal) var(--console-ease-enter);
+  }
+  .ds-overlay-menu[data-starting-style],
+  .ds-overlay-menu[data-ending-style],
+  .ds-overlay-popover[data-starting-style],
+  .ds-overlay-popover[data-ending-style] {
+    opacity: 0;
+    scale: 0.9;
+  }
+  .ds-overlay-menu {
+    width: var(--console-overlay-menu-width);
+    padding: 8px;
+  }
+  .ds-overlay-popover {
+    display: flex;
+    width: var(--console-overlay-popover-width);
+    max-height: var(--available-height);
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    padding: 12px;
+  }
+  .ds-overlay-popover-title {
+    padding-inline: 4px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    font-weight: 600;
+  }
+  .ds-overlay-menu-item {
+    display: flex;
+    min-height: var(--console-overlay-menu-row-h);
+    align-items: center;
+    gap: 12px;
+    padding-inline: 12px;
+    border-radius: var(--console-overlay-menu-row-radius);
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    outline: none;
+    cursor: default;
+    user-select: none;
+  }
+  .ds-overlay-menu-item svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  html[data-input='touch'] .ds-overlay-menu-item {
+    min-height: max(
+      var(--console-overlay-menu-row-h),
+      var(--console-touch-target)
+    );
+  }
+  .ds-overlay-menu-item[data-highlighted] {
+    background: var(--console-hover);
+  }
+  .ds-overlay-menu-item[data-disabled] {
+    opacity: 0.5;
+  }
+  .ds-overlay-menu-item[data-destructive] {
+    color: var(--console-negative-fg);
+  }
+  /* Full-width hairline between groups: the menu's 8px padding is bled. */
+  .ds-overlay-menu-separator {
+    height: 1px;
+    margin: 6px -8px;
+    background: var(--console-border);
+  }
+
+  /* Docked inspector: in the page flow. */
+  .ds-overlay-docked {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  .ds-overlay-docked-header {
+    display: flex;
+    min-height: var(--console-overlay-header-h);
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-inline: var(--console-overlay-gutter);
+  }
+
+  /* Skeleton of async overlay content (O8). */
+  .ds-overlay-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ds-overlay-skeleton-row {
+    height: var(--console-row-h);
+    border-radius: var(--console-radius-row);
+    background: var(--console-secondary);
+  }
+  html[data-perf='full'] .ds-overlay-skeleton-row {
+    animation: ds-overlay-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ds-overlay-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Effects (D10): translucent popovers and capsules on the full tier only. */
+@supports (backdrop-filter: blur(1px)) {
+  html[data-perf='full']
+    :is(.ds-overlay-menu, .ds-overlay-popover, .ds-overlay-capsule) {
+    background: var(--console-overlay-surface-translucent);
+    -webkit-backdrop-filter: blur(var(--console-overlay-blur)) saturate(1.6);
+    backdrop-filter: blur(var(--console-overlay-blur)) saturate(1.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-overlay-dialog[data-starting-style],
+  .ds-overlay-dialog[data-ending-style],
+  .ds-overlay-menu[data-starting-style],
+  .ds-overlay-menu[data-ending-style],
+  .ds-overlay-popover[data-starting-style],
+  .ds-overlay-popover[data-ending-style] {
+    scale: 1;
+  }
+  .ds-overlay-fullscreen[data-starting-style],
+  .ds-overlay-fullscreen[data-ending-style] {
+    translate: none;
+  }
+  .ds-overlay-sheet[data-starting-style],
+  .ds-overlay-sheet[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  html[data-perf='full'] .ds-overlay-skeleton-row {
+    animation: none;
+  }
+}
+
+/* Page header (Phase 3, D06): title and actions on one row, controls under
+   them. */
+@layer components {
+  .ds-page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--console-header-gap);
+    row-gap: var(--console-header-controls-gap);
+  }
+  .ds-page-header-title {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .ds-page-header-actions {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    gap: var(--console-header-actions-gap);
+  }
+  .ds-page-header-controls {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .ds-page-header-controls:empty {
+    display: none;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Phone shell (D07, D08, D10, D13): the one top bar, the dock and More.
+   Compact only: they read data-size, which the environment script sets on
+   <html> before first paint. Surfaces are translucent with blur on the full
+   tier and opaque on lite. Values from tokens.css.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  /* The page column's top reserve, in flow under the fixed bar. */
+  .ds-topbar-space,
+  .ds-topbar,
+  .ds-dock-bar {
+    display: none;
+  }
+  html[data-size='compact'] .ds-topbar-space {
+    display: block;
+    height: var(--console-topbar-reserve-none);
+  }
+  html[data-size='compact'] .ds-topbar-space[data-reserve='bar'] {
+    height: var(--console-topbar-reserve);
+  }
+
+  /* [‹]  [ title / subtitle ]  [ status │ ⋯ + ] */
+  html[data-size='compact'] .ds-topbar {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 45;
+    display: grid;
+    /* Equal side columns keep the title capsule centred while it fits. */
+    grid-template-columns: minmax(auto, 1fr) minmax(0, auto) minmax(auto, 1fr);
+    align-items: center;
+    column-gap: var(--console-topbar-gap);
+    height: calc(env(safe-area-inset-top, 0px) + var(--console-topbar-h));
+    padding: env(safe-area-inset-top, 0px) var(--console-topbar-gutter) 0;
+    pointer-events: none;
+  }
+  .ds-topbar > .ds-topbar-back {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .ds-topbar > .ds-topbar-title {
+    grid-column: 2;
+  }
+  .ds-topbar > .ds-topbar-actions {
+    grid-column: 3;
+  }
+  .ds-topbar > :not(.ds-topbar-title) {
+    pointer-events: auto;
+  }
+
+  .ds-topbar-back,
+  .ds-topbar-title,
+  .ds-topbar-capsule,
+  .ds-dock,
+  .ds-dock-search {
+    border: 1px solid var(--console-border);
+    background: var(--console-chrome-surface);
+    -webkit-backdrop-filter: blur(var(--console-chrome-blur)) saturate(1.6);
+    backdrop-filter: blur(var(--console-chrome-blur)) saturate(1.6);
+  }
+  html[data-perf='lite']
+    :is(
+      .ds-topbar-back,
+      .ds-topbar-title,
+      .ds-topbar-capsule,
+      .ds-dock,
+      .ds-dock-search
+    ) {
+    background: var(--console-chrome-surface-lite);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .ds-topbar-back {
+    display: flex;
+    width: var(--console-topbar-hit);
+    height: var(--console-topbar-hit);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    box-shadow: var(--console-shadow-pop);
+    color: var(--console-fg);
+    outline: none;
+  }
+
+  /* Hidden until the large title scrolls under the bar, then a fade and a
+     small rise. Truncates; text centred. */
+  .ds-topbar-title {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--console-topbar-hit);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    padding-inline: var(--console-topbar-title-pad);
+    border-radius: var(--console-radius-pill);
+    box-shadow: var(--console-shadow-pop);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(var(--console-topbar-rise));
+    transition:
+      opacity var(--console-motion-normal) var(--console-ease-standard),
+      transform var(--console-motion-normal) var(--console-ease-standard);
+  }
+  .ds-topbar-title[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+  .ds-topbar-title-text,
+  .ds-topbar-subtitle {
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ds-topbar-title-text {
+    color: var(--console-fg);
+    font-size: var(--console-topbar-title-size);
+    font-weight: 600;
+  }
+  .ds-topbar-subtitle {
+    color: var(--console-fg-muted);
+    font-size: var(--console-topbar-subtitle-size);
+  }
+
+  .ds-topbar-capsule {
+    display: flex;
+    height: var(--console-topbar-hit);
+    align-items: center;
+    justify-self: end;
+    padding: var(--console-topbar-pad);
+    border-radius: var(--console-radius-pill);
+    box-shadow: var(--console-shadow-pop);
+  }
+  .ds-topbar-capsule[data-single='true'] {
+    width: var(--console-topbar-hit);
+    justify-content: center;
+  }
+  .ds-topbar-button {
+    display: inline-flex;
+    width: var(--console-topbar-button);
+    height: var(--console-topbar-button);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    color: var(--console-fg);
+    outline: none;
+    transition: background-color var(--console-motion-fast) ease;
+  }
+  .ds-topbar-button:hover,
+  .ds-topbar-button:active,
+  .ds-topbar-button[aria-expanded='true'] {
+    background: var(--console-hover);
+  }
+  .ds-topbar-back:focus-visible,
+  .ds-topbar-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+  .ds-topbar-button:disabled,
+  .ds-topbar-button[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .ds-topbar-status {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: var(--console-topbar-pad);
+  }
+  .ds-topbar-divider {
+    width: 1px;
+    height: var(--console-topbar-divider-h);
+    margin-inline: var(--console-topbar-pad);
+    background: var(--console-border-strong);
+  }
+
+  /* Status ring for the actions capsule (D08). */
+  .ds-status-ring {
+    position: relative;
+    display: inline-grid;
+    width: var(--console-status-ring);
+    height: var(--console-status-ring);
+    flex: none;
+    place-items: center;
+    color: var(--console-fg);
+  }
+  .ds-status-ring-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .ds-status-ring-track,
+  .ds-status-ring-value {
+    fill: none;
+    stroke-width: var(--console-status-ring-stroke);
+  }
+  .ds-status-ring-track {
+    stroke: var(--console-track);
+  }
+  .ds-status-ring-value {
+    stroke: var(--tone, var(--console-fg));
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--console-motion-normal)
+      var(--console-ease-standard);
+  }
+  .ds-status-ring-text {
+    position: relative;
+    font-size: var(--console-text-micro);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  /* ── Dock ─────────────────────────────────────────────────────────────────
+     The pinned destinations and More in one capsule, the search button
+     beside it, on the top bar's gutters. Steps away while the keyboard is up
+     or a modal overlay is open. */
+  html[data-size='compact'] .ds-dock-bar {
+    position: fixed;
+    inset-inline: var(--console-dock-inset);
+    bottom: var(--console-dock-bottom);
+    z-index: 40;
+    display: flex;
+    height: var(--console-dock-height);
+    align-items: stretch;
+    gap: var(--console-dock-search-gap);
+    transition:
+      opacity var(--console-motion-normal) var(--console-ease-standard),
+      transform var(--console-motion-normal) var(--console-ease-standard),
+      visibility 0ms linear var(--console-motion-normal);
+  }
+  .ds-dock-bar[data-hidden='true'] {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(var(--console-dock-clearance));
+  }
+  .ds-dock {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: stretch;
+    gap: var(--console-nav-gap);
+    padding: var(--console-dock-pad);
+    border-radius: var(--console-dock-radius);
+    box-shadow: var(--console-shadow-dock);
+  }
+  .ds-dock-search {
+    display: flex;
+    width: var(--console-dock-height);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    box-shadow: var(--console-shadow-dock);
+    color: var(--console-fg);
+    transition: transform var(--console-motion-fast) ease;
+  }
+  .ds-dock-search:active {
+    transform: scale(0.95);
+  }
+  .ds-dock-tab {
+    position: relative;
+    display: flex;
+    min-width: var(--console-touch-target);
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--console-nav-gap);
+    border-radius: var(--console-dock-tab-radius);
+    color: var(--console-fg-muted);
+    font-size: var(--console-dock-label-size);
+    font-weight: 500;
+    line-height: 1.1;
+    outline: none;
+    transition:
+      background-color var(--console-motion-fast) ease,
+      color var(--console-motion-fast) ease,
+      transform var(--console-motion-fast) ease;
+  }
+  .ds-dock-tab:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--console-focus);
+  }
+  .ds-dock-tab:active {
+    transform: scale(0.97);
+  }
+  .ds-dock-tab[aria-current='page'],
+  .ds-dock-tab[data-active='true'] {
+    background: var(--console-dock-active);
+    color: var(--console-dock-active-fg);
+  }
+  .ds-dock-badge {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-dock-badge);
+    color: var(--console-on-tone);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  /* A pushed section's pages, under the large title. */
+  .ds-section-row {
+    margin-block: var(--console-header-controls-gap);
+  }
+  html:not([data-size='compact']) .ds-section-row {
+    display: none;
+  }
+
+  /* ── More (D13) ───────────────────────────────────────────────────────────
+     Account header, large destination rows, a divider, then Settings and
+     Help at body size. */
+  .ds-more {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-page-gap);
+    padding-inline: var(--console-topbar-gutter);
+    padding-bottom: var(--console-topbar-gutter);
+  }
+  .ds-more-account {
+    display: flex;
+    align-items: center;
+    gap: var(--console-header-controls-gap);
+  }
+  .ds-more-account-text {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    flex-direction: column;
+  }
+  .ds-more-account-name {
+    color: var(--console-fg);
+    font-size: var(--console-more-label-size);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .ds-more-account-email {
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    word-break: break-all;
+  }
+  .ds-more-account-button {
+    display: inline-flex;
+    width: var(--console-topbar-hit);
+    height: var(--console-topbar-hit);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-secondary);
+    color: var(--console-fg);
+    outline: none;
+  }
+  .ds-more-account-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+  .ds-more-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .ds-more-group-label {
+    padding-inline: var(--console-header-controls-gap);
+    padding-bottom: var(--console-nav-gap);
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-caption);
+    font-weight: 500;
+  }
+  .ds-more-row {
+    display: flex;
+    min-height: var(--console-more-row-h);
+    align-items: center;
+    gap: var(--console-header-controls-gap);
+    padding-inline: var(--console-header-controls-gap);
+    border-radius: var(--console-radius-row);
+    color: var(--console-fg);
+    font-size: var(--console-more-label-size);
+    font-weight: 600;
+    outline: none;
+  }
+  .ds-more-row:active,
+  .ds-more-row[aria-current='page'] {
+    background: var(--console-hover);
+  }
+  .ds-more-row:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--console-focus);
+  }
+  .ds-more-row[data-size='secondary'] {
+    min-height: var(--console-row-h);
+    font-size: var(--console-text-body);
+    font-weight: 400;
+  }
+  .ds-more-row-icon {
+    display: inline-flex;
+    width: var(--console-more-icon);
+    height: var(--console-more-icon);
+    flex: none;
+    color: var(--console-fg-muted);
+  }
+  .ds-more-row-label {
+    min-width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ds-more-divider {
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--console-divider);
+  }
+
+  /* More as a left side drawer (gallery only until D13 is decided). */
+  .ds-more-drawer-viewport {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: flex-start;
+    pointer-events: none;
+  }
+  .ds-more-drawer {
+    width: var(--console-more-drawer-width);
+    max-width: var(--console-more-drawer-max);
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: calc(
+      env(safe-area-inset-top, 0px) + var(--console-overlay-top-gap)
+    );
+    padding-bottom: var(--console-safe-bottom);
+    background: var(--console-overlay-surface);
+    box-shadow: var(--console-shadow-modal);
+    pointer-events: auto;
+    transform: translateX(var(--drawer-swipe-movement-x, 0px));
+    transition: transform var(--console-motion-slow) var(--console-ease-enter);
+  }
+  .ds-more-drawer[data-starting-style],
+  .ds-more-drawer[data-ending-style] {
+    transform: translateX(-100%);
+  }
+  .ds-more-drawer[data-swiping] {
+    transition-duration: 0ms;
+  }
+
+  /* ── DockHost (desktop) ───────────────────────────────────────────────────
+     The right-hand column: the widget rail, or the newest docked inspector. */
+  .ds-dock-host,
+  .ds-dock-host-panels {
+    display: contents;
+  }
+  .ds-dock-host-panels > [data-slot='overlay-docked'] {
+    width: var(--console-dock-panel-md);
+    min-height: 0;
+    flex: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--console-divider);
+  }
+  .ds-dock-host-panels > [data-slot='overlay-docked'][data-width='sm'] {
+    width: var(--console-dock-panel-sm);
+  }
+  .ds-dock-host-panels > [data-slot='overlay-docked'][data-width='lg'] {
+    width: var(--console-dock-panel-lg);
+  }
+  .ds-dock-host-panels > [data-slot='overlay-docked']:not(:last-child) {
+    display: none;
+  }
+}
+
+/* Compact: the document is the scroller (D07). */
+html[data-size='compact'] body {
+  min-height: 100dvh;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Resource lists (D12): the ResourceList frame, compact phone rows, the
+   Filter and Display pills, and the list states. Values from tokens.css.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .ds-resource-list {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--console-page-gap);
+    container-type: inline-size;
+  }
+
+  /* Phone rows run to the screen edges; each row keeps the list gutter. */
+  .ds-resource-list-phone {
+    margin-inline: calc(var(--console-page-pad-left) * -1)
+      calc(var(--console-page-pad-right) * -1);
+  }
+  .ds-list-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--console-row-h);
+  }
+
+  .ds-list-pills {
+    display: flex;
+    gap: var(--console-dock-search-gap);
+  }
+  .ds-list-pill {
+    display: inline-flex;
+    height: var(--console-list-pill-h);
+    align-items: center;
+    gap: var(--console-dock-pad);
+    padding-inline: var(--console-list-gutter);
+    border-radius: var(--console-radius-pill);
+    background: var(--console-secondary);
+    color: var(--console-fg);
+    font-size: var(--console-text-small);
+    font-weight: 500;
+  }
+  .ds-list-pill:active {
+    background: var(--console-secondary-hover);
+  }
+  .ds-list-pill svg {
+    width: var(--console-text-body);
+    height: var(--console-text-body);
+  }
+  .ds-list-pill-count {
+    color: var(--console-fg-muted);
+  }
+
+  .ds-list-footer {
+    padding-block: var(--console-list-gutter);
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    text-align: center;
+  }
+
+  .ds-display-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-dock-search-gap);
+  }
+  .ds-display-section + .ds-display-section {
+    margin-top: var(--console-list-gutter);
+  }
+  .ds-display-label {
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-caption);
+    font-weight: 500;
+  }
+
+  /* List states: inside the list frame on medium and expanded, centred in
+     the space above the dock on compact. */
+  .ds-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--console-dock-search-gap);
+    padding: var(--console-list-gutter);
+  }
+  .ds-state-icon {
+    display: flex;
+    width: var(--console-state-icon);
+    height: var(--console-state-icon);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-secondary);
+    color: var(--console-fg-muted);
+  }
+  .ds-state-title {
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    font-weight: 500;
+  }
+  .ds-state-description {
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+  }
+  html[data-size='compact'] .ds-state {
+    min-height: 50dvh;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  html[data-size='compact'] .ds-state-action {
+    width: 100%;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Record pages (Phase 6): the RecordDetail header and hero, quick actions,
+   sticky record tabs, and the phone form bar.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .ds-record-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-record-hero-gap);
+  }
+  .ds-record-header {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--console-record-hero-gap);
+  }
+  html:not([data-size='compact']) .ds-record-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--console-page-gap, 24px);
+  }
+
+  /* One tree: media left of the name and status; the meta row under both,
+     starting at the page gutter. */
+  .ds-record-hero {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'media identity'
+      'meta meta';
+    align-items: center;
+    column-gap: var(--console-record-hero-gap);
+    row-gap: var(--console-record-hero-gap);
+  }
+  .ds-record-hero[data-media='false'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'identity'
+      'meta';
+  }
+  .ds-record-hero-media {
+    grid-area: media;
+    display: flex;
+    width: var(--console-record-media);
+    height: var(--console-record-media);
+  }
+  .ds-record-hero-media > *,
+  .ds-record-hero-media img {
+    width: 100%;
+    height: 100%;
+  }
+  .ds-record-hero-identity {
+    grid-area: identity;
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--console-topbar-gap);
+    row-gap: var(--console-topbar-rise);
+  }
+  .ds-record-hero-title {
+    min-width: 0;
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+    font-weight: var(--text-title--font-weight, 600);
+    color: var(--color-fg);
+    overflow-wrap: anywhere;
+  }
+  html[data-size='compact'] .ds-record-hero-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .ds-record-hero-status {
+    flex: none;
+  }
+  .ds-record-hero-meta {
+    grid-area: meta;
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--console-topbar-gap);
+    row-gap: var(--console-topbar-rise);
+    font-size: var(--text-body);
+    color: var(--color-fg-muted);
+  }
+  .ds-record-hero-fact {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    gap: var(--console-topbar-gap);
+    overflow-wrap: anywhere;
+  }
+  .ds-record-hero-fact + .ds-record-hero-fact::before {
+    content: '·';
+    color: var(--color-fg-faint);
+  }
+
+  /* Quick actions: compact only (the component renders nothing elsewhere). */
+  .ds-record-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--console-record-quick-gap);
+  }
+  .ds-record-quick-action {
+    display: inline-flex;
+    width: var(--console-record-quick);
+    flex-direction: column;
+    align-items: center;
+    gap: var(--console-topbar-rise);
+    color: var(--color-fg);
+    font-size: var(--text-small);
+    text-align: center;
+  }
+  .ds-record-quick-action:disabled {
+    opacity: 0.5;
+  }
+  .ds-record-quick-icon {
+    display: inline-flex;
+    width: var(--console-record-quick);
+    height: var(--console-record-quick);
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: var(--color-raised);
+    border: 1px solid var(--color-line);
+  }
+  .ds-record-quick-icon > svg {
+    width: var(--console-record-quick-icon);
+    height: var(--console-record-quick-icon);
+  }
+  .ds-record-quick-action:focus-visible {
+    outline: none;
+  }
+  .ds-record-quick-action:focus-visible .ds-record-quick-icon {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+  .ds-record-quick-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Record tabs stick under the top bar on compact, with a hairline once
+     stuck. */
+  .ds-record-tabs-sentinel {
+    display: block;
+    height: 0;
+  }
+  html[data-size='compact'] .ds-record-tabs {
+    position: sticky;
+    top: var(--console-topbar-bottom);
+    z-index: 20;
+    background: var(--color-frame);
+  }
+  html[data-size='compact'] .ds-record-tabs[data-stuck='true'] {
+    box-shadow: 0 1px 0 var(--color-divider);
+  }
+  html[data-size='compact'] .ds-record-tabs > nav {
+    border-bottom-color: transparent;
+  }
+
+  .ds-record-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--console-record-hero-gap);
+  }
+
+  /* Forms on phones: Save and Cancel in a bar on the bottom of the visual
+     viewport, above the keyboard; above the dock while the form has no
+     focus. */
+  .ds-form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-topbar-gap);
+  }
+  .ds-form-actions-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--console-topbar-gap);
+  }
+  .ds-form-actions-error {
+    font-size: var(--text-small);
+    color: var(--color-bad-fg);
+  }
+  html[data-size='compact'] .ds-form-actions {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(
+      var(--console-dock-bottom) + var(--console-dock-height) +
+        var(--console-form-bar-pad)
+    );
+    z-index: 45;
+    padding: var(--console-form-bar-pad) var(--console-topbar-gutter);
+    background: var(--color-frame);
+    box-shadow: 0 -1px 0 var(--color-divider);
+  }
+  html[data-size='compact'][data-form-focus='true'] .ds-form-actions {
+    bottom: var(--console-keyboard-inset, 0px);
+    padding-bottom: calc(
+      var(--console-form-bar-pad) + env(safe-area-inset-bottom, 0px)
+    );
+  }
+  html[data-size='compact'] .ds-form-actions-buttons > * {
+    flex: 1 1 0;
+  }
+  html[data-size='compact'] .ds-form-spacer {
+    display: block;
+    height: calc(
+      var(--console-form-bar-h) + var(--console-dock-height) +
+        var(--console-form-bar-pad)
+    );
+  }
+  html:not([data-size='compact']) .ds-form-spacer {
+    display: none;
+  }
+  html[data-size='compact'] [data-slot='adaptive-form'] :is(input, select, textarea) {
+    scroll-margin-top: var(--console-topbar-reserve);
+    scroll-margin-bottom: calc(
+      var(--console-form-bar-h) + var(--console-form-bar-pad)
+    );
+  }
+}
