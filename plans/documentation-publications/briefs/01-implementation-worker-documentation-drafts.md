@@ -1,6 +1,6 @@
 # Implementation worker documentation drafts
 
-Issue: PROJ-961 · Plan: Developer documentation publications and source discovery, Phase 1 · Worker: Codex Sol medium
+Issue: PROJ-961 · Plan: Developer documentation publications and source discovery, Phase 1 · Worker: Claude Sonnet medium (Codex quota spent until 2026-12-19 04:30 UTC)
 Decisions: D09, D10
 
 ## Objective
@@ -9,7 +9,7 @@ Any delegated worker holding `documentation.propose` can save documentation for 
 
 ## Where you work
 
-Worktree `/root/wt/docs-drafts-for-workers`, branch `fix/implementation-worker-docs-drafts` from `origin/main` of `raheemja/876-projects`. Edit only:
+The worktree the launcher creates for you, branch `fix/implementation-worker-docs-drafts` from `origin/main` of `raheemja/876-projects`. Edit only:
 
 - `mcp/src/authorization.ts`, `mcp/src/tool-authorization.ts` and their tests
 - `apps/api/src/modules/delivery/delivery.worker-authorization.ts`, `apps/api/src/modules/delivery/delivery.delegation-service.ts` and their tests
