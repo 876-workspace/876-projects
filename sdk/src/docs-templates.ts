@@ -5,7 +5,11 @@ import {
   DOCS_WRITE_CHECKLIST,
 } from './docs-page-shapes.js'
 import type { DocsPageMode } from './types/docs.js'
-import type { SoftwareEntityKind, SoftwareProfile } from './types/software.js'
+import type {
+  ContractEntityKind,
+  SoftwareEntityKind,
+  SoftwareProfile,
+} from './types/software.js'
 
 /** Documentation unit modes reuse the existing page vocabulary. */
 export type DocsMode = DocsPageMode
@@ -196,6 +200,7 @@ const FIELD_SECTIONS: Partial<Record<DocsUnitKind, Record<string, string>>> = {
     audience: 'Request',
     params: 'Parameters',
     responses: 'Returns',
+    idempotency: 'Side effects',
   },
   'data-model': {
     name: 'Fields',
@@ -651,6 +656,12 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'standard',
         'Records changed, events emitted or other work started by a successful call.',
         { label: 'What else happens' },
+      ],
+      idempotency: [
+        'string',
+        'standard',
+        'Optional. Whether retrying with the same Idempotency-Key repeats the effect, or that the call is safe to retry.',
+        { label: 'Idempotency', optional: true },
       ],
       example: [
         'string',
@@ -2166,7 +2177,245 @@ export function docsUnitKey(
   container: string,
   name: string
 ): string {
-  return `${kind}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+  return keyedIdentity(kind, container, name)
+}
+
+function keyedIdentity(prefix: string, container: string, name: string) {
+  return `${prefix}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+}
+
+/**
+ * The page unit kind whose key a contract entity shares, so an entity and
+ * its page have one key (D05). Kinds with no page kind of their own keep
+ * their entity kind as the key prefix.
+ */
+export const CONTRACT_ENTITY_UNIT_KIND: Record<
+  ContractEntityKind,
+  DocsUnitKind | null
+> = {
+  'api-endpoint': 'endpoint',
+  sdk: null,
+  'sdk-resource': 'sdk-resource',
+  'sdk-method': 'sdk-method',
+  type: null,
+  error: 'error',
+}
+
+/** Canonical key of a contract entity; equal to its page's unit key. */
+export function contractEntityKey(
+  kind: ContractEntityKind,
+  container: string,
+  name: string
+): string {
+  return keyedIdentity(CONTRACT_ENTITY_UNIT_KIND[kind] ?? kind, container, name)
+}
+
+/**
+ * The order of operations on an API resource page (D04, Stripe): the object
+ * first, then Create, Retrieve, Update, Delete, List and Search, then the rest.
+ */
+export const API_OPERATION_ORDER = [
+  'create',
+  'retrieve',
+  'update',
+  'delete',
+  'list',
+  'search',
+] as const
+export type ApiOperation = (typeof API_OPERATION_ORDER)[number]
+
+const OPERATION_WORDS: Record<string, ApiOperation> = {
+  create: 'create',
+  add: 'create',
+  new: 'create',
+  retrieve: 'retrieve',
+  get: 'retrieve',
+  read: 'retrieve',
+  fetch: 'retrieve',
+  update: 'update',
+  edit: 'update',
+  modify: 'update',
+  delete: 'delete',
+  remove: 'delete',
+  archive: 'delete',
+  list: 'list',
+  search: 'search',
+  find: 'search',
+  query: 'search',
+}
+
+/**
+ * The CRUD operation an endpoint title or SDK method name stands for, from
+ * its first word ("Create a customer", "customers.list"), or null.
+ */
+export function apiOperationOf(label: string): ApiOperation | null {
+  const text = label.trim()
+  const leading = text.split(/\s+/)[0]?.toLowerCase() ?? ''
+  if (Object.hasOwn(OPERATION_WORDS, leading)) return OPERATION_WORDS[leading]!
+  const last = text.split('.').pop()?.toLowerCase() ?? ''
+  if (Object.hasOwn(OPERATION_WORDS, last)) return OPERATION_WORDS[last]!
+  return null
+}
+
+/** Sort rank of a page on a resource page: object 0, operations 1 to 6, others 7. */
+export function apiOperationRank(label: string, isObject = false): number {
+  if (isObject) return 0
+  const operation = apiOperationOf(label)
+  return operation ? API_OPERATION_ORDER.indexOf(operation) + 1 : 7
+}
+
+/** The introduction pages of an API reference publication, in order (D04). */
+export const API_INTRODUCTION_SECTIONS = [
+  { key: 'introduction', title: 'Introduction' },
+  { key: 'base-url', title: 'Base URL' },
+  { key: 'authentication', title: 'Authentication' },
+  { key: 'authorization', title: 'Authorization and organization context' },
+  { key: 'requests-and-responses', title: 'Requests and responses' },
+  { key: 'errors', title: 'Errors' },
+  { key: 'pagination', title: 'Pagination' },
+  { key: 'idempotency', title: 'Idempotency' },
+  { key: 'rate-limits', title: 'Rate limits' },
+  { key: 'request-ids', title: 'Request IDs' },
+  { key: 'versioning', title: 'Versioning' },
+  { key: 'webhooks', title: 'Webhooks' },
+  { key: 'sdks', title: 'SDKs' },
+] as const
+export type ApiIntroductionSectionKey =
+  (typeof API_INTRODUCTION_SECTIONS)[number]['key']
+
+/**
+ * What discovery and policy know about an API. Every value comes from stored
+ * entities; an empty value means there is no evidence.
+ */
+export interface ApiIntroductionEvidence {
+  projectName: string
+  endpointCount: number
+  resourceNames: readonly string[]
+  /** Distinct leading path segments that look like versions, such as `v1`. */
+  versionPrefixes: readonly string[]
+  /** Base URLs stated by an OpenAPI `servers` entry or the policy. */
+  baseUrls: readonly string[]
+  /** Auth schemes stated by the API (OpenAPI security schemes, documented auth). */
+  authSchemes: readonly string[]
+  /** Whether routes are scoped under an organization path segment. */
+  organizationScoped: boolean
+  /** Query parameter names used for paging (`limit`, `cursor`, `starting_after`). */
+  paginationParameters: readonly string[]
+  /** Request headers used for idempotency, such as `Idempotency-Key`. */
+  idempotencyHeaders: readonly string[]
+  /** Error codes or statuses that signal a rate limit (429). */
+  rateLimitCodes: readonly string[]
+  /** Response headers that carry a request id. */
+  requestIdHeaders: readonly string[]
+  errorCount: number
+  eventCount: number
+  sdkNames: readonly string[]
+}
+
+export type ApiIntroductionStatus =
+  'documented' | 'not-documented' | 'not-supported'
+
+export interface ApiIntroductionSection {
+  key: ApiIntroductionSectionKey
+  title: string
+  status: ApiIntroductionStatus
+  /** Plain statements built from the evidence; empty unless documented. */
+  facts: string[]
+}
+
+function listText(values: readonly string[], limit = 6): string {
+  const shown = values.slice(0, limit)
+  const rest = values.length - shown.length
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
+}
+
+/**
+ * The introduction sections of an API reference, each filled only from
+ * evidence (D04). A section with no evidence is `not-documented`; webhooks
+ * with no events and idempotency with no idempotency header are
+ * `not-supported`. Nothing is invented.
+ */
+export function apiIntroduction(
+  evidence: ApiIntroductionEvidence
+): ApiIntroductionSection[] {
+  const facts: Record<ApiIntroductionSectionKey, string[]> = {
+    introduction:
+      evidence.endpointCount > 0
+        ? [
+            `The ${evidence.projectName} API has ${evidence.endpointCount} endpoint${evidence.endpointCount === 1 ? '' : 's'}${evidence.resourceNames.length ? ` across ${evidence.resourceNames.length} resource${evidence.resourceNames.length === 1 ? '' : 's'}` : ''}.`,
+            ...(evidence.resourceNames.length
+              ? [`Resources: ${listText(evidence.resourceNames, 10)}.`]
+              : []),
+          ]
+        : [],
+    'base-url': evidence.baseUrls.map((url) => `Base URL: ${url}`),
+    authentication: evidence.authSchemes.map(
+      (scheme) => `Authentication: ${scheme}.`
+    ),
+    authorization: evidence.organizationScoped
+      ? [
+          'Requests name the organization in the path, and a credential reaches only the organizations it was granted.',
+        ]
+      : [],
+    'requests-and-responses': [],
+    errors:
+      evidence.errorCount > 0
+        ? [
+            `The API returns ${evidence.errorCount} documented error code${evidence.errorCount === 1 ? '' : 's'}; each is listed in the error reference.`,
+          ]
+        : [],
+    pagination: evidence.paginationParameters.length
+      ? [
+          `List endpoints page with the query parameters ${listText(evidence.paginationParameters)}.`,
+        ]
+      : [],
+    idempotency: evidence.idempotencyHeaders.length
+      ? [
+          `Send ${listText(evidence.idempotencyHeaders)} to retry a request safely.`,
+        ]
+      : [],
+    'rate-limits': evidence.rateLimitCodes.length
+      ? [
+          `A rate-limited request fails with ${listText(evidence.rateLimitCodes)}.`,
+        ]
+      : [],
+    'request-ids': evidence.requestIdHeaders.length
+      ? [
+          `Each response carries its request id in ${listText(evidence.requestIdHeaders)}.`,
+        ]
+      : [],
+    versioning: evidence.versionPrefixes.length
+      ? [
+          `The version is part of the path: ${listText(evidence.versionPrefixes.map((prefix) => `/${prefix}`))}.`,
+        ]
+      : [],
+    webhooks:
+      evidence.eventCount > 0
+        ? [
+            `The project emits ${evidence.eventCount} event${evidence.eventCount === 1 ? '' : 's'}.`,
+          ]
+        : [],
+    sdks: evidence.sdkNames.length
+      ? [`Official SDKs: ${listText(evidence.sdkNames)}.`]
+      : [],
+  }
+  const unsupported = new Set<ApiIntroductionSectionKey>()
+  if (evidence.eventCount === 0) unsupported.add('webhooks')
+  if (evidence.endpointCount > 0 && evidence.idempotencyHeaders.length === 0)
+    unsupported.add('idempotency')
+  return API_INTRODUCTION_SECTIONS.map((section) => {
+    const sectionFacts = facts[section.key]
+    return {
+      key: section.key,
+      title: section.title,
+      status: sectionFacts.length
+        ? 'documented'
+        : unsupported.has(section.key)
+          ? 'not-supported'
+          : 'not-documented',
+      facts: sectionFacts,
+    }
+  })
 }
 
 /** The doc sets a reader sees, in reading order (D27). */
@@ -2177,6 +2426,7 @@ export const DOCS_SET_KEYS = [
   'knowledge-base',
   'api-reference',
   'sdk-reference',
+  'error-reference',
   'cli-reference',
   'mcp-tools',
   'configuration',
@@ -2259,8 +2509,8 @@ export const DOCS_SETS: readonly DocsSet[] = [
   {
     key: 'api-reference',
     label: 'API reference',
-    kinds: ['endpoint', 'event', 'data-model', 'error'],
-    generators: ['openapi', 'error-catalog', 'schema'],
+    kinds: ['endpoint', 'event', 'data-model'],
+    generators: ['openapi', 'schema'],
     grouping: 'api-resource',
     reference: true,
   },
@@ -2270,6 +2520,14 @@ export const DOCS_SETS: readonly DocsSet[] = [
     kinds: ['sdk-resource', 'sdk-method', 'symbol'],
     generators: ['typedoc'],
     grouping: 'sdk-resource',
+    reference: true,
+  },
+  {
+    key: 'error-reference',
+    label: 'Error reference',
+    kinds: ['error'],
+    generators: ['error-catalog'],
+    grouping: 'none',
     reference: true,
   },
   {

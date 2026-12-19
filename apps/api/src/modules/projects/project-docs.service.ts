@@ -1,4 +1,5 @@
 import { prisma } from '../../db/index.js'
+import { resolveDocsPolicy } from '../docs/docs.policy.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as docs from '../docs/index.js'
@@ -8,7 +9,6 @@ import {
   DOCS_READINESS_LABELS,
   type DocsReadinessState,
 } from '@876/projects/docs-readiness'
-import { resolveForProject } from '../preferences/index.js'
 
 export type DocProvenance = {
   plan: { id: string; title: string } | null
@@ -68,14 +68,8 @@ export async function getProjectDocsReadiness(
   if (!project) {
     return { data: null, error: getError('projects/project-not-found') }
   }
-  const preferences = await resolveForProject(
-    project.tenant.organizationId,
-    projectId,
-    ['docs.approval']
-  )
-  const approvalEnabled =
-    preferences.find((preference) => preference.key === 'docs.approval')
-      ?.value === 'on'
+  const approvalEnabled = (await resolveDocsPolicy(tenantId, projectId))
+    .publishing.requireReview
 
   const obligationScope = {
     tenantId,

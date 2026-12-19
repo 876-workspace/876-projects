@@ -37,6 +37,7 @@ describe('docs-layers (D04 four layers)', () => {
       'knowledge-base': 'guides',
       'api-reference': 'reference',
       'sdk-reference': 'reference',
+      'error-reference': 'reference',
       'cli-reference': 'reference',
       'mcp-tools': 'reference',
       internals: 'internals',

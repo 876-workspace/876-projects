@@ -120,6 +120,7 @@ export function standardOperationLabel(
     const last = named[named.length - 1]!
     const noun = [...named.slice(0, -1), singular(last)].join(' ')
     const plural = singular(last) === last ? `${noun}s` : named.join(' ')
+    if (operation === 'search') return `Search ${plural}`
     return operation === 'list'
       ? `List all ${plural}`
       : `${operation.charAt(0).toUpperCase()}${operation.slice(1)} ${article(noun)} ${noun}`
@@ -133,6 +134,7 @@ export function standardOperationLabel(
   const noun = [...resourceWords.slice(0, -1), singular(last)].join(' ')
   const params = parts.rest.filter(isParam)
   const named = parts.rest.filter((segment) => !isParam(segment))
+  if (operation === 'search' && named.length === 1) return `Search ${plural}`
   if (named.length === 0 && params.length <= 1) {
     switch (operation) {
       case 'create':

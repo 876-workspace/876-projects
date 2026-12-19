@@ -108,6 +108,7 @@ params: every parameter with name, in (path, query, header, body), type, require
 responses: each status with its body; one example response copied from a real response or the contract.
 errors: each error the call returns, with when it happens.
 sideEffects: what else happens: events emitted, messages sent, records changed.
+idempotency: whether a retry with the same Idempotency-Key repeats the effect, or that the call is safe to retry, or leave it out when the API has no idempotency.
 audience: public if callers outside this app use it; internal if only this app's own pages call it.
 Never paste validation code (z.object, schemas) into prose. Describe each field instead.`,
   'data-model': `Shape of an object page:

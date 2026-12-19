@@ -353,6 +353,19 @@ export const docsCoverageSchema = z.strictObject({
   entries: z.array(docsCoverageEntrySchema),
   backfillQueue: z.array(docsCoverageEntrySchema),
   truncated: z.boolean(),
+  /**
+   * Entities per kind: `total` counts every live entity of the kind, `listed`
+   * the ones in `entries`. `listed < total` marks that kind as truncated.
+   */
+  byKind: z
+    .record(
+      z.string(),
+      z.strictObject({
+        total: z.number().int().nonnegative(),
+        listed: z.number().int().nonnegative(),
+      })
+    )
+    .default({}),
   unboundPages: z.number().int().nonnegative().default(0),
   conceptualAdvisories: z
     .array(
@@ -366,8 +379,9 @@ export const docsCoverageSchema = z.strictObject({
 })
 export type DocsCoverage = z.infer<typeof docsCoverageSchema>
 
-export const docsPublicationSchema = z.object({
-  object: z.literal('projects.docs-publication'),
+/** One publish event for one page revision (D03: formerly DocsPublication). */
+export const docsPageReleaseSchema = z.object({
+  object: z.literal('projects.docs-page-release'),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
@@ -379,7 +393,7 @@ export const docsPublicationSchema = z.object({
   publishedById: z.string().nullable(),
   createdAt: z.number(),
 })
-export type DocsPublication = z.infer<typeof docsPublicationSchema>
+export type DocsPageRelease = z.infer<typeof docsPageReleaseSchema>
 
 export const docsGeneratedSourceSchema = z.object({
   object: z.literal('projects.docs-generated-source'),
@@ -543,6 +557,29 @@ export const docsNavPageSchema = z.strictObject({
 })
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
+/**
+ * The discovered contract behind an endpoint page (D04): the error codes it
+ * raises and the SDK methods that call it, from the software graph.
+ */
+export const docsEndpointContractSchema = z.strictObject({
+  entityKey: z.string(),
+  raises: z.array(
+    z.strictObject({
+      code: z.string(),
+      status: z.number().int().nullable(),
+      message: z.string().nullable(),
+    })
+  ),
+  sdkMethods: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      signature: z.string().nullable(),
+    })
+  ),
+})
+export type DocsEndpointContract = z.infer<typeof docsEndpointContractSchema>
+
 export const docsPageDetailSchema = z.strictObject({
   approval: z.strictObject({
     awaiting: z.boolean(),
@@ -564,6 +601,7 @@ export const docsPageDetailSchema = z.strictObject({
   page: docsPageSchema,
   sections: z.array(docsSectionSchema),
   parents: z.array(docsNavPageSchema),
+  contract: docsEndpointContractSchema.nullable().optional(),
 })
 export type DocsPageDetail = z.infer<typeof docsPageDetailSchema>
 

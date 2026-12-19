@@ -490,9 +490,9 @@ export async function publishRevision(
     const published = await tx.docsRevision.findFirstOrThrow({
       where: { id: revision.id },
     })
-    await tx.docsPublication.create({
+    await tx.docsPageRelease.create({
       data: {
-        id: generateId('docsPublication'),
+        id: generateId('docsPageRelease'),
         tenantId,
         projectId,
         pageId,

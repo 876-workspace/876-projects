@@ -281,6 +281,45 @@ describe('reconcilePostMerge', () => {
     expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
     expect(result.data?.promotedRevisions).toEqual([])
   })
+  it('promotes a Run draft written by a propose-only worker after merge', async () => {
+    // The shape a draft-only docs.write leaves behind (D09): state draft,
+    // runId set from the worker's execution, not awaiting approval.
+    mocks.merge.listDraftsForRun.mockResolvedValue([
+      {
+        id: 'drv_worker',
+        pageId: 'dpg_worker',
+        state: 'draft',
+        runId: 'run_1',
+        executionId: 'exec_impl',
+        awaitingApproval: false,
+        sections: [{ key: 'overview', sectionId: null, version: 1 }],
+        page: { id: 'dpg_worker', entityId: null, sections: [] },
+      },
+    ])
+    mocks.revisions.publishRevision.mockResolvedValue({
+      revision: { id: 'drv_worker' },
+      sections: [],
+    })
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.merge.listDraftsForRun).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'run_1'
+    )
+    expect(mocks.revisions.publishRevision).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'dpg_worker',
+      'drv_worker',
+      expect.objectContaining({ mergeRevision: 'merge' })
+    )
+    expect(result.data?.promotedRevisions).toEqual(['drv_worker'])
+  })
   it('rejects a caller-only merge assertion without provider observation', async () => {
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error?.code).toBe('projects/invalid-request')

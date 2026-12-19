@@ -102,6 +102,10 @@ vi.mock('../../preferences/index.js', () => ({
   agentPreferences: async () => [],
 }))
 
+vi.mock('../../docs/docs.policy.js', () => ({
+  resolveDocsPolicy: vi.fn(async () => ({ depth: 'basic', gate: 'all' })),
+}))
+
 vi.mock('../../guidance/guidance.service.js', () => ({
   modelGuidanceEnabled: async () =>
     Boolean((await mocks.getCapabilities())?.modelGuidance),
@@ -372,7 +376,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
   // 1. takeBriefSnapshot lists a referenced Decision and an accepted phase Decision at their revisions,
   // skips a proposed phase Decision, includes the four preference keys, and returns empty arrays on a repository error.
   describe('1. takeBriefSnapshot', () => {
-    it('lists referenced Decision and accepted phase Decision at revisions, skips proposed phase Decision, includes 4 preference keys', async () => {
+    it('lists referenced Decision and accepted phase Decision at revisions, skips proposed phase Decision, includes 4 preference keys and the policy depth and gate', async () => {
       const refDecision = makeDecisionRow('dec_ref', {
         number: 2,
         currentRevision: 5,
@@ -411,11 +415,13 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       expect(snapshot).not.toBeNull()
       if (!snapshot) throw new Error('expected snapshot')
       expect(snapshot.takenAt).toBeTypeOf('number')
+      // Depth and gate come from the documentation policy (D08), not preferences.
       expect(mocks.resolveForProject).toHaveBeenCalledWith(
         'org_1',
         'proj_1',
-        expect.arrayContaining(['docs.depth', 'docs.gate'])
+        expect.not.arrayContaining(['docs.depth'])
       )
+      expect(snapshot).toMatchObject({ docsDepth: 'basic', docsGate: 'all' })
       expect(snapshot.preferences).toHaveLength(4)
       expect(snapshot.preferences.map((p: { key: string }) => p.key)).toEqual([
         'writing.style',

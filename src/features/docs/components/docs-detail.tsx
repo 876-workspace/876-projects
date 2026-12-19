@@ -25,6 +25,11 @@ import {
 } from '../docs-units.js'
 import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsCodePanel } from './docs-code-panel.js'
+import {
+  DocsEndpointErrors,
+  DocsEndpointGap,
+} from './docs-endpoint-contract.js'
+import { endpointGaps, hasStoredErrors } from '../docs-endpoint-contract.js'
 import { DocsBuiltDisclosure } from './docs-layer-context.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsFields } from './docs-fields.js'
@@ -484,6 +489,41 @@ export function DocsDetail({
             </DocsBlockSection>
           )
         })}
+        {kind === 'endpoint'
+          ? (() => {
+              const allBlocks = [...view.blocks, ...view.built]
+              const raises = detail.contract?.raises ?? []
+              const showRaises =
+                raises.length > 0 && !hasStoredErrors(allBlocks)
+              return [
+                ...(showRaises
+                  ? [
+                      <DocsBlockSection
+                        key="contract-errors"
+                        id={`${idPrefix}errors`}
+                        title="Errors"
+                        spy={spy}
+                      >
+                        <DocsSectionHeading
+                          id={`${idPrefix}errors`}
+                          title="Errors"
+                        />
+                        <DocsEndpointErrors raises={raises} base={base} />
+                      </DocsBlockSection>,
+                    ]
+                  : []),
+                ...endpointGaps(allBlocks, detail.contract).map((title) => {
+                  const id = `${idPrefix}gap-${title.toLowerCase()}`
+                  return (
+                    <DocsBlockSection key={id} id={id} title={title} spy={spy}>
+                      <DocsSectionHeading id={id} title={title} />
+                      <DocsEndpointGap />
+                    </DocsBlockSection>
+                  )
+                }),
+              ]
+            })()
+          : null}
         {hasFieldExamples && !codeBlockId ? (
           <div className="mt-4 xl:hidden" data-column="right">
             <DocsCodePanel examples={view.examples} />
