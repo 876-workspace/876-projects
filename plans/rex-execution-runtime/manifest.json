@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797706254,
+  "importedAt": 1797708234,
   "project": "PROJ",
   "planId": "wpg_01a28f66265176e4b0a5fe18e3cf400a",
   "runId": "imprun_01a28f662cf876e983a157ffe8c7204f",
@@ -356,6 +356,21 @@
         "body": "Repository: 876-projects, branch `fix/usage-reader-failures` from `origin/main`. Do not commit.\n\n## Objective\n\n`eight76 usage` must never present a failing or stale reader as available, and every failure must carry its reason. On 2026-12-19, readers for claude, claude2, agy, agy2, agy3 and agy4 had failed for 15 minutes; Codex and agy Neon looked usable while they were out, and orchestrators picked them.\n\n## Current code (origin/main)\n\n- `cli/src/daemon/usage-snapshot.ts` `readerState()` (around :96-118): a `failed` read sets `health: 'failing'`, `lastError: { reason: 'reader-failed', at }` and backs off, but keeps the old ledger rows, which `quotaOf`/`accountQuota` (around :127-140) still read as `available` until they age to stale.\n- The reader error text is dropped: `lastError` has only a reason code.\n- Test `usage-snapshot.test.ts:151-158` covers the failing state.\n\n## Target behaviour\n\n| Reader state | Account quota shown | Detail shown |\n| --- | --- | --- |\n| Last read succeeded, fresh | From rows | Unchanged |\n| Last read failed (any reason) | `unknown`, never `available`; `exhausted` may stay if a reset time is still ahead | Reason, error message (truncated to 200 chars, no secrets), time of last success, next retry |\n| Rows stale | `unknown` | Age |\n\nThen find why the readers failed: run each reader once on powerhouse (`eight76 usage --json` and the reader functions directly), record the actual error per account, and fix the cause in the reader if it is in our code. claude2 on powerhouse is \"Not logged in\": that must show as `auth-required`, not a reader failure.\n\n## Tests\n\nVitest cases for each table row in `usage-snapshot.test.ts`; `tsc --noEmit` in the CLI package.\n\n## Report\n\nWrite `plans/rex-execution-runtime/reports/12-usage-reader-failures.md`: per-account error found, cause, fix, test output.\n",
         "size": null,
         "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/11b-offline-access-test-failures.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28fc28b1773f2ab682422319fc5ef",
+      "action": "created",
+      "base": {
+        "title": "Fix the two tests the offline access change broke",
+        "objective": "Make these two tests pass without weakening the Phase 11 rule (no silent drop to standard access):",
+        "body": "Repository: 876-projects. Work in the existing worktree `/root/.876/worktrees/876-projects-agex_01a28fa4e74872898ecfb14f9656a1c3` (branch `fix/offline-launch-access`), which holds the Phase 11 change uncommitted. Do not commit. Do not redo Phase 11.\n\n## Objective\n\nMake these two tests pass without weakening the Phase 11 rule (no silent drop to standard access):\n\n1. `src/daemon/delegations.test.ts` > \"stream tap command and liveCapture policy\" > \"passes trusted write-access flags for headless Claude and Codex installs even with standard access\". It now fails: the Claude command no longer contains `--dangerously-skip-permissions`. Read the test's intent: headless installs need the write-access flags whatever the policy says. Find which Phase 11 change in `delegations.ts` or `delegation-access.ts` (the `profileAccess` / `clampDelegatedRoute` path) removed them, and restore the flags for headless installs.\n2. `src/daemon/offline-launch.test.ts` > \"does not launch either command when the reachable API rejects the parent\". It fails on a deep-equal. Decide whether the code or the test's expectation is wrong; fix the code if the behaviour regressed, update the expectation only if the new message is the intended Phase 11 behaviour, and say which in the report.\n\n## Checks\n\nFrom `cli/`: `npx vitest run src/daemon/offline-launch.test.ts src/daemon/delegations.test.ts src/daemon/delegation-access.test.ts src/native-worker-command.test.ts` must pass in full. `src/daemon/queue.ts(153)` TS2394 already fails on main; leave it.\n\n## Report\n\nWrite `plans/rex-execution-runtime/reports/11b-offline-access-test-failures.md` in the worktree: cause of each failure, the fix, test output.\n",
+        "size": null,
+        "parent": "11-offline-launch-full-access",
         "parentSections": [],
         "scopePaths": [],
         "forbiddenPaths": []
