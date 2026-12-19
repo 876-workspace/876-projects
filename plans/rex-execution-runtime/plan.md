@@ -116,7 +116,7 @@ Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase
 | D04 | Worker output stays on the machine and is read from Rex | recommended default, confirm in Phase 1 |
 | D05 | Secrets reach a Rex block only through an env file | agreed |
 | D06 | Memory caps travel inside the recipe command | recommended default, confirm in Phase 1 |
-| D07 | OPEN: who restarts a harness after a Rex or host restart | open, decided in Phase 5 |
+| D07 | Projects owns restarts after a Rex or host restart | agreed 2026-12-19 |
 | D08 | Rex appears as a machine runtime, not a harness install | agreed |
 | D09 | Any block with a Projects label or a registered session is adopted; other blocks are not workers | agreed |
 | D10 | Projects-run checks are not part of this Goal | agreed |
