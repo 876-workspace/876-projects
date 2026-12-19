@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-proj-api-auth",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/auth/methods",
+      "kind": "endpoint",
+      "title": "List methods",
+      "summary": "List methods through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/auth/methods",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/auth/methods\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/auth-methods.routes.ts",
+          "symbol": "GET /v1/auth/methods"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/auth/oidc/begin",
+      "kind": "endpoint",
+      "title": "Run begin",
+      "summary": "Run begin through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/auth/oidc/begin",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/auth/oidc/begin\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/auth-methods.routes.ts",
+          "symbol": "POST /v1/auth/oidc/begin"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/auth/oidc/complete",
+      "kind": "endpoint",
+      "title": "Run complete",
+      "summary": "Run complete through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/auth/oidc/complete",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/auth/oidc/complete\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/local-access/auth-methods.routes.ts",
+          "symbol": "POST /v1/auth/oidc/complete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

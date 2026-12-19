@@ -1,0 +1,221 @@
+{
+  "batchId": "docs-bill-sdk-expenses-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.post",
+      "kind": "sdk-method",
+      "title": "Post expenses",
+      "summary": "Post expenses with expenses.post in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.post",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.post(expenseId: string, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.post(expenseId: string, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "post"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.void",
+      "kind": "sdk-method",
+      "title": "Void expenses",
+      "summary": "Void expenses with expenses.void in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.void",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseVoidParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.void(expenseId: string, params: ExpenseVoidParams, options?: RequestOptions | undefined): Promise<Result<Expense>>",
+        "returns": {
+          "type": "Result<Expense>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.void(expenseId: string, params: ExpenseVoidParams, options?: RequestOptions | undefined): Promise<Result<Expense>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `ExpenseVoidParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Expense>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.activity",
+      "kind": "sdk-method",
+      "title": "Activity expenses",
+      "summary": "Activity expenses with expenses.activity in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.activity",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ cursor?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.activity(expenseId: string, params?: { cursor?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.activity(expenseId: string, params?: { cursor?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `params` | `{ cursor?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "activity"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenses.journal",
+      "kind": "sdk-method",
+      "title": "Journal expenses",
+      "summary": "Journal expenses with expenses.journal in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenses",
+        "qualifiedName": "expenses.journal",
+        "parameters": [
+          {
+            "name": "expenseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenses.journal(expenseId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseJournalEntry>>",
+        "returns": {
+          "type": "Result<ExpenseJournalEntry>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenses.journal(expenseId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseJournalEntry>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `expenseId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseJournalEntry>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expenses.ts",
+          "symbol": "journal"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

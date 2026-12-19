@@ -1,0 +1,199 @@
+{
+  "batchId": "docs-proj-api-reports",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/reports/:reportId/work",
+      "kind": "endpoint",
+      "title": "List work",
+      "summary": "List work through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/reports/:reportId/work",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/execution-report-not-found",
+          "projects/run-task-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/reports/:reportId/work\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `reportId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/execution-report-not-found`\n- `projects/run-task-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reviews/reviews.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/reports/:reportId/work"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/reports/definitions",
+      "kind": "endpoint",
+      "title": "List definitions",
+      "summary": "List definitions through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/reports/definitions",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/reports/definitions\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reports/reports.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/reports/definitions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/reports/export",
+      "kind": "endpoint",
+      "title": "List export",
+      "summary": "List export through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/reports/export",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/reports/export\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reports/reports.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/reports/export"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/reports/run",
+      "kind": "endpoint",
+      "title": "Run run",
+      "summary": "Run run through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/reports/run",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/reports/run\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reports/reports.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/reports/run"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

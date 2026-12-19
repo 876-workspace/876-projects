@@ -1,0 +1,680 @@
+{
+  "batchId": "docs-bill-api-document-rendering-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /documents/{documentType}/{resourceId}/share-links/{id}",
+      "kind": "endpoint",
+      "title": "Revoke a customer document link",
+      "summary": "Revokes one public customer document link immediately so subsequent public portal requests using that token are rejected.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/documents/{documentType}/{resourceId}/share-links/{id}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\"",
+            "required": true,
+            "default": null,
+            "description": "Customer-shareable document category:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer share link to revoke."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentShareLink"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /documents/{documentType}/{resourceId}/share-links/{id}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\"` | Yes | Customer-shareable document category: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. |\n| `id` | path | `string` | Yes | Opaque identifier of the customer share link to revoke. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_documents_documentType_resourceId_share_links_id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /documents/expense/{resourceId}/pdf",
+      "kind": "endpoint",
+      "title": "Download an expense voucher PDF",
+      "summary": "Renders the expense voucher as a PDF binary stream matching its resolved document presentation and requested Content-Disposition mode.",
+      "fields": {
+        "method": "GET",
+        "path": "/documents/expense/{resourceId}/pdf",
+        "auth": "Requires an authenticated tenant session with `expenses:read` permission and the Expenses billing module enabled.",
+        "params": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "type": "\"inline\" | \"attachment\"",
+            "required": false,
+            "default": "\"attachment\"",
+            "description": "HTTP Content-Disposition header mode for the returned PDF stream; defaults to `attachment`.\n- `inline`: Display in browser tab.\n- `attachment`: Trigger file download."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional document template identifier overriding the draft preview template; ignored for issued documents."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /documents/expense/{resourceId}/pdf\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` permission and the Expenses billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `disposition` | query | `\"inline\" \\| \"attachment\"` | No | HTTP Content-Disposition header mode for the returned PDF stream; defaults to `attachment`. - `inline`: Display in browser tab. - `attachment`: Trigger file download. Default \"attachment\". |\n| `templateId` | query | `string` | No | Optional document template identifier overriding the draft preview template; ignored for issued documents. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Expense PDF |\n| 4XX | `ErrorEnvelope` | Expense unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_documents_expense_resourceId_pdf"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /documents/expense/{resourceId}/presentation",
+      "kind": "endpoint",
+      "title": "Retrieve an expense voucher presentation",
+      "summary": "Resolves the active expense document template, organization branding, and structured voucher view model for browser preview or printing.",
+      "fields": {
+        "method": "GET",
+        "path": "/documents/expense/{resourceId}/presentation",
+        "auth": "Requires an authenticated tenant session with `expenses:read` permission and the Expenses billing module enabled.",
+        "params": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional document template identifier previewing a draft with a specific template; ignored once issued."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentPresentation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /documents/expense/{resourceId}/presentation\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` permission and the Expenses billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `templateId` | query | `string` | No | Optional document template identifier previewing a draft with a specific template; ignored once issued. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Expense presentation |\n| 4XX | `ErrorEnvelope` | Expense unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_documents_expense_resourceId_presentation"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /documents/pdf/batch",
+      "kind": "endpoint",
+      "title": "Download up to 25 documents as one PDF or a ZIP",
+      "summary": "Renders between 1 and 25 unique documents of the same type and streams them either as one merged multi-page PDF or as a ZIP archive.",
+      "fields": {
+        "method": "POST",
+        "path": "/documents/pdf/batch",
+        "auth": "Requires a tenant OAuth token with the `sales:export` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentPdfBatchBody"
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /documents/pdf/batch\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:export` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `documentType` | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\"` | Yes | Document category identifying which financial record to render: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. |\n| `resourceIds` | `string[]` | Yes | One to 25 unique opaque identifiers of documents of the requested type to include in the batch export. |\n| `mode` | `\"combined\" \\| \"zip\"` | Yes | Output packaging format for the batch PDF export: - `combined`: Single merged multi-page PDF. - `zip`: ZIP archive with one PDF file per document. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | A combined PDF (`application/pdf`) or ZIP (`application/zip`). |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_documents_pdf_batch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers/{customerId}/statement/pdf",
+      "kind": "endpoint",
+      "title": "Download a live customer statement PDF",
+      "summary": "Renders the customer account statement as a PDF binary stream for the requested date range and ledger or unpaid mode.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/statement/pdf",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose account statement is generated."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional inclusive start date (YYYY-MM-DD) for statement activity; defaults to the start of the active period."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional inclusive end date (YYYY-MM-DD) for statement activity; must be on or after from."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional three-letter ISO currency code of the statement; defaults to the customer's currency. A statement covers one currency, and a currency the customer has no activity in is refused."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "type": "\"ledger\" | \"unpaid\"",
+            "required": false,
+            "default": "\"ledger\"",
+            "description": "Statement layout mode selecting full ledger history or unpaid balances only:\n- `ledger`: Chronological activity across the selected period.\n- `unpaid`: Currently open invoices with remaining balance due."
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "type": "\"inline\" | \"attachment\"",
+            "required": false,
+            "default": "\"attachment\"",
+            "description": "HTTP Content-Disposition header mode for PDF downloads; defaults to `attachment`.\n- `inline`: Display in browser tab.\n- `attachment`: Trigger file download."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers/{customerId}/statement/pdf\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose account statement is generated. |\n| `from` | query | `string` | No | Optional inclusive start date (YYYY-MM-DD) for statement activity; defaults to the start of the active period. |\n| `to` | query | `string` | No | Optional inclusive end date (YYYY-MM-DD) for statement activity; must be on or after from. |\n| `currency` | query | `string` | No | Optional three-letter ISO currency code of the statement; defaults to the customer's currency. A statement covers one currency, and a currency the customer has no activity in is refused. |\n| `kind` | query | `\"ledger\" \\| \"unpaid\"` | No | Statement layout mode selecting full ledger history or unpaid balances only: - `ledger`: Chronological activity across the selected period. - `unpaid`: Currently open invoices with remaining balance due. Default \"ledger\". |\n| `disposition` | query | `\"inline\" \\| \"attachment\"` | No | HTTP Content-Disposition header mode for PDF downloads; defaults to `attachment`. - `inline`: Display in browser tab. - `attachment`: Trigger file download. Default \"attachment\". |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | The statement PDF. |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers_customerId_statement_pdf"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers/{customerId}/statement/presentation",
+      "kind": "endpoint",
+      "title": "Retrieve a live customer statement presentation",
+      "summary": "Resolves the customer statement template, branding, and live chronological ledger or unpaid balance view model for the requested period.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/statement/presentation",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose account statement is generated."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional inclusive start date (YYYY-MM-DD) for statement activity; defaults to the start of the active period."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional inclusive end date (YYYY-MM-DD) for statement activity; must be on or after from."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional three-letter ISO currency code of the statement; defaults to the customer's currency. A statement covers one currency, and a currency the customer has no activity in is refused."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "type": "\"ledger\" | \"unpaid\"",
+            "required": false,
+            "default": "\"ledger\"",
+            "description": "Statement layout mode selecting full ledger history or unpaid balances only:\n- `ledger`: Chronological activity across the selected period.\n- `unpaid`: Currently open invoices with remaining balance due."
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "type": "\"inline\" | \"attachment\"",
+            "required": false,
+            "default": "\"attachment\"",
+            "description": "HTTP Content-Disposition header mode for PDF downloads; defaults to `attachment`.\n- `inline`: Display in browser tab.\n- `attachment`: Trigger file download."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentPresentation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers/{customerId}/statement/presentation\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose account statement is generated. |\n| `from` | query | `string` | No | Optional inclusive start date (YYYY-MM-DD) for statement activity; defaults to the start of the active period. |\n| `to` | query | `string` | No | Optional inclusive end date (YYYY-MM-DD) for statement activity; must be on or after from. |\n| `currency` | query | `string` | No | Optional three-letter ISO currency code of the statement; defaults to the customer's currency. A statement covers one currency, and a currency the customer has no activity in is refused. |\n| `kind` | query | `\"ledger\" \\| \"unpaid\"` | No | Statement layout mode selecting full ledger history or unpaid balances only: - `ledger`: Chronological activity across the selected period. - `unpaid`: Currently open invoices with remaining balance due. Default \"ledger\". |\n| `disposition` | query | `\"inline\" \\| \"attachment\"` | No | HTTP Content-Disposition header mode for PDF downloads; defaults to `attachment`. - `inline`: Display in browser tab. - `attachment`: Trigger file download. Default \"attachment\". |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers_customerId_statement_presentation"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/pdf",
+      "kind": "endpoint",
+      "title": "Download a document as PDF",
+      "summary": "Renders the document exactly as its presentation shows.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/pdf",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\"",
+            "required": true,
+            "default": null,
+            "description": "Document category identifying which financial record to render:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip."
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "type": "\"inline\" | \"attachment\"",
+            "required": false,
+            "default": "\"attachment\"",
+            "description": "HTTP Content-Disposition header mode for the returned PDF stream; defaults to `attachment`.\n- `inline`: Display in browser tab.\n- `attachment`: Trigger file download."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional document template identifier overriding the draft preview template; ignored for issued documents."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/pdf\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\"` | Yes | Document category identifying which financial record to render: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. |\n| `disposition` | query | `\"inline\" \\| \"attachment\"` | No | HTTP Content-Disposition header mode for the returned PDF stream; defaults to `attachment`. - `inline`: Display in browser tab. - `attachment`: Trigger file download. Default \"attachment\". |\n| `templateId` | query | `string` | No | Optional document template identifier overriding the draft preview template; ignored for issued documents. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | The PDF. |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_pdf"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/presentation",
+      "kind": "endpoint",
+      "title": "Retrieve a document presentation",
+      "summary": "Issued documents render from their latest snapshot with only payment state overlaid; `templateId` previews a draft with another template and is ignored once…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/presentation",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\"",
+            "required": true,
+            "default": null,
+            "description": "Document category identifying which financial record to render:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional document template identifier previewing a draft with a specific template; ignored once issued."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentPresentation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/presentation\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\"` | Yes | Document category identifying which financial record to render: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. |\n| `templateId` | query | `string` | No | Optional document template identifier previewing a draft with a specific template; ignored once issued. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_presentation"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

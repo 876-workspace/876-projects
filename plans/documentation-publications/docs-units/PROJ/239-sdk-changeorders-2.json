@@ -1,0 +1,365 @@
+{
+  "batchId": "docs-proj-sdk-changeorders-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.createQuote",
+      "kind": "sdk-method",
+      "title": "Create quote",
+      "summary": "Create quote with changeOrders.createQuote in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.createQuote",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "changeOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateChangeOrderQuoteInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.createQuote(organizationId: string, changeOrderId: string, input: CreateChangeOrderQuoteInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change-order-quote\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; quote: { [x: string]: unknown; object: \"quote\"; id: string; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.change-order-quote\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; quote: { [x: string]: unknown; object: \"quote\"; id: string; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.createQuote(organizationId: string, changeOrderId: string, input: CreateChangeOrderQuoteInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change-order-quote\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; quote: { [x: string]: unknown; object: \"quote\"; id: string; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `changeOrderId` | `string` | Yes |  |\n| `input` | `CreateChangeOrderQuoteInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.change-order-quote\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; quote: { [x: string]: unknown; object: \"quote\"; id: string; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "createQuote"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.promoteBaseline",
+      "kind": "sdk-method",
+      "title": "Promote baseline",
+      "summary": "Promote baseline with changeOrders.promoteBaseline in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.promoteBaseline",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "changeOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "PromoteChangeOrderToBaselineInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.promoteBaseline(organizationId: string, changeOrderId: string, input?: PromoteChangeOrderToBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.promoted-baseline\"; baseline: { object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.promoted-baseline\"; baseline: { object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.promoteBaseline(organizationId: string, changeOrderId: string, input?: PromoteChangeOrderToBaselineInput, options?: RequestOptions): Promise<Result<{ object: \"projects.promoted-baseline\"; baseline: { object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `changeOrderId` | `string` | Yes |  |\n| `input` | `PromoteChangeOrderToBaselineInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.promoted-baseline\"; baseline: { object: \"projects.scope-baseline\"; id: string; tenantId: string; engagementId: string; sequence: number; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; contentHash: string; subjectHash: string; approvalId: string | null; createdAt: number; }; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "promoteBaseline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.getEstimateContext",
+      "kind": "sdk-method",
+      "title": "Get estimate context",
+      "summary": "Get estimate context with changeOrders.getEstimateContext in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.getEstimateContext",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "changeOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.getEstimateContext(organizationId: string, changeOrderId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.estimator-context\"; changeOrderId: string; engagementId: string; prompt: string; promptChecksum: `sha256:${string}`; context: { changeOrder: { id: string; number: number; key: string; engagementId: string; fromBaselineId: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; currentImpact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; createdAt: number; }; linkedRequests: { id: string; number: number; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; aiAssessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; } | null; }[]; linkedIssues: { id: string; identifier: string; projectId: string…",
+        "returns": {
+          "type": "Result<{ object: \"projects.estimator-context\"; changeOrderId: string; engagementId: string; prompt: string; promptChecksum: `sha256:${string}`; context: { changeOrder: { id: string; number: number; key: string; engagementId: string; fromBaselineId: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; currentImpact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; createdAt: number; }; linkedRequests: { id: string; number: number; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; aiAssessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; } | null; }[]; linkedIssues: { id: string; identifier: string; projectId: string | null;…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.getEstimateContext(organizationId: string, changeOrderId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.estimator-context\"; changeOrderId: string; engagementId: string; prompt: string; promptChecksum: `sha256:${string}`; context: { changeOrder: { id: string; number: number; key: string; engagementId: string; fromBaselineId: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; currentImpact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; createdAt: number; }; linkedRequests: { id: string; number: number; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; aiAssessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; } | null; }[]; linkedIssues: { id: string; identifier: string; projectId: string…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `changeOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.estimator-context\"; changeOrderId: string; engagementId: string; prompt: string; promptChecksum: 'sha256:${string}'; context: { changeOrder: { id: string; number: number; key: string; engagementId: string; fromBaselineId: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; currentImpact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; createdAt: number; }; linkedRequests: { id: string; number: number; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; aiAssessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; } | null; }[]; linkedIssues: { id: string; identifier: string; projectId: string | null;…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "getEstimateContext"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.runEstimate",
+      "kind": "sdk-method",
+      "title": "Run estimate",
+      "summary": "Run estimate with changeOrders.runEstimate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.runEstimate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "changeOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "RunEstimateInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.runEstimate(organizationId: string, changeOrderId: string, input?: RunEstimateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change-order-estimate\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; draft: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; promptChecksum: `sha256:${string}`; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.change-order-estimate\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; draft: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; promptChecksum: `sha256:${string}`; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.runEstimate(organizationId: string, changeOrderId: string, input?: RunEstimateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change-order-estimate\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; draft: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; promptChecksum: `sha256:${string}`; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `changeOrderId` | `string` | Yes |  |\n| `input` | `RunEstimateInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.change-order-estimate\"; changeOrder: { object: \"projects.change-order\"; id: string; tenantId: string; number: number; key: string; engagementId: string; fromBaselineId: string; toBaselineId: string | null; title: string; impact: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; quoteId: string | null; subjectHash: string; issueIds: string[]; clientRequestIds: string[]; createdAt: number; updatedAt: number; }; draft: { scopeChanges: { kind: \"added\" | \"modified\" | \"removed\"; acceptance: string[]; requirementId?: string | undefined; title?: string | undefined; }[]; scheduleImpact: string; effortEstimate: { low: number; high: number; unit: \"hours\"; assumptions?: string | undefined; } | null; risks: string[]; dependenciesOnClient: string[]; openQuestions: string[]; }; promptChecksum: 'sha256:${string}'; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "runEstimate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.checkIssuesDelegation",
+      "kind": "sdk-method",
+      "title": "Check issues delegation",
+      "summary": "Check issues delegation with changeOrders.checkIssuesDelegation in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.checkIssuesDelegation",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DelegationCheckInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.checkIssuesDelegation(organizationId: string, input: DelegationCheckInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.checkIssuesDelegation(organizationId: string, input: DelegationCheckInput, options?: RequestOptions): Promise<Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `DelegationCheckInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "checkIssuesDelegation"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeOrders.checkIssueDelegation",
+      "kind": "sdk-method",
+      "title": "Check issue delegation",
+      "summary": "Check issue delegation with changeOrders.checkIssueDelegation in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeOrders",
+        "qualifiedName": "changeOrders.checkIssueDelegation",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeOrders.checkIssueDelegation(organizationId: string, issueId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeOrders.checkIssueDelegation(organizationId: string, issueId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delegation-authorization\"; authorized: boolean; checkedIssueIds: string[]; blockedBy: { issueId: string; changeOrderId: string; changeOrderNumber: number; key: string; title: string; status: \"draft\" | \"internal_review\" | \"sent\" | \"expired\" | \"assessed\" | \"approved\" | \"declined\" | \"withdrawn\" | \"scheduled\" | \"implemented\" | \"closed\"; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/change-orders.ts",
+          "symbol": "checkIssueDelegation"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

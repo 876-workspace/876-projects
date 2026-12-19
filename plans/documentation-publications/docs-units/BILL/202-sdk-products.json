@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-products",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/products",
+      "kind": "sdk-resource",
+      "title": "Products",
+      "summary": "The products resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "products",
+        "package": "@876/billing",
+        "methods": [
+          "products.list",
+          "products.create",
+          "products.retrieve",
+          "products.update",
+          "products.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`products` is a resource of `@876/billing`. Call its methods on the client as `client.products.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `products.list`\n- `products.create`\n- `products.retrieve`\n- `products.update`\n- `products.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "products"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/products.list",
+      "kind": "sdk-method",
+      "title": "List products",
+      "summary": "List products with products.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ProductListParams",
+            "required": false,
+            "default": "{} as TListParams"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.list(params?: ProductListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>",
+        "returns": {
+          "type": "Result<List<CatalogResource>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.list(params?: ProductListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ProductListParams` | No | `{} as TListParams` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<CatalogResource>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/products.create",
+      "kind": "sdk-method",
+      "title": "Create a product",
+      "summary": "Create a product with products.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ProductCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.create(params: ProductCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.create(params: ProductCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ProductCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/products.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a product",
+      "summary": "Retrieve a product with products.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>",
+        "returns": {
+          "type": "Result<CatalogResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/products.update",
+      "kind": "sdk-method",
+      "title": "Update a product",
+      "summary": "Update a product with products.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ProductUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.update(id: string, params: ProductUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.update(id: string, params: ProductUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ProductUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/products.delete",
+      "kind": "sdk-method",
+      "title": "Delete a product",
+      "summary": "Delete a product with products.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "products",
+        "qualifiedName": "products.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "products.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>",
+        "returns": {
+          "type": "Result<CatalogDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nproducts.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

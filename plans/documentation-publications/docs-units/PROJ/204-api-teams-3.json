@@ -1,0 +1,400 @@
+{
+  "batchId": "docs-proj-api-teams-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/teams/:teamId/issue-auto-close/preview",
+      "kind": "endpoint",
+      "title": "Run preview",
+      "summary": "Run preview through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-auto-close/preview",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/teams/:teamId/issue-auto-close/preview\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/teams/:teamId/issue-auto-close/preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/teams/:teamId/issue-retention",
+      "kind": "endpoint",
+      "title": "List issue retention",
+      "summary": "List issue retention through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-retention",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/teams/:teamId/issue-retention\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/teams/:teamId/issue-retention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /v1/organizations/:organizationId/teams/:teamId/issue-retention",
+      "kind": "endpoint",
+      "title": "Replace issue retention",
+      "summary": "Replace issue retention through the Projects API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-retention",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/teams/:teamId/issue-retention\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/teams/:teamId/issue-retention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/teams/:teamId/issue-retention/preview",
+      "kind": "endpoint",
+      "title": "Run preview",
+      "summary": "Run preview through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-retention/preview",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/teams/:teamId/issue-retention/preview\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/teams/:teamId/issue-retention/preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+      "kind": "endpoint",
+      "title": "List issue template defaults",
+      "summary": "List issue template defaults through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/team-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/team-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/templates/templates.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+      "kind": "endpoint",
+      "title": "Replace issue template defaults",
+      "summary": "Replace issue template defaults through the Projects API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/team-not-found",
+          "projects/template-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/team-not-found`\n- `projects/template-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/templates/templates.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/teams/:teamId/join",
+      "kind": "endpoint",
+      "title": "Run join",
+      "summary": "Run join through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/join",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/teams/:teamId/join\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/teams/:teamId/join"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/teams/:teamId/leave",
+      "kind": "endpoint",
+      "title": "Run leave",
+      "summary": "Run leave through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/teams/:teamId/leave",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/teams/:teamId/leave\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/teams/:teamId/leave"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

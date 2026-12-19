@@ -1,0 +1,519 @@
+{
+  "batchId": "docs-bill-api-billing-19",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /tax-authorities",
+      "kind": "endpoint",
+      "title": "List tax authorities",
+      "summary": "Returns all tax authorities configured for the active organization, including active, inactive, and default jurisdictions.",
+      "fields": {
+        "method": "GET",
+        "path": "/tax-authorities",
+        "auth": "Requires an authenticated tenant session with `taxes:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxAuthorityList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /tax-authorities\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_tax_authorities"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /tax-authorities",
+      "kind": "endpoint",
+      "title": "Create a tax authority",
+      "summary": "Creates a new tax jurisdiction for grouping effective-dated tax rates and optionally promotes it to the organization default.",
+      "fields": {
+        "method": "POST",
+        "path": "/tax-authorities",
+        "auth": "Requires an authenticated tenant session with `taxes:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxAuthorityCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxAuthority"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /tax-authorities\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Display name of the tax authority shown to finance operators and on tax summaries. |\n| `description` | `string \\| null` | No | Optional descriptive note explaining the authority jurisdiction or filing remit. |\n| `countryCode` | `string` | No | Two-letter ISO 3166-1 alpha-2 country code normalized to uppercase; defaults to the workspace country when omitted. |\n| `subdivisionCode` | `string \\| null` | No | Optional regional subdivision code such as a state, province, or parish identifier. |\n| `isDefault` | `boolean` | No | Sets this authority as the organization default for new tax rates when true. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_tax_authorities"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /tax-authorities/{taxAuthorityId}",
+      "kind": "endpoint",
+      "title": "Update a tax authority",
+      "summary": "Updates display metadata, country or subdivision codes, default selection, or active state on an existing tax authority.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/tax-authorities/{taxAuthorityId}",
+        "auth": "Requires an authenticated tenant session with `taxes:write` permission.",
+        "params": [
+          {
+            "name": "taxAuthorityId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target tax authority to update."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxAuthorityUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxAuthority"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /tax-authorities/{taxAuthorityId}\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `taxAuthorityId` | path | `string` | Yes | Opaque identifier of the target tax authority to update. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated display name of the tax authority shown on configuration pages and reports. |\n| `description` | `string \\| null` | No | Updated explanatory note for the authority, or null to clear the existing note. |\n| `countryCode` | `string` | No | Updated two-letter ISO 3166-1 alpha-2 country code normalized to uppercase. |\n| `subdivisionCode` | `string \\| null` | No | Updated state, province, or parish subdivision code, or null for national scope. |\n| `isDefault` | `boolean` | No | Whether to promote or demote this authority as the organization default. |\n| `isActive` | `boolean` | No | Whether this authority remains active and available when creating tax rates. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_tax_authorities_taxAuthorityId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /tax-exemptions",
+      "kind": "endpoint",
+      "title": "List tax exemptions",
+      "summary": "Returns all customer-scoped and item-scoped tax exemption reasons defined for the active organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/tax-exemptions",
+        "auth": "Requires an authenticated tenant session with `taxes:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemptionList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /tax-exemptions\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_tax_exemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /tax-exemptions",
+      "kind": "endpoint",
+      "title": "Create a tax exemption",
+      "summary": "Creates a named customer-scoped or item-scoped tax exemption reason that can be referenced on customers, items, and documents.",
+      "fields": {
+        "method": "POST",
+        "path": "/tax-exemptions",
+        "auth": "Requires an authenticated tenant session with `taxes:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxExemptionCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemption"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /tax-exemptions\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string` | Yes | Concise label describing the legal or commercial basis for tax exemption. |\n| `description` | `string \\| null` | No | Optional supplementary documentation or statutory reference for the exemption. |\n| `scope` | `\"CUSTOMER\" \\| \"ITEM\"` | Yes | Entity type to which the tax exemption reason applies. - `CUSTOMER`: Applies to tax-exempt customers across sales documents. - `ITEM`: Applies to tax-exempt catalog items. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_tax_exemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /tax-exemptions/{taxExemptionId}",
+      "kind": "endpoint",
+      "title": "Update a tax exemption",
+      "summary": "Updates the reason label, description, or active state of an existing tax exemption without changing its scope.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/tax-exemptions/{taxExemptionId}",
+        "auth": "Requires an authenticated tenant session with `taxes:write` permission.",
+        "params": [
+          {
+            "name": "taxExemptionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target tax exemption to update."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxExemptionUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxExemption"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /tax-exemptions/{taxExemptionId}\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `taxExemptionId` | path | `string` | Yes | Opaque identifier of the target tax exemption to update. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string` | No | Updated concise label describing the basis for tax exemption. |\n| `description` | `string \\| null` | No | Updated guidance or statutory citation, or null to clear the existing description. |\n| `isActive` | `boolean` | No | Whether this exemption remains active and selectable for new assignments. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_tax_exemptions_taxExemptionId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /tax-groups",
+      "kind": "endpoint",
+      "title": "List tax groups",
+      "summary": "Returns all multi-rate tax groups configured for the active organization, including each group’s ordered constituent rates.",
+      "fields": {
+        "method": "GET",
+        "path": "/tax-groups",
+        "auth": "Requires an authenticated tenant session with `taxes:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxGroupList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /tax-groups\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_tax_groups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /tax-groups",
+      "kind": "endpoint",
+      "title": "Create a tax group",
+      "summary": "Creates a reusable bundle of two to five active tax-exclusive rates applied in sequence, with optional compounding.",
+      "fields": {
+        "method": "POST",
+        "path": "/tax-groups",
+        "auth": "Requires an authenticated tenant session with `taxes:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxGroupCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxGroup"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /tax-groups\n```\n\nWho can call it: Requires an authenticated tenant session with `taxes:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Unique display name identifying the tax group within the organization. |\n| `description` | `string \\| null` | No | Optional explanation of the combined levies represented by this tax group. |\n| `members` | `TaxGroupMemberInput[]` | Yes | Two to five active exclusive tax rates listed in the exact order they are charged. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_tax_groups"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

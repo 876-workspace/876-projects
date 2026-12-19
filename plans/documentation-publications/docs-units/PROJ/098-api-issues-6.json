@@ -1,0 +1,482 @@
+{
+  "batchId": "docs-proj-api-issues-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/relations",
+      "kind": "endpoint",
+      "title": "Create a relation",
+      "summary": "Create a relation through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/relations",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/issue-not-found",
+          "projects/issue-relation-exists",
+          "projects/issue-self-link",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/relations\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/issue-relation-exists`\n- `projects/issue-self-link`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/relations"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id",
+      "kind": "endpoint",
+      "title": "Delete a relation",
+      "summary": "Delete a relation through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/relations/:id",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/issue-relation-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/issue-relation-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/reorder",
+      "kind": "endpoint",
+      "title": "Run reorder",
+      "summary": "Run reorder through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/reorder",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/issue-not-found",
+          "projects/issue-reorder-invalid",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/reorder\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/issue-not-found`\n- `projects/issue-reorder-invalid`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/reorder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/restore",
+      "kind": "endpoint",
+      "title": "Run restore",
+      "summary": "Run restore through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/restore",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/issue-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/restore\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/issue-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+      "kind": "endpoint",
+      "title": "Create a sub issue",
+      "summary": "Create a sub issue through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/invalid-request",
+          "projects/issue-not-found",
+          "projects/issue-parent-cycle",
+          "projects/issue-parent-not-found",
+          "projects/issue-parent-self",
+          "projects/issue-parent-team-mismatch",
+          "projects/issue-parent-type-invalid",
+          "projects/project-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/issues/:issueRef/sub-issues\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/invalid-request`\n- `projects/issue-not-found`\n- `projects/issue-parent-cycle`\n- `projects/issue-parent-not-found`\n- `projects/issue-parent-self`\n- `projects/issue-parent-team-mismatch`\n- `projects/issue-parent-type-invalid`\n- `projects/project-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/issues/:issueRef/traces",
+      "kind": "endpoint",
+      "title": "List traces",
+      "summary": "List traces through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/issues/:issueRef/traces",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/issues/:issueRef/traces\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issue-traces.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/issues/:issueRef/traces"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/issues/bulk",
+      "kind": "endpoint",
+      "title": "Update bulk",
+      "summary": "Update bulk through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/issues/bulk",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/bulk-issue-update-invalid",
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/identity-unavailable",
+          "projects/invalid-issue-assignee",
+          "projects/invalid-request",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/issues/bulk\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/bulk-issue-update-invalid`\n- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/identity-unavailable`\n- `projects/invalid-issue-assignee`\n- `projects/invalid-request`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/issues/bulk"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/issues/neighbours",
+      "kind": "endpoint",
+      "title": "List neighbours",
+      "summary": "List neighbours through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/issues/neighbours",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/invalid-issue-filter",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/issues/neighbours\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-issue-filter`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issues.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/issues/neighbours"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

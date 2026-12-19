@@ -1,0 +1,587 @@
+{
+  "batchId": "docs-bill-api-document-email-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/reminder-email",
+      "kind": "endpoint",
+      "title": "Send a payment reminder for an invoice",
+      "summary": "Dispatches a payment reminder email for an open invoice and records a reminder delivery audit row without altering the invoice lifecycle status.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/reminder-email",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/reminder-email\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_invoiceId_reminder_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Cancel an invoice email schedule",
+      "summary": "Cancels a pending scheduled invoice email before dispatch and marks its queued background job canceled.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Retrieve an invoice email schedule",
+      "summary": "Returns the active or most recent scheduled email delivery record attached to an invoice.",
+      "fields": {
+        "method": "GET",
+        "path": "/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Schedule an invoice email",
+      "summary": "Creates or replaces a scheduled future email send for an open invoice and enqueues a background billing job for the dispatcher.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceSendScheduleBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sendAt` | `integer` | Yes | Future Unix epoch timestamp in seconds when the invoice email should be dispatched. |\n| `timezone` | `string` | Yes | Valid IANA timezone identifier preserved alongside sendAt for user display and audit clarity. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/bulk/mark-sent",
+      "kind": "endpoint",
+      "title": "Mark up to 50 invoices as sent",
+      "summary": "Marks up to 50 already-finalized sendable invoices (`OPEN`, `SENT`, `PARTIALLY_PAID`, `OVERDUE`, or `PAID`) as sent without sending customer emails, reporting…",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/bulk/mark-sent",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceBulkBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceBulkResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/bulk/mark-sent\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes | List of 1 through 50 invoice identifiers to queue for email delivery or mark as sent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_bulk_mark_sent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/bulk/send",
+      "kind": "endpoint",
+      "title": "Send up to 50 invoices by email",
+      "summary": "Queues up to 50 eligible invoices for background email dispatch using each invoice’s default template and customer recipients, returning skipped reasons for…",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/bulk/send",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceBulkBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceBulkResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/bulk/send\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes | List of 1 through 50 invoice identifiers to queue for email delivery or mark as sent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_bulk_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payments/{paymentId}/email",
+      "kind": "endpoint",
+      "title": "Prepare a payment receipt email",
+      "summary": "Resolves default recipients, sender options, rendered template content, PDF attachment defaults, and live sending preflight checks without mutating document…",
+      "fields": {
+        "method": "GET",
+        "path": "/payments/{paymentId}/email",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payments/{paymentId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_payments_paymentId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payments/{paymentId}/email",
+      "kind": "endpoint",
+      "title": "Send a payment receipt by email",
+      "summary": "Dispatches a payment receipt through the Communications service to the specified recipients, generating a customer view link, attaching optional PDFs, and…",
+      "fields": {
+        "method": "POST",
+        "path": "/payments/{paymentId}/email",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission and the `payments` module enabled.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payments/{paymentId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_payments_paymentId_email"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

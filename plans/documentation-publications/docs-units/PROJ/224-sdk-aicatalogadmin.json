@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-proj-sdk-aicatalogadmin",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/aiCatalogAdmin",
+      "kind": "sdk-resource",
+      "title": "AI catalog admin",
+      "summary": "The aiCatalogAdmin resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "aiCatalogAdmin",
+        "package": "@876/projects",
+        "methods": [
+          "aiCatalogAdmin.sync",
+          "aiCatalogAdmin.updateFamily",
+          "aiCatalogAdmin.updateModel",
+          "aiCatalogAdmin.syncRuns"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`aiCatalogAdmin` is a resource of `@876/projects`. Call its methods on the client as `client.aiCatalogAdmin.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `aiCatalogAdmin.sync`\n- `aiCatalogAdmin.updateFamily`\n- `aiCatalogAdmin.updateModel`\n- `aiCatalogAdmin.syncRuns`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/operator.ts",
+          "symbol": "aiCatalogAdmin"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/aiCatalogAdmin.sync",
+      "kind": "sdk-method",
+      "title": "Sync AI catalog admin",
+      "summary": "Sync AI catalog admin with aiCatalogAdmin.sync in the 876 Projects SDK.",
+      "fields": {
+        "resource": "aiCatalogAdmin",
+        "qualifiedName": "aiCatalogAdmin.sync",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "aiCatalogAdmin.sync(options?: RequestOptions): Promise<Result<{ [x: string]: unknown; object?: \"ai_catalog_sync\" | undefined; skipped?: \"already-running\" | undefined; runs?: Record<string, unknown>[] | undefined; reconciliation?: { examined: number; resolved: number; executionsUpdated: number; } | undefined; }>>",
+        "returns": {
+          "type": "Result<{ [x: string]: unknown; object?: \"ai_catalog_sync\" | undefined; skipped?: \"already-running\" | undefined; runs?: Record<string, unknown>[] | undefined; reconciliation?: { examined: number; resolved: number; executionsUpdated: number; } | undefined; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/POST /v1/platform/ai-catalog/sync",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naiCatalogAdmin.sync(options?: RequestOptions): Promise<Result<{ [x: string]: unknown; object?: \"ai_catalog_sync\" | undefined; skipped?: \"already-running\" | undefined; runs?: Record<string, unknown>[] | undefined; reconciliation?: { examined: number; resolved: number; executionsUpdated: number; } | undefined; }>>\n```\n\nCalls the `POST /v1/platform/ai-catalog/sync` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ [x: string]: unknown; object?: \"ai_catalog_sync\" | undefined; skipped?: \"already-running\" | undefined; runs?: Record<string, unknown>[] | undefined; reconciliation?: { examined: number; resolved: number; executionsUpdated: number; } | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/ai-catalog-admin.ts",
+          "symbol": "sync"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/aiCatalogAdmin.updateFamily",
+      "kind": "sdk-method",
+      "title": "Update family",
+      "summary": "Update family with aiCatalogAdmin.updateFamily in the 876 Projects SDK.",
+      "fields": {
+        "resource": "aiCatalogAdmin",
+        "qualifiedName": "aiCatalogAdmin.updateFamily",
+        "parameters": [
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ name?: string | undefined; parentKey?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "aiCatalogAdmin.updateFamily(key: string, input: { name?: string | undefined; parentKey?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.ai-model-family\"; key: string; name: string; developerOrgKey: string | null; parentKey: string | null; sourceKey: string | null; updatedAt: number; changes: { field: string; before: unknown; after: unknown; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.ai-model-family\"; key: string; name: string; developerOrgKey: string | null; parentKey: string | null; sourceKey: string | null; updatedAt: number; changes: { field: string; before: unknown; after: unknown; }[]; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/PATCH /v1/platform/ai-catalog/families/:key",
+        "errors": [
+          {
+            "code": "projects/ai-catalog-entry-not-found"
+          },
+          {
+            "code": "projects/ai-family-cycle"
+          },
+          {
+            "code": "projects/invalid-request"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naiCatalogAdmin.updateFamily(key: string, input: { name?: string | undefined; parentKey?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.ai-model-family\"; key: string; name: string; developerOrgKey: string | null; parentKey: string | null; sourceKey: string | null; updatedAt: number; changes: { field: string; before: unknown; after: unknown; }[]; }>>\n```\n\nCalls the `PATCH /v1/platform/ai-catalog/families/:key` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `key` | `string` | Yes |  |\n| `input` | `{ name?: string \\| undefined; parentKey?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.ai-model-family\"; key: string; name: string; developerOrgKey: string | null; parentKey: string | null; sourceKey: string | null; updatedAt: number; changes: { field: string; before: unknown; after: unknown; }[]; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`\n- `projects/ai-family-cycle`\n- `projects/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/ai-catalog-admin.ts",
+          "symbol": "updateFamily"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/aiCatalogAdmin.updateModel",
+      "kind": "sdk-method",
+      "title": "Update model",
+      "summary": "Update model with aiCatalogAdmin.updateModel in the 876 Projects SDK.",
+      "fields": {
+        "resource": "aiCatalogAdmin",
+        "qualifiedName": "aiCatalogAdmin.updateModel",
+        "parameters": [
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ name?: string | undefined; description?: string | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | undefined; deprecatedAt?: number | null | undefined; replacementModelKey?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "aiCatalogAdmin.updateModel(key: string, input: { name?: string | undefined; description?: string | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | undefined; deprecatedAt?: number | null | undefined; replacementModelKey?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.ai-model-update\"; model: { object: \"projects.ai-model\"; id: string; key: string; name: string; providerKey: string; iconKey: string | null; aliases: string[]; createdAt: number; updatedAt: number; familyKey?: string | null | undefined; familyName?: string | null | undefined; description?: string | null | undefined; knowledgeCutoff?: string | null | undefined; openWeights?: boolean | null | undefined; lastUpdatedAt?: number | null | undefined; upstreamModelId?: string | null | undefined; developerOrgKey?: string | null | undefined; developerName?: string | null | undefined; developerLogoKey?: string | null | undefined; firstSeenAt?: number | null | undefined; lastSeenAt?: number | null | undefined; lastVerifiedAt?: number | null | undefined; metadata?: Record<string, unknown> | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | null | undefined; recordClass?: \"custom\" | \"restricted\" | \"canonical\" | \"observed\" | \"legacy\" | null | undefined; verificationStatus?: \"verified\" | \"unverified\" | \"authoritative\" | \"ecosystem-observed\" | null | undefined; capabilities?: Record<string, boolean> | null | undefined; contextWindow?: number | null | undefined; maxOutputTokens?: number | null | undefined; releasedAt?: number | null | undefined; deprecatedAt?: number | null | undefined; documentationUrl?: string | null | undefined; sourceKey?: string | null | undefined; }; changes: { field: string; before: unknown; after: unknown; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.ai-model-update\"; model: { object: \"projects.ai-model\"; id: string; key: string; name: string; providerKey: string; iconKey: string | null; aliases: string[]; createdAt: number; updatedAt: number; familyKey?: string | null | undefined; familyName?: string | null | undefined; description?: string | null | undefined; knowledgeCutoff?: string | null | undefined; openWeights?: boolean | null | undefined; lastUpdatedAt?: number | null | undefined; upstreamModelId?: string | null | undefined; developerOrgKey?: string | null | undefined; developerName?: string | null | undefined; developerLogoKey?: string | null | undefined; firstSeenAt?: number | null | undefined; lastSeenAt?: number | null | undefined; lastVerifiedAt?: number | null | undefined; metadata?: Record<string, unknown> | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | null | undefined; recordClass?: \"custom\" | \"restricted\" | \"canonical\" | \"observed\" | \"legacy\" | null | undefined; verificationStatus?: \"verified\" | \"unverified\" | \"authoritative\" | \"ecosystem-observed\" | null | undefined; capabilities?: Record<string, boolean> | null | undefined; contextWindow?: number | null | undefined; maxOutputTokens?: number | null | undefined; releasedAt?: number | null | undefined; deprecatedAt?: number | null | undefined; documentationUrl?: string | null | undefined; sourceKey?: string | null | undefined; }; changes: { field: string; before: unknown; after: unknown; }[]; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/PATCH /v1/platform/ai-catalog/models/:key",
+        "errors": [
+          {
+            "code": "projects/ai-catalog-entry-not-found"
+          },
+          {
+            "code": "projects/invalid-request"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naiCatalogAdmin.updateModel(key: string, input: { name?: string | undefined; description?: string | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | undefined; deprecatedAt?: number | null | undefined; replacementModelKey?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.ai-model-update\"; model: { object: \"projects.ai-model\"; id: string; key: string; name: string; providerKey: string; iconKey: string | null; aliases: string[]; createdAt: number; updatedAt: number; familyKey?: string | null | undefined; familyName?: string | null | undefined; description?: string | null | undefined; knowledgeCutoff?: string | null | undefined; openWeights?: boolean | null | undefined; lastUpdatedAt?: number | null | undefined; upstreamModelId?: string | null | undefined; developerOrgKey?: string | null | undefined; developerName?: string | null | undefined; developerLogoKey?: string | null | undefined; firstSeenAt?: number | null | undefined; lastSeenAt?: number | null | undefined; lastVerifiedAt?: number | null | undefined; metadata?: Record<string, unknown> | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | null | undefined; recordClass?: \"custom\" | \"restricted\" | \"canonical\" | \"observed\" | \"legacy\" | null | undefined; verificationStatus?: \"verified\" | \"unverified\" | \"authoritative\" | \"ecosystem-observed\" | null | undefined; capabilities?: Record<string, boolean> | null | undefined; contextWindow?: number | null | undefined; maxOutputTokens?: number | null | undefined; releasedAt?: number | null | undefined; deprecatedAt?: number | null | undefined; documentationUrl?: string | null | undefined; sourceKey?: string | null | undefined; }; changes: { field: string; before: unknown; after: unknown; }[]; }>>\n```\n\nCalls the `PATCH /v1/platform/ai-catalog/models/:key` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `key` | `string` | Yes |  |\n| `input` | `{ name?: string \\| undefined; description?: string \\| null \\| undefined; lifecycle?: \"unknown\" \\| \"active\" \\| \"restricted\" \\| \"deprecated\" \\| \"retired\" \\| \"observed\" \\| \"preview\" \\| \"legacy\" \\| \"unresolved\" \\| undefined; deprecatedAt?: number \\| null \\| undefined; replacementModelKey?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.ai-model-update\"; model: { object: \"projects.ai-model\"; id: string; key: string; name: string; providerKey: string; iconKey: string | null; aliases: string[]; createdAt: number; updatedAt: number; familyKey?: string | null | undefined; familyName?: string | null | undefined; description?: string | null | undefined; knowledgeCutoff?: string | null | undefined; openWeights?: boolean | null | undefined; lastUpdatedAt?: number | null | undefined; upstreamModelId?: string | null | undefined; developerOrgKey?: string | null | undefined; developerName?: string | null | undefined; developerLogoKey?: string | null | undefined; firstSeenAt?: number | null | undefined; lastSeenAt?: number | null | undefined; lastVerifiedAt?: number | null | undefined; metadata?: Record<string, unknown> | null | undefined; lifecycle?: \"unknown\" | \"active\" | \"restricted\" | \"deprecated\" | \"retired\" | \"observed\" | \"preview\" | \"legacy\" | \"unresolved\" | null | undefined; recordClass?: \"custom\" | \"restricted\" | \"canonical\" | \"observed\" | \"legacy\" | null | undefined; verificationStatus?: \"verified\" | \"unverified\" | \"authoritative\" | \"ecosystem-observed\" | null | undefined; capabilities?: Record<string, boolean> | null | undefined; contextWindow?: number | null | undefined; maxOutputTokens?: number | null | undefined; releasedAt?: number | null | undefined; deprecatedAt?: number | null | undefined; documentationUrl?: string | null | undefined; sourceKey?: string | null | undefined; }; changes: { field: string; before: unknown; after: unknown; }[]; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`\n- `projects/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/ai-catalog-admin.ts",
+          "symbol": "updateModel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/aiCatalogAdmin.syncRuns",
+      "kind": "sdk-method",
+      "title": "Sync runs",
+      "summary": "Sync runs with aiCatalogAdmin.syncRuns in the 876 Projects SDK.",
+      "fields": {
+        "resource": "aiCatalogAdmin",
+        "qualifiedName": "aiCatalogAdmin.syncRuns",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ListPlatformSyncRunsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "aiCatalogAdmin.syncRuns(query?: ListPlatformSyncRunsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { id: string; sourceKey: string; startedAt: number; completedAt: number | null; status: string; entitiesSeen: number; entitiesCreated: number; entitiesUpdated: number; entitiesUnchanged: number; entitiesSkippedByPrecedence: number; aliasesAdded: number; conflicts: number; failures: number; errorSummary: string | null; notModified: boolean; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { id: string; sourceKey: string; startedAt: number; completedAt: number | null; status: string; entitiesSeen: number; entitiesCreated: number; entitiesUpdated: number; entitiesUnchanged: number; entitiesSkippedByPrecedence: number; aliasesAdded: number; conflicts: number; failures: number; errorSummary: string | null; notModified: boolean; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naiCatalogAdmin.syncRuns(query?: ListPlatformSyncRunsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { id: string; sourceKey: string; startedAt: number; completedAt: number | null; status: string; entitiesSeen: number; entitiesCreated: number; entitiesUpdated: number; entitiesUnchanged: number; entitiesSkippedByPrecedence: number; aliasesAdded: number; conflicts: number; failures: number; errorSummary: string | null; notModified: boolean; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ListPlatformSyncRunsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { id: string; sourceKey: string; startedAt: number; completedAt: number | null; status: string; entitiesSeen: number; entitiesCreated: number; entitiesUpdated: number; entitiesUnchanged: number; entitiesSkippedByPrecedence: number; aliasesAdded: number; conflicts: number; failures: number; errorSummary: string | null; notModified: boolean; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/ai-catalog-admin.ts",
+          "symbol": "syncRuns"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

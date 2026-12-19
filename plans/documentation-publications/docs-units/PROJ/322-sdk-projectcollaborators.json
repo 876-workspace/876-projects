@@ -1,0 +1,291 @@
+{
+  "batchId": "docs-proj-sdk-projectcollaborators",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/projectCollaborators",
+      "kind": "sdk-resource",
+      "title": "Project collaborators",
+      "summary": "The projectCollaborators resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "projectCollaborators",
+        "package": "@876/projects",
+        "methods": [
+          "projectCollaborators.list",
+          "projectCollaborators.add",
+          "projectCollaborators.updateRole",
+          "projectCollaborators.remove"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projectCollaborators` is a resource of `@876/projects`. Call its methods on the client as `client.projectCollaborators.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projectCollaborators.list`\n- `projectCollaborators.add`\n- `projectCollaborators.updateRole`\n- `projectCollaborators.remove`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "projectCollaborators"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projectCollaborators.list",
+      "kind": "sdk-method",
+      "title": "List project collaborators",
+      "summary": "List project collaborators with projectCollaborators.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projectCollaborators",
+        "qualifiedName": "projectCollaborators.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projectCollaborators.list(organizationId: string, projectId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectCollaborators.list(organizationId: string, projectId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/project-collaborators.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projectCollaborators.add",
+      "kind": "sdk-method",
+      "title": "Add project collaborators",
+      "summary": "Add project collaborators with projectCollaborators.add in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projectCollaborators",
+        "qualifiedName": "projectCollaborators.add",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ membershipId: string; role?: \"lead\" | \"editor\" | \"viewer\" | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projectCollaborators.add(organizationId: string, projectId: string, input: { membershipId: string; role?: \"lead\" | \"editor\" | \"viewer\" | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectCollaborators.add(organizationId: string, projectId: string, input: { membershipId: string; role?: \"lead\" | \"editor\" | \"viewer\" | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ membershipId: string; role?: \"lead\" \\| \"editor\" \\| \"viewer\" \\| undefined; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/project-collaborators.ts",
+          "symbol": "add"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projectCollaborators.updateRole",
+      "kind": "sdk-method",
+      "title": "Update role",
+      "summary": "Update role with projectCollaborators.updateRole in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projectCollaborators",
+        "qualifiedName": "projectCollaborators.updateRole",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "role",
+            "type": "\"lead\" | \"editor\" | \"viewer\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projectCollaborators.updateRole(organizationId: string, projectId: string, membershipId: string, role: \"lead\" | \"editor\" | \"viewer\", options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectCollaborators.updateRole(organizationId: string, projectId: string, membershipId: string, role: \"lead\" | \"editor\" | \"viewer\", options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `membershipId` | `string` | Yes |  |\n| `role` | `\"lead\" \\| \"editor\" \\| \"viewer\"` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-collaborator\"; id: string; tenantId: string; projectId: string; membershipId: string; role: \"lead\" | \"editor\" | \"viewer\"; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/project-collaborators.ts",
+          "symbol": "updateRole"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projectCollaborators.remove",
+      "kind": "sdk-method",
+      "title": "Remove project collaborators",
+      "summary": "Remove project collaborators with projectCollaborators.remove in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projectCollaborators",
+        "qualifiedName": "projectCollaborators.remove",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projectCollaborators.remove(organizationId: string, projectId: string, membershipId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-collaborator\"; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectCollaborators.remove(organizationId: string, projectId: string, membershipId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.project-collaborator\"; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `membershipId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-collaborator\"; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/project-collaborators.ts",
+          "symbol": "remove"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "batchId": "docs-proj-sdk-agentconfiguration",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/agentConfiguration",
+      "kind": "sdk-resource",
+      "title": "Agent configuration",
+      "summary": "The agentConfiguration resource of the 876 Projects SDK, with 3 methods.",
+      "fields": {
+        "name": "agentConfiguration",
+        "package": "@876/projects",
+        "methods": [
+          "agentConfiguration.retrieve",
+          "agentConfiguration.routing",
+          "agentConfiguration.updateRouting"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`agentConfiguration` is a resource of `@876/projects`. Call its methods on the client as `client.agentConfiguration.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `agentConfiguration.retrieve`\n- `agentConfiguration.routing`\n- `agentConfiguration.updateRouting`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "agentConfiguration"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentConfiguration.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an agent configuration",
+      "summary": "Retrieve an agent configuration with agentConfiguration.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentConfiguration",
+        "qualifiedName": "agentConfiguration.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentConfiguration.retrieve(organizationId: string, options?: RequestOptions): Promise<Result<{ organizationId: string; userId: string | null; role: string; features: { liveSessions: boolean; goals: boolean; cycles: boolean; timeTracking: boolean; captures: boolean; transcriptCapture: boolean; }; }>>",
+        "returns": {
+          "type": "Result<{ organizationId: string; userId: string | null; role: string; features: { liveSessions: boolean; goals: boolean; cycles: boolean; timeTracking: boolean; captures: boolean; transcriptCapture: boolean; }; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/agent-configuration",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentConfiguration.retrieve(organizationId: string, options?: RequestOptions): Promise<Result<{ organizationId: string; userId: string | null; role: string; features: { liveSessions: boolean; goals: boolean; cycles: boolean; timeTracking: boolean; captures: boolean; transcriptCapture: boolean; }; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/agent-configuration` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ organizationId: string; userId: string | null; role: string; features: { liveSessions: boolean; goals: boolean; cycles: boolean; timeTracking: boolean; captures: boolean; transcriptCapture: boolean; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-configuration.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentConfiguration.routing",
+      "kind": "sdk-method",
+      "title": "Routing agent configuration",
+      "summary": "Routing agent configuration with agentConfiguration.routing in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentConfiguration",
+        "qualifiedName": "agentConfiguration.routing",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentConfiguration.routing(organizationId: string, options?: RequestOptions): Promise<Result<{ policy: { harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }; resolvedModels: Record<string, string>; }>>",
+        "returns": {
+          "type": "Result<{ policy: { harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }; resolvedModels: Record<string, string>; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/agent-routing",
+        "errors": [
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentConfiguration.routing(organizationId: string, options?: RequestOptions): Promise<Result<{ policy: { harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }; resolvedModels: Record<string, string>; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/agent-routing` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ policy: { harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }; resolvedModels: Record<string, string>; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-configuration.ts",
+          "symbol": "routing"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentConfiguration.updateRouting",
+      "kind": "sdk-method",
+      "title": "Update routing",
+      "summary": "Update routing with agentConfiguration.updateRouting in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentConfiguration",
+        "qualifiedName": "agentConfiguration.updateRouting",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "{ harnessOrder?: string[] | undefined; modelsByHarness?: Record<string, string> | undefined; routesByRole?: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]> | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentConfiguration.updateRouting(organizationId: string, policy: { harnessOrder?: string[] | undefined; modelsByHarness?: Record<string, string> | undefined; routesByRole?: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]> | undefined; }, options?: RequestOptions): Promise<Result<{ harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }>>",
+        "returns": {
+          "type": "Result<{ harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/PUT /v1/organizations/:organizationId/agent-routing",
+        "errors": [
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentConfiguration.updateRouting(organizationId: string, policy: { harnessOrder?: string[] | undefined; modelsByHarness?: Record<string, string> | undefined; routesByRole?: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]> | undefined; }, options?: RequestOptions): Promise<Result<{ harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }>>\n```\n\nCalls the `PUT /v1/organizations/:organizationId/agent-routing` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `policy` | `{ harnessOrder?: string[] \\| undefined; modelsByHarness?: Record<string, string> \\| undefined; routesByRole?: Record<string, { model: string; effort?: string \\| undefined; harness?: string \\| undefined; }[]> \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ harnessOrder: string[]; modelsByHarness: Record<string, string>; routesByRole: Record<string, { model: string; effort?: string | undefined; harness?: string | undefined; }[]>; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-configuration.ts",
+          "symbol": "updateRouting"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

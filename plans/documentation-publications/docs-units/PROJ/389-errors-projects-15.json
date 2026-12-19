@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-15",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-engagement-project-not-found",
+      "kind": "error",
+      "title": "Customers engagement project not found",
+      "summary": "This project is not linked to the engagement.",
+      "fields": {
+        "code": "projects/customers-engagement-project-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This project is not linked to the engagement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-engagement-project-not-found` · HTTP 404\n\nThis project is not linked to the engagement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-engagement-project-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-handover-incomplete",
+      "kind": "error",
+      "title": "Customers handover incomplete",
+      "summary": "An engagement cannot be closed while required handover checklist items are incomplete.",
+      "fields": {
+        "code": "projects/customers-handover-incomplete",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An engagement cannot be closed while required handover checklist items are incomplete.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-handover-incomplete` · HTTP 422\n\nAn engagement cannot be closed while required handover checklist items are incomplete."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-handover-incomplete"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-handover-item-not-found",
+      "kind": "error",
+      "title": "Customers handover item not found",
+      "summary": "The handover checklist item could not be found.",
+      "fields": {
+        "code": "projects/customers-handover-item-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The handover checklist item could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-handover-item-not-found` · HTTP 404\n\nThe handover checklist item could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-handover-item-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-invalid-disposition",
+      "kind": "error",
+      "title": "Customers invalid disposition",
+      "summary": "The client request disposition is invalid for its current state or references.",
+      "fields": {
+        "code": "projects/customers-invalid-disposition",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The client request disposition is invalid for its current state or references.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-invalid-disposition` · HTTP 422\n\nThe client request disposition is invalid for its current state or references."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-invalid-disposition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-invalid-transition",
+      "kind": "error",
+      "title": "Customers invalid transition",
+      "summary": "This engagement cannot move from its current status.",
+      "fields": {
+        "code": "projects/customers-invalid-transition",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This engagement cannot move from its current status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-invalid-transition` · HTTP 422\n\nThis engagement cannot move from its current status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-invalid-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-invalid-vault-pointer",
+      "kind": "error",
+      "title": "Customers invalid vault pointer",
+      "summary": "Handover credential items must reference a valid vault pointer and never store raw secrets or document references.",
+      "fields": {
+        "code": "projects/customers-invalid-vault-pointer",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Handover credential items must reference a valid vault pointer and never store raw secrets or document references.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-invalid-vault-pointer` · HTTP 422\n\nHandover credential items must reference a valid vault pointer and never store raw secrets or document references."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-invalid-vault-pointer"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-issue-not-found",
+      "kind": "error",
+      "title": "Customers issue not found",
+      "summary": "The issue could not be found.",
+      "fields": {
+        "code": "projects/customers-issue-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The issue could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-issue-not-found` · HTTP 404\n\nThe issue could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-issue-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-link-conflict",
+      "kind": "error",
+      "title": "Customers link conflict",
+      "summary": "This customer is already linked to the project.",
+      "fields": {
+        "code": "projects/customers-link-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This customer is already linked to the project.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-link-conflict` · HTTP 409\n\nThis customer is already linked to the project."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-link-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

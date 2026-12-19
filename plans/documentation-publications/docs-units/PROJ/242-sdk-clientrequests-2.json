@@ -1,0 +1,125 @@
+{
+  "batchId": "docs-proj-sdk-clientrequests-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.getTriageContext",
+      "kind": "sdk-method",
+      "title": "Get triage context",
+      "summary": "Get triage context with clientRequests.getTriageContext in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.getTriageContext",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.getTriageContext(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.triage-context\"; requestId: string; engagementId: string | null; prompt: string; promptChecksum: `sha256:${string}`; context: { request: { id: string; number: number; billingCustomerId: string; engagementId: string | null; projectId: string | null; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; createdAt: number; }; latestApprovedBaseline: { id: string; sequence: number; contentHash: string; approvalId: string | null; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; createdAt: number; } | null; agreementSummary: { engagementId: string; engagementNumber: number; engagementKey: string; engagementName: string; engagementType: string; engagementStatus: string; coverageNotes: string | null; agreements: { id: string; number: number; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; }[]; } | null; warrantyWindow: { completedAt: number | null; warrantyEndsAt: number | null; withinWarranty: boolean | null; evaluatedAt: number; coverageNotes: string | null; } | null; acceptedDeliverables: { id: string; name: string; status: \"rejected\" | \"planned\" | \"in_progress\" | \"ready_for_review\" | \"accepted\"; projectId: string; goalId: …",
+        "returns": {
+          "type": "Result<{ object: \"projects.triage-context\"; requestId: string; engagementId: string | null; prompt: string; promptChecksum: `sha256:${string}`; context: { request: { id: string; number: number; billingCustomerId: string; engagementId: string | null; projectId: string | null; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; createdAt: number; }; latestApprovedBaseline: { id: string; sequence: number; contentHash: string; approvalId: string | null; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; createdAt: number; } | null; agreementSummary: { engagementId: string; engagementNumber: number; engagementKey: string; engagementName: string; engagementType: string; engagementStatus: string; coverageNotes: string | null; agreements: { id: string; number: number; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; }[]; } | null; warrantyWindow: { completedAt: number | null; warrantyEndsAt: number | null; withinWarranty: boolean | null; evaluatedAt: number; coverageNotes: string | null; } | null; acceptedDeliverables: { id: string; name: string; status: \"rejected\" | \"planned\" | \"in_progress\" | \"ready_for_review\" | \"accepted\"; projectId: string; goalId: string |…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.getTriageContext(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.triage-context\"; requestId: string; engagementId: string | null; prompt: string; promptChecksum: `sha256:${string}`; context: { request: { id: string; number: number; billingCustomerId: string; engagementId: string | null; projectId: string | null; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; createdAt: number; }; latestApprovedBaseline: { id: string; sequence: number; contentHash: string; approvalId: string | null; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; createdAt: number; } | null; agreementSummary: { engagementId: string; engagementNumber: number; engagementKey: string; engagementName: string; engagementType: string; engagementStatus: string; coverageNotes: string | null; agreements: { id: string; number: number; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; }[]; } | null; warrantyWindow: { completedAt: number | null; warrantyEndsAt: number | null; withinWarranty: boolean | null; evaluatedAt: number; coverageNotes: string | null; } | null; acceptedDeliverables: { id: string; name: string; status: \"rejected\" | \"planned\" | \"in_progress\" | \"ready_for_review\" | \"accepted\"; projectId: string; goalId: …\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.triage-context\"; requestId: string; engagementId: string | null; prompt: string; promptChecksum: 'sha256:${string}'; context: { request: { id: string; number: number; billingCustomerId: string; engagementId: string | null; projectId: string | null; classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; disposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; source: \"direct\" | \"crm\"; crmRequestId: string | null; crmThreadStatus: \"not_linked\" | \"available\" | \"partial\" | \"unavailable\" | \"not_found\"; crmUnavailableReason: string | null; subject: string | null; body: string | null; notes: { id: string; authorId: string; kind: string; visibility: string; internal: boolean; body: string; emailSubject: string | null; createdAt: string | number | null; }[]; createdAt: number; }; latestApprovedBaseline: { id: string; sequence: number; contentHash: string; approvalId: string | null; snapshot: { requirements: { issueId: string; title: string; acceptance: string[]; }[]; deliverables: { id: string; name: string; }[]; exclusions: string[]; assumptions: string[]; priceReference: { quoteId: string | null; }; }; createdAt: number; } | null; agreementSummary: { engagementId: string; engagementNumber: number; engagementKey: string; engagementName: string; engagementType: string; engagementStatus: string; coverageNotes: string | null; agreements: { id: string; number: number; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; }[]; } | null; warrantyWindow: { completedAt: number | null; warrantyEndsAt: number | null; withinWarranty: boolean | null; evaluatedAt: number; coverageNotes: string | null; } | null; acceptedDeliverables: { id: string; name: string; status: \"rejected\" | \"planned\" | \"in_progress\" | \"ready_for_review\" | \"accepted\"; projectId: string; goalId: string |…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "getTriageContext"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/clientRequests.runTriage",
+      "kind": "sdk-method",
+      "title": "Run triage",
+      "summary": "Run triage with clientRequests.runTriage in the 876 Projects SDK.",
+      "fields": {
+        "resource": "clientRequests",
+        "qualifiedName": "clientRequests.runTriage",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "RunTriageInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "clientRequests.runTriage(organizationId: string, requestId: string, input?: RunTriageInput, options?: RequestOptions): Promise<Result<{ object: \"projects.client-request-triage\"; request: ClientRequestDto; assessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; }; promptChecksum: `sha256:${string}`; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.client-request-triage\"; request: ClientRequestDto; assessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; }; promptChecksum: `sha256:${string}`; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientRequests.runTriage(organizationId: string, requestId: string, input?: RunTriageInput, options?: RequestOptions): Promise<Result<{ object: \"projects.client-request-triage\"; request: ClientRequestDto; assessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; }; promptChecksum: `sha256:${string}`; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `RunTriageInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.client-request-triage\"; request: ClientRequestDto; assessment: { classification: \"defect\" | \"feature\" | \"change\" | \"content\" | \"support\" | \"inquiry\" | \"clarification\"; recommendedDisposition: \"pending\" | \"in_scope\" | \"warranty\" | \"covered_by_agreement\" | \"change_order\" | \"new_engagement\" | \"duplicate\" | \"rejected\" | \"deferred\"; reasoning: string; matchedRequirementIds: string[]; openQuestions: string[]; confidence: \"low\" | \"high\" | \"medium\"; }; promptChecksum: 'sha256:${string}'; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/client-requests.ts",
+          "symbol": "runTriage"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

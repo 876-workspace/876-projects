@@ -1,0 +1,272 @@
+{
+  "batchId": "docs-bill-sdk-creditnotes-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/creditNotes.update",
+      "kind": "sdk-method",
+      "title": "Update a credit note",
+      "summary": "Update a credit note with creditNotes.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.update",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CreditNoteUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.update(creditNoteId: string, params: CreditNoteUpdateParams, options?: RequestOptions | undefined): Promise<Result<CreditNote>>",
+        "returns": {
+          "type": "Result<CreditNote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.update(creditNoteId: string, params: CreditNoteUpdateParams, options?: RequestOptions | undefined): Promise<Result<CreditNote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `params` | `CreditNoteUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CreditNote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/credit-notes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/creditNotes.delete",
+      "kind": "sdk-method",
+      "title": "Delete a credit note",
+      "summary": "Delete a credit note with creditNotes.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.delete",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.delete(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.delete(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/credit-notes.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/creditNotes.apply",
+      "kind": "sdk-method",
+      "title": "Apply credit notes",
+      "summary": "Apply credit notes with creditNotes.apply in the 876 Billing SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.apply",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CreditNoteApplyParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.apply(creditNoteId: string, params: CreditNoteApplyParams, options?: RequestOptions | undefined): Promise<Result<CreditNote>>",
+        "returns": {
+          "type": "Result<CreditNote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.apply(creditNoteId: string, params: CreditNoteApplyParams, options?: RequestOptions | undefined): Promise<Result<CreditNote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `params` | `CreditNoteApplyParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CreditNote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/credit-notes.ts",
+          "symbol": "apply"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/creditNotes.issue",
+      "kind": "sdk-method",
+      "title": "Issue credit notes",
+      "summary": "Issue credit notes with creditNotes.issue in the 876 Billing SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.issue",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.issue(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<CreditNote>>",
+        "returns": {
+          "type": "Result<CreditNote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.issue(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<CreditNote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CreditNote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/credit-notes.ts",
+          "symbol": "issue"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/creditNotes.void",
+      "kind": "sdk-method",
+      "title": "Void credit notes",
+      "summary": "Void credit notes with creditNotes.void in the 876 Billing SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.void",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.void(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<CreditNote>>",
+        "returns": {
+          "type": "Result<CreditNote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.void(creditNoteId: string, options?: RequestOptions | undefined): Promise<Result<CreditNote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CreditNote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/credit-notes.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

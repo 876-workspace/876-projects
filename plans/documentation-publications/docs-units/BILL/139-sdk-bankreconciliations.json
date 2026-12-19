@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-bankreconciliations",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankReconciliations",
+      "kind": "sdk-resource",
+      "title": "Bank reconciliations",
+      "summary": "The bankReconciliations resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "bankReconciliations",
+        "package": "@876/billing",
+        "methods": [
+          "bankReconciliations.list",
+          "bankReconciliations.create",
+          "bankReconciliations.retrieve",
+          "bankReconciliations.complete",
+          "bankReconciliations.reopen"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankReconciliations` is a resource of `@876/billing`. Call its methods on the client as `client.bankReconciliations.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankReconciliations.list`\n- `bankReconciliations.create`\n- `bankReconciliations.retrieve`\n- `bankReconciliations.complete`\n- `bankReconciliations.reopen`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "bankReconciliations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankReconciliations.list",
+      "kind": "sdk-method",
+      "title": "List bank reconciliations",
+      "summary": "List bank reconciliations with bankReconciliations.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankReconciliations",
+        "qualifiedName": "bankReconciliations.list",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankReconciliations.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliationList>>",
+        "returns": {
+          "type": "Result<BankReconciliationList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankReconciliations.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliationList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankReconciliationList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankReconciliations.create",
+      "kind": "sdk-method",
+      "title": "Create a bank reconciliation",
+      "summary": "Create a bank reconciliation with bankReconciliations.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankReconciliations",
+        "qualifiedName": "bankReconciliations.create",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankReconciliationCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankReconciliations.create(accountId: string, params: BankReconciliationCreateParams, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>",
+        "returns": {
+          "type": "Result<BankReconciliation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankReconciliations.create(accountId: string, params: BankReconciliationCreateParams, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `BankReconciliationCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankReconciliation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankReconciliations.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank reconciliation",
+      "summary": "Retrieve a bank reconciliation with bankReconciliations.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankReconciliations",
+        "qualifiedName": "bankReconciliations.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankReconciliations.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>",
+        "returns": {
+          "type": "Result<BankReconciliation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankReconciliations.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankReconciliation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankReconciliations.complete",
+      "kind": "sdk-method",
+      "title": "Complete bank reconciliations",
+      "summary": "Complete bank reconciliations with bankReconciliations.complete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankReconciliations",
+        "qualifiedName": "bankReconciliations.complete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankReconciliations.complete(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>",
+        "returns": {
+          "type": "Result<BankReconciliation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankReconciliations.complete(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankReconciliation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "complete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankReconciliations.reopen",
+      "kind": "sdk-method",
+      "title": "Reopen bank reconciliations",
+      "summary": "Reopen bank reconciliations with bankReconciliations.reopen in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankReconciliations",
+        "qualifiedName": "bankReconciliations.reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankReconciliations.reopen(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>",
+        "returns": {
+          "type": "Result<BankReconciliation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankReconciliations.reopen(id: string, options?: RequestOptions | undefined): Promise<Result<BankReconciliation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankReconciliation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "reopen"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

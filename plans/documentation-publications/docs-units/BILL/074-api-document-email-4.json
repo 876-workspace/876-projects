@@ -1,0 +1,690 @@
+{
+  "batchId": "docs-bill-api-document-email-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/bulk/send",
+      "kind": "endpoint",
+      "title": "Send up to 50 invoices by email",
+      "summary": "Queues up to 50 eligible invoices for background email dispatch using each invoice’s default template and customer recipients, returning skipped reasons for…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/bulk/send",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceBulkBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceBulkResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/bulk/send\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes | List of 1 through 50 invoice identifiers to queue for email delivery or mark as sent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_bulk_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/payments/{paymentId}/email",
+      "kind": "endpoint",
+      "title": "Prepare a payment receipt email",
+      "summary": "Resolves default recipients, sender options, rendered template content, PDF attachment defaults, and live sending preflight checks without mutating document…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/payments/{paymentId}/email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/payments/{paymentId}/email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_payments_paymentId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/payments/{paymentId}/email",
+      "kind": "endpoint",
+      "title": "Send a payment receipt by email",
+      "summary": "Dispatches a payment receipt through the Communications service to the specified recipients, generating a customer view link, attaching optional PDFs, and…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/payments/{paymentId}/email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/payments/{paymentId}/email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_payments_paymentId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/payments/{paymentId}/email/test",
+      "kind": "endpoint",
+      "title": "Send a payment receipt email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/payments/{paymentId}/email/test",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/payments/{paymentId}/email/test\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_payments_paymentId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/quotes/{quoteId}/email",
+      "kind": "endpoint",
+      "title": "Prepare a quote email",
+      "summary": "Resolves default recipients, sender options, rendered template content, PDF attachment defaults, and live sending preflight checks without mutating document…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/quotes/{quoteId}/email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_quotes_quoteId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/email",
+      "kind": "endpoint",
+      "title": "Send a quote by email",
+      "summary": "Dispatches a quote through the Communications service to the specified recipients, generating a customer view link, attaching optional PDFs, and recording a…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_quotes_quoteId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/email/test",
+      "kind": "endpoint",
+      "title": "Send a quote email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/email/test",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/email/test\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_quotes_quoteId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/mark-sent",
+      "kind": "endpoint",
+      "title": "Mark a quote as sent without emailing it",
+      "summary": "Transitions an unexpired `DRAFT` quote to `SENT` (or records a fresh delivery entry on an unexpired `SENT` quote) when shared outside Billing email.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/mark-sent",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentMarkSent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/mark-sent\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.quotes.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_quotes_quoteId_mark_sent"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

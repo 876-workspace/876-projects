@@ -1,0 +1,499 @@
+{
+  "batchId": "docs-proj-errors-projects-5",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/brief-not-found",
+      "kind": "error",
+      "title": "Brief not found",
+      "summary": "The Brief could not be found.",
+      "fields": {
+        "code": "projects/brief-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/executions",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/revisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The Brief could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/executions.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/revisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-not-found` · HTTP 404\n\nThe Brief could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/verifications`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/executions`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/revisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/verifications`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/brief-parent-invalid",
+      "kind": "error",
+      "title": "Brief parent invalid",
+      "summary": "The parent Brief must belong to the same Run and cannot be this Brief or one of its children.",
+      "fields": {
+        "code": "projects/brief-parent-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "The parent Brief must belong to the same Run and cannot be this Brief or one of its children.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-parent-invalid` · HTTP 422\n\nThe parent Brief must belong to the same Run and cannot be this Brief or one of its children."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-parent-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/brief-phase-has-brief",
+      "kind": "error",
+      "title": "Brief phase has brief",
+      "summary": "This phase already has a Brief. Edit it instead; each edit is kept as a revision.",
+      "fields": {
+        "code": "projects/brief-phase-has-brief",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This phase already has a Brief. Edit it instead; each edit is kept as a revision.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-phase-has-brief` · HTTP 409\n\nThis phase already has a Brief. Edit it instead; each edit is kept as a revision."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-phase-has-brief"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/brief-run-required",
+      "kind": "error",
+      "title": "Brief run required",
+      "summary": "This Brief belongs to a phase and has no Run yet. Start a Run for the phase first.",
+      "fields": {
+        "code": "projects/brief-run-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions"
+        ],
+        "status": 409,
+        "meaning": "This Brief belongs to a phase and has no Run yet. Start a Run for the phase first.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-run-required` · HTTP 409\n\nThis Brief belongs to a phase and has no Run yet. Start a Run for the phase first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-run-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/brief-size-exceeds-route",
+      "kind": "error",
+      "title": "Brief size exceeds route",
+      "summary": "Brief {briefKey} is {size}, but {model} takes at most {maxSize} Briefs in this project. Choose another target, split the Brief, or change the size limit…",
+      "fields": {
+        "code": "projects/brief-size-exceeds-route",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations"
+        ],
+        "status": 422,
+        "meaning": "Brief {briefKey} is {size}, but {model} takes at most {maxSize} Briefs in this project. Choose another target, split the Brief, or change the size limit setting.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-size-exceeds-route` · HTTP 422\n\nBrief {briefKey} is {size}, but {model} takes at most {maxSize} Briefs in this project. Choose another target, split the Brief, or change the size limit setting."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-size-exceeds-route"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/brief-structure-locked",
+      "kind": "error",
+      "title": "Brief structure locked",
+      "summary": "A worker is running on Brief {briefKey}, so its {fields} cannot change now. Edit the text instead, or wait for the worker to stop.",
+      "fields": {
+        "code": "projects/brief-structure-locked",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "A worker is running on Brief {briefKey}, so its {fields} cannot change now. Edit the text instead, or wait for the worker to stop.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/brief-structure-locked` · HTTP 409\n\nA worker is running on Brief {briefKey}, so its {fields} cannot change now. Edit the text instead, or wait for the worker to stop."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/brief-structure-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/budget-not-found",
+      "kind": "error",
+      "title": "Budget not found",
+      "summary": "The budget could not be found.",
+      "fields": {
+        "code": "projects/budget-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId"
+        ],
+        "status": 404,
+        "meaning": "The budget could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/budget-not-found` · HTTP 404\n\nThe budget could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/budgets/:budgetId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/budget-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/bulk-issue-update-invalid",
+      "kind": "error",
+      "title": "Bulk issue update invalid",
+      "summary": "One or more issues could not be updated.",
+      "fields": {
+        "code": "projects/bulk-issue-update-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/issues/bulk"
+        ],
+        "status": 422,
+        "meaning": "One or more issues could not be updated.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/bulk-issue-update-invalid` · HTTP 422\n\nOne or more issues could not be updated."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/issues/bulk`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/bulk-issue-update-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

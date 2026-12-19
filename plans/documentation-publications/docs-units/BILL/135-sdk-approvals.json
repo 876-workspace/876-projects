@@ -1,0 +1,359 @@
+{
+  "batchId": "docs-bill-sdk-approvals",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/approvals",
+      "kind": "sdk-resource",
+      "title": "Approvals",
+      "summary": "The approvals resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "approvals",
+        "package": "@876/billing",
+        "methods": [
+          "approvals.list",
+          "approvals.retrieve",
+          "approvals.submit",
+          "approvals.approve",
+          "approvals.reject",
+          "approvals.recall"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`approvals` is a resource of `@876/billing`. Call its methods on the client as `client.approvals.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `approvals.list`\n- `approvals.retrieve`\n- `approvals.submit`\n- `approvals.approve`\n- `approvals.reject`\n- `approvals.recall`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "approvals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.list",
+      "kind": "sdk-method",
+      "title": "List approvals",
+      "summary": "List approvals with approvals.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ApprovalListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.list(params?: ApprovalListParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequestList>>",
+        "returns": {
+          "type": "Result<ApprovalRequestList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.list(params?: ApprovalListParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequestList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ApprovalListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequestList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an approval",
+      "summary": "Retrieve an approval with approvals.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.retrieve",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.retrieve(requestId: string, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>",
+        "returns": {
+          "type": "Result<ApprovalRequest>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.retrieve(requestId: string, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequest>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.submit",
+      "kind": "sdk-method",
+      "title": "Submit approvals",
+      "summary": "Submit approvals with approvals.submit in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.submit",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ApprovalSubmitParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.submit(params: ApprovalSubmitParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>",
+        "returns": {
+          "type": "Result<ApprovalRequest>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.submit(params: ApprovalSubmitParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ApprovalSubmitParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequest>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.approve",
+      "kind": "sdk-method",
+      "title": "Approve approvals",
+      "summary": "Approve approvals with approvals.approve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.approve",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ApprovalApproveParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.approve(requestId: string, params?: ApprovalApproveParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>",
+        "returns": {
+          "type": "Result<ApprovalRequest>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.approve(requestId: string, params?: ApprovalApproveParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `params` | `ApprovalApproveParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequest>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.reject",
+      "kind": "sdk-method",
+      "title": "Reject approvals",
+      "summary": "Reject approvals with approvals.reject in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.reject",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ApprovalRejectParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.reject(requestId: string, params: ApprovalRejectParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>",
+        "returns": {
+          "type": "Result<ApprovalRequest>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.reject(requestId: string, params: ApprovalRejectParams, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `params` | `ApprovalRejectParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequest>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/approvals.recall",
+      "kind": "sdk-method",
+      "title": "Recall approvals",
+      "summary": "Recall approvals with approvals.recall in the 876 Billing SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.recall",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "approvals.recall(requestId: string, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>",
+        "returns": {
+          "type": "Result<ApprovalRequest>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.recall(requestId: string, options?: RequestOptions | undefined): Promise<Result<ApprovalRequest>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalRequest>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/approvals.ts",
+          "symbol": "recall"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

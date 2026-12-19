@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-savedviews",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/savedViews",
+      "kind": "sdk-resource",
+      "title": "Saved views",
+      "summary": "The savedViews resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "savedViews",
+        "package": "@876/projects",
+        "methods": [
+          "savedViews.list",
+          "savedViews.create",
+          "savedViews.retrieve",
+          "savedViews.update",
+          "savedViews.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`savedViews` is a resource of `@876/projects`. Call its methods on the client as `client.savedViews.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `savedViews.list`\n- `savedViews.create`\n- `savedViews.retrieve`\n- `savedViews.update`\n- `savedViews.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "savedViews"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/savedViews.list",
+      "kind": "sdk-method",
+      "title": "List saved views",
+      "summary": "List saved views with savedViews.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "savedViews",
+        "qualifiedName": "savedViews.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListSavedViewsQuery & SavedViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "savedViews.list(organizationId: string, query?: ListSavedViewsQuery & SavedViewRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsavedViews.list(organizationId: string, query?: ListSavedViewsQuery & SavedViewRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListSavedViewsQuery & SavedViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/saved-views.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/savedViews.create",
+      "kind": "sdk-method",
+      "title": "Create a saved view",
+      "summary": "Create a saved view with savedViews.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "savedViews",
+        "qualifiedName": "savedViews.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateSavedViewInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "SavedViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "savedViews.create(organizationId: string, input: CreateSavedViewInput, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsavedViews.create(organizationId: string, input: CreateSavedViewInput, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateSavedViewInput` | Yes |  |\n| `options` | `SavedViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/saved-views.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/savedViews.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a saved view",
+      "summary": "Retrieve a saved view with savedViews.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "savedViews",
+        "qualifiedName": "savedViews.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "viewId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "SavedViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "savedViews.retrieve(organizationId: string, viewId: string, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsavedViews.retrieve(organizationId: string, viewId: string, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `viewId` | `string` | Yes |  |\n| `options` | `SavedViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/saved-views.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/savedViews.update",
+      "kind": "sdk-method",
+      "title": "Update a saved view",
+      "summary": "Update a saved view with savedViews.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "savedViews",
+        "qualifiedName": "savedViews.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "viewId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateSavedViewInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "SavedViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "savedViews.update(organizationId: string, viewId: string, input: UpdateSavedViewInput, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsavedViews.update(organizationId: string, viewId: string, input: UpdateSavedViewInput, options?: SavedViewRequestOptions): Promise<Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `viewId` | `string` | Yes |  |\n| `input` | `UpdateSavedViewInput` | Yes |  |\n| `options` | `SavedViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.saved-view\"; id: string; tenantId: string; subjectType: \"project\" | \"plan\" | \"report\" | \"issue\" | \"initiative\" | \"dashboard\"; scopeType: \"project\" | \"team\" | \"initiative\" | \"tenant\"; scopeId: string | null; name: string; description: string | null; filters: unknown; display: { layout?: \"list\" | \"board\" | \"timeline\" | undefined; groupBy?: string | undefined; orderBy?: string | undefined; orderDirection?: \"asc\" | \"desc\" | undefined; properties?: string[] | undefined; tiles?: { id: string; insightKey: string; scope: { type: \"organization\"; } | { type: \"user\"; } | { type: \"goal\" | \"project\" | \"team\"; id: string; }; size: \"standard\" | \"compact\" | \"wide\"; period?: \"this-month\" | \"this-quarter\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | undefined; }[] | undefined; home?: boolean | undefined; view?: \"table\" | \"chart\" | undefined; pinned?: boolean | undefined; pinOf?: { type: \"report\"; } | { type: \"saved\"; id: string; } | undefined; }; position: number; visibility: \"shared\" | \"personal\"; ownerUserId: string; createdAt: number; updatedAt: number; invalidParts?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/saved-views.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/savedViews.delete",
+      "kind": "sdk-method",
+      "title": "Delete a saved view",
+      "summary": "Delete a saved view with savedViews.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "savedViews",
+        "qualifiedName": "savedViews.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "viewId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "SavedViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "savedViews.delete(organizationId: string, viewId: string, options?: SavedViewRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsavedViews.delete(organizationId: string, viewId: string, options?: SavedViewRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `viewId` | `string` | Yes |  |\n| `options` | `SavedViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/saved-views.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

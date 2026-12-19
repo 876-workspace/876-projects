@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-taxexemptions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/taxExemptions",
+      "kind": "sdk-resource",
+      "title": "Tax exemptions",
+      "summary": "The taxExemptions resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "taxExemptions",
+        "package": "@876/billing",
+        "methods": [
+          "taxExemptions.list",
+          "taxExemptions.create",
+          "taxExemptions.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxExemptions` is a resource of `@876/billing`. Call its methods on the client as `client.taxExemptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxExemptions.list`\n- `taxExemptions.create`\n- `taxExemptions.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "taxExemptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxExemptions.list",
+      "kind": "sdk-method",
+      "title": "List tax exemptions",
+      "summary": "List tax exemptions with taxExemptions.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxExemptions.list(options?: RequestOptions | undefined): Promise<Result<List<TaxExemption>>>",
+        "returns": {
+          "type": "Result<List<TaxExemption>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.list(options?: RequestOptions | undefined): Promise<Result<List<TaxExemption>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<TaxExemption>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxExemptions.create",
+      "kind": "sdk-method",
+      "title": "Create a tax exemption",
+      "summary": "Create a tax exemption with taxExemptions.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxExemptionCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxExemptions.create(params: TaxExemptionCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxExemption>>",
+        "returns": {
+          "type": "Result<TaxExemption>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.create(params: TaxExemptionCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxExemption>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxExemptionCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxExemption>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxExemptions.update",
+      "kind": "sdk-method",
+      "title": "Update a tax exemption",
+      "summary": "Update a tax exemption with taxExemptions.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxExemptions",
+        "qualifiedName": "taxExemptions.update",
+        "parameters": [
+          {
+            "name": "exemptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxExemptionUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxExemptions.update(exemptionId: string, params: TaxExemptionUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxExemption>>",
+        "returns": {
+          "type": "Result<TaxExemption>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxExemptions.update(exemptionId: string, params: TaxExemptionUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxExemption>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `exemptionId` | `string` | Yes |  |\n| `params` | `TaxExemptionUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxExemption>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-structures.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

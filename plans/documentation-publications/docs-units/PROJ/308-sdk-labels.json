@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-labels",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/labels",
+      "kind": "sdk-resource",
+      "title": "Labels",
+      "summary": "The labels resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "labels",
+        "package": "@876/projects",
+        "methods": [
+          "labels.list",
+          "labels.create",
+          "labels.retrieve",
+          "labels.update",
+          "labels.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`labels` is a resource of `@876/projects`. Call its methods on the client as `client.labels.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `labels.list`\n- `labels.create`\n- `labels.retrieve`\n- `labels.update`\n- `labels.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "labels"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/labels.list",
+      "kind": "sdk-method",
+      "title": "List labels",
+      "summary": "List labels with labels.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "labels",
+        "qualifiedName": "labels.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { includeArchived?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "labels.list(organizationId: string, options?: RequestOptions & { includeArchived?: boolean | undefined; }): Promise<Result<{ object: \"list\"; data: { object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlabels.list(organizationId: string, options?: RequestOptions & { includeArchived?: boolean | undefined; }): Promise<Result<{ object: \"list\"; data: { object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions & { includeArchived?: boolean \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/labels.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/labels.create",
+      "kind": "sdk-method",
+      "title": "Create a label",
+      "summary": "Create a label with labels.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "labels",
+        "qualifiedName": "labels.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateLabelInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "labels.create(organizationId: string, input: CreateLabelInput, options?: RequestOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlabels.create(organizationId: string, input: CreateLabelInput, options?: RequestOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateLabelInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/labels.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/labels.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a label",
+      "summary": "Retrieve a label with labels.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "labels",
+        "qualifiedName": "labels.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "labelId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "labels.retrieve(organizationId: string, labelId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlabels.retrieve(organizationId: string, labelId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `labelId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/labels.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/labels.update",
+      "kind": "sdk-method",
+      "title": "Update a label",
+      "summary": "Update a label with labels.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "labels",
+        "qualifiedName": "labels.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "labelId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateLabelInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "UpdateLabelOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "labels.update(organizationId: string, labelId: string, input: UpdateLabelInput, options?: UpdateLabelOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlabels.update(organizationId: string, labelId: string, input: UpdateLabelInput, options?: UpdateLabelOptions): Promise<Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `labelId` | `string` | Yes |  |\n| `input` | `UpdateLabelInput` | Yes |  |\n| `options` | `UpdateLabelOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.label\"; id: string; tenantId: string; name: string; color: string; description: string | null; createdAt: number; updatedAt: number; parentId?: string | null | undefined; isGroup?: boolean | undefined; position?: number | undefined; archivedAt?: number | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/labels.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/labels.delete",
+      "kind": "sdk-method",
+      "title": "Delete a label",
+      "summary": "Delete a label with labels.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "labels",
+        "qualifiedName": "labels.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "labelId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "labels.delete(organizationId: string, labelId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nlabels.delete(organizationId: string, labelId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `labelId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/labels.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

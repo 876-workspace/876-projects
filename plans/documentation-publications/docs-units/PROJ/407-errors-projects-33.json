@@ -1,0 +1,453 @@
+{
+  "batchId": "docs-proj-errors-projects-33",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/guidance-release-invalid",
+      "kind": "error",
+      "title": "Guidance release invalid",
+      "summary": "Guidance release rejected. Re-read channel pointers and publish to canary before promotion; protected artifacts cannot be retired.",
+      "fields": {
+        "code": "projects/guidance-release-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/promote"
+        ],
+        "status": 409,
+        "meaning": "Guidance release rejected. Re-read channel pointers and publish to canary before promotion; protected artifacts cannot be retired.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-release-invalid` · HTTP 409\n\nGuidance release rejected. Re-read channel pointers and publish to canary before promotion; protected artifacts cannot be retired."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-release-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/guidance-scope-invalid",
+      "kind": "error",
+      "title": "Guidance scope invalid",
+      "summary": "Guidance scope does not belong to this organization.",
+      "fields": {
+        "code": "projects/guidance-scope-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability",
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/promote",
+          "POST /v1/organizations/:organizationId/guidance/instruction-archive/:projectId"
+        ],
+        "status": 422,
+        "meaning": "Guidance scope does not belong to this organization.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/instruction-archive/:projectId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-scope-invalid` · HTTP 422\n\nGuidance scope does not belong to this organization."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability`\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/promote`\n- `POST /v1/organizations/:organizationId/guidance/instruction-archive/:projectId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-scope-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/guidance-slug-taken",
+      "kind": "error",
+      "title": "Guidance slug taken",
+      "summary": "A shared rule named {slug} already exists. Open it and add this Project to it instead.",
+      "fields": {
+        "code": "projects/guidance-slug-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/promote"
+        ],
+        "status": 409,
+        "meaning": "A shared rule named {slug} already exists. Open it and add this Project to it instead.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-slug-taken` · HTTP 409\n\nA shared rule named {slug} already exists. Open it and add this Project to it instead."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/harness-session-not-found",
+      "kind": "error",
+      "title": "Harness session not found",
+      "summary": "The harness session could not be found.",
+      "fields": {
+        "code": "projects/harness-session-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete",
+          "GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId",
+          "GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions/:sessionId/complete",
+          "GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId",
+          "GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/complete",
+          "POST /v1/organizations/:organizationId/runtime/observers"
+        ],
+        "status": 404,
+        "meaning": "The harness session could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions/:sessionId/complete.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/harness-session-not-found` · HTTP 404\n\nThe harness session could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete`\n- `GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId`\n- `GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/captures`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions/:sessionId/complete`\n- `GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId`\n- `GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/complete`\n- `POST /v1/organizations/:organizationId/runtime/observers`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/harness-session-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/harness-session-source-conflict",
+      "kind": "error",
+      "title": "Harness session source conflict",
+      "summary": "This harness session source reference is already used by another session.",
+      "fields": {
+        "code": "projects/harness-session-source-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions",
+          "POST /v1/organizations/:organizationId/runs/delivery/harness-sessions"
+        ],
+        "status": 409,
+        "meaning": "This harness session source reference is already used by another session.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/harness-sessions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/harness-session-source-conflict` · HTTP 409\n\nThis harness session source reference is already used by another session."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions`\n- `POST /v1/organizations/:organizationId/runs/delivery/harness-sessions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/harness-session-source-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/historical-reconciliation-ineligible",
+      "kind": "error",
+      "title": "Historical reconciliation ineligible",
+      "summary": "Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh Runs must use normal completion.",
+      "fields": {
+        "code": "projects/historical-reconciliation-ineligible",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/reconcile-historical",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/reconcile-historical"
+        ],
+        "status": 409,
+        "meaning": "Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh Runs must use normal completion.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/reconcile-historical.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/reconcile-historical."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/historical-reconciliation-ineligible` · HTTP 409\n\nOnly pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh Runs must use normal completion."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/reconcile-historical`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/reconcile-historical`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/historical-reconciliation-ineligible"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/identity-immutable",
+      "kind": "error",
+      "title": "Identity immutable",
+      "summary": "Runtime identity is immutable once bound. Create a new execution to continue with a different model, harness or reasoning.",
+      "fields": {
+        "code": "projects/identity-immutable",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/executions/:executionId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId"
+        ],
+        "status": 409,
+        "meaning": "Runtime identity is immutable once bound. Create a new execution to continue with a different model, harness or reasoning.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/executions/:executionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/identity-immutable` · HTTP 409\n\nRuntime identity is immutable once bound. Create a new execution to continue with a different model, harness or reasoning."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/executions/:executionId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/identity-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/identity-unavailable",
+      "kind": "error",
+      "title": "Identity unavailable",
+      "summary": "Access could not be verified. Try again shortly.",
+      "fields": {
+        "code": "projects/identity-unavailable",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "GET /v1/organizations/:organizationId/calendar",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "GET /v1/organizations/:organizationId/home-dashboard",
+          "POST /v1/organizations/:organizationId/initiatives",
+          "PATCH /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/archive",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/reorder",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/restore",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "GET /v1/organizations/:organizationId/modules",
+          "PATCH /v1/organizations/:organizationId/modules/:module",
+          "GET /v1/organizations/:organizationId/my-work",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/why",
+          "POST /v1/organizations/:organizationId/projects/:projectId/members",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 503,
+        "meaning": "Access could not be verified. Try again shortly.",
+        "retryable": true,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by GET /v1/organizations/:organizationId/calendar.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by GET /v1/organizations/:organizationId/home-dashboard.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/archive.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/reorder.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/restore.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by GET /v1/organizations/:organizationId/modules.",
+          "Returned by PATCH /v1/organizations/:organizationId/modules/:module.",
+          "Returned by GET /v1/organizations/:organizationId/my-work.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/why.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/members.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/identity-unavailable` · HTTP 503\n\nAccess could not be verified. Try again shortly."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `GET /v1/organizations/:organizationId/calendar`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `GET /v1/organizations/:organizationId/home-dashboard`\n- `POST /v1/organizations/:organizationId/initiatives`\n- `PATCH /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/archive`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/client-visibility`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/reorder`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/restore`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `GET /v1/organizations/:organizationId/modules`\n- `PATCH /v1/organizations/:organizationId/modules/:module`\n- `GET /v1/organizations/:organizationId/my-work`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/why`\n- `POST /v1/organizations/:organizationId/projects/:projectId/members`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/identity-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

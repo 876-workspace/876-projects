@@ -1,0 +1,341 @@
+{
+  "batchId": "docs-bill-sdk-refunds",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/refunds",
+      "kind": "sdk-resource",
+      "title": "Refunds",
+      "summary": "The refunds resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "refunds",
+        "package": "@876/billing",
+        "methods": [
+          "refunds.list",
+          "refunds.counts",
+          "refunds.viewFields",
+          "refunds.exportCsv",
+          "refunds.retrieve",
+          "refunds.create"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`refunds` is a resource of `@876/billing`. Call its methods on the client as `client.refunds.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `refunds.list`\n- `refunds.counts`\n- `refunds.viewFields`\n- `refunds.exportCsv`\n- `refunds.retrieve`\n- `refunds.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "refunds"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.list",
+      "kind": "sdk-method",
+      "title": "List refunds",
+      "summary": "List refunds with refunds.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "RefundListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.list(__0?: RefundListParams, options?: RequestOptions | undefined): Promise<Result<RefundList>>",
+        "returns": {
+          "type": "Result<RefundList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.list(__0?: RefundListParams, options?: RequestOptions | undefined): Promise<Result<RefundList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `RefundListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RefundList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.counts",
+      "kind": "sdk-method",
+      "title": "Counts refunds",
+      "summary": "Counts refunds with refunds.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.counts",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ResourceViewCountsParams & RefundFilterParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.counts(__0?: ResourceViewCountsParams & RefundFilterParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.counts(__0?: ResourceViewCountsParams & RefundFilterParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ResourceViewCountsParams & RefundFilterParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with refunds.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.viewFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with refunds.exportCsv in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ResourceViewListParams & RefundFilterParams & { q?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.exportCsv(__0?: ResourceViewListParams & RefundFilterParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>",
+        "returns": {
+          "type": "Result<DownloadedFile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.exportCsv(__0?: ResourceViewListParams & RefundFilterParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ResourceViewListParams & RefundFilterParams & { q?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DownloadedFile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a refund",
+      "summary": "Retrieve a refund with refunds.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.retrieve",
+        "parameters": [
+          {
+            "name": "refundId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.retrieve(refundId: string, options?: RequestOptions | undefined): Promise<Result<Refund>>",
+        "returns": {
+          "type": "Result<Refund>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.retrieve(refundId: string, options?: RequestOptions | undefined): Promise<Result<Refund>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `refundId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Refund>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/refunds.create",
+      "kind": "sdk-method",
+      "title": "Create a refund",
+      "summary": "Create a refund with refunds.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RefundCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.create(params: RefundCreateParams, options?: RequestOptions | undefined): Promise<Result<RefundCreated>>",
+        "returns": {
+          "type": "Result<RefundCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.create(params: RefundCreateParams, options?: RequestOptions | undefined): Promise<Result<RefundCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RefundCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RefundCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/refunds.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

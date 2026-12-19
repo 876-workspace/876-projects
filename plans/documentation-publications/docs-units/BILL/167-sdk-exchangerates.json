@@ -1,0 +1,254 @@
+{
+  "batchId": "docs-bill-sdk-exchangerates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/exchangeRates",
+      "kind": "sdk-resource",
+      "title": "Exchange rates",
+      "summary": "The exchangeRates resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "exchangeRates",
+        "package": "@876/billing",
+        "methods": [
+          "exchangeRates.list",
+          "exchangeRates.lookup",
+          "exchangeRates.create",
+          "exchangeRates.update",
+          "exchangeRates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exchangeRates` is a resource of `@876/billing`. Call its methods on the client as `client.exchangeRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exchangeRates.list`\n- `exchangeRates.lookup`\n- `exchangeRates.create`\n- `exchangeRates.update`\n- `exchangeRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "exchangeRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exchangeRates.list",
+      "kind": "sdk-method",
+      "title": "List exchange rates",
+      "summary": "List exchange rates with exchangeRates.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.list",
+        "parameters": [],
+        "signature": "exchangeRates.list(): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.list(): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/exchange-rates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exchangeRates.lookup",
+      "kind": "sdk-method",
+      "title": "Lookup exchange rates",
+      "summary": "Lookup exchange rates with exchangeRates.lookup in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.lookup",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ExchangeRateLookupParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.lookup(query: ExchangeRateLookupParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.lookup(query: ExchangeRateLookupParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ExchangeRateLookupParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/exchange-rates.ts",
+          "symbol": "lookup"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exchangeRates.create",
+      "kind": "sdk-method",
+      "title": "Create an exchange rate",
+      "summary": "Create an exchange rate with exchangeRates.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.create",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "ManualExchangeRateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.create(body: ManualExchangeRateParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.create(body: ManualExchangeRateParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `ManualExchangeRateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/exchange-rates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exchangeRates.update",
+      "kind": "sdk-method",
+      "title": "Update an exchange rate",
+      "summary": "Update an exchange rate with exchangeRates.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.update",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "ManualExchangeRateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.update(body: ManualExchangeRateParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.update(body: ManualExchangeRateParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `ManualExchangeRateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/exchange-rates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/exchangeRates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an exchange rate",
+      "summary": "Delete an exchange rate with exchangeRates.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.delete",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ExchangeRateKey",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.delete(query: ExchangeRateKey): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.delete(query: ExchangeRateKey): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ExchangeRateKey` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/exchange-rates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

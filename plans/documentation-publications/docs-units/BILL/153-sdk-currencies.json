@@ -1,0 +1,237 @@
+{
+  "batchId": "docs-bill-sdk-currencies",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/currencies",
+      "kind": "sdk-resource",
+      "title": "Currencies",
+      "summary": "The currencies resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "currencies",
+        "package": "@876/billing",
+        "methods": [
+          "currencies.list",
+          "currencies.enable",
+          "currencies.disable",
+          "currencies.setDefault"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`currencies` is a resource of `@876/billing`. Call its methods on the client as `client.currencies.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `currencies.list`\n- `currencies.enable`\n- `currencies.disable`\n- `currencies.setDefault`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/currencies.list",
+      "kind": "sdk-method",
+      "title": "List currencies",
+      "summary": "List currencies with currencies.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "currencies.list(options?: RequestOptions | undefined): Promise<Result<List<Currency>>>",
+        "returns": {
+          "type": "Result<List<Currency>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.list(options?: RequestOptions | undefined): Promise<Result<List<Currency>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Currency>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/currencies.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/currencies.enable",
+      "kind": "sdk-method",
+      "title": "Enable currencies",
+      "summary": "Enable currencies with currencies.enable in the 876 Billing SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.enable",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CurrencyEnableParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "currencies.enable(params: CurrencyEnableParams, options?: RequestOptions | undefined): Promise<Result<CurrencyCreated>>",
+        "returns": {
+          "type": "Result<CurrencyCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.enable(params: CurrencyEnableParams, options?: RequestOptions | undefined): Promise<Result<CurrencyCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CurrencyEnableParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CurrencyCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/currencies.ts",
+          "symbol": "enable"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/currencies.disable",
+      "kind": "sdk-method",
+      "title": "Disable currencies",
+      "summary": "Disable currencies with currencies.disable in the 876 Billing SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.disable",
+        "parameters": [
+          {
+            "name": "currencyCode",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "currencies.disable(currencyCode: string, options?: RequestOptions | undefined): Promise<Result<CurrencyMutation>>",
+        "returns": {
+          "type": "Result<CurrencyMutation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.disable(currencyCode: string, options?: RequestOptions | undefined): Promise<Result<CurrencyMutation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `currencyCode` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CurrencyMutation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/currencies.ts",
+          "symbol": "disable"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/currencies.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with currencies.setDefault in the 876 Billing SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.setDefault",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CurrencyEnableParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "currencies.setDefault(params: CurrencyEnableParams, options?: RequestOptions | undefined): Promise<Result<CurrencyMutation>>",
+        "returns": {
+          "type": "Result<CurrencyMutation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.setDefault(params: CurrencyEnableParams, options?: RequestOptions | undefined): Promise<Result<CurrencyMutation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CurrencyEnableParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CurrencyMutation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/currencies.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "batchId": "docs-proj-sdk-timesheets-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/timesheets.events",
+      "kind": "sdk-method",
+      "title": "Events timesheets",
+      "summary": "Events timesheets with timesheets.events in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.events",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.events(organizationId: string, timesheetId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.timesheet-event\"; id: string; tenantId: string; timesheetId: string; actorUserId: string; from: string; to: string; note: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.timesheet-event\"; id: string; tenantId: string; timesheetId: string; actorUserId: string; from: string; to: string; note: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.events(organizationId: string, timesheetId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.timesheet-event\"; id: string; tenantId: string; timesheetId: string; actorUserId: string; from: string; to: string; note: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.timesheet-event\"; id: string; tenantId: string; timesheetId: string; actorUserId: string; from: string; to: string; note: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "events"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

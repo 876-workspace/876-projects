@@ -1,0 +1,482 @@
+{
+  "batchId": "docs-proj-sdk-issuetemplates-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/issueTemplates",
+      "kind": "sdk-resource",
+      "title": "Issue templates",
+      "summary": "The issueTemplates resource of the 876 Projects SDK, with 12 methods.",
+      "fields": {
+        "name": "issueTemplates",
+        "package": "@876/projects",
+        "methods": [
+          "issueTemplates.listSchedules",
+          "issueTemplates.createSchedule",
+          "issueTemplates.pauseSchedule",
+          "issueTemplates.list",
+          "issueTemplates.create",
+          "issueTemplates.retrieve",
+          "issueTemplates.update",
+          "issueTemplates.delete",
+          "issueTemplates.listVersions",
+          "issueTemplates.createIssue",
+          "issueTemplates.getTeamDefaults",
+          "issueTemplates.putTeamDefaults"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`issueTemplates` is a resource of `@876/projects`. Call its methods on the client as `client.issueTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `issueTemplates.listSchedules`\n- `issueTemplates.createSchedule`\n- `issueTemplates.pauseSchedule`\n- `issueTemplates.list`\n- `issueTemplates.create`\n- `issueTemplates.retrieve`\n- `issueTemplates.update`\n- `issueTemplates.delete`\n- `issueTemplates.listVersions`\n- `issueTemplates.createIssue`\n- `issueTemplates.getTeamDefaults`\n- `issueTemplates.putTeamDefaults`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "issueTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.listSchedules",
+      "kind": "sdk-method",
+      "title": "List schedules",
+      "summary": "List schedules with issueTemplates.listSchedules in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.listSchedules",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.listSchedules(organizationId: string, projectId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }[]>>",
+        "returns": {
+          "type": "Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }[]>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.listSchedules(organizationId: string, projectId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }[]>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "listSchedules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.createSchedule",
+      "kind": "sdk-method",
+      "title": "Create schedule",
+      "summary": "Create schedule with issueTemplates.createSchedule in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.createSchedule",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ title: string; interval: \"daily\" | \"weekly\"; firstRunAt: number; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.createSchedule(organizationId: string, projectId: string, templateId: string, input: { title: string; interval: \"daily\" | \"weekly\"; firstRunAt: number; }, options?: TeamRequestOptions): Promise<Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }>>",
+        "returns": {
+          "type": "Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.createSchedule(organizationId: string, projectId: string, templateId: string, input: { title: string; interval: \"daily\" | \"weekly\"; firstRunAt: number; }, options?: TeamRequestOptions): Promise<Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `input` | `{ title: string; interval: \"daily\" \\| \"weekly\"; firstRunAt: number; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; templateId: string; templateVersion: number; projectId: string; title: string; interval: \"daily\" | \"weekly\"; nextRunAt: number; status: \"active\" | \"paused\"; lastRunAt: number | null; lastIssueId: string | null; suspendedReason: \"access-revoked\" | \"template-unavailable\" | \"issue-rejected\" | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "createSchedule"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.pauseSchedule",
+      "kind": "sdk-method",
+      "title": "Pause schedule",
+      "summary": "Pause schedule with issueTemplates.pauseSchedule in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.pauseSchedule",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "scheduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.pauseSchedule(organizationId: string, projectId: string, templateId: string, scheduleId: string, options?: TeamRequestOptions): Promise<Result<{ paused: true; }>>",
+        "returns": {
+          "type": "Result<{ paused: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.pauseSchedule(organizationId: string, projectId: string, templateId: string, scheduleId: string, options?: TeamRequestOptions): Promise<Result<{ paused: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `scheduleId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ paused: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "pauseSchedule"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.list",
+      "kind": "sdk-method",
+      "title": "List issue templates",
+      "summary": "List issue templates with issueTemplates.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ teamId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.list(organizationId: string, query?: { teamId?: string | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.list(organizationId: string, query?: { teamId?: string | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `{ teamId?: string \\| undefined; }` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create an issue template",
+      "summary": "Create an issue template with issueTemplates.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateIssueTemplateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.create(organizationId: string, input: CreateIssueTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.create(organizationId: string, input: CreateIssueTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateIssueTemplateInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an issue template",
+      "summary": "Retrieve an issue template with issueTemplates.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.retrieve(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.retrieve(organizationId: string, templateId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update an issue template",
+      "summary": "Update an issue template with issueTemplates.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueTemplates",
+        "qualifiedName": "issueTemplates.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateIssueTemplateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueTemplates.update(organizationId: string, templateId: string, input: UpdateIssueTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueTemplates.update(organizationId: string, templateId: string, input: UpdateIssueTemplateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `input` | `UpdateIssueTemplateInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-template\"; id: string; name: string; description: string | null; teamId: string | null; currentVersion: number; definition: { schemaVersion: 1; defaults: { titlePrefix?: string | undefined; description?: string | null | undefined; typeKey?: string | undefined; stateKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; assigneeUserId?: string | null | undefined; projectId?: string | null | undefined; }; requiredFields?: (\"description\" | \"typeKey\" | \"assigneeUserId\" | \"labelIds\")[] | undefined; subIssues?: { title: string; defaults?: { projectId?: string | null | undefined; description?: string | null | undefined; typeKey?: string | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; assigneeUserId?: string | null | undefined; estimate?: number | null | undefined; labelIds?: string[] | undefined; stateKey?: string | undefined; } | undefined; }[] | undefined; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

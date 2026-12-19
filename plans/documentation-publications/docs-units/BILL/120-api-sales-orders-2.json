@@ -1,0 +1,123 @@
+{
+  "batchId": "docs-bill-api-sales-orders-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-orders/{salesOrderId}/convert-to-invoice",
+      "kind": "endpoint",
+      "title": "Convert a confirmed Sales Order to an invoice",
+      "summary": "Convert a confirmed Sales Order to an invoice through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-orders/{salesOrderId}/convert-to-invoice",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders`, `invoices` modules enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "invoice"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "invoice"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-orders/{salesOrderId}/convert-to-invoice\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders`, `invoices` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Idempotent invoice conversion replay |\n| 201 | `object` | Invoice created from Sales Order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_orders_salesOrderId_convert_to_invoice"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

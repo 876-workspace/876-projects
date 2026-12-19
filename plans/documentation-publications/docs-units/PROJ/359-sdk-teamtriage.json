@@ -1,0 +1,437 @@
+{
+  "batchId": "docs-proj-sdk-teamtriage",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/teamTriage",
+      "kind": "sdk-resource",
+      "title": "Team triage",
+      "summary": "The teamTriage resource of the 876 Projects SDK, with 6 methods.",
+      "fields": {
+        "name": "teamTriage",
+        "package": "@876/projects",
+        "methods": [
+          "teamTriage.list",
+          "teamTriage.count",
+          "teamTriage.accept",
+          "teamTriage.decline",
+          "teamTriage.duplicate",
+          "teamTriage.snooze"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`teamTriage` is a resource of `@876/projects`. Call its methods on the client as `client.teamTriage.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `teamTriage.list`\n- `teamTriage.count`\n- `teamTriage.accept`\n- `teamTriage.decline`\n- `teamTriage.duplicate`\n- `teamTriage.snooze`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "teamTriage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.list",
+      "kind": "sdk-method",
+      "title": "List team triage",
+      "summary": "List team triage with teamTriage.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.list(organizationId: string, teamId: string, query?: { limit?: number | undefined; }, options?: TeamRequestOptions): Promise<Result<{ items: { object: \"projects.triage-item\"; issueId: string; identifier: string; title: string; summary: string | null; priority: string; teamId: string; projectId: string | null; source: string; creatorUserId: string | null; assigneeUserId: string | null; enteredAt: number; snoozedUntil: number | null; }[]; count: number; hasMore: boolean; }>>",
+        "returns": {
+          "type": "Result<{ items: { object: \"projects.triage-item\"; issueId: string; identifier: string; title: string; summary: string | null; priority: string; teamId: string; projectId: string | null; source: string; creatorUserId: string | null; assigneeUserId: string | null; enteredAt: number; snoozedUntil: number | null; }[]; count: number; hasMore: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.list(organizationId: string, teamId: string, query?: { limit?: number | undefined; }, options?: TeamRequestOptions): Promise<Result<{ items: { object: \"projects.triage-item\"; issueId: string; identifier: string; title: string; summary: string | null; priority: string; teamId: string; projectId: string | null; source: string; creatorUserId: string | null; assigneeUserId: string | null; enteredAt: number; snoozedUntil: number | null; }[]; count: number; hasMore: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; }` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ items: { object: \"projects.triage-item\"; issueId: string; identifier: string; title: string; summary: string | null; priority: string; teamId: string; projectId: string | null; source: string; creatorUserId: string | null; assigneeUserId: string | null; enteredAt: number; snoozedUntil: number | null; }[]; count: number; hasMore: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.count",
+      "kind": "sdk-method",
+      "title": "Count team triage",
+      "summary": "Count team triage with teamTriage.count in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.count",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.count(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ count: number; }>>",
+        "returns": {
+          "type": "Result<{ count: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.count(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ count: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ count: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "count"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.accept",
+      "kind": "sdk-method",
+      "title": "Accept team triage",
+      "summary": "Accept team triage with teamTriage.accept in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.accept",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "AcceptTriageInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.accept(organizationId: string, teamId: string, issueRef: string, input?: AcceptTriageInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.accept(organizationId: string, teamId: string, issueRef: string, input?: AcceptTriageInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `AcceptTriageInput` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "accept"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.decline",
+      "kind": "sdk-method",
+      "title": "Decline team triage",
+      "summary": "Decline team triage with teamTriage.decline in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.decline",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DeclineTriageInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.decline(organizationId: string, teamId: string, issueRef: string, input: DeclineTriageInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.decline(organizationId: string, teamId: string, issueRef: string, input: DeclineTriageInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `DeclineTriageInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "decline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.duplicate",
+      "kind": "sdk-method",
+      "title": "Duplicate team triage",
+      "summary": "Duplicate team triage with teamTriage.duplicate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.duplicate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DuplicateTriageInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.duplicate(organizationId: string, teamId: string, issueRef: string, input: DuplicateTriageInput, options?: TeamRequestOptions): Promise<Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>>",
+        "returns": {
+          "type": "Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.duplicate(organizationId: string, teamId: string, issueRef: string, input: DuplicateTriageInput, options?: TeamRequestOptions): Promise<Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `DuplicateTriageInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "duplicate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamTriage.snooze",
+      "kind": "sdk-method",
+      "title": "Snooze team triage",
+      "summary": "Snooze team triage with teamTriage.snooze in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamTriage",
+        "qualifiedName": "teamTriage.snooze",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "SnoozeTriageInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamTriage.snooze(organizationId: string, teamId: string, issueRef: string, input: SnoozeTriageInput, options?: TeamRequestOptions): Promise<Result<{ issueId: string; snoozedUntil: number; }>>",
+        "returns": {
+          "type": "Result<{ issueId: string; snoozedUntil: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamTriage.snooze(organizationId: string, teamId: string, issueRef: string, input: SnoozeTriageInput, options?: TeamRequestOptions): Promise<Result<{ issueId: string; snoozedUntil: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `SnoozeTriageInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ issueId: string; snoozedUntil: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-triage.ts",
+          "symbol": "snooze"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

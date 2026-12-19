@@ -1,0 +1,117 @@
+{
+  "batchId": "docs-proj-sdk-host",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/host",
+      "kind": "sdk-resource",
+      "title": "Host",
+      "summary": "The host resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "host",
+        "package": "@876/projects",
+        "methods": [
+          "host.withContext",
+          "host.timeConfiguration"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`host` is a resource of `@876/projects`. Call its methods on the client as `client.host.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `host.withContext`\n- `host.timeConfiguration`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "host"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/host.withContext",
+      "kind": "sdk-method",
+      "title": "With context",
+      "summary": "With context with host.withContext in the 876 Projects SDK.",
+      "fields": {
+        "resource": "host",
+        "qualifiedName": "host.withContext",
+        "parameters": [
+          {
+            "name": "context",
+            "type": "HostContext",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "host.withContext(context?: HostContext): { platform: PlatformOperations; workspace: WorkspaceOperations; account: AccountOperations; billing: BillingHostOperations; storage: StorageOperations; time: TimeOperations; }",
+        "returns": {
+          "type": "{ platform: PlatformOperations; workspace: WorkspaceOperations; account: AccountOperations; billing: BillingHostOperations; storage: StorageOperations; time: TimeOperations; }"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhost.withContext(context?: HostContext): { platform: PlatformOperations; workspace: WorkspaceOperations; account: AccountOperations; billing: BillingHostOperations; storage: StorageOperations; time: TimeOperations; }\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `context` | `HostContext` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ platform: PlatformOperations; workspace: WorkspaceOperations; account: AccountOperations; billing: BillingHostOperations; storage: StorageOperations; time: TimeOperations; }`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/host.ts",
+          "symbol": "withContext"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/host.timeConfiguration",
+      "kind": "sdk-method",
+      "title": "Time configuration",
+      "summary": "Time configuration with host.timeConfiguration in the 876 Projects SDK.",
+      "fields": {
+        "resource": "host",
+        "qualifiedName": "host.timeConfiguration",
+        "parameters": [],
+        "signature": "host.timeConfiguration(): Promise<Result<{ enabled: boolean; }>>",
+        "returns": {
+          "type": "Result<{ enabled: boolean; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/host/time/configuration",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhost.timeConfiguration(): Promise<Result<{ enabled: boolean; }>>\n```\n\nCalls the `GET /v1/host/time/configuration` endpoint of the Projects API."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ enabled: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/host.ts",
+          "symbol": "timeConfiguration"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

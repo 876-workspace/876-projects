@@ -1,0 +1,290 @@
+{
+  "batchId": "docs-proj-sdk-custommodules-5",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/customModules.createdReport",
+      "kind": "sdk-method",
+      "title": "Created report",
+      "summary": "Created report with customModules.createdReport in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.createdReport",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customModules.createdReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>",
+        "returns": {
+          "type": "Result<string>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.createdReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `query` | `GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<string>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "createdReport"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.listWidgets",
+      "kind": "sdk-method",
+      "title": "List widgets",
+      "summary": "List widgets with customModules.listWidgets in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.listWidgets",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListDashboardWidgetsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.listWidgets(organizationId: string, query?: ListDashboardWidgetsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.listWidgets(organizationId: string, query?: ListDashboardWidgetsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListDashboardWidgetsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "listWidgets"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.createWidget",
+      "kind": "sdk-method",
+      "title": "Create widget",
+      "summary": "Create widget with customModules.createWidget in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.createWidget",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateDashboardWidgetInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.createWidget(organizationId: string, input: CreateDashboardWidgetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.createWidget(organizationId: string, input: CreateDashboardWidgetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateDashboardWidgetInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "createWidget"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.updateWidget",
+      "kind": "sdk-method",
+      "title": "Update widget",
+      "summary": "Update widget with customModules.updateWidget in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.updateWidget",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "widgetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateDashboardWidgetInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.updateWidget(organizationId: string, widgetId: string, input: UpdateDashboardWidgetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.updateWidget(organizationId: string, widgetId: string, input: UpdateDashboardWidgetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `widgetId` | `string` | Yes |  |\n| `input` | `UpdateDashboardWidgetInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.dashboard-widget\"; id: string; userId: string | null; kind: \"record-count\" | \"status-breakdown\" | \"recent-records\"; moduleId: string; config: unknown; position: number; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "updateWidget"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.deleteWidget",
+      "kind": "sdk-method",
+      "title": "Delete widget",
+      "summary": "Delete widget with customModules.deleteWidget in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.deleteWidget",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "widgetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.deleteWidget(organizationId: string, widgetId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.deleteWidget(organizationId: string, widgetId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `widgetId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "deleteWidget"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

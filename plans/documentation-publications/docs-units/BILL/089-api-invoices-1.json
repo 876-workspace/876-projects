@@ -1,0 +1,756 @@
+{
+  "batchId": "docs-bill-api-invoices-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/invoices",
+      "kind": "endpoint",
+      "title": "List invoices for one organization or all organizations",
+      "summary": "List invoices for one organization or all organizations through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/invoices",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"OPEN\" | \"SENT\" | \"PARTIALLY_PAID\" | \"OVERDUE\" | \"PAID\" | \"UNCOLLECTIBLE\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": "Lifecycle and collection status of an invoice:\n- `DRAFT`: Editable draft invoice not yet finalized.\n- `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization.\n- `OPEN`: Finalized invoice awaiting payment without a send record.\n- `SENT`: Finalized invoice delivered to the customer with a balance due.\n- `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining.\n- `OVERDUE`: Past its dueAt date with an unpaid balance.\n- `PAID`: Fully settled with zero amountDue.\n- `UNCOLLECTIBLE`: Remaining receivable written off as bad debt.\n- `VOID`: Voided after finalization with postings reversed."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "invoice"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "customFields": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "organizationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "organizationId",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "workspace"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "hasMore": {
+                    "type": "boolean"
+                  },
+                  "nextCursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "nextCursor"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/invoices\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | query | `string` | No |  |\n| `status` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"OPEN\" \\| \"SENT\" \\| \"PARTIALLY_PAID\" \\| \"OVERDUE\" \\| \"PAID\" \\| \"UNCOLLECTIBLE\" \\| \"VOID\"` | No | Lifecycle and collection status of an invoice: - `DRAFT`: Editable draft invoice not yet finalized. - `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization. - `OPEN`: Finalized invoice awaiting payment without a send record. - `SENT`: Finalized invoice delivered to the customer with a balance due. - `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining. - `OVERDUE`: Past its dueAt date with an unpaid balance. - `PAID`: Fully settled with zero amountDue. - `UNCOLLECTIBLE`: Remaining receivable written off as bad debt. - `VOID`: Voided after finalization with postings reversed. |\n| `limit` | query | `integer` | No | Default 50. |\n| `cursor` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /credit-notes",
+      "kind": "endpoint",
+      "title": "List credit notes",
+      "summary": "Returns a cursor-paginated list of customer credit notes in the active Billing workspace, optionally filtered by status or search query.",
+      "fields": {
+        "method": "GET",
+        "path": "/credit-notes",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"OPEN\" | \"CLOSED\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": "Lifecycle status of the credit note.\n- `DRAFT`: Editable before issuance.\n- `PENDING_APPROVAL`: Awaiting approval workflow.\n- `OPEN`: Issued with unapplied credit remaining.\n- `CLOSED`: Fully applied or refunded.\n- `VOID`: Reversed and no longer usable."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNoteList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /credit-notes\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"OPEN\" \\| \"CLOSED\" \\| \"VOID\"` | No | Lifecycle status of the credit note. - `DRAFT`: Editable before issuance. - `PENDING_APPROVAL`: Awaiting approval workflow. - `OPEN`: Issued with unapplied credit remaining. - `CLOSED`: Fully applied or refunded. - `VOID`: Reversed and no longer usable. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_credit_notes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /credit-notes",
+      "kind": "endpoint",
+      "title": "Create a credit note",
+      "summary": "Creates a customer credit note with credited line items, either saved in `DRAFT` status (`saveAsDraft: true`) or issued immediately as `OPEN` and posted to…",
+      "fields": {
+        "method": "POST",
+        "path": "/credit-notes",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CreditNoteCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /credit-notes\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Workspace-defined custom field values stored on the credit note, keyed by field slug. |\n| `number` | `string \\| null` | No | Optional manual credit note number used instead of the sequence when manual document numbering is enabled. |\n| `customerId` | `string` | Yes | Opaque identifier of the customer receiving the credit balance. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code of the credit note; must match any referenced invoice or Sales Receipt. |\n| `invoiceId` | `string \\| null` | No | Optional issued invoice identifier credited by this credit note; mutually exclusive with `salesReceiptId`. Combined non-void credit notes linked to an invoice cannot exceed its total. |\n| `salesReceiptId` | `string \\| null` | No | Optional Sales Receipt identifier credited by this credit note; mutually exclusive with `invoiceId`. |\n| `reason` | `string \\| null` | No | Short commercial reason explaining why the credit note was issued. |\n| `notes` | `string \\| null` | No | Optional customer-visible notes printed on the credit note PDF. |\n| `terms` | `string \\| null` | No | Optional commercial terms printed on the credit note PDF. |\n| `issueAt` | `integer` | No | Credit note issue date and time in Unix epoch seconds; defaults to now when omitted. |\n| `saveAsDraft` | `boolean` | No | When true, saves the credit note in `DRAFT` status instead of issuing it immediately. |\n| `lines` | `CreditNoteLineInput[]` | Yes | One to 200 credited line items whose amounts determine the credit note subtotal, tax, and total. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_credit_notes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /credit-notes/{creditNoteId}",
+      "kind": "endpoint",
+      "title": "Delete a draft credit note",
+      "summary": "Deletes a draft credit note and its lines.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/credit-notes/{creditNoteId}",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNoteDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /credit-notes/{creditNoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_credit_notes_creditNoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /credit-notes/{creditNoteId}",
+      "kind": "endpoint",
+      "title": "Retrieve a credit note",
+      "summary": "Returns the serialized credit note including its lines, customer summary, exchange snapshot, allocations, and custom field values.",
+      "fields": {
+        "method": "GET",
+        "path": "/credit-notes/{creditNoteId}",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /credit-notes/{creditNoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_credit_notes_creditNoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /credit-notes/{creditNoteId}",
+      "kind": "endpoint",
+      "title": "Update a draft credit note",
+      "summary": "Edits the number, reason, notes, terms, issue date, custom fields or lines of a draft credit note.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/credit-notes/{creditNoteId}",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CreditNoteUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /credit-notes/{creditNoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Workspace-defined custom field values to change, keyed by field slug. |\n| `number` | `string` | No | Manual credit note number; allowed only when manual document numbering is enabled. |\n| `reason` | `string \\| null` | No | Short commercial reason for the credit note. |\n| `notes` | `string \\| null` | No | Customer-visible notes printed on the credit note PDF. |\n| `terms` | `string \\| null` | No | Commercial terms printed on the credit note PDF. |\n| `issueAt` | `integer` | No | Credit note issue date and time in Unix epoch seconds. |\n| `lines` | `CreditNoteLineInput[]` | No | Replacement credited line items; the subtotal, tax and total are recomputed from them. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Updated |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_credit_notes_creditNoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /credit-notes/{creditNoteId}/apply",
+      "kind": "endpoint",
+      "title": "Apply a credit note",
+      "summary": "Applies available balance from an `OPEN` credit note against one or more open customer invoices, reducing each invoice amount due and closing the credit note…",
+      "fields": {
+        "method": "POST",
+        "path": "/credit-notes/{creditNoteId}/apply",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CreditNoteApplyBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /credit-notes/{creditNoteId}/apply\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `allocations` | `CreditNoteAllocationInput[]` | Yes | One to 100 distinct invoice credit allocations totaling no more than the credit note remaining balance. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Applied |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_credit_notes_creditNoteId_apply"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /credit-notes/{creditNoteId}/clone",
+      "kind": "endpoint",
+      "title": "Clone a credit note as a new draft",
+      "summary": "Copies editable credit note inputs into a fresh draft without copying linked invoices, receipts, allocations, refunds, or prior accounting entries.",
+      "fields": {
+        "method": "POST",
+        "path": "/credit-notes/{creditNoteId}/clone",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /credit-notes/{creditNoteId}/clone\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Draft credit note |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_credit-notes_creditNoteId_clone"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

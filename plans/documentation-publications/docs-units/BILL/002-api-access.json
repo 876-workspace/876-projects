@@ -1,0 +1,540 @@
+{
+  "batchId": "docs-bill-api-access",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /members/{userId}",
+      "kind": "endpoint",
+      "title": "Update a member Billing grant",
+      "summary": "Update a member Billing grant through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/members/{userId}",
+        "auth": "Requires a tenant OAuth token with the `members:write` permission.",
+        "params": [
+          {
+            "name": "userId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/MemberUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_member"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /members/{userId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `members:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `userId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `status` | `\"ACTIVE\" \\| \"SUSPENDED\"` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | billing_member returned |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_members_userId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /roles",
+      "kind": "endpoint",
+      "title": "List Billing roles",
+      "summary": "List Billing roles through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/roles",
+        "auth": "Requires a tenant OAuth token with the `roles:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing_role"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /roles\n```\n\nWho can call it: Requires a tenant OAuth token with the `roles:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | billing_role list |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_roles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /roles",
+      "kind": "endpoint",
+      "title": "Create a custom Billing role",
+      "summary": "Create a custom Billing role through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/roles",
+        "auth": "Requires a tenant OAuth token with the `roles:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/RoleCreateParams"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_role"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /roles\n```\n\nWho can call it: Requires a tenant OAuth token with the `roles:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `slug` | `string` | Yes |  |\n| `name` | `string` | Yes |  |\n| `description` | `string` | No |  |\n| `permissions` | `\"billing:access\" \\| \"dashboard:read\" \\| \"customers:read\" \\| \"customers:write\" \\| \"customers:delete\" \\| \"customers:export\" \\| \"customers:credit\" \\| \"catalog:read\" \\| \"catalog:write\" \\| \"catalog:delete\" \\| \"sales:read\" \\| \"sales:write\" \\| \"sales:export\" \\| \"invoices:approve\" \\| \"invoices:delete\" \\| \"invoices:void\" \\| \"quotes:approve\" \\| \"quotes:delete\" \\| \"sales-receipts:read\" \\| \"sales-receipts:write\" \\| \"sales-receipts:delete\" \\| \"sales-receipts:void\" \\| \"credit-notes:read\" \\| \"credit-notes:write\" \\| \"credit-notes:delete\" \\| \"credit-notes:void\" \\| \"price-lists:read\" \\| \"price-lists:write\" \\| \"price-lists:delete\" \\| \"recurring-invoices:read\" \\| \"recurring-invoices:write\" \\| \"recurring-invoices:delete\" \\| \"sales-orders:read\" \\| \"sales-orders:write\" \\| \"subscriptions:read\" \\| \"subscriptions:write\" \\| \"reports:read\" \\| \"reports:write\" \\| \"reports:export\" \\| \"settings:read\" \\| \"settings:write\" \\| \"currencies:read\" \\| \"currencies:write\" \\| \"taxes:read\" \\| \"taxes:write\" \\| \"members:read\" \\| \"members:write\" \\| \"roles:read\" \\| \"roles:write\" \\| \"vendors:read\" \\| \"vendors:write\" \\| \"accounting:read\" \\| \"accounting:write\" \\| \"accounting:post\" \\| \"accounting-periods:read\" \\| \"accounting-periods:write\" \\| \"purchases:read\" \\| \"purchases:write\" \\| \"expenses:read\" \\| \"expenses:write\" \\| \"expenses:approve\" \\| \"expenses:delete\" \\| \"expenses:void\" \\| \"banking:read\" \\| \"banking:write\" \\| \"banking:reveal\" \\| \"payments:read\" \\| \"payments:write\" \\| \"payments:delete\" \\| \"payments:approve\" \\| \"payments:export\" \\| \"payment_methods:read\" \\| \"payment_methods:write\" \\| \"time.view\" \\| \"time.manage\" \\| \"projects.view\" \\| \"projects.manage\" \\| \"projects.delete\" \\| \"time-billing.view\" \\| \"time-billing.manage\" \\| \"client-approvals.view\" \\| \"client-approvals.manage\" \\| \"client-approvals.approve\" \\| \"client-approvals.delete\"[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | billing_role created |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_roles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /roles/{roleId}",
+      "kind": "endpoint",
+      "title": "Delete a custom Billing role",
+      "summary": "Delete a custom Billing role through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/roles/{roleId}",
+        "auth": "Requires a tenant OAuth token with the `roles:write` permission.",
+        "params": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_role"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /roles/{roleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `roles:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `roleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | billing_role deleted |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_roles_roleId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /roles/{roleId}",
+      "kind": "endpoint",
+      "title": "Retrieve a Billing role",
+      "summary": "Retrieve a Billing role through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/roles/{roleId}",
+        "auth": "Requires a tenant OAuth token with the `roles:read` permission.",
+        "params": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_role"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /roles/{roleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `roles:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `roleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | billing_role returned |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_roles_roleId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /roles/{roleId}",
+      "kind": "endpoint",
+      "title": "Update a custom Billing role",
+      "summary": "Update a custom Billing role through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/roles/{roleId}",
+        "auth": "Requires a tenant OAuth token with the `roles:write` permission.",
+        "params": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/RoleUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing_role"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /roles/{roleId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `roles:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `roleId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `description` | `string \\| null` | No |  |\n| `permissions` | `\"billing:access\" \\| \"dashboard:read\" \\| \"customers:read\" \\| \"customers:write\" \\| \"customers:delete\" \\| \"customers:export\" \\| \"customers:credit\" \\| \"catalog:read\" \\| \"catalog:write\" \\| \"catalog:delete\" \\| \"sales:read\" \\| \"sales:write\" \\| \"sales:export\" \\| \"invoices:approve\" \\| \"invoices:delete\" \\| \"invoices:void\" \\| \"quotes:approve\" \\| \"quotes:delete\" \\| \"sales-receipts:read\" \\| \"sales-receipts:write\" \\| \"sales-receipts:delete\" \\| \"sales-receipts:void\" \\| \"credit-notes:read\" \\| \"credit-notes:write\" \\| \"credit-notes:delete\" \\| \"credit-notes:void\" \\| \"price-lists:read\" \\| \"price-lists:write\" \\| \"price-lists:delete\" \\| \"recurring-invoices:read\" \\| \"recurring-invoices:write\" \\| \"recurring-invoices:delete\" \\| \"sales-orders:read\" \\| \"sales-orders:write\" \\| \"subscriptions:read\" \\| \"subscriptions:write\" \\| \"reports:read\" \\| \"reports:write\" \\| \"reports:export\" \\| \"settings:read\" \\| \"settings:write\" \\| \"currencies:read\" \\| \"currencies:write\" \\| \"taxes:read\" \\| \"taxes:write\" \\| \"members:read\" \\| \"members:write\" \\| \"roles:read\" \\| \"roles:write\" \\| \"vendors:read\" \\| \"vendors:write\" \\| \"accounting:read\" \\| \"accounting:write\" \\| \"accounting:post\" \\| \"accounting-periods:read\" \\| \"accounting-periods:write\" \\| \"purchases:read\" \\| \"purchases:write\" \\| \"expenses:read\" \\| \"expenses:write\" \\| \"expenses:approve\" \\| \"expenses:delete\" \\| \"expenses:void\" \\| \"banking:read\" \\| \"banking:write\" \\| \"banking:reveal\" \\| \"payments:read\" \\| \"payments:write\" \\| \"payments:delete\" \\| \"payments:approve\" \\| \"payments:export\" \\| \"payment_methods:read\" \\| \"payment_methods:write\" \\| \"time.view\" \\| \"time.manage\" \\| \"projects.view\" \\| \"projects.manage\" \\| \"projects.delete\" \\| \"time-billing.view\" \\| \"time-billing.manage\" \\| \"client-approvals.view\" \\| \"client-approvals.manage\" \\| \"client-approvals.approve\" \\| \"client-approvals.delete\"[]` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | billing_role returned |\n| 4XX | `ErrorEnvelope` | Client-safe error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_roles_roleId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

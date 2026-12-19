@@ -1,0 +1,352 @@
+{
+  "batchId": "docs-proj-errors-projects-3",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/attendee-not-found",
+      "kind": "error",
+      "title": "Attendee not found",
+      "summary": "That person is not attending this event.",
+      "fields": {
+        "code": "projects/attendee-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId",
+          "PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId"
+        ],
+        "status": 404,
+        "meaning": "That person is not attending this event.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId.",
+          "Returned by PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/attendee-not-found` · HTTP 404\n\nThat person is not attending this event."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/events/:eventId/attendees/:userId`\n- `PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/attendee-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/authorization-context-unavailable",
+      "kind": "error",
+      "title": "Authorization context unavailable",
+      "summary": "The active session and assignment authorization could not be resolved.",
+      "fields": {
+        "code": "projects/authorization-context-unavailable",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization"
+        ],
+        "status": 403,
+        "meaning": "The active session and assignment authorization could not be resolved.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/authorization-context-unavailable` · HTTP 403\n\nThe active session and assignment authorization could not be resolved."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `GET /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/runs/delivery/harness-sessions/:sessionId/authorization`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/authorization-context-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/authorization-denied",
+      "kind": "error",
+      "title": "Authorization denied",
+      "summary": "Current session permission does not authorize this work mutation.",
+      "fields": {
+        "code": "projects/authorization-denied",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Current session permission does not authorize this work mutation.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/authorization-denied` · HTTP 403\n\nCurrent session permission does not authorize this work mutation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/authorization-denied"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/automation-rule-not-found",
+      "kind": "error",
+      "title": "Automation rule not found",
+      "summary": "The automation rule could not be found.",
+      "fields": {
+        "code": "projects/automation-rule-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/automation-rules/:id",
+          "GET /v1/organizations/:organizationId/automation-rules/:id",
+          "PATCH /v1/organizations/:organizationId/automation-rules/:id",
+          "GET /v1/organizations/:organizationId/automation-rules/:id/runs",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons"
+        ],
+        "status": 404,
+        "meaning": "The automation rule could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by GET /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by GET /v1/organizations/:organizationId/automation-rules/:id/runs.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/automation-rule-not-found` · HTTP 404\n\nThe automation rule could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/automation-rules/:id`\n- `GET /v1/organizations/:organizationId/automation-rules/:id`\n- `PATCH /v1/organizations/:organizationId/automation-rules/:id`\n- `GET /v1/organizations/:organizationId/automation-rules/:id/runs`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/automation-rule-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/automation-subject-not-found",
+      "kind": "error",
+      "title": "Automation subject not found",
+      "summary": "The automation subject could not be found.",
+      "fields": {
+        "code": "projects/automation-subject-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/automation/drain",
+          "POST /internal/automation/drain",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test"
+        ],
+        "status": 404,
+        "meaning": "The automation subject could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/automation/drain.",
+          "Returned by POST /internal/automation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/automation-subject-not-found` · HTTP 404\n\nThe automation subject could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/automation/drain`\n- `POST /internal/automation/drain`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/automation-subject-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/baseline-not-found",
+      "kind": "error",
+      "title": "Baseline not found",
+      "summary": "The baseline could not be found.",
+      "fields": {
+        "code": "projects/baseline-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/baselines/:baselineId/comparison",
+          "DELETE /v1/organizations/:organizationId/projects/baselines/:baselineId",
+          "GET /v1/organizations/:organizationId/projects/baselines/:baselineId"
+        ],
+        "status": 404,
+        "meaning": "The baseline could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/baselines/:baselineId/comparison.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/baselines/:baselineId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/baselines/:baselineId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/baseline-not-found` · HTTP 404\n\nThe baseline could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/baselines/:baselineId/comparison`\n- `DELETE /v1/organizations/:organizationId/projects/baselines/:baselineId`\n- `GET /v1/organizations/:organizationId/projects/baselines/:baselineId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/baseline-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/behaviour-change-not-found",
+      "kind": "error",
+      "title": "Behaviour change not found",
+      "summary": "The behaviour change could not be found.",
+      "fields": {
+        "code": "projects/behaviour-change-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise"
+        ],
+        "status": 404,
+        "meaning": "The behaviour change could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/behaviour-change-not-found` · HTTP 404\n\nThe behaviour change could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/behaviour-change-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/billing-config-not-found",
+      "kind": "error",
+      "title": "Billing config not found",
+      "summary": "The billing configuration for this project could not be found.",
+      "fields": {
+        "code": "projects/billing-config-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/billing",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone",
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts",
+          "POST /v1/organizations/:organizationId/projects/:projectId/save-as-template"
+        ],
+        "status": 404,
+        "meaning": "The billing configuration for this project could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/billing.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/save-as-template."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/billing-config-not-found` · HTTP 404\n\nThe billing configuration for this project could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/billing`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`\n- `POST /v1/organizations/:organizationId/projects/:projectId/save-as-template`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/billing-config-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

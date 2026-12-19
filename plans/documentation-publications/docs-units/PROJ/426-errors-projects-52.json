@@ -1,0 +1,421 @@
+{
+  "batchId": "docs-proj-errors-projects-52",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/release-not-ready",
+      "kind": "error",
+      "title": "Release not ready",
+      "summary": "{n} readiness checks block this release: {labels}.",
+      "fields": {
+        "code": "projects/release-not-ready",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 409,
+        "meaning": "{n} readiness checks block this release: {labels}.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-not-ready` · HTTP 409\n\n{n} readiness checks block this release: {labels}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-not-ready"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-notes-invalid",
+      "kind": "error",
+      "title": "Release notes invalid",
+      "summary": "The notes have {n} problems; see warnings.",
+      "fields": {
+        "code": "projects/release-notes-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes"
+        ],
+        "status": 422,
+        "meaning": "The notes have {n} problems; see warnings.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-notes-invalid` · HTTP 422\n\nThe notes have {n} problems; see warnings."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-notes-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-project-mismatch",
+      "kind": "error",
+      "title": "Release project mismatch",
+      "summary": "The release does not belong to the issue project.",
+      "fields": {
+        "code": "projects/release-project-mismatch",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 400,
+        "meaning": "The release does not belong to the issue project.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-project-mismatch` · HTTP 400\n\nThe release does not belong to the issue project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-project-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-publish-incomplete",
+      "kind": "error",
+      "title": "Release publish incomplete",
+      "summary": "Release {unit} {version} needs {missing} before it can be published.",
+      "fields": {
+        "code": "projects/release-publish-incomplete",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 422,
+        "meaning": "Release {unit} {version} needs {missing} before it can be published.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-publish-incomplete` · HTTP 422\n\nRelease {unit} {version} needs {missing} before it can be published."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-publish-incomplete"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-revision-conflict",
+      "kind": "error",
+      "title": "Release revision conflict",
+      "summary": "The release changed since it was read. Reload it and retry with the current revision.",
+      "fields": {
+        "code": "projects/release-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes/:view/approve"
+        ],
+        "status": 409,
+        "meaning": "The release changed since it was read. Reload it and retry with the current revision.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes/:view/approve."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-revision-conflict` · HTTP 409\n\nThe release changed since it was read. Reload it and retry with the current revision."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes/:view/approve`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-standards-check-required",
+      "kind": "error",
+      "title": "Release standards check required",
+      "summary": "This organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports.",
+      "fields": {
+        "code": "projects/release-standards-check-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 409,
+        "meaning": "This organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-standards-check-required` · HTTP 409\n\nThis organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-standards-check-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-transition-invalid",
+      "kind": "error",
+      "title": "Release transition invalid",
+      "summary": "Release {unit} {version} is {status} and cannot become {to}.",
+      "fields": {
+        "code": "projects/release-transition-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 409,
+        "meaning": "Release {unit} {version} is {status} and cannot become {to}.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-transition-invalid` · HTTP 409\n\nRelease {unit} {version} is {status} and cannot become {to}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-transition-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-unit-not-found",
+      "kind": "error",
+      "title": "Release unit not found",
+      "summary": "No release unit {unit} in this Project. List units with projects_read resource release_unit.",
+      "fields": {
+        "code": "projects/release-unit-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /public/changelog/:organizationSlug/:unitKey",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/compare",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/rollback",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/status",
+          "GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/whats-new",
+          "GET /v1/organizations/:organizationId/projects/:projectId/releases"
+        ],
+        "status": 404,
+        "meaning": "No release unit {unit} in this Project. List units with projects_read resource release_unit.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /public/changelog/:organizationSlug/:unitKey.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/compare.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/rollback.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/status.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/whats-new.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/releases."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-unit-not-found` · HTTP 404\n\nNo release unit {unit} in this Project. List units with projects_read resource release_unit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /public/changelog/:organizationSlug/:unitKey`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/change-entries`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/compare`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/rollback`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/status`\n- `GET /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/whats-new`\n- `GET /v1/organizations/:organizationId/projects/:projectId/releases`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-unit-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

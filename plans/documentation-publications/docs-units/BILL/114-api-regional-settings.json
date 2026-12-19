@@ -1,0 +1,772 @@
+{
+  "batchId": "docs-bill-api-regional-settings",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /documents/draft-seller-address",
+      "kind": "endpoint",
+      "title": "Apply or preserve seller address on open draft documents",
+      "summary": "Invalidates cached seller profile data and either pins the previous address on existing open drafts (new-only) or clears pinned draft addresses so open drafts…",
+      "fields": {
+        "method": "POST",
+        "path": "/documents/draft-seller-address",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/DraftSellerAddressSyncBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DraftSellerAddressSyncResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /documents/draft-seller-address\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `scope` | `\"new-only\" \\| \"refresh-drafts\"` | Yes | How open draft documents handle the workspace seller address update: - `new-only`: Pins the previous seller address on open drafts. - `refresh-drafts`: Updates open drafts to use the new seller address. |\n| `previousAddress` | `SellerAddressSnapshot \\| null` | No | Prior seller address snapshot pinned onto open drafts when scope is new-only, or null/omitted when refreshing drafts. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_documents_draft_seller_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/documents/draft-seller-address",
+      "kind": "endpoint",
+      "title": "Apply or preserve seller address on open draft documents",
+      "summary": "Invalidates cached seller profile data and either pins the previous address on existing open drafts (new-only) or clears pinned draft addresses so open drafts…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/documents/draft-seller-address",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DraftSellerAddressSyncBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DraftSellerAddressSyncResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/documents/draft-seller-address\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `scope` | `\"new-only\" \\| \"refresh-drafts\"` | Yes | How open draft documents handle the workspace seller address update: - `new-only`: Pins the previous seller address on open drafts. - `refresh-drafts`: Updates open drafts to use the new seller address. |\n| `previousAddress` | `SellerAddressSnapshot \\| null` | No | Prior seller address snapshot pinned onto open drafts when scope is new-only, or null/omitted when refreshing drafts. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_documents_draft_seller_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/regional-settings",
+      "kind": "endpoint",
+      "title": "Retrieve organization regional settings",
+      "summary": "Retrieve organization regional settings through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/regional-settings",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "regional_settings"
+                  },
+                  "dateFormat": {
+                    "type": "string",
+                    "enum": [
+                      "dd-MM-yyyy",
+                      "MM-dd-yyyy",
+                      "yyyy-MM-dd",
+                      "MMM d, yyyy"
+                    ]
+                  },
+                  "dateSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "-",
+                      "/",
+                      "."
+                    ]
+                  },
+                  "defaultLanguage": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 16
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "workWeekStartDay": {
+                    "type": "string",
+                    "enum": [
+                      "sunday",
+                      "monday",
+                      "saturday"
+                    ]
+                  },
+                  "supportedLanguages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 16
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "dateFormat",
+                  "dateSeparator",
+                  "defaultLanguage",
+                  "timezone",
+                  "workWeekStartDay",
+                  "supportedLanguages"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/regional-settings\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_regional_settings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/regional-settings",
+      "kind": "endpoint",
+      "title": "Update organization regional settings",
+      "summary": "Update organization regional settings through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/regional-settings",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "dateFormat": {
+              "type": "string",
+              "enum": [
+                "dd-MM-yyyy",
+                "MM-dd-yyyy",
+                "yyyy-MM-dd",
+                "MMM d, yyyy"
+              ]
+            },
+            "dateSeparator": {
+              "type": "string",
+              "enum": [
+                "-",
+                "/",
+                "."
+              ]
+            },
+            "defaultLanguage": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 16
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "workWeekStartDay": {
+              "type": "string",
+              "enum": [
+                "sunday",
+                "monday",
+                "saturday"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "regional_settings"
+                  },
+                  "dateFormat": {
+                    "type": "string",
+                    "enum": [
+                      "dd-MM-yyyy",
+                      "MM-dd-yyyy",
+                      "yyyy-MM-dd",
+                      "MMM d, yyyy"
+                    ]
+                  },
+                  "dateSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "-",
+                      "/",
+                      "."
+                    ]
+                  },
+                  "defaultLanguage": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 16
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "workWeekStartDay": {
+                    "type": "string",
+                    "enum": [
+                      "sunday",
+                      "monday",
+                      "saturday"
+                    ]
+                  },
+                  "supportedLanguages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 16
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "dateFormat",
+                  "dateSeparator",
+                  "defaultLanguage",
+                  "timezone",
+                  "workWeekStartDay",
+                  "supportedLanguages"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/regional-settings\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `dateFormat` | `\"dd-MM-yyyy\" \\| \"MM-dd-yyyy\" \\| \"yyyy-MM-dd\" \\| \"MMM d, yyyy\"` | No |  |\n| `dateSeparator` | `\"-\" \\| \"/\" \\| \".\"` | No |  |\n| `defaultLanguage` | `string` | No |  |\n| `timezone` | `string` | No |  |\n| `workWeekStartDay` | `\"sunday\" \\| \"monday\" \\| \"saturday\"` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_regional_settings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /regional-settings",
+      "kind": "endpoint",
+      "title": "Retrieve organization regional settings",
+      "summary": "Retrieve organization regional settings through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/regional-settings",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "regional_settings"
+                  },
+                  "dateFormat": {
+                    "type": "string",
+                    "enum": [
+                      "dd-MM-yyyy",
+                      "MM-dd-yyyy",
+                      "yyyy-MM-dd",
+                      "MMM d, yyyy"
+                    ]
+                  },
+                  "dateSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "-",
+                      "/",
+                      "."
+                    ]
+                  },
+                  "defaultLanguage": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 16
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "workWeekStartDay": {
+                    "type": "string",
+                    "enum": [
+                      "sunday",
+                      "monday",
+                      "saturday"
+                    ]
+                  },
+                  "supportedLanguages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 16
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "dateFormat",
+                  "dateSeparator",
+                  "defaultLanguage",
+                  "timezone",
+                  "workWeekStartDay",
+                  "supportedLanguages"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /regional-settings\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_regional_settings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /regional-settings",
+      "kind": "endpoint",
+      "title": "Update organization regional settings",
+      "summary": "Update organization regional settings through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/regional-settings",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "dateFormat": {
+              "type": "string",
+              "enum": [
+                "dd-MM-yyyy",
+                "MM-dd-yyyy",
+                "yyyy-MM-dd",
+                "MMM d, yyyy"
+              ]
+            },
+            "dateSeparator": {
+              "type": "string",
+              "enum": [
+                "-",
+                "/",
+                "."
+              ]
+            },
+            "defaultLanguage": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 16
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "workWeekStartDay": {
+              "type": "string",
+              "enum": [
+                "sunday",
+                "monday",
+                "saturday"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "regional_settings"
+                  },
+                  "dateFormat": {
+                    "type": "string",
+                    "enum": [
+                      "dd-MM-yyyy",
+                      "MM-dd-yyyy",
+                      "yyyy-MM-dd",
+                      "MMM d, yyyy"
+                    ]
+                  },
+                  "dateSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "-",
+                      "/",
+                      "."
+                    ]
+                  },
+                  "defaultLanguage": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 16
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "workWeekStartDay": {
+                    "type": "string",
+                    "enum": [
+                      "sunday",
+                      "monday",
+                      "saturday"
+                    ]
+                  },
+                  "supportedLanguages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 16
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "dateFormat",
+                  "dateSeparator",
+                  "defaultLanguage",
+                  "timezone",
+                  "workWeekStartDay",
+                  "supportedLanguages"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /regional-settings\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `dateFormat` | `\"dd-MM-yyyy\" \\| \"MM-dd-yyyy\" \\| \"yyyy-MM-dd\" \\| \"MMM d, yyyy\"` | No |  |\n| `dateSeparator` | `\"-\" \\| \"/\" \\| \".\"` | No |  |\n| `defaultLanguage` | `string` | No |  |\n| `timezone` | `string` | No |  |\n| `workWeekStartDay` | `\"sunday\" \\| \"monday\" \\| \"saturday\"` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_regional_settings"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

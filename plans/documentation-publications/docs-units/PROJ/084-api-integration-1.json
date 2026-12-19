@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-proj-api-integration-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/exports/time-entries.csv",
+      "kind": "endpoint",
+      "title": "Retrieve the time entries document",
+      "summary": "Retrieve the time entries document through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/exports/time-entries.csv",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/exports/time-entries.csv\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/exports/time-entries.csv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/exports/work-items.csv",
+      "kind": "endpoint",
+      "title": "Retrieve the work items document",
+      "summary": "Retrieve the work items document through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/exports/work-items.csv",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/invalid-issue-filter",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/exports/work-items.csv\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-issue-filter`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/exports/work-items.csv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/goals",
+      "kind": "endpoint",
+      "title": "List goals",
+      "summary": "List goals through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/goals",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/goals\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/goals"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/integration/goals",
+      "kind": "endpoint",
+      "title": "Create a goal",
+      "summary": "Create a goal through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/integration/goals",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "errors": [
+          "projects/goal-key-taken",
+          "projects/invalid-parent-goal",
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/integration/goals\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-key-taken`\n- `projects/invalid-parent-goal`\n- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "POST /v1/integration/goals"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/goals/:goalId",
+      "kind": "endpoint",
+      "title": "Retrieve a goal",
+      "summary": "Retrieve a goal through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/goals/:goalId",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/goal-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/goals/:goalId\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `goalId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/goals/:goalId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/integration/goals/:goalId",
+      "kind": "endpoint",
+      "title": "Update a goal",
+      "summary": "Update a goal through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/integration/goals/:goalId",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/goal-not-found",
+          "projects/invalid-parent-goal",
+          "projects/invalid-request",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/integration/goals/:goalId\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `goalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/goal-not-found`\n- `projects/invalid-parent-goal`\n- `projects/invalid-request`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "PATCH /v1/integration/goals/:goalId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/openapi.json",
+      "kind": "endpoint",
+      "title": "Retrieve the openapi document",
+      "summary": "Retrieve the openapi document through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/openapi.json",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/openapi.json\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/openapi.json"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/integration/projects",
+      "kind": "endpoint",
+      "title": "List projects",
+      "summary": "List projects through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/integration/projects",
+        "auth": "An integration client credential for an installed integration.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/integration/projects\n```\n\nWho can call it: An integration client credential for an installed integration.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/integration/integration.routes.ts",
+          "symbol": "GET /v1/integration/projects"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

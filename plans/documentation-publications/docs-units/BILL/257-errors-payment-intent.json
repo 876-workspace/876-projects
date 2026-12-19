@@ -1,0 +1,77 @@
+{
+  "batchId": "docs-bill-errors-payment-intent",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/payment-intent/invalid-transition",
+      "kind": "error",
+      "title": "Invalid transition",
+      "summary": "The payment-intent/invalid-transition error of the Billing API.",
+      "fields": {
+        "code": "payment-intent/invalid-transition",
+        "namespace": "payment-intent",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-intent/invalid-transition`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-intents/payment-intents.service.ts",
+          "symbol": "payment-intent/invalid-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/payment-intent/manual-settlement-unavailable",
+      "kind": "error",
+      "title": "Manual settlement unavailable",
+      "summary": "The payment-intent/manual-settlement-unavailable error of the Billing API.",
+      "fields": {
+        "code": "payment-intent/manual-settlement-unavailable",
+        "namespace": "payment-intent",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-intent/manual-settlement-unavailable`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-intents/payment-intents.service.ts",
+          "symbol": "payment-intent/manual-settlement-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/payment-intent/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The payment-intent/not-found error of the Billing API.",
+      "fields": {
+        "code": "payment-intent/not-found",
+        "namespace": "payment-intent",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-intent/not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-intents/payment-intents.service.ts",
+          "symbol": "payment-intent/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

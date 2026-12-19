@@ -1,0 +1,196 @@
+{
+  "batchId": "docs-sto-errors-storage-3",
+  "units": [
+    {
+      "unitKey": "error:apps/storage-api/storage/route-not-found",
+      "kind": "error",
+      "title": "Route not found",
+      "summary": "The upload route was not found.",
+      "fields": {
+        "code": "storage/route-not-found",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The upload route was not found."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/route-not-found` · HTTP 404\n\nThe upload route was not found."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/route-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/unauthorized",
+      "kind": "error",
+      "title": "Unauthorized in storage",
+      "summary": "The storage credential is invalid.",
+      "fields": {
+        "code": "storage/unauthorized",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The storage credential is invalid."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/unauthorized` · HTTP 401\n\nThe storage credential is invalid."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/upload-expired",
+      "kind": "error",
+      "title": "Upload expired",
+      "summary": "The upload session has expired.",
+      "fields": {
+        "code": "storage/upload-expired",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 410,
+        "meaning": "The upload session has expired."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/upload-expired` · HTTP 410\n\nThe upload session has expired."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/upload-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/upload-incomplete",
+      "kind": "error",
+      "title": "Upload incomplete",
+      "summary": "The uploaded object was not found.",
+      "fields": {
+        "code": "storage/upload-incomplete",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The uploaded object was not found."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/upload-incomplete` · HTTP 409\n\nThe uploaded object was not found."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/upload-incomplete"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/upload-not-found",
+      "kind": "error",
+      "title": "Upload not found",
+      "summary": "The upload session was not found.",
+      "fields": {
+        "code": "storage/upload-not-found",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The upload session was not found."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/upload-not-found` · HTTP 404\n\nThe upload session was not found."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/upload-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/upload-verification-failed",
+      "kind": "error",
+      "title": "Upload verification failed",
+      "summary": "The uploaded object did not match the signed declaration.",
+      "fields": {
+        "code": "storage/upload-verification-failed",
+        "namespace": "storage",
+        "thrownBy": [
+          "POST /v1/files/{file_id}/verify-agreement"
+        ],
+        "status": 422,
+        "meaning": "The uploaded object did not match the signed declaration.",
+        "causes": [
+          "Returned by POST /v1/files/{file_id}/verify-agreement."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/upload-verification-failed` · HTTP 422\n\nThe uploaded object did not match the signed declaration."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/files/{file_id}/verify-agreement`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/upload-verification-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/uploader-not-allowed",
+      "kind": "error",
+      "title": "Uploader not allowed",
+      "summary": "This service may not upload to this route.",
+      "fields": {
+        "code": "storage/uploader-not-allowed",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This service may not upload to this route."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/uploader-not-allowed` · HTTP 403\n\nThis service may not upload to this route."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/uploader-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

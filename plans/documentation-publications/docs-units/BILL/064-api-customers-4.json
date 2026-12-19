@@ -1,0 +1,866 @@
+{
+  "batchId": "docs-bill-api-customers-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/view-fields",
+      "kind": "endpoint",
+      "title": "List customer view fields",
+      "summary": "Lists the fields a customer view can filter, sort or group by, with each field type, options and group.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/view-fields",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/view-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers",
+      "kind": "endpoint",
+      "title": "List organization Billing customers",
+      "summary": "Returns a cursor-paginated page of customers belonging to the target 876 organization workspace, filtered by search text, status, saved-view criteria, linked…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Case-insensitive search text matched against display label, company, email address, or external reference."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "type": "string | string[]",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated list or repeated query values restricting results to specific customer identifiers."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward pagination cursor returning rows after the specified customer identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward pagination cursor returning rows before the specified customer identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of customer records returned in a single page, from 1 through 100; defaults to 100."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"ACTIVE\" | \"ARCHIVED\"",
+            "required": false,
+            "default": null,
+            "description": "Restricts returned rows to one lifecycle state:\n- `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments.\n- `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances."
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filters to the customer linked to a specific 876 Core user identifier."
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filters to the customer linked to a specific 876 Core organization identifier."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n| `q` | query | `string` | No | Case-insensitive search text matched against display label, company, email address, or external reference. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `ids` | query | `string \\| string[]` | No | Comma-separated list or repeated query values restricting results to specific customer identifiers. |\n| `cursor` | query | `string` | No | Forward pagination cursor returning rows after the specified customer identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward pagination cursor returning rows before the specified customer identifier; cannot be combined with cursor. |\n| `limit` | query | `integer` | No | Maximum number of customer records returned in a single page, from 1 through 100; defaults to 100. Default 100. |\n| `status` | query | `\"ACTIVE\" \\| \"ARCHIVED\"` | No | Restricts returned rows to one lifecycle state: - `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments. - `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances. |\n| `user_id` | query | `string` | No | Filters to the customer linked to a specific 876 Core user identifier. |\n| `organization_id` | query | `string` | No | Filters to the customer linked to a specific 876 Core organization identifier. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/customers",
+      "kind": "endpoint",
+      "title": "Create an organization Billing customer",
+      "summary": "Creates a customer in the target 876 organization workspace on behalf of a connected app or platform service.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/customers",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Caller-generated key ensuring product app retries replay the original customer instead of creating duplicates; required for app credentials."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationCustomerCreateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [],
+        "idempotency": "Send an Idempotency-Key header: a retry with the same key and body returns the first result instead of repeating the change."
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/customers\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n| `Idempotency-Key` | header | `string` | No | Caller-generated key ensuring product app retries replay the original customer instead of creating duplicates; required for app credentials. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerNumber` | `string \\| null` | No | Customer code. Omit it to use automatic numbering when enabled. |\n| `customFields` | `object` | No | Map of workspace custom field keys to initial values validated against active customer field definitions. |\n| `defaultAddress` | `DefaultAddressInput` | No | Initial default postal billing address created alongside the customer record. |\n| `name` | `string` | Yes | Primary display title shown across quotes, invoices, statements, and lists; trimmed on write. |\n| `customerKind` | `\"INDIVIDUAL\" \\| \"BUSINESS\"` | No | Classifies the party as a person or a company; editable at any time: - `INDIVIDUAL`: Natural person billed in their own name. - `BUSINESS`: Registered company, organization, or trading entity. |\n| `customerType` | `\"EXTERNAL\" \\| \"CORE_USER\" \\| \"CORE_ORGANIZATION\"` | No | Controls how this party links to 876 Core; defaults to EXTERNAL: - `EXTERNAL`: Standalone party managed in Billing with no linked 876 identity. - `CORE_USER`: Linked to an 876 Core user account; requires `userId`. - `CORE_ORGANIZATION`: Linked to an 876 Core organization; requires `organizationId`. |\n| `organizationId` | `string \\| null` | No | 876 Core organization identifier required when creating a CORE_ORGANIZATION customer. |\n| `userId` | `string \\| null` | No | 876 Core user identifier required when creating a CORE_USER customer. |\n| `externalReference` | `string \\| null` | No | Unique workspace correlation key for matching this party in another system; rejected on app-scoped integration calls in favor of sourceExternalReference. |\n| `sourceExternalReference` | `string \\| null` | No | Calling app correlation key stored for first-party integrations; requires a product app credential. |\n| `salutation` | `string \\| null` | No | Optional honorific prefix printed before an individual name; null clears the value. |\n| `firstName` | `string \\| null` | No | Given name for an individual party; null clears the stored value. |\n| `lastName` | `string \\| null` | No | Family name for an individual party; null clears the stored value. |\n| `companyName` | `string \\| null` | No | Legal or trading business title printed on invoices and statements. |\n| `email` | `string \\| null` | No | Primary electronic mail address for sending invoices, quotes, and payment receipts. |\n| `phone` | `string \\| null` | No | Primary telephone number for reaching the customer. |\n| `workPhone` | `string \\| null` | No | Secondary office or landline telephone number; null clears the stored value. |\n| `website` | `string \\| null` | No | HTTP or HTTPS web address for the customer business; must include http:// or https://. |\n| `notes` | `string \\| null` | No | Internal staff remarks stored with the customer and hidden from customer-facing documents. |\n| `taxRegistrationNumber` | `string \\| null` | No | Government tax identifier such as TRN, VAT, GST, or EIN; trimmed on write and cleared when blank or null. |\n| `currency` | `string \\| null` | No | Three-letter ISO 4217 code enabled in the workspace; normalized to uppercase and defaults to the workspace currency when omitted. |\n| `language` | `string \\| null` | No | BCP 47 locale tag preferred for communications; defaults to the workspace language when omitted. |\n| `paymentTermId` | `string \\| null` | No | Default payment term identifier pre-filled on new invoices for this customer. |\n| `salespersonId` | `string \\| null` | No | Default salesperson identifier pre-filled on new quotes and invoices for this customer. |\n| `priceListId` | `string \\| null` | No | Default catalog price list identifier applied when pricing items for this customer. |\n| `taxBehaviorOverride` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\" \\| null` | No | Overrides the workspace tax calculation mode for new documents created for this party: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `defaultTaxRateId` | `string \\| null` | No | Active workspace tax rate identifier applied by default to taxable lines for this customer. |\n| `defaultTaxExemptionId` | `string \\| null` | No | Active customer-scoped tax exemption identifier waiving tax for this customer. |\n| `lateFeeExempt` | `boolean` | No | Exempts overdue invoices for this customer from automatic late-fee charges when true; defaults to false. |\n| `invoiceNotes` | `string \\| null` | No | Default customer-facing note copied onto newly created invoices for this customer. |\n| `invoiceTerms` | `string \\| null` | No | Default terms and conditions copied onto newly created invoices for this customer. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer returned |\n| 201 | `object` | customer created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Send an Idempotency-Key header: a retry with the same key and body returns the first result instead of repeating the change."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Delete an organization Billing customer",
+      "summary": "Archives or soft-deletes a customer owned by the target 876 organization workspace while preserving financial history, returning a deletion tombstone.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedCustomer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/customers/{customerId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Retrieve an organization Billing customer",
+      "summary": "Returns one customer belonging to the target 876 organization workspace, including its default address, primary contact, balances, and document counts.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers/{customerId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Update an organization Billing customer",
+      "summary": "Applies a partial update to an organization customer, including optional default billing address replacement and custom fields.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationCustomerUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/customers/{customerId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Map of workspace custom field keys to initial values validated against active customer field definitions. |\n| `name` | `string` | No | Primary display title shown across quotes, invoices, statements, and lists; trimmed on write. |\n| `customerKind` | `\"INDIVIDUAL\" \\| \"BUSINESS\"` | No | Changes whether the party is classified as a person or a company: - `INDIVIDUAL`: Natural person billed in their own name. - `BUSINESS`: Registered company, organization, or trading entity. |\n| `salutation` | `string \\| null` | No | Optional honorific prefix printed before an individual name; null clears the value. |\n| `firstName` | `string \\| null` | No | Given name for an individual party; null clears the stored value. |\n| `lastName` | `string \\| null` | No | Family name for an individual party; null clears the stored value. |\n| `companyName` | `string \\| null` | No | Legal or trading business title printed on invoices and statements. |\n| `email` | `string \\| null` | No | Primary electronic mail address for sending invoices, quotes, and payment receipts. |\n| `phone` | `string \\| null` | No | Primary telephone number for reaching the customer. |\n| `workPhone` | `string \\| null` | No | Secondary office or landline telephone number; null clears the stored value. |\n| `website` | `string \\| null` | No | HTTP or HTTPS web address for the customer business; must include http:// or https://. |\n| `notes` | `string \\| null` | No | Internal staff remarks stored with the customer and hidden from customer-facing documents. |\n| `taxRegistrationNumber` | `string \\| null` | No | Government tax identifier such as TRN, VAT, GST, or EIN; trimmed on write and cleared when blank or null. |\n| `currency` | `string \\| null` | No | Three-letter ISO 4217 code enabled in the workspace; normalized to uppercase and defaults to the workspace currency when omitted. |\n| `language` | `string \\| null` | No | BCP 47 locale tag preferred for communications; defaults to the workspace language when omitted. |\n| `paymentTermId` | `string \\| null` | No | Default payment term identifier pre-filled on new invoices for this customer. |\n| `salespersonId` | `string \\| null` | No | Default salesperson identifier pre-filled on new quotes and invoices for this customer. |\n| `priceListId` | `string \\| null` | No | Default catalog price list identifier applied when pricing items for this customer. |\n| `taxBehaviorOverride` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\" \\| null` | No | Overrides the workspace tax calculation mode for new documents created for this party: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `defaultTaxRateId` | `string \\| null` | No | Active workspace tax rate identifier applied by default to taxable lines for this customer. |\n| `defaultTaxExemptionId` | `string \\| null` | No | Active customer-scoped tax exemption identifier waiving tax for this customer. |\n| `lateFeeExempt` | `boolean` | No | Toggles whether overdue invoices for this customer are excluded from automatic late-fee runs. |\n| `invoiceNotes` | `string \\| null` | No | Default customer-facing note copied onto newly created invoices for this customer. |\n| `invoiceTerms` | `string \\| null` | No | Default terms and conditions copied onto newly created invoices for this customer. |\n| `status` | `\"ACTIVE\" \\| \"ARCHIVED\"` | No | Transitions the customer lifecycle state between active and archived: - `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments. - `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances. |\n| `defaultAddress` | `DefaultAddressInput` | No | Creates or replaces the default postal billing address attached to the customer. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/customers/{customerId}/link",
+      "kind": "endpoint",
+      "title": "Link an organization Billing customer to a Core identity",
+      "summary": "Links an unlinked organization customer to a verified 876 Core user identity.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/link",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerLinkParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/customers/{customerId}/link\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerType` | `\"CORE_USER\" \\| \"CORE_ORGANIZATION\"` | Yes | Target 876 Core identity kind to bind this customer record to: - `CORE_USER`: Links the customer to an individual 876 Core user; requires `userId`. - `CORE_ORGANIZATION`: Links the customer to an 876 Core organization; requires `organizationId`. |\n| `organizationId` | `string \\| null` | No | 876 Core organization identifier required when linking as CORE_ORGANIZATION. |\n| `userId` | `string \\| null` | No | 876 Core user identifier required when linking as CORE_USER. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer linked |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_customers_customerId_link"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/customers/{customerId}/opening-balance",
+      "kind": "endpoint",
+      "title": "Record a dated organization customer opening balance",
+      "summary": "Posts an opening receivable brought forward for a customer in the target 876 organization workspace as an open invoice, ledger debit, and finalized general…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/opening-balance",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "876 Core organization identifier selecting the Billing workspace for this integration call."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerOpeningBalanceParams"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/customers/{customerId}/opening-balance\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.customers.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `organizationId` | path | `string` | Yes | 876 Core organization identifier selecting the Billing workspace for this integration call. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `amount` | `integer` | Yes | Positive receivable balance brought forward in smallest currency units, such as cents. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 code enabled in the workspace; normalized to uppercase. |\n| `asOf` | `integer` | Yes | Unix epoch timestamp in seconds when the brought-forward receivable takes effect; must fall in an open accounting period. |\n| `reference` | `string \\| null` | No | Optional ledger or prior-system reference appended to the opening balance invoice description; null leaves it blank. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | invoice created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_customers_customerId_opening_balance"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

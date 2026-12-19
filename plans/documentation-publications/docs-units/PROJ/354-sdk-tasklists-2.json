@@ -1,0 +1,188 @@
+{
+  "batchId": "docs-proj-sdk-tasklists-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/taskLists.reorder",
+      "kind": "sdk-method",
+      "title": "Reorder task lists",
+      "summary": "Reorder task lists with taskLists.reorder in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.reorder",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ReorderTaskListsInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.reorder(organizationId: string, projectId: string, input: ReorderTaskListsInput, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.reorder(organizationId: string, projectId: string, input: ReorderTaskListsInput, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `ReorderTaskListsInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "reorder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.moveIssues",
+      "kind": "sdk-method",
+      "title": "Move issues",
+      "summary": "Move issues with taskLists.moveIssues in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.moveIssues",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "MoveTaskListIssuesInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.moveIssues(organizationId: string, id: string, input: MoveTaskListIssuesInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.moveIssues(organizationId: string, id: string, input: MoveTaskListIssuesInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `MoveTaskListIssuesInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "moveIssues"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.workBreakdown",
+      "kind": "sdk-method",
+      "title": "Work breakdown",
+      "summary": "Work breakdown with taskLists.workBreakdown in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.workBreakdown",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.workBreakdown(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"work-breakdown\"; projectId: string; goals: { goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; }; taskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; ungroupedTaskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | …",
+        "returns": {
+          "type": "Result<{ object: \"work-breakdown\"; projectId: string; goals: { goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; }; taskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; ungroupedTaskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; pa…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.workBreakdown(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"work-breakdown\"; projectId: string; goals: { goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; }; taskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; ungroupedTaskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | …\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"work-breakdown\"; projectId: string; goals: { goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; }; taskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; ungroupedTaskLists: { taskList: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }; issues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; parentIssueId: string | null; subIssueCount: number; }[]; }[]; unlistedIssues: { id: string; identifier: string; title: string; status: string; taskListId: string | null; goalId: string | null; pa…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "workBreakdown"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

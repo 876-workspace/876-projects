@@ -1,0 +1,119 @@
+{
+  "batchId": "docs-proj-sdk-code-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/code.createUserLink",
+      "kind": "sdk-method",
+      "title": "Create user link",
+      "summary": "Create user link with code.createUserLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.createUserLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ userId: string; githubUserId: string; githubLogin: string; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.createUserLink(organizationId: string, input: { userId: string; githubUserId: string; githubLogin: string; actorUserId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.createUserLink(organizationId: string, input: { userId: string; githubUserId: string; githubLogin: string; actorUserId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ userId: string; githubUserId: string; githubLogin: string; actorUserId?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "createUserLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.deleteUserLink",
+      "kind": "sdk-method",
+      "title": "Delete user link",
+      "summary": "Delete user link with code.deleteUserLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.deleteUserLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.deleteUserLink(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.deleteUserLink(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "deleteUserLink"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

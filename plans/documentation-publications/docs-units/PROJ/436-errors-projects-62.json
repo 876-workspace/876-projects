@@ -1,0 +1,392 @@
+{
+  "batchId": "docs-proj-errors-projects-62",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/team-not-found",
+      "kind": "error",
+      "title": "Team not found",
+      "summary": "Team not found.",
+      "fields": {
+        "code": "projects/team-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "POST /v1/organizations/:organizationId/initiatives",
+          "PATCH /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "GET /v1/organizations/:organizationId/issue-templates",
+          "POST /v1/organizations/:organizationId/issue-templates",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects",
+          "GET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+          "PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults",
+          "GET /v1/organizations/:organizationId/teams/:teamId/triage",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/snooze",
+          "GET /v1/organizations/:organizationId/teams/:teamId/triage/count"
+        ],
+        "status": 404,
+        "meaning": "Team not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by GET /v1/organizations/:organizationId/issue-templates.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by GET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults.",
+          "Returned by PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults.",
+          "Returned by GET /v1/organizations/:organizationId/teams/:teamId/triage.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/snooze.",
+          "Returned by GET /v1/organizations/:organizationId/teams/:teamId/triage/count."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-not-found` · HTTP 404\n\nTeam not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `POST /v1/organizations/:organizationId/initiatives`\n- `PATCH /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `GET /v1/organizations/:organizationId/issue-templates`\n- `POST /v1/organizations/:organizationId/issue-templates`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects`\n- `GET /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults`\n- `PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults`\n- `GET /v1/organizations/:organizationId/teams/:teamId/triage`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/snooze`\n- `GET /v1/organizations/:organizationId/teams/:teamId/triage/count`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-not-in-project",
+      "kind": "error",
+      "title": "Team not in project",
+      "summary": "The selected Team is not active and attached to this Project.",
+      "fields": {
+        "code": "projects/team-not-in-project",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/goals",
+          "PATCH /v1/integration/goals/:goalId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/goals",
+          "PATCH /v1/organizations/:organizationId/goals/:id",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize"
+        ],
+        "status": 422,
+        "meaning": "The selected Team is not active and attached to this Project.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/goals.",
+          "Returned by PATCH /v1/integration/goals/:goalId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/goals.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-not-in-project` · HTTP 422\n\nThe selected Team is not active and attached to this Project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "44 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/goals`\n- `PATCH /v1/integration/goals/:goalId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/goals`\n- `PATCH /v1/organizations/:organizationId/goals/:id`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-not-in-project"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-parent-membership-required",
+      "kind": "error",
+      "title": "Team parent membership required",
+      "summary": "A child Team still requires this parent membership.",
+      "fields": {
+        "code": "projects/team-parent-membership-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A child Team still requires this parent membership.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-parent-membership-required` · HTTP 409\n\nA child Team still requires this parent membership."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-parent-membership-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-private-not-entitled",
+      "kind": "error",
+      "title": "Team private not entitled",
+      "summary": "Private Teams are not included in this organization entitlement.",
+      "fields": {
+        "code": "projects/team-private-not-entitled",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Private Teams are not included in this organization entitlement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-private-not-entitled` · HTTP 403\n\nPrivate Teams are not included in this organization entitlement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-private-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-required",
+      "kind": "error",
+      "title": "Team required",
+      "summary": "Select a Team for this Issue.",
+      "fields": {
+        "code": "projects/team-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Select a Team for this Issue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-required` · HTTP 422\n\nSelect a Team for this Issue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-retired",
+      "kind": "error",
+      "title": "Team retired",
+      "summary": "Restore the Team before adding members or work.",
+      "fields": {
+        "code": "projects/team-retired",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Restore the Team before adding members or work.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-retired` · HTTP 409\n\nRestore the Team before adding members or work."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-retired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-workflow-not-customized",
+      "kind": "error",
+      "title": "Team workflow not customized",
+      "summary": "This Team uses the default workflow. Customize it first.",
+      "fields": {
+        "code": "projects/team-workflow-not-customized",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Team uses the default workflow. Customize it first.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-workflow-not-customized` · HTTP 409\n\nThis Team uses the default workflow. Customize it first."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-workflow-not-customized"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/template-dependency-cycle",
+      "kind": "error",
+      "title": "Template dependency cycle",
+      "summary": "The template dependencies would create a scheduling cycle.",
+      "fields": {
+        "code": "projects/template-dependency-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/preview",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone"
+        ],
+        "status": 422,
+        "meaning": "The template dependencies would create a scheduling cycle.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/preview.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/template-dependency-cycle` · HTTP 422\n\nThe template dependencies would create a scheduling cycle."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/preview`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/template-dependency-cycle"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

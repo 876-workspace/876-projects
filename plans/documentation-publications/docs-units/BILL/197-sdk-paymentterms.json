@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-paymentterms",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/paymentTerms",
+      "kind": "sdk-resource",
+      "title": "Payment terms",
+      "summary": "The paymentTerms resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "paymentTerms",
+        "package": "@876/billing",
+        "methods": [
+          "paymentTerms.list",
+          "paymentTerms.create",
+          "paymentTerms.update",
+          "paymentTerms.delete",
+          "paymentTerms.setDefault"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentTerms` is a resource of `@876/billing`. Call its methods on the client as `client.paymentTerms.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentTerms.list`\n- `paymentTerms.create`\n- `paymentTerms.update`\n- `paymentTerms.delete`\n- `paymentTerms.setDefault`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "paymentTerms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentTerms.list",
+      "kind": "sdk-method",
+      "title": "List payment terms",
+      "summary": "List payment terms with paymentTerms.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentTermListParams | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.list(params?: PaymentTermListParams | undefined, options?: RequestOptions | undefined): Promise<Result<List<PaymentTerm>>>",
+        "returns": {
+          "type": "Result<List<PaymentTerm>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.list(params?: PaymentTermListParams | undefined, options?: RequestOptions | undefined): Promise<Result<List<PaymentTerm>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentTermListParams \\| undefined` | No |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<PaymentTerm>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentTerms.create",
+      "kind": "sdk-method",
+      "title": "Create a payment term",
+      "summary": "Create a payment term with paymentTerms.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentTermCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.create(params: PaymentTermCreateParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.create(params: PaymentTermCreateParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentTermCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentTerms.update",
+      "kind": "sdk-method",
+      "title": "Update a payment term",
+      "summary": "Update a payment term with paymentTerms.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.update",
+        "parameters": [
+          {
+            "name": "paymentTermId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentTermUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.update(paymentTermId: string, params: PaymentTermUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentTerm>>",
+        "returns": {
+          "type": "Result<PaymentTerm>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.update(paymentTermId: string, params: PaymentTermUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentTerm>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentTermId` | `string` | Yes |  |\n| `params` | `PaymentTermUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentTerm>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentTerms.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment term",
+      "summary": "Delete a payment term with paymentTerms.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.delete",
+        "parameters": [
+          {
+            "name": "paymentTermId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.delete(paymentTermId: string, options?: RequestOptions | undefined): Promise<Result<PaymentTermDeleted>>",
+        "returns": {
+          "type": "Result<PaymentTermDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.delete(paymentTermId: string, options?: RequestOptions | undefined): Promise<Result<PaymentTermDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentTermId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentTermDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentTerms.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with paymentTerms.setDefault in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.setDefault",
+        "parameters": [
+          {
+            "name": "paymentTermId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.setDefault(paymentTermId: string, options?: RequestOptions | undefined): Promise<Result<PaymentTerm>>",
+        "returns": {
+          "type": "Result<PaymentTerm>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.setDefault(paymentTermId: string, options?: RequestOptions | undefined): Promise<Result<PaymentTerm>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentTermId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentTerm>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/commercial.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

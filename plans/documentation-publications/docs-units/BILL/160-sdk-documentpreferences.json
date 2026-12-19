@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-bill-sdk-documentpreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentPreferences",
+      "kind": "sdk-resource",
+      "title": "Document preferences",
+      "summary": "The documentPreferences resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "documentPreferences",
+        "package": "@876/billing",
+        "methods": [
+          "documentPreferences.list",
+          "documentPreferences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentPreferences` is a resource of `@876/billing`. Call its methods on the client as `client.documentPreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentPreferences.list`\n- `documentPreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentPreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentPreferences.list",
+      "kind": "sdk-method",
+      "title": "List document preferences",
+      "summary": "List document preferences with documentPreferences.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentPreferences",
+        "qualifiedName": "documentPreferences.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentPreferences.list(options?: RequestOptions | undefined): Promise<Result<List<DocumentPreference>>>",
+        "returns": {
+          "type": "Result<List<DocumentPreference>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentPreferences.list(options?: RequestOptions | undefined): Promise<Result<List<DocumentPreference>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<DocumentPreference>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-preferences.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentPreferences.update",
+      "kind": "sdk-method",
+      "title": "Update a document preference",
+      "summary": "Update a document preference with documentPreferences.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentPreferences",
+        "qualifiedName": "documentPreferences.update",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "DocumentPreferenceType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentPreferenceUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentPreferences.update(documentType: DocumentPreferenceType, params: DocumentPreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<DocumentPreference>>",
+        "returns": {
+          "type": "Result<DocumentPreference>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentPreferences.update(documentType: DocumentPreferenceType, params: DocumentPreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<DocumentPreference>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `DocumentPreferenceType` | Yes |  |\n| `params` | `DocumentPreferenceUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentPreference>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

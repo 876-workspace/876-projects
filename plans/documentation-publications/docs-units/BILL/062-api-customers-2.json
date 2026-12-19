@@ -1,0 +1,629 @@
+{
+  "batchId": "docs-bill-api-customers-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/activity",
+      "kind": "endpoint",
+      "title": "List customer activity timeline",
+      "summary": "Returns a cursor-paginated feed of immutable Billing audit events associated with the customer and its invoices, quotes, payments, and contacts.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/activity",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque cursor returning timeline records older than the specified entry identifier."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": "Maximum number of timeline items returned in one page, from 1 through 100; defaults to 50."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerActivityList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/activity\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `cursor` | query | `string` | No | Opaque cursor returning timeline records older than the specified entry identifier. |\n| `limit` | query | `integer` | No | Maximum number of timeline items returned in one page, from 1 through 100; defaults to 50. Default 50. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Customer activity |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_customerId_activity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/contacts",
+      "kind": "endpoint",
+      "title": "List customer contacts",
+      "summary": "Returns all contact persons attached to a customer in the authorized workspace, ordered with the primary contact first.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/contacts",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerContactList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/contacts\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | contact list |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_customers_customerId_contacts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /customers/{customerId}/contacts",
+      "kind": "endpoint",
+      "title": "Create a customer contact",
+      "summary": "Adds a new contact person to an existing customer.",
+      "fields": {
+        "method": "POST",
+        "path": "/customers/{customerId}/contacts",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerContactCreateParams"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerContactCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /customers/{customerId}/contacts\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `salutation` | `string \\| null` | No | Optional honorific prefix shown before the person name; null clears the stored value. |\n| `firstName` | `string \\| null` | No | Given name of the contact person; rejected when editing a contact linked to 876 Core. |\n| `lastName` | `string \\| null` | No | Family name of the contact person; rejected when editing a contact linked to 876 Core. |\n| `email` | `string \\| null` | No | Electronic mail address for document delivery; rejected when editing a contact linked to 876 Core. |\n| `workPhone` | `string \\| null` | No | Office or landline telephone number for the contact person; null clears the stored value. |\n| `mobilePhone` | `string \\| null` | No | Mobile telephone number for the contact person; null clears the stored value. |\n| `isPrimary` | `boolean` | No | Promotes this person to be the primary contact on the customer when true, demoting the previous primary contact. |\n| `includeInEmails` | `boolean` | No | Automatically copies this person on outbound document emails for the customer when true. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | contact created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_customers_customerId_contacts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /customers/{customerId}/contacts/{contactId}",
+      "kind": "endpoint",
+      "title": "Delete a customer contact",
+      "summary": "Permanently removes a contact person from a customer.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/customers/{customerId}/contacts/{contactId}",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target contact person belonging to the customer."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedCustomerContact"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /customers/{customerId}/contacts/{contactId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `contactId` | path | `string` | Yes | Opaque identifier of the target contact person belonging to the customer. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | contact deleted |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_customers_customerId_contacts_contactId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/contacts/{contactId}",
+      "kind": "endpoint",
+      "title": "Retrieve a customer contact",
+      "summary": "Returns one contact person attached to the specified customer within the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/contacts/{contactId}",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target contact person belonging to the customer."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerContact"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/contacts/{contactId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `contactId` | path | `string` | Yes | Opaque identifier of the target contact person belonging to the customer. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | contact returned |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_customers_customerId_contacts_contactId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /customers/{customerId}/contacts/{contactId}",
+      "kind": "endpoint",
+      "title": "Update a customer contact",
+      "summary": "Partially updates a customer contact person.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/customers/{customerId}/contacts/{contactId}",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target contact person belonging to the customer."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerContactUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerContact"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /customers/{customerId}/contacts/{contactId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `contactId` | path | `string` | Yes | Opaque identifier of the target contact person belonging to the customer. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `salutation` | `string \\| null` | No | Optional honorific prefix shown before the person name; null clears the stored value. |\n| `firstName` | `string \\| null` | No | Given name of the contact person; rejected when editing a contact linked to 876 Core. |\n| `lastName` | `string \\| null` | No | Family name of the contact person; rejected when editing a contact linked to 876 Core. |\n| `email` | `string \\| null` | No | Electronic mail address for document delivery; rejected when editing a contact linked to 876 Core. |\n| `workPhone` | `string \\| null` | No | Office or landline telephone number for the contact person; null clears the stored value. |\n| `mobilePhone` | `string \\| null` | No | Mobile telephone number for the contact person; null clears the stored value. |\n| `isPrimary` | `boolean` | No | Promotes this person to be the primary contact on the customer when true, demoting the previous primary contact. |\n| `includeInEmails` | `boolean` | No | Automatically copies this person on outbound document emails for the customer when true. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | contact updated |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_customers_customerId_contacts_contactId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/credit",
+      "kind": "endpoint",
+      "title": "Retrieve customer credit",
+      "summary": "Returns the hold, each currency limit with the amount used and available, and the organization behaviour.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/credit",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Currency to check. Send together with `amount`."
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Invoice amount to check in minor units. Send together with `currency`."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerCredit"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/credit\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `currency` | query | `string` | No | Currency to check. Send together with `amount`. |\n| `amount` | query | `string` | No | Invoice amount to check in minor units. Send together with `currency`. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_customerId_credit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /customers/{customerId}/credit",
+      "kind": "endpoint",
+      "title": "Update customer credit",
+      "summary": "Replaces the hold and the complete set of credit limits.",
+      "fields": {
+        "method": "PUT",
+        "path": "/customers/{customerId}/credit",
+        "auth": "Requires a tenant OAuth token with the `customers:credit` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerCreditUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerCredit"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /customers/{customerId}/credit\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:credit` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `onHold` | `boolean` | Yes | Whether to stop issuing invoices to this customer. |\n| `holdReason` | `string \\| null` | Yes | Why the hold is placed; required when `onHold` is true and ignored otherwise. |\n| `limits` | `object[]` | Yes | The complete set of limits; it replaces the stored set. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_customers_customerId_credit"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

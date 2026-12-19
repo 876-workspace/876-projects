@@ -1,0 +1,471 @@
+{
+  "batchId": "docs-proj-sdk-contactportal-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/contactPortal",
+      "kind": "sdk-resource",
+      "title": "Contact portal",
+      "summary": "The contactPortal resource of the 876 Projects SDK, with 13 methods.",
+      "fields": {
+        "name": "contactPortal",
+        "package": "@876/projects",
+        "methods": [
+          "contactPortal.verifyLink",
+          "contactPortal.endSession",
+          "contactPortal.me",
+          "contactPortal.engagement",
+          "contactPortal.baseline",
+          "contactPortal.changeOrders",
+          "contactPortal.deliverables",
+          "contactPortal.requests",
+          "contactPortal.submitRequest",
+          "contactPortal.documents",
+          "contactPortal.invoices",
+          "contactPortal.changelog",
+          "contactPortal.decide"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`contactPortal` is a resource of `@876/projects`. Call its methods on the client as `client.contactPortal.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `contactPortal.verifyLink`\n- `contactPortal.endSession`\n- `contactPortal.me`\n- `contactPortal.engagement`\n- `contactPortal.baseline`\n- `contactPortal.changeOrders`\n- `contactPortal.deliverables`\n- `contactPortal.requests`\n- `contactPortal.submitRequest`\n- `contactPortal.documents`\n- `contactPortal.invoices`\n- `contactPortal.changelog`\n- `contactPortal.decide`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "contactPortal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.verifyLink",
+      "kind": "sdk-method",
+      "title": "Verify link",
+      "summary": "Verify link with contactPortal.verifyLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.verifyLink",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.verifyLink(org: string, token: string, options?: RequestOptions): Promise<Result<{ sessionToken: string; expiresAt: number; contactId: string; billingCustomerId: string; }>>",
+        "returns": {
+          "type": "Result<{ sessionToken: string; expiresAt: number; contactId: string; billingCustomerId: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.verifyLink(org: string, token: string, options?: RequestOptions): Promise<Result<{ sessionToken: string; expiresAt: number; contactId: string; billingCustomerId: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `token` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ sessionToken: string; expiresAt: number; contactId: string; billingCustomerId: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "verifyLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.endSession",
+      "kind": "sdk-method",
+      "title": "End session",
+      "summary": "End session with contactPortal.endSession in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.endSession",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.endSession(org: string, session: string, options?: RequestOptions): Promise<Result<{ ended: boolean; }>>",
+        "returns": {
+          "type": "Result<{ ended: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.endSession(org: string, session: string, options?: RequestOptions): Promise<Result<{ ended: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ ended: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "endSession"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.me",
+      "kind": "sdk-method",
+      "title": "Me contact portal",
+      "summary": "Me contact portal with contactPortal.me in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.me",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.me(org: string, session: string, options?: RequestOptions): Promise<Result<{ contactId: string; engagements: { id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ contactId: string; engagements: { id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.me(org: string, session: string, options?: RequestOptions): Promise<Result<{ contactId: string; engagements: { id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ contactId: string; engagements: { id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "me"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.engagement",
+      "kind": "sdk-method",
+      "title": "Engagement contact portal",
+      "summary": "Engagement contact portal with contactPortal.engagement in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.engagement",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.engagement(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; object: \"portal.engagement\"; type: string; status: string; startsAt: number | null; targetEndAt: number | null; }>>",
+        "returns": {
+          "type": "Result<{ id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; object: \"portal.engagement\"; type: string; status: string; startsAt: number | null; targetEndAt: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.engagement(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; object: \"portal.engagement\"; type: string; status: string; startsAt: number | null; targetEndAt: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; number: number; name: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; object: \"portal.engagement\"; type: string; status: string; startsAt: number | null; targetEndAt: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "engagement"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.baseline",
+      "kind": "sdk-method",
+      "title": "Baseline contact portal",
+      "summary": "Baseline contact portal with contactPortal.baseline in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.baseline",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.baseline(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.scope-baseline\"; id: string; sequence: number; approved: boolean; createdAt: number; requirements: { title: string; acceptance: string[]; }[]; deliverables: { name: string; }[]; exclusions: string[]; assumptions: string[]; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; } | null>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.scope-baseline\"; id: string; sequence: number; approved: boolean; createdAt: number; requirements: { title: string; acceptance: string[]; }[]; deliverables: { name: string; }[]; exclusions: string[]; assumptions: string[]; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; } | null>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.baseline(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.scope-baseline\"; id: string; sequence: number; approved: boolean; createdAt: number; requirements: { title: string; acceptance: string[]; }[]; deliverables: { name: string; }[]; exclusions: string[]; assumptions: string[]; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; } | null>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.scope-baseline\"; id: string; sequence: number; approved: boolean; createdAt: number; requirements: { title: string; acceptance: string[]; }[]; deliverables: { name: string; }[]; exclusions: string[]; assumptions: string[]; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; } | null>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "baseline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.changeOrders",
+      "kind": "sdk-method",
+      "title": "Change orders",
+      "summary": "Change orders with contactPortal.changeOrders in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.changeOrders",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.changeOrders(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.change-order\"; id: string; key: string; title: string; status: string; scheduleImpact: string; scopeChanges: { kind: string; title: string | null; acceptance: string[]; }[]; risks: string[]; dependenciesOnClient: string[]; hasQuote: boolean; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.change-order\"; id: string; key: string; title: string; status: string; scheduleImpact: string; scopeChanges: { kind: string; title: string | null; acceptance: string[]; }[]; risks: string[]; dependenciesOnClient: string[]; hasQuote: boolean; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.changeOrders(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.change-order\"; id: string; key: string; title: string; status: string; scheduleImpact: string; scopeChanges: { kind: string; title: string | null; acceptance: string[]; }[]; risks: string[]; dependenciesOnClient: string[]; hasQuote: boolean; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.change-order\"; id: string; key: string; title: string; status: string; scheduleImpact: string; scopeChanges: { kind: string; title: string | null; acceptance: string[]; }[]; risks: string[]; dependenciesOnClient: string[]; hasQuote: boolean; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "changeOrders"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.deliverables",
+      "kind": "sdk-method",
+      "title": "Deliverables contact portal",
+      "summary": "Deliverables contact portal with contactPortal.deliverables in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.deliverables",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.deliverables(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.deliverable\"; id: string; name: string; description: string; status: string; targetAt: number | null; previewUrl: string | null; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.deliverable\"; id: string; name: string; description: string; status: string; targetAt: number | null; previewUrl: string | null; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.deliverables(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.deliverable\"; id: string; name: string; description: string; status: string; targetAt: number | null; previewUrl: string | null; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.deliverable\"; id: string; name: string; description: string; status: string; targetAt: number | null; previewUrl: string | null; pendingApproval: { id: string; subjectHash: string; requestedAt: number; requiredCapabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; canDecide: boolean; } | null; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "deliverables"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "batchId": "docs-bill-sdk-accountingsettings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/accountingSettings",
+      "kind": "sdk-resource",
+      "title": "Accounting settings",
+      "summary": "The accountingSettings resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "accountingSettings",
+        "package": "@876/billing",
+        "methods": [
+          "accountingSettings.retrieve",
+          "accountingSettings.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`accountingSettings` is a resource of `@876/billing`. Call its methods on the client as `client.accountingSettings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `accountingSettings.retrieve`\n- `accountingSettings.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "accountingSettings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingSettings.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an accounting setting",
+      "summary": "Retrieve an accounting setting with accountingSettings.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingSettings",
+        "qualifiedName": "accountingSettings.retrieve",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "accountingSettings.retrieve(options?: RequestOptions | undefined): Promise<Result<AccountingSettingsResource>>",
+        "returns": {
+          "type": "Result<AccountingSettingsResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingSettings.retrieve(options?: RequestOptions | undefined): Promise<Result<AccountingSettingsResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AccountingSettingsResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-settings.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingSettings.update",
+      "kind": "sdk-method",
+      "title": "Update an accounting setting",
+      "summary": "Update an accounting setting with accountingSettings.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingSettings",
+        "qualifiedName": "accountingSettings.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "AccountingSettingsUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "accountingSettings.update(params: AccountingSettingsUpdateParams, options?: RequestOptions | undefined): Promise<Result<AccountingSettingsResource>>",
+        "returns": {
+          "type": "Result<AccountingSettingsResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingSettings.update(params: AccountingSettingsUpdateParams, options?: RequestOptions | undefined): Promise<Result<AccountingSettingsResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `AccountingSettingsUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AccountingSettingsResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-settings.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

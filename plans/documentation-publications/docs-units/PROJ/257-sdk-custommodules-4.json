@@ -1,0 +1,521 @@
+{
+  "batchId": "docs-proj-sdk-custommodules-4",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/customModules.runRecordButton",
+      "kind": "sdk-method",
+      "title": "Run record button",
+      "summary": "Run record button with customModules.runRecordButton in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.runRecordButton",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ ruleId: string; requestId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.runRecordButton(organizationId: string, moduleId: string, recordId: string, input: { ruleId: string; requestId: string; }, options?: RequestOptions): Promise<Result<{ queued: true; }>>",
+        "returns": {
+          "type": "Result<{ queued: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.runRecordButton(organizationId: string, moduleId: string, recordId: string, input: { ruleId: string; requestId: string; }, options?: RequestOptions): Promise<Result<{ queued: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `input` | `{ ruleId: string; requestId: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ queued: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "runRecordButton"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.updateRecord",
+      "kind": "sdk-method",
+      "title": "Update record",
+      "summary": "Update record with customModules.updateRecord in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.updateRecord",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateCustomRecordInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.updateRecord(organizationId: string, moduleId: string, recordId: string, input: UpdateCustomRecordInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-record\"; id: string; moduleId: string; moduleKey: string; projectId: string | null; title: string; statusKey: string; fields: Record<string, string | number | boolean | string[] | null>; createdBy: string | null; updatedBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-record\"; id: string; moduleId: string; moduleKey: string; projectId: string | null; title: string; statusKey: string; fields: Record<string, string | number | boolean | string[] | null>; createdBy: string | null; updatedBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.updateRecord(organizationId: string, moduleId: string, recordId: string, input: UpdateCustomRecordInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-record\"; id: string; moduleId: string; moduleKey: string; projectId: string | null; title: string; statusKey: string; fields: Record<string, string | number | boolean | string[] | null>; createdBy: string | null; updatedBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `input` | `UpdateCustomRecordInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-record\"; id: string; moduleId: string; moduleKey: string; projectId: string | null; title: string; statusKey: string; fields: Record<string, string | number | boolean | string[] | null>; createdBy: string | null; updatedBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "updateRecord"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.deleteRecord",
+      "kind": "sdk-method",
+      "title": "Delete record",
+      "summary": "Delete record with customModules.deleteRecord in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.deleteRecord",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.deleteRecord(organizationId: string, moduleId: string, recordId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.deleteRecord(organizationId: string, moduleId: string, recordId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "deleteRecord"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.listLinks",
+      "kind": "sdk-method",
+      "title": "List links",
+      "summary": "List links with customModules.listLinks in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.listLinks",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.listLinks(organizationId: string, moduleId: string, recordId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.listLinks(organizationId: string, moduleId: string, recordId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "listLinks"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.createLink",
+      "kind": "sdk-method",
+      "title": "Create link",
+      "summary": "Create link with customModules.createLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.createLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateCustomModuleLinkInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.createLink(organizationId: string, moduleId: string, recordId: string, input: CreateCustomModuleLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.createLink(organizationId: string, moduleId: string, recordId: string, input: CreateCustomModuleLinkInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `input` | `CreateCustomModuleLinkInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-module-link\"; id: string; sourceRecordId: string; targetType: \"record\" | \"goal\" | \"project\" | \"work-item\"; targetId: string; relation: string; createdBy: string | null; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "createLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.deleteLink",
+      "kind": "sdk-method",
+      "title": "Delete link",
+      "summary": "Delete link with customModules.deleteLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.deleteLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customModules.deleteLink(organizationId: string, moduleId: string, recordId: string, linkId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.deleteLink(organizationId: string, moduleId: string, recordId: string, linkId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `recordId` | `string` | Yes |  |\n| `linkId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "deleteLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.statusReport",
+      "kind": "sdk-method",
+      "title": "Status report",
+      "summary": "Status report with customModules.statusReport in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.statusReport",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customModules.statusReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>",
+        "returns": {
+          "type": "Result<string>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.statusReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `query` | `GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<string>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "statusReport"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customModules.fieldReport",
+      "kind": "sdk-method",
+      "title": "Field report",
+      "summary": "Field report with customModules.fieldReport in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customModules",
+        "qualifiedName": "customModules.fieldReport",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "moduleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customModules.fieldReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>",
+        "returns": {
+          "type": "Result<string>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomModules.fieldReport(organizationId: string, moduleId: string, query: GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }): Promise<Result<string>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `moduleId` | `string` | Yes |  |\n| `query` | `GetCustomModuleReportQuery & RequestOptions & { format: \"csv\"; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<string>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-modules.ts",
+          "symbol": "fieldReport"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

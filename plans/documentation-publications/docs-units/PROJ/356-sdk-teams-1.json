@@ -1,0 +1,470 @@
+{
+  "batchId": "docs-proj-sdk-teams-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/teams",
+      "kind": "sdk-resource",
+      "title": "Teams",
+      "summary": "The teams resource of the 876 Projects SDK, with 18 methods.",
+      "fields": {
+        "name": "teams",
+        "package": "@876/projects",
+        "methods": [
+          "teams.getIssueRetention",
+          "teams.previewIssueRetention",
+          "teams.updateIssueRetention",
+          "teams.getIssueAutoClose",
+          "teams.previewIssueAutoClose",
+          "teams.updateIssueAutoClose",
+          "teams.manageable",
+          "teams.people",
+          "teams.list",
+          "teams.create",
+          "teams.retrieve",
+          "teams.update",
+          "teams.retire",
+          "teams.restore",
+          "teams.join",
+          "teams.leave",
+          "teams.ownerless",
+          "teams.claimOwnership"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`teams` is a resource of `@876/projects`. Call its methods on the client as `client.teams.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `teams.getIssueRetention`\n- `teams.previewIssueRetention`\n- `teams.updateIssueRetention`\n- `teams.getIssueAutoClose`\n- `teams.previewIssueAutoClose`\n- `teams.updateIssueAutoClose`\n- `teams.manageable`\n- `teams.people`\n- `teams.list`\n- `teams.create`\n- `teams.retrieve`\n- `teams.update`\n- `teams.retire`\n- `teams.restore`\n- `teams.join`\n- `teams.leave`\n- `teams.ownerless`\n- `teams.claimOwnership`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "teams"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.getIssueRetention",
+      "kind": "sdk-method",
+      "title": "Get issue retention",
+      "summary": "Get issue retention with teams.getIssueRetention in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.getIssueRetention",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.getIssueRetention(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ days: number | null; }>>",
+        "returns": {
+          "type": "Result<{ days: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.getIssueRetention(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ days: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ days: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "getIssueRetention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.previewIssueRetention",
+      "kind": "sdk-method",
+      "title": "Preview issue retention",
+      "summary": "Preview issue retention with teams.previewIssueRetention in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.previewIssueRetention",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "days",
+            "type": "number",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.previewIssueRetention(organizationId: string, teamId: string, days: number, options?: TeamRequestOptions): Promise<Result<{ days: number; eligible: number; checkedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ days: number; eligible: number; checkedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.previewIssueRetention(organizationId: string, teamId: string, days: number, options?: TeamRequestOptions): Promise<Result<{ days: number; eligible: number; checkedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `days` | `number` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ days: number; eligible: number; checkedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "previewIssueRetention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.updateIssueRetention",
+      "kind": "sdk-method",
+      "title": "Update issue retention",
+      "summary": "Update issue retention with teams.updateIssueRetention in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.updateIssueRetention",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ days: number | null; expectedDays: number | null; previewCount: number | null; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.updateIssueRetention(organizationId: string, teamId: string, input: { days: number | null; expectedDays: number | null; previewCount: number | null; }, options?: TeamRequestOptions): Promise<Result<{ days: number | null; }>>",
+        "returns": {
+          "type": "Result<{ days: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.updateIssueRetention(organizationId: string, teamId: string, input: { days: number | null; expectedDays: number | null; previewCount: number | null; }, options?: TeamRequestOptions): Promise<Result<{ days: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `{ days: number \\| null; expectedDays: number \\| null; previewCount: number \\| null; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ days: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "updateIssueRetention"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.getIssueAutoClose",
+      "kind": "sdk-method",
+      "title": "Get issue auto close",
+      "summary": "Get issue auto close with teams.getIssueAutoClose in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.getIssueAutoClose",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.getIssueAutoClose(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; states: { id: string; name: string; closed: boolean; }[]; }>>",
+        "returns": {
+          "type": "Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; states: { id: string; name: string; closed: boolean; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.getIssueAutoClose(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; states: { id: string; name: string; closed: boolean; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; states: { id: string; name: string; closed: boolean; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "getIssueAutoClose"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.previewIssueAutoClose",
+      "kind": "sdk-method",
+      "title": "Preview issue auto close",
+      "summary": "Preview issue auto close with teams.previewIssueAutoClose in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.previewIssueAutoClose",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ days: number; eligibleStateIds: string[]; destinationStateId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.previewIssueAutoClose(organizationId: string, teamId: string, input: { days: number; eligibleStateIds: string[]; destinationStateId: string; }, options?: TeamRequestOptions): Promise<Result<{ eligible: number; checkedAt: number; sample: { identifier: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ eligible: number; checkedAt: number; sample: { identifier: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.previewIssueAutoClose(organizationId: string, teamId: string, input: { days: number; eligibleStateIds: string[]; destinationStateId: string; }, options?: TeamRequestOptions): Promise<Result<{ eligible: number; checkedAt: number; sample: { identifier: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `{ days: number; eligibleStateIds: string[]; destinationStateId: string; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ eligible: number; checkedAt: number; sample: { identifier: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "previewIssueAutoClose"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.updateIssueAutoClose",
+      "kind": "sdk-method",
+      "title": "Update issue auto close",
+      "summary": "Update issue auto close with teams.updateIssueAutoClose in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.updateIssueAutoClose",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ expectedRevision: number; policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; previewCount: number | null; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.updateIssueAutoClose(organizationId: string, teamId: string, input: { expectedRevision: number; policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; previewCount: number | null; }, options?: TeamRequestOptions): Promise<Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; }>>",
+        "returns": {
+          "type": "Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.updateIssueAutoClose(organizationId: string, teamId: string, input: { expectedRevision: number; policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; previewCount: number | null; }, options?: TeamRequestOptions): Promise<Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `{ expectedRevision: number; policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } \\| null; previewCount: number \\| null; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ policy: { days: number; eligibleStateIds: string[]; destinationStateId: string; } | null; revision: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "updateIssueAutoClose"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.manageable",
+      "kind": "sdk-method",
+      "title": "Manageable teams",
+      "summary": "Manageable teams with teams.manageable in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.manageable",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.manageable(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.manageable(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "manageable"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

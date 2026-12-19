@@ -1,0 +1,267 @@
+{
+  "batchId": "docs-bill-sdk-projecttasks",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/projectTasks",
+      "kind": "sdk-resource",
+      "title": "Project tasks",
+      "summary": "The projectTasks resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "projectTasks",
+        "package": "@876/billing",
+        "methods": [
+          "projectTasks.list",
+          "projectTasks.create",
+          "projectTasks.update",
+          "projectTasks.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projectTasks` is a resource of `@876/billing`. Call its methods on the client as `client.projectTasks.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projectTasks.list`\n- `projectTasks.create`\n- `projectTasks.update`\n- `projectTasks.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "projectTasks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectTasks.list",
+      "kind": "sdk-method",
+      "title": "List project tasks",
+      "summary": "List project tasks with projectTasks.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectTasks",
+        "qualifiedName": "projectTasks.list",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectTasks.list(projectId: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectTask>>>",
+        "returns": {
+          "type": "Result<List<BillingProjectTask>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectTasks.list(projectId: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectTask>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingProjectTask>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectTasks.create",
+      "kind": "sdk-method",
+      "title": "Create a project task",
+      "summary": "Create a project task with projectTasks.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectTasks",
+        "qualifiedName": "projectTasks.create",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingProjectTaskCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectTasks.create(projectId: string, params: BillingProjectTaskCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProjectTask>>",
+        "returns": {
+          "type": "Result<BillingProjectTask>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectTasks.create(projectId: string, params: BillingProjectTaskCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProjectTask>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `BillingProjectTaskCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProjectTask>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectTasks.update",
+      "kind": "sdk-method",
+      "title": "Update a project task",
+      "summary": "Update a project task with projectTasks.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectTasks",
+        "qualifiedName": "projectTasks.update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<BillingProjectTaskCreateParams>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectTasks.update(projectId: string, taskId: string, params: Partial<BillingProjectTaskCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProjectTask>>",
+        "returns": {
+          "type": "Result<BillingProjectTask>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectTasks.update(projectId: string, taskId: string, params: Partial<BillingProjectTaskCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProjectTask>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `params` | `Partial<BillingProjectTaskCreateParams>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProjectTask>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectTasks.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project task",
+      "summary": "Delete a project task with projectTasks.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectTasks",
+        "qualifiedName": "projectTasks.delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectTasks.delete(projectId: string, taskId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>",
+        "returns": {
+          "type": "Result<DeletedBillingProjectResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectTasks.delete(projectId: string, taskId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingProjectResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

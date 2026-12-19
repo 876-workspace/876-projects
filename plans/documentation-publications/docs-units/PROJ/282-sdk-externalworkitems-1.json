@@ -1,0 +1,451 @@
+{
+  "batchId": "docs-proj-sdk-externalworkitems-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/externalWorkItems",
+      "kind": "sdk-resource",
+      "title": "External work items",
+      "summary": "The externalWorkItems resource of the 876 Projects SDK, with 11 methods.",
+      "fields": {
+        "name": "externalWorkItems",
+        "package": "@876/projects",
+        "methods": [
+          "externalWorkItems.list",
+          "externalWorkItems.preview",
+          "externalWorkItems.publish",
+          "externalWorkItems.link",
+          "externalWorkItems.retrieve",
+          "externalWorkItems.refresh",
+          "externalWorkItems.update",
+          "externalWorkItems.del",
+          "externalWorkItems.getConfig",
+          "externalWorkItems.setConfig",
+          "externalWorkItems.connectRepository"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`externalWorkItems` is a resource of `@876/projects`. Call its methods on the client as `client.externalWorkItems.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `externalWorkItems.list`\n- `externalWorkItems.preview`\n- `externalWorkItems.publish`\n- `externalWorkItems.link`\n- `externalWorkItems.retrieve`\n- `externalWorkItems.refresh`\n- `externalWorkItems.update`\n- `externalWorkItems.del`\n- `externalWorkItems.getConfig`\n- `externalWorkItems.setConfig`\n- `externalWorkItems.connectRepository`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "externalWorkItems"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.list",
+      "kind": "sdk-method",
+      "title": "List external work items",
+      "summary": "List external work items with externalWorkItems.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.list(org: string, issue: string): Promise<Result<{ object: \"list\"; data: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.list(org: string, issue: string): Promise<Result<{ object: \"list\"; data: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.preview",
+      "kind": "sdk-method",
+      "title": "Preview external work items",
+      "summary": "Preview external work items with externalWorkItems.preview in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.preview",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.preview(org: string, issue: string, input: { suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; }): Promise<Result<{ object: \"github-issue-preview\"; publicationRecommendation: { recommendation: \"needs-review\" | \"publish\" | \"keep-internal\"; reasons: string[]; }; issueId: string; repository: { id: string; name: string; defaultBranch: string; }; githubType: \"Bug\" | \"Feature\" | \"Task\"; title: string; body: string; document: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; }; labels: string[]; fields: { id: string; value: string; }[]; potentialDuplicates: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: { id: string; login: string; }[] | undefined; milestone?: { id: string; number: number; title: string; } | null | undefined; parent?: { number: number; id?: string | undefined; } | null | undefined; }[]; warnings: string[]; policy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; capabilities: { issues: { read: boolean; write: boolean; }; issueTypes: { read: boolean; write: boolean; }; issueFields: { read: boolean; write: boolean; }; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-issue-preview\"; publicationRecommendation: { recommendation: \"needs-review\" | \"publish\" | \"keep-internal\"; reasons: string[]; }; issueId: string; repository: { id: string; name: string; defaultBranch: string; }; githubType: \"Bug\" | \"Feature\" | \"Task\"; title: string; body: string; document: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; }; labels: string[]; fields: { id: string; value: string; }[]; potentialDuplicates: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: { id: string; login: string; }[] | undefined; milestone?: { id: string; number: number; title: string; } | null | undefined; parent?: { number: number; id?: string | undefined; } | null | undefined; }[]; warnings: string[]; policy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; capabilities: { issues: { read: boolean; write: boolean; }; issueTypes: { read: boolean; write: boolean; }; issueFields: { read: boolean; write: boolean; }; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.preview(org: string, issue: string, input: { suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; }): Promise<Result<{ object: \"github-issue-preview\"; publicationRecommendation: { recommendation: \"needs-review\" | \"publish\" | \"keep-internal\"; reasons: string[]; }; issueId: string; repository: { id: string; name: string; defaultBranch: string; }; githubType: \"Bug\" | \"Feature\" | \"Task\"; title: string; body: string; document: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; }; labels: string[]; fields: { id: string; value: string; }[]; potentialDuplicates: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: { id: string; login: string; }[] | undefined; milestone?: { id: string; number: number; title: string; } | null | undefined; parent?: { number: number; id?: string | undefined; } | null | undefined; }[]; warnings: string[]; policy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; capabilities: { issues: { read: boolean; write: boolean; }; issueTypes: { read: boolean; write: boolean; }; issueFields: { read: boolean; write: boolean; }; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `input` | `{ suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } \\| undefined; repositoryId?: string \\| undefined; githubType?: \"Bug\" \\| \"Feature\" \\| \"Task\" \\| undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string \\| undefined; desiredBehavior?: string \\| undefined; requirements?: string[] \\| undefined; scope?: string[] \\| undefined; outOfScope?: string[] \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string \\| undefined; reproductionSteps?: string[] \\| undefined; impact?: string \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"task\"; objective: string; title: string; context?: string \\| undefined; scope?: string[] \\| undefined; completionCriteria?: string[] \\| undefined; references?: string[] \\| undefined; securitySensitive?: boolean \\| undefined; } \\| undefined; securitySensitive?: boolean \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-issue-preview\"; publicationRecommendation: { recommendation: \"needs-review\" | \"publish\" | \"keep-internal\"; reasons: string[]; }; issueId: string; repository: { id: string; name: string; defaultBranch: string; }; githubType: \"Bug\" | \"Feature\" | \"Task\"; title: string; body: string; document: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; }; labels: string[]; fields: { id: string; value: string; }[]; potentialDuplicates: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: { id: string; login: string; }[] | undefined; milestone?: { id: string; number: number; title: string; } | null | undefined; parent?: { number: number; id?: string | undefined; } | null | undefined; }[]; warnings: string[]; policy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; capabilities: { issues: { read: boolean; write: boolean; }; issueTypes: { read: boolean; write: boolean; }; issueFields: { read: boolean; write: boolean; }; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.publish",
+      "kind": "sdk-method",
+      "title": "Publish external work items",
+      "summary": "Publish external work items with externalWorkItems.publish in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.publish",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; allowPossibleDuplicates?: boolean | undefined; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.publish(org: string, issue: string, input: { suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; allowPossibleDuplicates?: boolean | undefined; actorUserId?: string | undefined; }): Promise<Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; recovered: boolean; }>>",
+        "returns": {
+          "type": "Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; recovered: boolean; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.publish(org: string, issue: string, input: { suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } | undefined; repositoryId?: string | undefined; githubType?: \"Bug\" | \"Feature\" | \"Task\" | undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; } | undefined; securitySensitive?: boolean | undefined; allowPossibleDuplicates?: boolean | undefined; actorUserId?: string | undefined; }): Promise<Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; recovered: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `input` | `{ suitability?: { durableObjective: boolean; repositoryDiscoverable: boolean; independentOfRun: boolean; usefulExternalDiscussion: boolean; implementationDetailOnly: boolean; } \\| undefined; repositoryId?: string \\| undefined; githubType?: \"Bug\" \\| \"Feature\" \\| \"Task\" \\| undefined; document?: { type: \"feature\"; summary: string; title: string; problem?: string \\| undefined; desiredBehavior?: string \\| undefined; requirements?: string[] \\| undefined; scope?: string[] \\| undefined; outOfScope?: string[] \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string \\| undefined; reproductionSteps?: string[] \\| undefined; impact?: string \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"task\"; objective: string; title: string; context?: string \\| undefined; scope?: string[] \\| undefined; completionCriteria?: string[] \\| undefined; references?: string[] \\| undefined; securitySensitive?: boolean \\| undefined; } \\| undefined; securitySensitive?: boolean \\| undefined; allowPossibleDuplicates?: boolean \\| undefined; actorUserId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; recovered: boolean; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "publish"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.link",
+      "kind": "sdk-method",
+      "title": "Link external work items",
+      "summary": "Link external work items with externalWorkItems.link in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.link",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ repositoryId: string; githubIssueNumber: number; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.link(org: string, issue: string, input: { repositoryId: string; githubIssueNumber: number; actorUserId?: string | undefined; }): Promise<Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.link(org: string, issue: string, input: { repositoryId: string; githubIssueNumber: number; actorUserId?: string | undefined; }): Promise<Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `input` | `{ repositoryId: string; githubIssueNumber: number; actorUserId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an external work item",
+      "summary": "Retrieve an external work item with externalWorkItems.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.retrieve",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.retrieve(org: string, issue: string, id: string): Promise<Result<{ workItem: { id: string; identifier: string; title: string; status: string; }; link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; externalIssue: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assig…",
+        "returns": {
+          "type": "Result<{ workItem: { id: string; identifier: string; title: string; status: string; }; link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; externalIssue: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: {…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.retrieve(org: string, issue: string, id: string): Promise<Result<{ workItem: { id: string; identifier: string; title: string; status: string; }; link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; externalIssue: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assig…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ workItem: { id: string; identifier: string; title: string; status: string; }; link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; externalIssue: { provider: \"github\"; externalId: string; number: number; nodeId: string; repositoryId: string; repository: string; title: string; body: string; state: \"closed\" | \"open\"; type: string | null; typeId: string | null; url: string; updatedAt: number; labels: string[]; assignee?: { id: string; login: string; } | null | undefined; assignees?: {…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.refresh",
+      "kind": "sdk-method",
+      "title": "Refresh external work items",
+      "summary": "Refresh external work items with externalWorkItems.refresh in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.refresh",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actorUserId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.refresh(org: string, issue: string, id: string, actorUserId?: string | undefined): Promise<Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.refresh(org: string, issue: string, id: string, actorUserId?: string | undefined): Promise<Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `actorUserId` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "refresh"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.update",
+      "kind": "sdk-method",
+      "title": "Update an external work item",
+      "summary": "Update an external work item with externalWorkItems.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.update",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ document: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; }; expectedRemoteBodyHash: string; overwriteRemoteChanges?: boolean | undefined; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.update(org: string, issue: string, id: string, input: { document: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; }; expectedRemoteBodyHash: string; overwriteRemoteChanges?: boolean | undefined; actorUserId?: string | undefined; }): Promise<Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; }>>",
+        "returns": {
+          "type": "Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.update(org: string, issue: string, id: string, input: { document: { type: \"feature\"; summary: string; title: string; problem?: string | undefined; desiredBehavior?: string | undefined; requirements?: string[] | undefined; scope?: string[] | undefined; outOfScope?: string[] | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string | undefined; reproductionSteps?: string[] | undefined; impact?: string | undefined; acceptanceCriteria?: string[] | undefined; additionalContext?: string | undefined; securitySensitive?: boolean | undefined; } | { type: \"task\"; objective: string; title: string; context?: string | undefined; scope?: string[] | undefined; completionCriteria?: string[] | undefined; references?: string[] | undefined; securitySensitive?: boolean | undefined; }; expectedRemoteBodyHash: string; overwriteRemoteChanges?: boolean | undefined; actorUserId?: string | undefined; }): Promise<Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `{ document: { type: \"feature\"; summary: string; title: string; problem?: string \\| undefined; desiredBehavior?: string \\| undefined; requirements?: string[] \\| undefined; scope?: string[] \\| undefined; outOfScope?: string[] \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; title: string; affectedArea?: string \\| undefined; reproductionSteps?: string[] \\| undefined; impact?: string \\| undefined; acceptanceCriteria?: string[] \\| undefined; additionalContext?: string \\| undefined; securitySensitive?: boolean \\| undefined; } \\| { type: \"task\"; objective: string; title: string; context?: string \\| undefined; scope?: string[] \\| undefined; completionCriteria?: string[] \\| undefined; references?: string[] \\| undefined; securitySensitive?: boolean \\| undefined; }; expectedRemoteBodyHash: string; overwriteRemoteChanges?: boolean \\| undefined; actorUserId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ link: { object: \"external-work-item-link\"; id: string; tenantId: string; workItemId: string; provider: string; kind: string; repositoryId: string | null; repository: string | null; externalId: string; externalNumber: number | null; externalNodeId: string | null; url: string; titleSnapshot: string; externalType: string | null; externalState: string; publicationToken: string | null; renderedBodyHash: string | null; formalDocument: { type: \"feature\"; summary: string; requirements: string[]; scope: string[]; outOfScope: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; problem?: string | undefined; desiredBehavior?: string | undefined; additionalContext?: string | undefined; } | { type: \"bug\"; summary: string; currentBehavior: string; expectedBehavior: string; reproductionSteps: string[]; acceptanceCriteria: string[]; title: string; securitySensitive: boolean; affectedArea?: string | undefined; impact?: string | undefined; additionalContext?: string | undefined; } | { type: \"task\"; objective: string; scope: string[]; completionCriteria: string[]; references: string[]; title: string; securitySensitive: boolean; context?: string | undefined; } | null; origin: string; availability: string; syncDirection: \"off\" | \"inbound\" | \"two-way\"; externalUpdatedAt: number; lastSyncedAt: number; createdAt: number; updatedAt: number; metadata?: Record<string, unknown> | null | undefined; lastInboundHash?: string | null | undefined; lastOutboundHash?: string | null | undefined; conflictAt?: number | null | undefined; }; warnings: string[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+{
+  "batchId": "docs-proj-errors-agent-sessions-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/agent-sessions/depth-exceeded",
+      "kind": "error",
+      "title": "Depth exceeded",
+      "summary": "Maximum delegation depth exceeded.",
+      "fields": {
+        "code": "agent-sessions/depth-exceeded",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Maximum delegation depth exceeded.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/depth-exceeded` · HTTP 422\n\nMaximum delegation depth exceeded."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/depth-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/ended",
+      "kind": "error",
+      "title": "Ended in agent sessions",
+      "summary": "This agent session has ended.",
+      "fields": {
+        "code": "agent-sessions/ended",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This agent session has ended.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/ended` · HTTP 409\n\nThis agent session has ended."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/ended"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/invalid-parent",
+      "kind": "error",
+      "title": "Invalid parent",
+      "summary": "The new parent must be another live session in the same project that is not a descendant of this session.",
+      "fields": {
+        "code": "agent-sessions/invalid-parent",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The new parent must be another live session in the same project that is not a descendant of this session.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/invalid-parent` · HTTP 422\n\nThe new parent must be another live session in the same project that is not a descendant of this session."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/invalid-parent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/issue-not-found",
+      "kind": "error",
+      "title": "Issue not found",
+      "summary": "Issue not found.",
+      "fields": {
+        "code": "agent-sessions/issue-not-found",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Issue not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/issue-not-found` · HTTP 404\n\nIssue not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/issue-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Agent session not found.",
+      "fields": {
+        "code": "agent-sessions/not-found",
+        "namespace": "agent-sessions",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create",
+          "POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create"
+        ],
+        "status": 404,
+        "meaning": "Agent session not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/not-found` · HTTP 404\n\nAgent session not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create`\n- `POST /v1/organizations/:organizationId/runs/delivery/issue-claims/claim-or-create`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/project-required",
+      "kind": "error",
+      "title": "Project required",
+      "summary": "A project is required.",
+      "fields": {
+        "code": "agent-sessions/project-required",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A project is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/project-required` · HTTP 422\n\nA project is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/project-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/reparent-forbidden",
+      "kind": "error",
+      "title": "Reparent forbidden",
+      "summary": "Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).",
+      "fields": {
+        "code": "agent-sessions/reparent-forbidden",
+        "namespace": "agent-sessions",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update"
+        ],
+        "status": 403,
+        "meaning": "Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/reparent-forbidden` · HTTP 403\n\nDelegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent)."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-sessions/:sessionId/update`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/reparent-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/agent-sessions/runtime-owned",
+      "kind": "error",
+      "title": "Runtime owned",
+      "summary": "A runtime still owns this execution. Cancel it through its daemon.",
+      "fields": {
+        "code": "agent-sessions/runtime-owned",
+        "namespace": "agent-sessions",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A runtime still owns this execution. Cancel it through its daemon.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`agent-sessions/runtime-owned` · HTTP 409\n\nA runtime still owns this execution. Cancel it through its daemon."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "agent-sessions/runtime-owned"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

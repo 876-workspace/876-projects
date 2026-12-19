@@ -1,0 +1,76 @@
+{
+  "batchId": "docs-bill-api-document-rendering-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /public/documents/{token}/presentation",
+      "kind": "endpoint",
+      "title": "View a shared document presentation",
+      "summary": "Returns the customer-facing document presentation and quote decision eligibility for an active public share link token.",
+      "fields": {
+        "method": "GET",
+        "path": "/public/documents/{token}/presentation",
+        "auth": "Public token-authorized endpoint rate-limited per token; requires no bearer token.",
+        "params": [
+          {
+            "name": "token",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque bearer share token identifying the public customer document view."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PublicDocumentPresentation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /public/documents/{token}/presentation\n```\n\nWho can call it: Public token-authorized endpoint rate-limited per token; requires no bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `token` | path | `string` | Yes | Opaque bearer share token identifying the public customer document view. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Shared presentation |\n| 4XX | `ErrorEnvelope` | Link unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_public_documents_token_presentation"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,404 @@
+{
+  "batchId": "docs-proj-sdk-workflows",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/workflows",
+      "kind": "sdk-resource",
+      "title": "Workflows",
+      "summary": "The workflows resource of the 876 Projects SDK, with 3 methods.",
+      "fields": {
+        "name": "workflows",
+        "package": "@876/projects",
+        "methods": [
+          "workflows.getBlueprint",
+          "workflows.putBlueprint",
+          "workflows.runFinalize"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workflows` is a resource of `@876/projects`. Call its methods on the client as `client.workflows.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workflows.getBlueprint`\n- `workflows.putBlueprint`\n- `workflows.runFinalize`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "workflows"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflows.getBlueprint",
+      "kind": "sdk-method",
+      "title": "Get blueprint",
+      "summary": "Get blueprint with workflows.getBlueprint in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflows",
+        "qualifiedName": "workflows.getBlueprint",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "workItemTypeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflows.getBlueprint(organizationId: string, workItemTypeId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflows.getBlueprint(organizationId: string, workItemTypeId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `workItemTypeId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflows.ts",
+          "symbol": "getBlueprint"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflows.putBlueprint",
+      "kind": "sdk-method",
+      "title": "Put blueprint",
+      "summary": "Put blueprint with workflows.putBlueprint in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflows",
+        "qualifiedName": "workflows.putBlueprint",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "workItemTypeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "PutBlueprintInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflows.putBlueprint(organizationId: string, workItemTypeId: string, input: PutBlueprintInput, options?: RequestOptions): Promise<Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflows.putBlueprint(organizationId: string, workItemTypeId: string, input: PutBlueprintInput, options?: RequestOptions): Promise<Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `workItemTypeId` | `string` | Yes |  |\n| `input` | `PutBlueprintInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.workflow-blueprint\"; workItemTypeId: string; updatedAt: number | null; transitions: { object: \"projects.workflow-transition\"; id: string; workItemTypeId: string | null; fromStateKey: string | null; toStateKey: string; name: string; requiredPermission: string | null; requiredFieldKeys: string[]; requiresComment: boolean; createdAt: number; updatedAt: number; fieldCriteria?: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[] | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflows.ts",
+          "symbol": "putBlueprint"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflows.runFinalize",
+      "kind": "sdk-method",
+      "title": "Run finalize",
+      "summary": "Run finalize with workflows.runFinalize in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflows",
+        "qualifiedName": "workflows.runFinalize",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ mergeEvidence?: { prUrl: string; state: \"merged\"; mergeCommitSha: string; mergedAt: number; source: \"client-gh\"; } | null | undefined; prTitle?: string | null | undefined; prBody?: string | null | undefined; plan?: { folder: string; files: { path: string; content: string; }[]; lastImportedAt?: number | undefined; } | null | undefined; planFolder?: string | null | undefined; prUrl?: string | null | undefined; prNumber?: number | null | undefined; repositoryId?: string | null | undefined; commits?: { sha: string; committedAt: number; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\"; oldPath?: string | null | undefined; }[]; repositoryId?: string | undefined; remoteUrl?: string | undefined; parentSha?: string | null | undefined; }[] | undefined; changedPaths?: { path: string; status?: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | undefined; hash?: string | undefined; }[] | undefined; noImpact?: { path: string; reason: string; }[] | undefined; removePlanFolder?: boolean | undefined; clientSteps?: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[] | undefined; remaining?: string[] | undefined; dryRun?: boolean | undefined; } & { runId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflows.runFinalize(organizationId: string, input: { mergeEvidence?: { prUrl: string; state: \"merged\"; mergeCommitSha: string; mergedAt: number; source: \"client-gh\"; } | null | undefined; prTitle?: string | null | undefined; prBody?: string | null | undefined; plan?: { folder: string; files: { path: string; content: string; }[]; lastImportedAt?: number | undefined; } | null | undefined; planFolder?: string | null | undefined; prUrl?: string | null | undefined; prNumber?: number | null | undefined; repositoryId?: string | null | undefined; commits?: { sha: string; committedAt: number; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\"; oldPath?: string | null | undefined; }[]; repositoryId?: string | undefined; remoteUrl?: string | undefined; parentSha?: string | null | undefined; }[] | undefined; changedPaths?: { path: string; status?: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | undefined; hash?: string | undefined; }[] | undefined; noImpact?: { path: string; reason: string; }[] | undefined; removePlanFolder?: boolean | undefined; clientSteps?: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[] | undefined; remaining?: string[] | undefined; dryRun?: boolean | undefined; } & { runId: string; }, options?: RequestOptions): Promise<Result<{ runId: string; dryRun: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; clientWork: ({ step: \"children\"; runId: string; openChildExecutionIds: string[]; nonOwnedOpenChildExecutionIds: string[]; allExecutionIds: string[]; } | { step: \"worktrees\"; runId: string; executionIds: string[]; } | { step: \"temp\"; runId: string; executionIds: string[]; } | { step: \"plan-folder\"; runId: string; folder: string | null; shouldRemove: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; removePlanFolder: boolean; blockedReason: string | null; })[]; remaining: string[]; recovery: string | null; receipt: { object: \"projects.cleanup-receipt\"; id: string; tenantId: string; runId: string; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; remaining: string[]; recovery: string | null; createdAt: number; updatedAt: number; } | null; }>>",
+        "returns": {
+          "type": "Result<{ runId: string; dryRun: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; clientWork: ({ step: \"children\"; runId: string; openChildExecutionIds: string[]; nonOwnedOpenChildExecutionIds: string[]; allExecutionIds: string[]; } | { step: \"worktrees\"; runId: string; executionIds: string[]; } | { step: \"temp\"; runId: string; executionIds: string[]; } | { step: \"plan-folder\"; runId: string; folder: string | null; shouldRemove: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; removePlanFolder: boolean; blockedReason: string | null; })[]; remaining: string[]; recovery: string | null; receipt: { object: \"projects.cleanup-receipt\"; id: string; tenantId: string; runId: string; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; remaining: string[]; recovery: string | null; createdAt: number; updatedAt: number; } | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "endpoint": "endpoint:apps/api/POST /v1/organizations/:organizationId/workflows/run.finalize",
+        "errors": [
+          {
+            "code": "plan/completed"
+          },
+          {
+            "code": "projects/brief-blocked-by-decision"
+          },
+          {
+            "code": "projects/brief-key-conflict"
+          },
+          {
+            "code": "projects/brief-not-found"
+          },
+          {
+            "code": "projects/brief-parent-invalid"
+          },
+          {
+            "code": "projects/brief-phase-has-brief"
+          },
+          {
+            "code": "projects/brief-structure-locked"
+          },
+          {
+            "code": "projects/completion-blocked"
+          },
+          {
+            "code": "projects/cycle-not-found"
+          },
+          {
+            "code": "projects/decision-approval-required"
+          },
+          {
+            "code": "projects/decision-not-found"
+          },
+          {
+            "code": "projects/decision-supersede-invalid"
+          },
+          {
+            "code": "projects/decision-transition-invalid"
+          },
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/delivery-workflow-state-missing"
+          },
+          {
+            "code": "projects/dependency-cycle"
+          },
+          {
+            "code": "projects/development-link-execution-mismatch"
+          },
+          {
+            "code": "projects/development-link-run-mismatch"
+          },
+          {
+            "code": "projects/execution-max-depth"
+          },
+          {
+            "code": "projects/execution-not-found"
+          },
+          {
+            "code": "projects/execution-report-result-required"
+          },
+          {
+            "code": "projects/execution-report-source-conflict"
+          },
+          {
+            "code": "projects/execution-report-supersession-invalid"
+          },
+          {
+            "code": "projects/execution-required"
+          },
+          {
+            "code": "projects/execution-source-conflict"
+          },
+          {
+            "code": "projects/forbidden"
+          },
+          {
+            "code": "projects/github-integration-removed"
+          },
+          {
+            "code": "projects/github-pull-request-not-found"
+          },
+          {
+            "code": "projects/github-repository-not-connected"
+          },
+          {
+            "code": "projects/goal-key-taken"
+          },
+          {
+            "code": "projects/goal-not-found"
+          },
+          {
+            "code": "projects/invalid-parent-goal"
+          },
+          {
+            "code": "projects/invalid-request"
+          },
+          {
+            "code": "projects/invalid-run-transition"
+          },
+          {
+            "code": "projects/issue-draft-conflict"
+          },
+          {
+            "code": "projects/issue-draft-not-found"
+          },
+          {
+            "code": "projects/issue-identifier-conflict"
+          },
+          {
+            "code": "projects/issue-not-found"
+          },
+          {
+            "code": "projects/issue-update-conflict"
+          },
+          {
+            "code": "projects/knowledge-git-owned"
+          },
+          {
+            "code": "projects/not-found"
+          },
+          {
+            "code": "projects/plan-import-invalid"
+          },
+          {
+            "code": "projects/plan-not-found"
+          },
+          {
+            "code": "projects/plan-phase-not-found"
+          },
+          {
+            "code": "projects/plan-phase-number-conflict"
+          },
+          {
+            "code": "projects/planning-incomplete"
+          },
+          {
+            "code": "projects/project-not-found"
+          },
+          {
+            "code": "projects/release-not-found"
+          },
+          {
+            "code": "projects/release-project-mismatch"
+          },
+          {
+            "code": "projects/repository-not-found"
+          },
+          {
+            "code": "projects/run-immutable"
+          },
+          {
+            "code": "projects/run-not-found"
+          },
+          {
+            "code": "projects/run-plan-revision-conflict"
+          },
+          {
+            "code": "projects/run-step-not-found"
+          },
+          {
+            "code": "projects/run-title-required"
+          },
+          {
+            "code": "projects/task-already-delegated"
+          },
+          {
+            "code": "projects/task-list-not-found"
+          },
+          {
+            "code": "projects/team-not-in-project"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          },
+          {
+            "code": "projects/waiver-authorization-required"
+          },
+          {
+            "code": "projects/work-item-type-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflows.runFinalize(organizationId: string, input: { mergeEvidence?: { prUrl: string; state: \"merged\"; mergeCommitSha: string; mergedAt: number; source: \"client-gh\"; } | null | undefined; prTitle?: string | null | undefined; prBody?: string | null | undefined; plan?: { folder: string; files: { path: string; content: string; }[]; lastImportedAt?: number | undefined; } | null | undefined; planFolder?: string | null | undefined; prUrl?: string | null | undefined; prNumber?: number | null | undefined; repositoryId?: string | null | undefined; commits?: { sha: string; committedAt: number; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\"; oldPath?: string | null | undefined; }[]; repositoryId?: string | undefined; remoteUrl?: string | undefined; parentSha?: string | null | undefined; }[] | undefined; changedPaths?: { path: string; status?: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | undefined; hash?: string | undefined; }[] | undefined; noImpact?: { path: string; reason: string; }[] | undefined; removePlanFolder?: boolean | undefined; clientSteps?: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[] | undefined; remaining?: string[] | undefined; dryRun?: boolean | undefined; } & { runId: string; }, options?: RequestOptions): Promise<Result<{ runId: string; dryRun: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; clientWork: ({ step: \"children\"; runId: string; openChildExecutionIds: string[]; nonOwnedOpenChildExecutionIds: string[]; allExecutionIds: string[]; } | { step: \"worktrees\"; runId: string; executionIds: string[]; } | { step: \"temp\"; runId: string; executionIds: string[]; } | { step: \"plan-folder\"; runId: string; folder: string | null; shouldRemove: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; removePlanFolder: boolean; blockedReason: string | null; })[]; remaining: string[]; recovery: string | null; receipt: { object: \"projects.cleanup-receipt\"; id: string; tenantId: string; runId: string; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; remaining: string[]; recovery: string | null; createdAt: number; updatedAt: number; } | null; }>>\n```\n\nCalls the `POST /v1/organizations/:organizationId/workflows/run.finalize` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ mergeEvidence?: { prUrl: string; state: \"merged\"; mergeCommitSha: string; mergedAt: number; source: \"client-gh\"; } \\| null \\| undefined; prTitle?: string \\| null \\| undefined; prBody?: string \\| null \\| undefined; plan?: { folder: string; files: { path: string; content: string; }[]; lastImportedAt?: number \\| undefined; } \\| null \\| undefined; planFolder?: string \\| null \\| undefined; prUrl?: string \\| null \\| undefined; prNumber?: number \\| null \\| undefined; repositoryId?: string \\| null \\| undefined; commits?: { sha: string; committedAt: number; paths: { path: string; status: \"added\" \\| \"modified\" \\| \"deleted\" \\| \"renamed\"; oldPath?: string \\| null \\| undefined; }[]; repositoryId?: string \\| undefined; remoteUrl?: string \\| undefined; parentSha?: string \\| null \\| undefined; }[] \\| undefined; changedPaths?: { path: string; status?: \"added\" \\| \"modified\" \\| \"deleted\" \\| \"renamed\" \\| undefined; hash?: string \\| undefined; }[] \\| undefined; noImpact?: { path: string; reason: string; }[] \\| undefined; removePlanFolder?: boolean \\| undefined; clientSteps?: { name: string; status: \"skipped\" \\| \"failed\" \\| \"done\"; detail?: string \\| null \\| undefined; }[] \\| undefined; remaining?: string[] \\| undefined; dryRun?: boolean \\| undefined; } & { runId: string; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ runId: string; dryRun: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; clientWork: ({ step: \"children\"; runId: string; openChildExecutionIds: string[]; nonOwnedOpenChildExecutionIds: string[]; allExecutionIds: string[]; } | { step: \"worktrees\"; runId: string; executionIds: string[]; } | { step: \"temp\"; runId: string; executionIds: string[]; } | { step: \"plan-folder\"; runId: string; folder: string | null; shouldRemove: boolean; prState: \"closed\" | \"open\" | \"merged\" | null; removePlanFolder: boolean; blockedReason: string | null; })[]; remaining: string[]; recovery: string | null; receipt: { object: \"projects.cleanup-receipt\"; id: string; tenantId: string; runId: string; steps: { name: string; status: \"skipped\" | \"failed\" | \"done\"; detail?: string | null | undefined; }[]; remaining: string[]; recovery: string | null; createdAt: number; updatedAt: number; } | null; }>`. The result is a union told apart by its status field."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `plan/completed`\n- `projects/brief-blocked-by-decision`\n- `projects/brief-key-conflict`\n- `projects/brief-not-found`\n- `projects/brief-parent-invalid`\n- `projects/brief-phase-has-brief`\n- `projects/brief-structure-locked`\n- `projects/completion-blocked`\n- `projects/cycle-not-found`\n- `projects/decision-approval-required`\n- `projects/decision-not-found`\n- `projects/decision-supersede-invalid`\n- `projects/decision-transition-invalid`\n- `projects/delivery-disabled`\n- `projects/delivery-workflow-state-missing`\n- `projects/dependency-cycle`\n- `projects/development-link-execution-mismatch`\n- `projects/development-link-run-mismatch`\n- `projects/execution-max-depth`\n- `projects/execution-not-found`\n- `projects/execution-report-result-required`\n- `projects/execution-report-source-conflict`\n- `projects/execution-report-supersession-invalid`\n- `projects/execution-required`\n- `projects/execution-source-conflict`\n- `projects/forbidden`\n- `projects/github-integration-removed`\n- `projects/github-pull-request-not-found`\n- `projects/github-repository-not-connected`\n- `projects/goal-key-taken`\n- `projects/goal-not-found`\n- `projects/invalid-parent-goal`\n- `projects/invalid-request`\n- `projects/invalid-run-transition`\n- `projects/issue-draft-conflict`\n- `projects/issue-draft-not-found`\n- `projects/issue-identifier-conflict`\n- `projects/issue-not-found`\n- `projects/issue-update-conflict`\n- `projects/knowledge-git-owned`\n- `projects/not-found`\n- `projects/plan-import-invalid`\n- `projects/plan-not-found`\n- `projects/plan-phase-not-found`\n- `projects/plan-phase-number-conflict`\n- `projects/planning-incomplete`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/repository-not-found`\n- `projects/run-immutable`\n- `projects/run-not-found`\n- `projects/run-plan-revision-conflict`\n- `projects/run-step-not-found`\n- `projects/run-title-required`\n- `projects/task-already-delegated`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/waiver-authorization-required`\n- `projects/work-item-type-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflows.ts",
+          "symbol": "runFinalize"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

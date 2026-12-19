@@ -1,0 +1,382 @@
+{
+  "batchId": "docs-proj-errors-projects-58",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/software-reconciliation-conflict",
+      "kind": "error",
+      "title": "Software reconciliation conflict",
+      "summary": "This reconciliation source reference already records a different change set.",
+      "fields": {
+        "code": "projects/software-reconciliation-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/reconciliation/drain",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile"
+        ],
+        "status": 409,
+        "meaning": "This reconciliation source reference already records a different change set.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-reconciliation-conflict` · HTTP 409\n\nThis reconciliation source reference already records a different change set."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/reconciliation/drain`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-reconciliation-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-relation-kinds-invalid",
+      "kind": "error",
+      "title": "Software relation kinds invalid",
+      "summary": "A {type} relation cannot join a {fromKind} to a {toKind}. It joins {allowed}.",
+      "fields": {
+        "code": "projects/software-relation-kinds-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations"
+        ],
+        "status": 422,
+        "meaning": "A {type} relation cannot join a {fromKind} to a {toKind}. It joins {allowed}.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-relation-kinds-invalid` · HTTP 422\n\nA {type} relation cannot join a {fromKind} to a {toKind}. It joins {allowed}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-relation-kinds-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-setting-not-found",
+      "kind": "error",
+      "title": "Software setting not found",
+      "summary": "The setting could not be found.",
+      "fields": {
+        "code": "projects/software-setting-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/settings/:entityRef"
+        ],
+        "status": 404,
+        "meaning": "The setting could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/settings/:entityRef."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-setting-not-found` · HTTP 404\n\nThe setting could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/settings/:entityRef`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-setting-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-statement-not-found",
+      "kind": "error",
+      "title": "Software statement not found",
+      "summary": "The statement could not be found.",
+      "fields": {
+        "code": "projects/software-statement-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/examples",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id",
+          "GET /v1/organizations/:organizationId/projects/:projectId/statements/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id",
+          "GET /v1/organizations/:organizationId/projects/:projectId/statements/:id/history",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize"
+        ],
+        "status": 404,
+        "meaning": "The statement could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/examples.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/statements/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/statements/:id/history.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-statement-not-found` · HTTP 404\n\nThe statement could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/examples`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id`\n- `GET /v1/organizations/:organizationId/projects/:projectId/statements/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`\n- `GET /v1/organizations/:organizationId/projects/:projectId/statements/:id/history`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-statement-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/stale-task-revision",
+      "kind": "error",
+      "title": "Stale task revision",
+      "summary": "The task snapshot is based on an older revision. Refresh and retry the sync.",
+      "fields": {
+        "code": "projects/stale-task-revision",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The task snapshot is based on an older revision. Refresh and retry the sync.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/stale-task-revision` · HTTP 409\n\nThe task snapshot is based on an older revision. Refresh and retry the sync."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/stale-task-revision"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/status-update-comment-not-found",
+      "kind": "error",
+      "title": "Status update comment not found",
+      "summary": "The update comment could not be found.",
+      "fields": {
+        "code": "projects/status-update-comment-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId"
+        ],
+        "status": 404,
+        "meaning": "The update comment could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/status-update-comment-not-found` · HTTP 404\n\nThe update comment could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/status-update-comment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/status-update-not-found",
+      "kind": "error",
+      "title": "Status update not found",
+      "summary": "The update could not be found.",
+      "fields": {
+        "code": "projects/status-update-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments",
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments",
+          "POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish",
+          "GET /v1/organizations/:organizationId/status-update-feed/:updateId",
+          "PUT /v1/organizations/:organizationId/status-update-feed/following"
+        ],
+        "status": 404,
+        "meaning": "The update could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments.",
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish.",
+          "Returned by GET /v1/organizations/:organizationId/status-update-feed/:updateId.",
+          "Returned by PUT /v1/organizations/:organizationId/status-update-feed/following."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/status-update-not-found` · HTTP 404\n\nThe update could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments`\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments/:commentId`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments`\n- `POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments/:commentId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish`\n- `GET /v1/organizations/:organizationId/status-update-feed/:updateId`\n- `PUT /v1/organizations/:organizationId/status-update-feed/following`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/status-update-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/step-source-conflict",
+      "kind": "error",
+      "title": "Step source conflict",
+      "summary": "This step source reference is already used by another run.",
+      "fields": {
+        "code": "projects/step-source-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/steps",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/steps"
+        ],
+        "status": 409,
+        "meaning": "This step source reference is already used by another run.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/steps.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/steps."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/step-source-conflict` · HTTP 409\n\nThis step source reference is already used by another run."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/steps`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/steps`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/step-source-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

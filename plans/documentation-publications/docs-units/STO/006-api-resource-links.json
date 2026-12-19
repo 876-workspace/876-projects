@@ -1,0 +1,173 @@
+{
+  "batchId": "docs-sto-api-resource-links",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/resource-links",
+      "kind": "endpoint",
+      "title": "List resource links",
+      "summary": "List resource links through the Storage API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/resource-links",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_type",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "relation",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/ResourceLinkListResponse"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/resource-links\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | query | `string` | Yes |  |\n| `resource_type` | query | `string` | Yes |  |\n| `resource_id` | query | `string` | Yes |  |\n| `relation` | query | `string \\| null` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `ResourceLinkListResponse` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "list_resource_links"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/resource-links",
+      "kind": "endpoint",
+      "title": "Create a resource link",
+      "summary": "Create a resource link through the Storage API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/resource-links",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ResourceLinkCreate"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/schemas/ResourceLinkResponse"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/resource-links\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `file_id` | `string` | Yes |  |\n| `app_id` | `string` | Yes |  |\n| `resource_type` | `string` | Yes |  |\n| `resource_id` | `string` | Yes |  |\n| `relation` | `string` | Yes |  |\n| `owner_type` | `\"organization\" \\| \"user\" \\| \"platform\"` | Yes |  |\n| `owner_id` | `string` | Yes |  |\n| `actor_user_id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `ResourceLinkResponse` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "create_resource_link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/DELETE /v1/resource-links/{link_id}",
+      "kind": "endpoint",
+      "title": "Delete a resource link",
+      "summary": "Delete a resource link through the Storage API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/resource-links/{link_id}",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/DeletedResourceLinkResponse"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/resource-links/{link_id}\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `link_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `DeletedResourceLinkResponse` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/resource_links/router.py",
+          "symbol": "delete_resource_link"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

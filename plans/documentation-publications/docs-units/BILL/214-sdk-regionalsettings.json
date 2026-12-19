@@ -1,0 +1,185 @@
+{
+  "batchId": "docs-bill-sdk-regionalsettings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/regionalSettings",
+      "kind": "sdk-resource",
+      "title": "Regional settings",
+      "summary": "The regionalSettings resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "regionalSettings",
+        "package": "@876/billing",
+        "methods": [
+          "regionalSettings.retrieve",
+          "regionalSettings.update",
+          "regionalSettings.syncDraftSellerAddress"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`regionalSettings` is a resource of `@876/billing`. Call its methods on the client as `client.regionalSettings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `regionalSettings.retrieve`\n- `regionalSettings.update`\n- `regionalSettings.syncDraftSellerAddress`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "regionalSettings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/regionalSettings.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a regional setting",
+      "summary": "Retrieve a regional setting with regionalSettings.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "regionalSettings",
+        "qualifiedName": "regionalSettings.retrieve",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "regionalSettings.retrieve(options?: RequestOptions | undefined): Promise<Result<RegionalSettingsResource>>",
+        "returns": {
+          "type": "Result<RegionalSettingsResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregionalSettings.retrieve(options?: RequestOptions | undefined): Promise<Result<RegionalSettingsResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RegionalSettingsResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/regional-settings.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/regionalSettings.update",
+      "kind": "sdk-method",
+      "title": "Update a regional setting",
+      "summary": "Update a regional setting with regionalSettings.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "regionalSettings",
+        "qualifiedName": "regionalSettings.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RegionalSettingsUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "regionalSettings.update(params: RegionalSettingsUpdateParams, options?: RequestOptions | undefined): Promise<Result<RegionalSettingsResource>>",
+        "returns": {
+          "type": "Result<RegionalSettingsResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregionalSettings.update(params: RegionalSettingsUpdateParams, options?: RequestOptions | undefined): Promise<Result<RegionalSettingsResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RegionalSettingsUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RegionalSettingsResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/regional-settings.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/regionalSettings.syncDraftSellerAddress",
+      "kind": "sdk-method",
+      "title": "Sync draft seller address",
+      "summary": "Sync draft seller address with regionalSettings.syncDraftSellerAddress in the 876 Billing SDK.",
+      "fields": {
+        "resource": "regionalSettings",
+        "qualifiedName": "regionalSettings.syncDraftSellerAddress",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DraftSellerAddressSyncParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "regionalSettings.syncDraftSellerAddress(params: DraftSellerAddressSyncParams, options?: RequestOptions | undefined): Promise<Result<DraftSellerAddressSyncResult>>",
+        "returns": {
+          "type": "Result<DraftSellerAddressSyncResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregionalSettings.syncDraftSellerAddress(params: DraftSellerAddressSyncParams, options?: RequestOptions | undefined): Promise<Result<DraftSellerAddressSyncResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DraftSellerAddressSyncParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DraftSellerAddressSyncResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/regional-settings.ts",
+          "symbol": "syncDraftSellerAddress"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

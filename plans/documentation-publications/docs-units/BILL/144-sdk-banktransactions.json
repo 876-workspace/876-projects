@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-bill-sdk-banktransactions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankTransactions",
+      "kind": "sdk-resource",
+      "title": "Bank transactions",
+      "summary": "The bankTransactions resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "bankTransactions",
+        "package": "@876/billing",
+        "methods": [
+          "bankTransactions.list",
+          "bankTransactions.create",
+          "bankTransactions.retrieve",
+          "bankTransactions.update",
+          "bankTransactions.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankTransactions` is a resource of `@876/billing`. Call its methods on the client as `client.bankTransactions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankTransactions.list`\n- `bankTransactions.create`\n- `bankTransactions.retrieve`\n- `bankTransactions.update`\n- `bankTransactions.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "bankTransactions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankTransactions.list",
+      "kind": "sdk-method",
+      "title": "List bank transactions",
+      "summary": "List bank transactions with bankTransactions.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankTransactions",
+        "qualifiedName": "bankTransactions.list",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankTransactions.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<List<BankTransaction>>>",
+        "returns": {
+          "type": "Result<List<BankTransaction>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankTransactions.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<List<BankTransaction>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BankTransaction>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-transactions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankTransactions.create",
+      "kind": "sdk-method",
+      "title": "Create a bank transaction",
+      "summary": "Create a bank transaction with bankTransactions.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankTransactions",
+        "qualifiedName": "bankTransactions.create",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankTransactionCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankTransactions.create(accountId: string, params: BankTransactionCreateParams, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>",
+        "returns": {
+          "type": "Result<BankTransaction>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankTransactions.create(accountId: string, params: BankTransactionCreateParams, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `BankTransactionCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankTransaction>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-transactions.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankTransactions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank transaction",
+      "summary": "Retrieve a bank transaction with bankTransactions.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankTransactions",
+        "qualifiedName": "bankTransactions.retrieve",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "transactionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankTransactions.retrieve(accountId: string, transactionId: string, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>",
+        "returns": {
+          "type": "Result<BankTransaction>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankTransactions.retrieve(accountId: string, transactionId: string, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `transactionId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankTransaction>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-transactions.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankTransactions.update",
+      "kind": "sdk-method",
+      "title": "Update a bank transaction",
+      "summary": "Update a bank transaction with bankTransactions.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankTransactions",
+        "qualifiedName": "bankTransactions.update",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "transactionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankTransactionUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankTransactions.update(accountId: string, transactionId: string, params: BankTransactionUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>",
+        "returns": {
+          "type": "Result<BankTransaction>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankTransactions.update(accountId: string, transactionId: string, params: BankTransactionUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankTransaction>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `transactionId` | `string` | Yes |  |\n| `params` | `BankTransactionUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankTransaction>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-transactions.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankTransactions.delete",
+      "kind": "sdk-method",
+      "title": "Delete a bank transaction",
+      "summary": "Delete a bank transaction with bankTransactions.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankTransactions",
+        "qualifiedName": "bankTransactions.delete",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "transactionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankTransactions.delete(accountId: string, transactionId: string, options?: RequestOptions | undefined): Promise<Result<BankTransactionDeleted>>",
+        "returns": {
+          "type": "Result<BankTransactionDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankTransactions.delete(accountId: string, transactionId: string, options?: RequestOptions | undefined): Promise<Result<BankTransactionDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `transactionId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankTransactionDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-transactions.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

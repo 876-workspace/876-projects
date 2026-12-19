@@ -1,0 +1,170 @@
+{
+  "batchId": "docs-bill-sdk-payments-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/payments.update",
+      "kind": "sdk-method",
+      "title": "Update a payment",
+      "summary": "Update a payment with payments.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.update",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.update(paymentId: string, params: PaymentUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentCreated>>",
+        "returns": {
+          "type": "Result<PaymentCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.update(paymentId: string, params: PaymentUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `params` | `PaymentUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.apply",
+      "kind": "sdk-method",
+      "title": "Apply payments",
+      "summary": "Apply payments with payments.apply in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.apply",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentApplyParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { idempotencyKey: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.apply(paymentId: string, params: PaymentApplyParams, options: RequestOptions & { idempotencyKey: string; }): Promise<Result<PaymentCreated>>",
+        "returns": {
+          "type": "Result<PaymentCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.apply(paymentId: string, params: PaymentApplyParams, options: RequestOptions & { idempotencyKey: string; }): Promise<Result<PaymentCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `params` | `PaymentApplyParams` | Yes |  |\n| `options` | `RequestOptions & { idempotencyKey: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "apply"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/payments.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment",
+      "summary": "Delete a payment with payments.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.delete",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "payments.delete(paymentId: string, options?: RequestOptions | undefined): Promise<Result<PaymentDeleted>>",
+        "returns": {
+          "type": "Result<PaymentDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.delete(paymentId: string, options?: RequestOptions | undefined): Promise<Result<PaymentDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payments.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

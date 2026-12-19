@@ -1,0 +1,395 @@
+{
+  "batchId": "docs-proj-sdk-contactportal-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.requests",
+      "kind": "sdk-method",
+      "title": "Requests contact portal",
+      "summary": "Requests contact portal with contactPortal.requests in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.requests",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.requests(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.requests(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "requests"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.submitRequest",
+      "kind": "sdk-method",
+      "title": "Submit request",
+      "summary": "Submit request with contactPortal.submitRequest in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.submitRequest",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "SubmitPortalRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.submitRequest(org: string, session: string, id: string, input: SubmitPortalRequestInput, options?: RequestOptions): Promise<Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.submitRequest(org: string, session: string, id: string, input: SubmitPortalRequestInput, options?: RequestOptions): Promise<Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `SubmitPortalRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.request\"; id: string; number: number; subject: string | null; body: string | null; classification: string; status: string; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "submitRequest"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.documents",
+      "kind": "sdk-method",
+      "title": "Documents contact portal",
+      "summary": "Documents contact portal with contactPortal.documents in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.documents",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.documents(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.document\"; id: string; title: string; docType: string; status: string; subjectType: string; updatedAt: number; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.document\"; id: string; title: string; docType: string; status: string; subjectType: string; updatedAt: number; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.documents(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.document\"; id: string; title: string; docType: string; status: string; subjectType: string; updatedAt: number; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.document\"; id: string; title: string; docType: string; status: string; subjectType: string; updatedAt: number; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.invoices",
+      "kind": "sdk-method",
+      "title": "Invoices contact portal",
+      "summary": "Invoices contact portal with contactPortal.invoices in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.invoices",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.invoices(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.invoice\"; id: string; number: string; status: string; currency: string; subject: string | null; issueAt: number | null; dueAt: number | null; paidAt: number | null; totalAmount: string; amountDue: string; amountPaid: string; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.invoice\"; id: string; number: string; status: string; currency: string; subject: string | null; issueAt: number | null; dueAt: number | null; paidAt: number | null; totalAmount: string; amountDue: string; amountPaid: string; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.invoices(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"portal.invoice\"; id: string; number: string; status: string; currency: string; subject: string | null; issueAt: number | null; dueAt: number | null; paidAt: number | null; totalAmount: string; amountDue: string; amountPaid: string; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.invoice\"; id: string; number: string; status: string; currency: string; subject: string | null; issueAt: number | null; dueAt: number | null; paidAt: number | null; totalAmount: string; amountDue: string; amountPaid: string; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "invoices"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.changelog",
+      "kind": "sdk-method",
+      "title": "Changelog contact portal",
+      "summary": "Changelog contact portal with contactPortal.changelog in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.changelog",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.changelog(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-changelog\"; engagementId: string; engagementKey: string; engagementName: string; generatedAt: number; entries: { deliverableId: string; name: string; description: string; projectId: string; acceptedAt: number; approvalDecision: \"approved\" | \"pending\" | \"rejected\" | \"conditional\" | null; approvalExceptions: string | null; previewUrl: string | null; goal: { id: string; name: string; } | null; release: { id: string; name: string; description: string | null; status: string; releaseDate: number | null; releasedAt: number | null; } | null; issues: { id: string; identifier: string; title: string; }[]; }[]; hasMore: boolean; totalCount: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement-changelog\"; engagementId: string; engagementKey: string; engagementName: string; generatedAt: number; entries: { deliverableId: string; name: string; description: string; projectId: string; acceptedAt: number; approvalDecision: \"approved\" | \"pending\" | \"rejected\" | \"conditional\" | null; approvalExceptions: string | null; previewUrl: string | null; goal: { id: string; name: string; } | null; release: { id: string; name: string; description: string | null; status: string; releaseDate: number | null; releasedAt: number | null; } | null; issues: { id: string; identifier: string; title: string; }[]; }[]; hasMore: boolean; totalCount: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.changelog(org: string, session: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-changelog\"; engagementId: string; engagementKey: string; engagementName: string; generatedAt: number; entries: { deliverableId: string; name: string; description: string; projectId: string; acceptedAt: number; approvalDecision: \"approved\" | \"pending\" | \"rejected\" | \"conditional\" | null; approvalExceptions: string | null; previewUrl: string | null; goal: { id: string; name: string; } | null; release: { id: string; name: string; description: string | null; status: string; releaseDate: number | null; releasedAt: number | null; } | null; issues: { id: string; identifier: string; title: string; }[]; }[]; hasMore: boolean; totalCount: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement-changelog\"; engagementId: string; engagementKey: string; engagementName: string; generatedAt: number; entries: { deliverableId: string; name: string; description: string; projectId: string; acceptedAt: number; approvalDecision: \"approved\" | \"pending\" | \"rejected\" | \"conditional\" | null; approvalExceptions: string | null; previewUrl: string | null; goal: { id: string; name: string; } | null; release: { id: string; name: string; description: string | null; status: string; releaseDate: number | null; releasedAt: number | null; } | null; issues: { id: string; identifier: string; title: string; }[]; }[]; hasMore: boolean; totalCount: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "changelog"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactPortal.decide",
+      "kind": "sdk-method",
+      "title": "Decide contact portal",
+      "summary": "Decide contact portal with contactPortal.decide in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactPortal",
+        "qualifiedName": "contactPortal.decide",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "approvalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DecidePortalApprovalInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactPortal.decide(org: string, session: string, approvalId: string, input: DecidePortalApprovalInput, options?: RequestOptions): Promise<Result<{ object: \"portal.approval\"; id: string; subjectType: string; subjectId: string; decision: string; decidedAt: number | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"portal.approval\"; id: string; subjectType: string; subjectId: string; decision: string; decidedAt: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactPortal.decide(org: string, session: string, approvalId: string, input: DecidePortalApprovalInput, options?: RequestOptions): Promise<Result<{ object: \"portal.approval\"; id: string; subjectType: string; subjectId: string; decision: string; decidedAt: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `session` | `string` | Yes |  |\n| `approvalId` | `string` | Yes |  |\n| `input` | `DecidePortalApprovalInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"portal.approval\"; id: string; subjectType: string; subjectId: string; decision: string; decidedAt: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-portal.ts",
+          "symbol": "decide"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

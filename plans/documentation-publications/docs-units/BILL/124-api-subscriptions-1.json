@@ -1,0 +1,1638 @@
+{
+  "batchId": "docs-bill-api-subscriptions-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /subscription-preferences",
+      "kind": "endpoint",
+      "title": "Retrieve subscription defaults and automation settings",
+      "summary": "Retrieve subscription defaults and automation settings through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/subscription-preferences",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_preferences"
+                  },
+                  "tenantId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "defaultTaxBehavior": {
+                    "type": "string",
+                    "enum": [
+                      "EXCLUSIVE",
+                      "INCLUSIVE"
+                    ]
+                  },
+                  "defaultCollectionMethod": {
+                    "type": "string",
+                    "enum": [
+                      "SEND_INVOICE",
+                      "AUTO_CHARGE"
+                    ]
+                  },
+                  "defaultBillingTiming": {
+                    "type": "string",
+                    "enum": [
+                      "IN_ADVANCE",
+                      "IN_ARREARS"
+                    ]
+                  },
+                  "defaultProrationBehavior": {
+                    "type": "string",
+                    "enum": [
+                      "CREATE_PRORATIONS",
+                      "ALWAYS_INVOICE",
+                      "NONE"
+                    ]
+                  },
+                  "defaultInvoiceMode": {
+                    "type": "string",
+                    "enum": [
+                      "AUTO_FINALIZE",
+                      "DRAFT"
+                    ]
+                  },
+                  "consolidatedBillingEnabled": {
+                    "type": "boolean"
+                  },
+                  "calendarMode": {
+                    "type": "string",
+                    "enum": [
+                      "ANNIVERSARY",
+                      "FIXED_DATES"
+                    ]
+                  },
+                  "pauseResumeEnabled": {
+                    "type": "boolean"
+                  },
+                  "pauseUnbilledChargeBehavior": {
+                    "type": "string",
+                    "enum": [
+                      "RETAIN",
+                      "INVOICE_IMMEDIATELY"
+                    ]
+                  },
+                  "pauseCreditBehavior": {
+                    "type": "string",
+                    "enum": [
+                      "NONE",
+                      "PRORATE_CREDIT"
+                    ]
+                  },
+                  "defaultResumeBillingBehavior": {
+                    "type": "string",
+                    "enum": [
+                      "CONTINUE_EXISTING_PERIOD",
+                      "START_NEW_PERIOD"
+                    ]
+                  },
+                  "defaultRenewalPricingPolicy": {
+                    "type": "string",
+                    "enum": [
+                      "RETAIN_EXISTING",
+                      "USE_LATEST",
+                      "MARKUP",
+                      "MARKDOWN"
+                    ]
+                  },
+                  "lockTrialAndFutureActivationPrice": {
+                    "type": "boolean"
+                  },
+                  "autoApplyCredits": {
+                    "type": "boolean"
+                  },
+                  "autoApplyExcessPayments": {
+                    "type": "boolean"
+                  },
+                  "advanceBillingEnabled": {
+                    "type": "boolean"
+                  },
+                  "advanceBillingMethod": {
+                    "type": "string",
+                    "const": "INVOICE"
+                  },
+                  "automateAdvanceBilling": {
+                    "type": "boolean"
+                  },
+                  "advanceTermsFromPeriodStart": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "advanceRules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tenantId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "intervalUnit": {
+                          "type": "string",
+                          "enum": [
+                            "DAY",
+                            "WEEK",
+                            "MONTH",
+                            "YEAR"
+                          ]
+                        },
+                        "daysBefore": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "tenantId",
+                        "intervalUnit",
+                        "daysBefore",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "calendarDays": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tenantId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "tenantId",
+                        "dayOfMonth"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "calendarMonths": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tenantId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "month": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "tenantId",
+                        "month"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "tenantId",
+                  "defaultTaxBehavior",
+                  "defaultCollectionMethod",
+                  "defaultBillingTiming",
+                  "defaultProrationBehavior",
+                  "defaultInvoiceMode",
+                  "consolidatedBillingEnabled",
+                  "calendarMode",
+                  "pauseResumeEnabled",
+                  "pauseUnbilledChargeBehavior",
+                  "pauseCreditBehavior",
+                  "defaultResumeBillingBehavior",
+                  "defaultRenewalPricingPolicy",
+                  "lockTrialAndFutureActivationPrice",
+                  "autoApplyCredits",
+                  "autoApplyExcessPayments",
+                  "advanceBillingEnabled",
+                  "advanceBillingMethod",
+                  "automateAdvanceBilling",
+                  "advanceTermsFromPeriodStart",
+                  "createdAt",
+                  "updatedAt",
+                  "advanceRules",
+                  "calendarDays",
+                  "calendarMonths"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /subscription-preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_subscription_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /subscription-preferences",
+      "kind": "endpoint",
+      "title": "Update subscription defaults and automation settings",
+      "summary": "Update subscription defaults and automation settings through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/subscription-preferences",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "defaultTaxBehavior": {
+              "type": "string",
+              "enum": [
+                "EXCLUSIVE",
+                "INCLUSIVE"
+              ]
+            },
+            "defaultCollectionMethod": {
+              "type": "string",
+              "enum": [
+                "SEND_INVOICE",
+                "AUTO_CHARGE"
+              ]
+            },
+            "defaultBillingTiming": {
+              "type": "string",
+              "enum": [
+                "IN_ADVANCE",
+                "IN_ARREARS"
+              ]
+            },
+            "defaultProrationBehavior": {
+              "type": "string",
+              "enum": [
+                "CREATE_PRORATIONS",
+                "NONE",
+                "ALWAYS_INVOICE"
+              ]
+            },
+            "defaultInvoiceMode": {
+              "type": "string",
+              "enum": [
+                "AUTO_FINALIZE",
+                "DRAFT"
+              ]
+            },
+            "consolidatedBillingEnabled": {
+              "type": "boolean"
+            },
+            "calendarMode": {
+              "type": "string",
+              "enum": [
+                "ANNIVERSARY",
+                "FIXED_DATES"
+              ]
+            },
+            "calendarDays": {
+              "maxItems": 31,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              }
+            },
+            "calendarMonths": {
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              }
+            },
+            "pauseResumeEnabled": {
+              "type": "boolean"
+            },
+            "pauseUnbilledChargeBehavior": {
+              "type": "string",
+              "enum": [
+                "RETAIN",
+                "INVOICE_IMMEDIATELY"
+              ]
+            },
+            "pauseCreditBehavior": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "PRORATE_CREDIT"
+              ]
+            },
+            "defaultResumeBillingBehavior": {
+              "type": "string",
+              "enum": [
+                "CONTINUE_EXISTING_PERIOD",
+                "START_NEW_PERIOD"
+              ]
+            },
+            "defaultRenewalPricingPolicy": {
+              "type": "string",
+              "enum": [
+                "RETAIN_EXISTING",
+                "USE_LATEST",
+                "MARKUP",
+                "MARKDOWN"
+              ]
+            },
+            "lockTrialAndFutureActivationPrice": {
+              "type": "boolean"
+            },
+            "autoApplyCredits": {
+              "type": "boolean"
+            },
+            "autoApplyExcessPayments": {
+              "type": "boolean"
+            },
+            "advanceBillingEnabled": {
+              "type": "boolean"
+            },
+            "advanceBillingMethod": {
+              "type": "string",
+              "const": "INVOICE"
+            },
+            "automateAdvanceBilling": {
+              "type": "boolean"
+            },
+            "advanceTermsFromPeriodStart": {
+              "type": "boolean"
+            },
+            "advanceRules": {
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "intervalUnit": {
+                    "type": "string",
+                    "enum": [
+                      "DAY",
+                      "WEEK",
+                      "MONTH",
+                      "YEAR"
+                    ]
+                  },
+                  "daysBefore": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  }
+                },
+                "required": [
+                  "intervalUnit",
+                  "daysBefore"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "defaultTaxBehavior",
+            "defaultCollectionMethod",
+            "defaultBillingTiming",
+            "defaultProrationBehavior",
+            "defaultInvoiceMode",
+            "consolidatedBillingEnabled",
+            "calendarMode",
+            "calendarDays",
+            "calendarMonths",
+            "pauseResumeEnabled",
+            "pauseUnbilledChargeBehavior",
+            "pauseCreditBehavior",
+            "defaultResumeBillingBehavior",
+            "defaultRenewalPricingPolicy",
+            "lockTrialAndFutureActivationPrice",
+            "autoApplyCredits",
+            "autoApplyExcessPayments",
+            "advanceBillingEnabled",
+            "advanceBillingMethod",
+            "automateAdvanceBilling",
+            "advanceTermsFromPeriodStart",
+            "advanceRules"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_preferences"
+                  },
+                  "tenantId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "object",
+                  "tenantId"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /subscription-preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `defaultTaxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | Yes |  |\n| `defaultCollectionMethod` | `\"SEND_INVOICE\" \\| \"AUTO_CHARGE\"` | Yes |  |\n| `defaultBillingTiming` | `\"IN_ADVANCE\" \\| \"IN_ARREARS\"` | Yes |  |\n| `defaultProrationBehavior` | `\"CREATE_PRORATIONS\" \\| \"NONE\" \\| \"ALWAYS_INVOICE\"` | Yes |  |\n| `defaultInvoiceMode` | `\"AUTO_FINALIZE\" \\| \"DRAFT\"` | Yes |  |\n| `consolidatedBillingEnabled` | `boolean` | Yes |  |\n| `calendarMode` | `\"ANNIVERSARY\" \\| \"FIXED_DATES\"` | Yes |  |\n| `calendarDays` | `integer[]` | Yes |  |\n| `calendarMonths` | `integer[]` | Yes |  |\n| `pauseResumeEnabled` | `boolean` | Yes |  |\n| `pauseUnbilledChargeBehavior` | `\"RETAIN\" \\| \"INVOICE_IMMEDIATELY\"` | Yes |  |\n| `pauseCreditBehavior` | `\"NONE\" \\| \"PRORATE_CREDIT\"` | Yes |  |\n| `defaultResumeBillingBehavior` | `\"CONTINUE_EXISTING_PERIOD\" \\| \"START_NEW_PERIOD\"` | Yes |  |\n| `defaultRenewalPricingPolicy` | `\"RETAIN_EXISTING\" \\| \"USE_LATEST\" \\| \"MARKUP\" \\| \"MARKDOWN\"` | Yes |  |\n| `lockTrialAndFutureActivationPrice` | `boolean` | Yes |  |\n| `autoApplyCredits` | `boolean` | Yes |  |\n| `autoApplyExcessPayments` | `boolean` | Yes |  |\n| `advanceBillingEnabled` | `boolean` | Yes |  |\n| `advanceBillingMethod` | `string` | Yes |  |\n| `automateAdvanceBilling` | `boolean` | Yes |  |\n| `advanceTermsFromPeriodStart` | `boolean` | Yes |  |\n| `advanceRules` | `object[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_subscription_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /subscription-preferences/invoice-modes",
+      "kind": "endpoint",
+      "title": "Bulk update per-subscription invoice modes",
+      "summary": "Bulk update per-subscription invoice modes through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/subscription-preferences/invoice-modes",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "subscriptionIds": {
+              "minItems": 1,
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "invoiceModeOverride": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "AUTO_FINALIZE",
+                    "DRAFT"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "subscriptionIds",
+            "invoiceModeOverride"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_bulk_update"
+                  },
+                  "updated": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "updated"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /subscription-preferences/invoice-modes\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `subscriptionIds` | `string[]` | Yes |  |\n| `invoiceModeOverride` | `\"AUTO_FINALIZE\" \\| \"DRAFT\" \\| null` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_subscription_preferences_invoice_modes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /subscription-preferences/notifications",
+      "kind": "endpoint",
+      "title": "Retrieve which subscription lifecycle emails are sent",
+      "summary": "Retrieve which subscription lifecycle emails are sent through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/subscription-preferences/notifications",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_notification_settings"
+                  },
+                  "types": {
+                    "type": "object",
+                    "properties": {
+                      "SUBSCRIPTION_STARTED": {
+                        "type": "boolean"
+                      },
+                      "TRIAL_STARTED": {
+                        "type": "boolean"
+                      },
+                      "TRIAL_ENDING": {
+                        "type": "boolean"
+                      },
+                      "RENEWAL_UPCOMING": {
+                        "type": "boolean"
+                      },
+                      "PAYMENT_SUCCEEDED": {
+                        "type": "boolean"
+                      },
+                      "INVOICE_ISSUED": {
+                        "type": "boolean"
+                      },
+                      "PAYMENT_FAILED": {
+                        "type": "boolean"
+                      },
+                      "PLAN_CHANGED": {
+                        "type": "boolean"
+                      },
+                      "CANCELLATION_SCHEDULED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_CANCELED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_REACTIVATED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_PAUSED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_RESUMED": {
+                        "type": "boolean"
+                      },
+                      "REFUND_ISSUED": {
+                        "type": "boolean"
+                      },
+                      "DRAFT_INVOICE_READY": {
+                        "type": "boolean"
+                      },
+                      "ADVANCE_BILLING_FAILED": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "SUBSCRIPTION_STARTED",
+                      "TRIAL_STARTED",
+                      "TRIAL_ENDING",
+                      "RENEWAL_UPCOMING",
+                      "PAYMENT_SUCCEEDED",
+                      "INVOICE_ISSUED",
+                      "PAYMENT_FAILED",
+                      "PLAN_CHANGED",
+                      "CANCELLATION_SCHEDULED",
+                      "SUBSCRIPTION_CANCELED",
+                      "SUBSCRIPTION_REACTIVATED",
+                      "SUBSCRIPTION_PAUSED",
+                      "SUBSCRIPTION_RESUMED",
+                      "REFUND_ISSUED",
+                      "DRAFT_INVOICE_READY",
+                      "ADVANCE_BILLING_FAILED"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "trialEndingLeadDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "renewalUpcomingLeadDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "types",
+                  "trialEndingLeadDays",
+                  "renewalUpcomingLeadDays"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /subscription-preferences/notifications\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_subscription_preferences_notifications"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /subscription-preferences/notifications",
+      "kind": "endpoint",
+      "title": "Turn subscription lifecycle emails on or off and set notice lead times",
+      "summary": "Turn subscription lifecycle emails on or off and set notice lead times through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/subscription-preferences/notifications",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "types": {
+              "type": "object",
+              "properties": {
+                "SUBSCRIPTION_STARTED": {
+                  "type": "boolean"
+                },
+                "TRIAL_STARTED": {
+                  "type": "boolean"
+                },
+                "TRIAL_ENDING": {
+                  "type": "boolean"
+                },
+                "RENEWAL_UPCOMING": {
+                  "type": "boolean"
+                },
+                "PAYMENT_SUCCEEDED": {
+                  "type": "boolean"
+                },
+                "INVOICE_ISSUED": {
+                  "type": "boolean"
+                },
+                "PAYMENT_FAILED": {
+                  "type": "boolean"
+                },
+                "PLAN_CHANGED": {
+                  "type": "boolean"
+                },
+                "CANCELLATION_SCHEDULED": {
+                  "type": "boolean"
+                },
+                "SUBSCRIPTION_CANCELED": {
+                  "type": "boolean"
+                },
+                "SUBSCRIPTION_REACTIVATED": {
+                  "type": "boolean"
+                },
+                "SUBSCRIPTION_PAUSED": {
+                  "type": "boolean"
+                },
+                "SUBSCRIPTION_RESUMED": {
+                  "type": "boolean"
+                },
+                "REFUND_ISSUED": {
+                  "type": "boolean"
+                },
+                "DRAFT_INVOICE_READY": {
+                  "type": "boolean"
+                },
+                "ADVANCE_BILLING_FAILED": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "trialEndingLeadDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "renewalUpcomingLeadDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_notification_settings"
+                  },
+                  "types": {
+                    "type": "object",
+                    "properties": {
+                      "SUBSCRIPTION_STARTED": {
+                        "type": "boolean"
+                      },
+                      "TRIAL_STARTED": {
+                        "type": "boolean"
+                      },
+                      "TRIAL_ENDING": {
+                        "type": "boolean"
+                      },
+                      "RENEWAL_UPCOMING": {
+                        "type": "boolean"
+                      },
+                      "PAYMENT_SUCCEEDED": {
+                        "type": "boolean"
+                      },
+                      "INVOICE_ISSUED": {
+                        "type": "boolean"
+                      },
+                      "PAYMENT_FAILED": {
+                        "type": "boolean"
+                      },
+                      "PLAN_CHANGED": {
+                        "type": "boolean"
+                      },
+                      "CANCELLATION_SCHEDULED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_CANCELED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_REACTIVATED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_PAUSED": {
+                        "type": "boolean"
+                      },
+                      "SUBSCRIPTION_RESUMED": {
+                        "type": "boolean"
+                      },
+                      "REFUND_ISSUED": {
+                        "type": "boolean"
+                      },
+                      "DRAFT_INVOICE_READY": {
+                        "type": "boolean"
+                      },
+                      "ADVANCE_BILLING_FAILED": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "SUBSCRIPTION_STARTED",
+                      "TRIAL_STARTED",
+                      "TRIAL_ENDING",
+                      "RENEWAL_UPCOMING",
+                      "PAYMENT_SUCCEEDED",
+                      "INVOICE_ISSUED",
+                      "PAYMENT_FAILED",
+                      "PLAN_CHANGED",
+                      "CANCELLATION_SCHEDULED",
+                      "SUBSCRIPTION_CANCELED",
+                      "SUBSCRIPTION_REACTIVATED",
+                      "SUBSCRIPTION_PAUSED",
+                      "SUBSCRIPTION_RESUMED",
+                      "REFUND_ISSUED",
+                      "DRAFT_INVOICE_READY",
+                      "ADVANCE_BILLING_FAILED"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "trialEndingLeadDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "renewalUpcomingLeadDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "types",
+                  "trialEndingLeadDays",
+                  "renewalUpcomingLeadDays"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /subscription-preferences/notifications\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `types` | `object` | No |  |\n| `trialEndingLeadDays` | `integer` | No |  |\n| `renewalUpcomingLeadDays` | `integer` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_subscription_preferences_notifications"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /subscription-views",
+      "kind": "endpoint",
+      "title": "List reusable subscription views",
+      "summary": "List reusable subscription views through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/subscription-views",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "subscription_view"
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "ownerUserId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": [
+                            "PRIVATE",
+                            "TENANT"
+                          ]
+                        },
+                        "isFavorite": {
+                          "type": "boolean"
+                        },
+                        "sortField": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sortDirection": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "rules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "viewId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "position": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "field": {
+                                "type": "string",
+                                "enum": [
+                                  "status",
+                                  "customerId",
+                                  "customerName",
+                                  "currency",
+                                  "collectionMethod",
+                                  "billingTiming",
+                                  "taxBehavior",
+                                  "createdAt",
+                                  "currentPeriodEnd"
+                                ]
+                              },
+                              "operator": {
+                                "type": "string",
+                                "enum": [
+                                  "EQUALS",
+                                  "NOT_EQUALS",
+                                  "CONTAINS",
+                                  "IN",
+                                  "BEFORE",
+                                  "AFTER",
+                                  "IS_EMPTY",
+                                  "IS_NOT_EMPTY"
+                                ]
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "viewId",
+                              "position",
+                              "field",
+                              "operator",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "columns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "viewId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "position": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "field": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "viewId",
+                              "position",
+                              "field"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "tenantId",
+                        "name",
+                        "ownerUserId",
+                        "visibility",
+                        "isFavorite",
+                        "sortField",
+                        "sortDirection",
+                        "createdAt",
+                        "updatedAt",
+                        "rules",
+                        "columns"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the current cursor window.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past this page; changes with cursor position and filters.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Number of matching records across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was fetched.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /subscription-views\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_subscription_views"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /subscription-views",
+      "kind": "endpoint",
+      "title": "Create a reusable subscription view",
+      "summary": "Create a reusable subscription view through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/subscription-views",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "visibility": {
+              "default": "PRIVATE",
+              "type": "string",
+              "enum": [
+                "PRIVATE",
+                "TENANT"
+              ]
+            },
+            "isFavorite": {
+              "default": false,
+              "type": "boolean"
+            },
+            "sortField": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "createdAt",
+                    "currentPeriodEnd",
+                    "status"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sortDirection": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rules": {
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "status",
+                      "customerId",
+                      "customerName",
+                      "currency",
+                      "collectionMethod",
+                      "billingTiming",
+                      "taxBehavior",
+                      "createdAt",
+                      "currentPeriodEnd"
+                    ]
+                  },
+                  "operator": {
+                    "type": "string",
+                    "enum": [
+                      "EQUALS",
+                      "NOT_EQUALS",
+                      "CONTAINS",
+                      "IN",
+                      "BEFORE",
+                      "AFTER",
+                      "IS_EMPTY",
+                      "IS_NOT_EMPTY"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "field",
+                  "operator"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "columns": {
+              "minItems": 1,
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "offering",
+                  "amount",
+                  "status",
+                  "billingDate",
+                  "createdAt"
+                ]
+              }
+            }
+          },
+          "required": [
+            "name",
+            "rules",
+            "columns"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_view"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /subscription-views\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes |  |\n| `visibility` | `\"PRIVATE\" \\| \"TENANT\"` | No |  |\n| `isFavorite` | `boolean` | No |  |\n| `sortField` | `\"createdAt\" \\| \"currentPeriodEnd\" \\| \"status\" \\| null` | No |  |\n| `sortDirection` | `\"asc\" \\| \"desc\" \\| null` | No |  |\n| `rules` | `object[]` | Yes |  |\n| `columns` | `\"customer\" \\| \"offering\" \\| \"amount\" \\| \"status\" \\| \"billingDate\" \\| \"createdAt\"[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_subscription_views"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /subscription-views/{viewId}",
+      "kind": "endpoint",
+      "title": "Delete a reusable subscription view",
+      "summary": "Delete a reusable subscription view through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/subscription-views/{viewId}",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:write` permission.",
+        "params": [
+          {
+            "name": "viewId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription_view"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /subscription-views/{viewId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `viewId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_subscription_views_viewId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

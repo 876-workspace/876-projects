@@ -1,0 +1,658 @@
+{
+  "batchId": "docs-bill-api-document-email-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/{invoiceId}/email/test",
+      "kind": "endpoint",
+      "title": "Send an invoice email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/email/test",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/{invoiceId}/email/test\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/{invoiceId}/mark-sent",
+      "kind": "endpoint",
+      "title": "Mark an invoice as sent without emailing it",
+      "summary": "Marks an already-finalized sendable invoice (`OPEN`, `SENT`, `PARTIALLY_PAID`, `OVERDUE`, or `PAID`) as sent and records a `marked-sent` delivery entry when…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/mark-sent",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentMarkSent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/{invoiceId}/mark-sent\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_mark_sent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email",
+      "kind": "endpoint",
+      "title": "Prepare a payment reminder email for an invoice",
+      "summary": "Prepares the payment-reminder email composition (defaulting to the overdue template past the due date) for an open invoice with a balance due.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_reminder_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email",
+      "kind": "endpoint",
+      "title": "Send a payment reminder for an invoice",
+      "summary": "Dispatches a payment reminder email for an open invoice and records a reminder delivery audit row without altering the invoice lifecycle status.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_reminder_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Cancel an invoice email schedule",
+      "summary": "Cancels a pending scheduled invoice email before dispatch and marks its queued background job canceled.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Retrieve an invoice email schedule",
+      "summary": "Returns the active or most recent scheduled email delivery record attached to an invoice.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+      "kind": "endpoint",
+      "title": "Schedule an invoice email",
+      "summary": "Creates or replaces a scheduled future email send for an open invoice and enqueues a background billing job for the dispatcher.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceSendScheduleBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceSendSchedule"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sendAt` | `integer` | Yes | Future Unix epoch timestamp in seconds when the invoice email should be dispatched. |\n| `timezone` | `string` | Yes | Valid IANA timezone identifier preserved alongside sendAt for user display and audit clarity. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/bulk/mark-sent",
+      "kind": "endpoint",
+      "title": "Mark up to 50 invoices as sent",
+      "summary": "Marks up to 50 already-finalized sendable invoices (`OPEN`, `SENT`, `PARTIALLY_PAID`, `OVERDUE`, or `PAID`) as sent without sending customer emails, reporting…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/bulk/mark-sent",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceBulkBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceBulkResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/bulk/mark-sent\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes | List of 1 through 50 invoice identifiers to queue for email delivery or mark as sent. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_bulk_mark_sent"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

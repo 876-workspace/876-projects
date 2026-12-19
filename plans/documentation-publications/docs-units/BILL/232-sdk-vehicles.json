@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-bill-sdk-vehicles",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/vehicles",
+      "kind": "sdk-resource",
+      "title": "Vehicles",
+      "summary": "The vehicles resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "vehicles",
+        "package": "@876/billing",
+        "methods": [
+          "vehicles.list",
+          "vehicles.create",
+          "vehicles.retrieve",
+          "vehicles.update",
+          "vehicles.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`vehicles` is a resource of `@876/billing`. Call its methods on the client as `client.vehicles.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `vehicles.list`\n- `vehicles.create`\n- `vehicles.retrieve`\n- `vehicles.update`\n- `vehicles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "vehicles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vehicles.list",
+      "kind": "sdk-method",
+      "title": "List vehicles",
+      "summary": "List vehicles with vehicles.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vehicles",
+        "qualifiedName": "vehicles.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vehicles.list(options?: RequestOptions | undefined): Promise<Result<List<Vehicle>>>",
+        "returns": {
+          "type": "Result<List<Vehicle>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvehicles.list(options?: RequestOptions | undefined): Promise<Result<List<Vehicle>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Vehicle>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vehicles.create",
+      "kind": "sdk-method",
+      "title": "Create a vehicle",
+      "summary": "Create a vehicle with vehicles.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vehicles",
+        "qualifiedName": "vehicles.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "VehicleCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vehicles.create(params: VehicleCreateParams, options?: RequestOptions | undefined): Promise<Result<Vehicle>>",
+        "returns": {
+          "type": "Result<Vehicle>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvehicles.create(params: VehicleCreateParams, options?: RequestOptions | undefined): Promise<Result<Vehicle>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `VehicleCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vehicle>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vehicles.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a vehicle",
+      "summary": "Retrieve a vehicle with vehicles.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vehicles",
+        "qualifiedName": "vehicles.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vehicles.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<Vehicle>>",
+        "returns": {
+          "type": "Result<Vehicle>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvehicles.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<Vehicle>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vehicle>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vehicles.update",
+      "kind": "sdk-method",
+      "title": "Update a vehicle",
+      "summary": "Update a vehicle with vehicles.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vehicles",
+        "qualifiedName": "vehicles.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "VehicleUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vehicles.update(id: string, params: VehicleUpdateParams, options?: RequestOptions | undefined): Promise<Result<Vehicle>>",
+        "returns": {
+          "type": "Result<Vehicle>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvehicles.update(id: string, params: VehicleUpdateParams, options?: RequestOptions | undefined): Promise<Result<Vehicle>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `VehicleUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vehicle>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vehicles.delete",
+      "kind": "sdk-method",
+      "title": "Delete a vehicle",
+      "summary": "Delete a vehicle with vehicles.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vehicles",
+        "qualifiedName": "vehicles.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vehicles.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedMileageResource>>",
+        "returns": {
+          "type": "Result<DeletedMileageResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvehicles.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedMileageResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedMileageResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "batchId": "docs-bill-api-billing-client-approvals-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /client-approvals/{approvalId}/submit",
+      "kind": "endpoint",
+      "title": "Submit a client approval",
+      "summary": "Submitting flips every linked time billing to customer-approval pending; invoice-from-time already refuses pending time.",
+      "fields": {
+        "method": "POST",
+        "path": "/client-approvals/{approvalId}/submit",
+        "auth": "Requires a tenant OAuth token with the `client-approvals.manage` permission.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-client-approval"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /client-approvals/{approvalId}/submit\n```\n\nWho can call it: Requires a tenant OAuth token with the `client-approvals.manage` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Client approval |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_client_approvals_approvalId_submit"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}
