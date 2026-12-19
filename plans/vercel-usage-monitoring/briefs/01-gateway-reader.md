@@ -32,3 +32,8 @@ The daemon reads the Vercel AI Gateway credits for any account instance with `us
 
 ## Checks
 `pnpm --dir cli exec vitest run src/daemon/usage-readers.test.ts src/daemon/usage-collector.test.ts` and `pnpm --dir cli exec tsc --noEmit -p .`. Then a live read: `set -a; . /root/.config/876-keys/vercel-ai-gateway.env; set +a` and run the reader once from a small tsx script; report the row values, never the key.
+
+## Amendment (owner screenshots, 2026-12-19)
+- Token Pass is one shared allowance that models draw on at different rates. On the $5 tier: GLM 5.3 $100 (20×), DeepSeek V4.1 Flash $50 (10×), Kimi 3.1 $25 (5×), Ergo 1.0 $25 (5×), GLM 5.3 Flash $25 (5×). If the credits response (or a documented per-model endpoint you find in the response shape) gives per-model usage, emit one row per model with `scope: model_family` and `scopeModel` set to the gateway model id; otherwise keep the shared rows and put the multiplier table in a constant used only for display labels, sourced from this Brief with a comment.
+- The current key is not on a Token Pass subscription: its $5 is a credit grant ending 2027-01-19. Label detection: `Token Pass` / `Token Pass Plus` only when the response says so (a tier/plan field) or the window shape matches; otherwise `AI Gateway credit grant`.
+- A team paused for fair-use limits may refuse requests with 402/403 and a paused message. Treat that as `state: exhausted` on every gateway row with the error text, not `auth-required`.
