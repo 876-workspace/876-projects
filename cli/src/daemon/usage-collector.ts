@@ -26,6 +26,7 @@ import {
   readClaudeUsage,
   readCodexRollout,
   readOptionalAccountUsage,
+  readVercelGatewayUsageWithLabel,
   type T3UsageWindowSource,
 } from './usage-readers.js'
 
@@ -196,6 +197,7 @@ export type UsageSubject = {
   env: Record<string, string>
   /** Env variable name holding an API key (never the key itself). */
   apiKeyEnv?: string | null
+  usageSource?: 'vercel-ai-gateway' | null
   /** T3 runtime instance identifier when backed by T3. */
   t3InstanceId?: string | null
   confidence?: LimitConfidence
@@ -314,48 +316,80 @@ export async function readHarnessUsage(
   }
   if (
     (subject.t3InstanceId && deps.t3Source) ||
-    (subject.harness === 'openrouter' && subject.apiKeyEnv)
+    (subject.harness === 'openrouter' && subject.apiKeyEnv) ||
+    (subject.usageSource === 'vercel-ai-gateway' && subject.apiKeyEnv)
   ) {
     const fetcher = deps.fetch ?? fetch
     let authRequired = false
     let limited: { retryAt: number | null } | null = null
     const env = { ...process.env, ...subject.env }
-    if (subject.harness === 'openrouter' && subject.apiKeyEnv && !env[subject.apiKeyEnv])
+    if (
+      ((subject.harness === 'openrouter' ||
+        subject.usageSource === 'vercel-ai-gateway') &&
+        subject.apiKeyEnv &&
+        !env[subject.apiKeyEnv])
+    )
       return { status: 'auth-required' }
-    const optional = await readOptionalAccountUsage({
-      machineId: deps.machineId ?? 'local',
-      accountRef: subject.accountRef,
-      harnessKey: subject.harness,
-      confidence,
-      apiKeyEnv: subject.apiKeyEnv,
-      t3InstanceId: subject.t3InstanceId,
-      t3Source: deps.t3Source,
-      env,
-      observedAt: deps.now,
-      signal: deps.signal,
-      fetch: async (url, init) => {
-        const signal = deps.signal && init?.signal
-          ? AbortSignal.any([deps.signal, init.signal]) : deps.signal ?? init?.signal
-        const response = await fetcher(url, { ...init, signal })
-        if (response.status === 401) authRequired = true
-        if (response.status === 429) {
-          const header = response.headers.get('retry-after')
-          limited = { retryAt: header ? readRetryAt(header, deps.now) : null }
-        }
-        return response
-      },
-    })
+    const fetchWithStatus: typeof fetch = async (url, init) => {
+      const signal = deps.signal && init?.signal
+        ? AbortSignal.any([deps.signal, init.signal]) : deps.signal ?? init?.signal
+      const response = await fetcher(url, { ...init, signal })
+      if (response.status === 401) authRequired = true
+      if (response.status === 429) {
+        const header = response.headers.get('retry-after')
+        limited = { retryAt: header ? readRetryAt(header, deps.now) : null }
+      }
+      return response
+    }
+    const gateway = subject.usageSource === 'vercel-ai-gateway'
+      ? await readVercelGatewayUsageWithLabel({
+          machineId: deps.machineId ?? 'local',
+          accountRef: subject.accountRef,
+          harnessKey: subject.harness,
+          confidence,
+          apiKeyEnv: subject.apiKeyEnv!,
+          env,
+          observedAt: deps.now,
+          signal: deps.signal,
+          fetch: fetchWithStatus,
+        })
+      : null
+    const optional = gateway
+      ? gateway.rows
+      : await readOptionalAccountUsage({
+          machineId: deps.machineId ?? 'local',
+          accountRef: subject.accountRef,
+          harnessKey: subject.harness,
+          confidence,
+          apiKeyEnv: subject.apiKeyEnv,
+          usageSource: subject.usageSource,
+          t3InstanceId: subject.t3InstanceId,
+          t3Source: deps.t3Source,
+          env,
+          observedAt: deps.now,
+          signal: deps.signal,
+          fetch: fetchWithStatus,
+        })
     if (deps.signal?.aborted) return failed('The read was cancelled')
     if (!optional.length) {
       if (authRequired) return { status: 'auth-required' }
       const rateLimit = limited as { retryAt: number | null } | null
       return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed('The usage endpoint returned no readings')
     }
+    const detectedPlan: DetectedPlan | undefined =
+      subject.usageSource === 'vercel-ai-gateway' &&
+      gateway?.passLabel
+        ? {
+            label: gateway.passLabel,
+            source: 'vercel-gateway',
+          }
+        : undefined
     // Independent endpoints and T3 observations can return partial results.
     return {
       status: 'read',
       complete: false,
       rows: optional.map(({ observedOnMachineId: _machine, ...row }) => row),
+      ...(detectedPlan ? { detectedPlan } : {}),
     }
   }
   if (subject.harness === 'agy') {

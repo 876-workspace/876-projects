@@ -50,6 +50,7 @@ const EVIDENCE_MAX = 200
 type Matcher = {
   quota: RegExp
   auth: RegExp
+  quotaFallback?: RegExp
   /** A window the harness names in its own words, when it does. */
   window?: (line: string) => string | null
 }
@@ -59,6 +60,7 @@ const MATCHERS: Record<string, Matcher> = {
   codex: {
     quota: /hit your usage limit|usage_limit_reached/i,
     auth: /not logged in|please (?:run )?(?:codex )?login|401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b|invalid api key|token (?:expired|invalid)|refresh token/i,
+    quotaFallback: /(?:429\b.*(?:token pass|gateway|quota|rate limit)|403\b.*(?:token pass|gateway|quota|allowance)|(?:token pass|gateway|quota|allowance).*\b(?:429|403)\b)/i,
   },
   // `agy` exits 3 with an AGY_ERROR event: "RESOURCE_EXHAUSTED (code 429): Individual
   // quota reached … Resets in 20h48m".
@@ -111,7 +113,9 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
   const matcher = MATCHERS[input.launch.harness]
   if (matcher) {
     const authLine = lines.find((line) => matcher.auth.test(line))
-    const quotaLine = lines.find((line) => matcher.quota.test(line) ||
+    const quotaLine = lines.find((line) =>
+      matcher.quota.test(line) ||
+      matcher.quotaFallback?.test(line) === true ||
       /\b(?:HTTP(?: status)?\s+429|code\s+429|429\s+too many requests|RESOURCE_EXHAUSTED)\b/i.test(line))
     if (quotaLine) {
       const now = input.now ?? Math.floor(Date.now() / 1000)

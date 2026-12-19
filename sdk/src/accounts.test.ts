@@ -219,8 +219,40 @@ describe('accounts and open quota window contracts', () => {
         limit: 50,
         unit: 'usd',
         usedPercent: 25,
+        windowKind: 'credits',
+        resetsAt: null,
       })
-    ).toBe('12.5/50 usd (25%)')
+    ).toBe('$37.50 of $50.00 pass left')
+    expect(
+      formatLimitQuantity({
+        used: 0.04,
+        limit: 5,
+        unit: 'usd',
+        usedPercent: 0.8,
+        windowKind: 'monthly',
+        resetsAt: Date.parse('2027-01-19T00:00:00Z') / 1000,
+      })
+    ).toBe('$4.96 of $5.00 pass left, resets 2027-01-19')
+    expect(
+      formatLimitQuantity({
+        used: 0.04,
+        limit: 1,
+        unit: 'usd',
+        usedPercent: 4,
+        windowKind: 'daily',
+        resetsAt: Date.parse('2026-12-20T00:02:00Z') / 1000,
+      })
+    ).toBe('$0.04 of $1.00 today, resets 00:02 UTC')
+    expect(
+      formatLimitQuantity({
+        used: 0.04,
+        limit: 5,
+        unit: 'usd',
+        usedPercent: 0.8,
+        windowKind: 'credits',
+        resetsAt: Date.parse('2027-01-19T00:00:00Z') / 1000,
+      })
+    ).toBe('$4.96 of $5.00 pass left, resets 2027-01-19')
   })
 
   it('wires client.delivery.accounts CRUD methods to REST endpoints', async () => {

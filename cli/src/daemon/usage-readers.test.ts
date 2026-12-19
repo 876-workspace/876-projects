@@ -20,6 +20,7 @@ import {
   readClaudeUsage,
   readCodexRollout,
   readOpenRouterUsage,
+  readVercelGatewayUsage,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
 
@@ -647,6 +648,258 @@ describe('usage-readers', () => {
       })
     ).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('readVercelGatewayUsage derives a five-hour window from the live credits response', async () => {
+    const fakeSecret = 'synthetic-vercel-gateway-key'
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toBe('https://ai-gateway.example.test/v1/credits')
+      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${fakeSecret}`)
+      return new Response(
+        '{"balance":"0","token_pass":{"granted":"5","remaining":"4.9451796392","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":"2026-12-20T00:02:50.423Z","started_at":"2026-12-19T19:02:50.423Z","used":"0.0548203608"}},"total_used":"0.0548203608"}',
+        { status: 200 }
+      )
+    })
+
+    const rows = await readVercelGatewayUsage({
+      machineId: 'm_vercel_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_VERCEL_GATEWAY_KEY',
+      env: { SYNTH_VERCEL_GATEWAY_KEY: fakeSecret },
+      observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
+      fetch: fetchMock as typeof fetch,
+      baseUrl: 'https://ai-gateway.example.test/v1/',
+    })
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        rawId: 'vercel-gateway:window',
+        bucket: 'vercel-gateway',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        unit: 'usd',
+        used: 0.0548203608,
+        limit: 1,
+        usedPercent: 5.5,
+        state: 'available',
+        resetsAt: Math.floor(Date.parse('2026-12-20T00:02:50.423Z') / 1000),
+        scope: 'account',
+        provenance: 'reader',
+      }),
+      expect.objectContaining({
+        rawId: 'vercel-gateway:pass',
+        bucket: 'vercel-gateway:pass',
+        windowKind: 'monthly',
+        windowMinutes: 43200,
+        unit: 'usd',
+        used: 0.05,
+        limit: 5,
+        usedPercent: 1,
+        state: 'available',
+        resetsAt: Math.floor(Date.parse('2027-01-19T08:00:00.000Z') / 1000),
+      }),
+      expect.objectContaining({
+        rawId: 'vercel-gateway:balance',
+        bucket: 'vercel-gateway:balance',
+        windowKind: 'balance',
+        windowMinutes: null,
+        unit: 'usd',
+        used: 0.0548203608,
+        limit: null,
+        usedPercent: null,
+        state: 'available',
+        resetsAt: null,
+      }),
+    ])
+    expect(JSON.stringify(rows)).not.toContain(fakeSecret)
+  })
+
+  it('readVercelGatewayUsage derives a daily window from a 24-hour response span', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          balance: '0',
+          total_used: '0.04',
+          token_pass: {
+            granted: '5',
+            remaining: '4.96',
+            resets_at: new Date((observedAt + 30 * 86400) * 1000).toISOString(),
+            window: {
+              limit: '1',
+              used: '0.04',
+              started_at: new Date((observedAt - 2 * 3600) * 1000).toISOString(),
+              resets_at: new Date((observedAt + 22 * 3600) * 1000).toISOString(),
+            },
+          },
+        }),
+        { status: 200 }
+      )
+    )
+    const rows = await readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt,
+      fetch: fetchMock as typeof fetch,
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
+      windowKind: 'daily',
+      windowMinutes: 1440,
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({
+      windowKind: 'monthly',
+      windowMinutes: 43200,
+    })
+  })
+
+  it('readVercelGatewayUsage names an unrecognized response span window_<minutes>m', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          total_used: '0.04',
+          token_pass: {
+            granted: '5',
+            remaining: '4.96',
+            window: {
+              limit: '1',
+              used: '0.04',
+              started_at: new Date((observedAt - 3600) * 1000).toISOString(),
+              resets_at: new Date((observedAt + 3 * 3600) * 1000).toISOString(),
+            },
+          },
+        }),
+        { status: 200 }
+      )
+    )
+    const rows = await readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt,
+      fetch: fetchMock as typeof fetch,
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
+      windowKind: 'window_240m',
+      windowMinutes: 240,
+    })
+  })
+
+  it('readVercelGatewayUsage marks a spent daily window exhausted', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          total_used: '1',
+          token_pass: {
+            granted: '5',
+            remaining: '4',
+            window: {
+              limit: '1',
+              used: '1',
+              started_at: '2026-12-19T07:30:00Z',
+              resets_at: '2026-12-20T07:30:00Z',
+            },
+          },
+        }),
+        { status: 200 }
+      )
+    )
+    const rows = await readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
+      fetch: fetchMock as typeof fetch,
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
+      used: 1,
+      limit: 1,
+      usedPercent: 100,
+      state: 'exhausted',
+    })
+  })
+
+  it('readVercelGatewayUsage falls back to reset inference only when started_at is missing', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T21:00:00Z') / 1000)
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          total_used: '0.04',
+          token_pass: {
+            granted: '5',
+            remaining: '4.96',
+            resets_at: new Date((observedAt + 20 * 86400) * 1000).toISOString(),
+            window: {
+              limit: '1',
+              used: '0.04',
+              resets_at: new Date((observedAt + 3 * 3600) * 1000).toISOString(),
+            },
+          },
+        }),
+        { status: 200 }
+      )
+    )
+    const rows = await readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt,
+      fetch: fetchMock as typeof fetch,
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+    })
+
+    const farReset = await readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt,
+      fetch: vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            total_used: '0.04',
+            token_pass: {
+              granted: '5',
+              remaining: '4.96',
+              window: {
+                limit: '1',
+                used: '0.04',
+                resets_at: new Date((observedAt + 48 * 3600) * 1000).toISOString(),
+              },
+            },
+          }),
+          { status: 200 }
+        )
+      ) as typeof fetch,
+    })
+    expect(farReset.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
+      windowKind: 'unknown',
+      windowMinutes: null,
+    })
+  })
+
+  it('readVercelGatewayUsage skips fetching without a key and returns [] on 401', async () => {
+    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    const input = {
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      fetch: fetchMock as typeof fetch,
+    }
+    expect(await readVercelGatewayUsage({ ...input, env: {} })).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(
+      await readVercelGatewayUsage({ ...input, env: { SYNTH_KEY: 'synthetic' } })
+    ).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
 
