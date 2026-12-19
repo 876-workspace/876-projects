@@ -11,6 +11,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { PreferenceForm } from '@/features/preferences/preference-form'
+import { ProjectDocsPolicySection } from '@/features/docs/settings/project-docs-policy-section'
 
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
@@ -74,6 +75,13 @@ export default async function ProjectSettingsPage({
           />
         </Suspense>
       </section>
+      <Suspense fallback={<Skeleton className="h-64" />}>
+        <ProjectDocsPolicySection
+          orgId={orgId}
+          projectId={projectId}
+          canEdit={canAccess(access, 'projects.edit')}
+        />
+      </Suspense>
       <section className="mt-8 flex flex-col gap-4">
         <SectionHeading title="Rules and skills" />
         <Suspense fallback={<Skeleton className="h-64" />}>

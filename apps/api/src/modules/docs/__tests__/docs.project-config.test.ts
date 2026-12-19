@@ -78,7 +78,6 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
 
 const projectConfig = await import('../docs.project-config.js')
 const moduleState = await import('../../module-state/module-state.service.js')
-const preferences = await import('../../preferences/index.js')
 const unitsRepo = await import('../docs.units.repository.js')
 
 const TENANT = { id: 'prjten_new', organizationId: 'org_new' }
@@ -210,36 +209,13 @@ describe('D07 docs defaults and project config', () => {
       error: null,
     })
 
-    const resolvedApproval = await preferences.resolveForProject(
-      TENANT.organizationId,
-      PROJECT.id,
-      ['docs.approval']
-    )
-    expect(resolvedApproval).toEqual([
-      {
-        key: 'docs.approval',
-        value: 'off',
-        source: 'default',
-        sourceScopeId: null,
-        lockedBy: null,
-        revision: null,
-        enforced: true,
-      },
-    ])
-
-    mocks.preferencesRepo.listValues.mockClear()
-
+    // Review before publishing comes from the documentation policy, off
+    // by default (publishing.requireReview), and is passed to writeBatch.
     const batch = await unitsRepo.writeBatch(
       TENANT.organizationId,
       TENANT.id,
       PROJECT.id,
       { batchId: 'new-project-default', units: [validUnit] }
-    )
-    expect(mocks.preferencesRepo.listValues).toHaveBeenCalled()
-    expect(mocks.preferencesRepo.listValues).toHaveBeenCalledWith(
-      TENANT.organizationId,
-      expect.arrayContaining(['docs.approval']),
-      { excludeUserIdsOtherThan: null }
     )
     expect(mocks.publishBatch).toHaveBeenCalledOnce()
     expect(mocks.publishBatch.mock.calls[0]?.[5]).toMatchObject({
@@ -254,28 +230,13 @@ describe('D07 docs defaults and project config', () => {
     })
   })
 
-  it('honors an explicit project docs.approval override when turned on', async () => {
-    mocks.preferencesRepo.listValues.mockResolvedValue([
-      {
-        id: 'pref_1',
-        organizationId: TENANT.organizationId,
-        key: 'docs.approval',
-        scopeType: 'project',
-        scopeId: PROJECT.id,
-        value: 'on',
-        locked: false,
-        revision: 1,
-        updatedBy: 'usr_1',
-        createdAt: 1700000000,
-        updatedAt: 1700000000,
-      },
-    ])
-
+  it('holds pages for approval when the policy requires review', async () => {
     const batch = await unitsRepo.writeBatch(
       TENANT.organizationId,
       TENANT.id,
       PROJECT.id,
-      { batchId: 'explicit-approval-on', units: [validUnit] }
+      { batchId: 'explicit-approval-on', units: [validUnit] },
+      { requireReview: true }
     )
     expect(mocks.publishBatch).toHaveBeenCalledOnce()
     expect(mocks.publishBatch.mock.calls[0]?.[5]).toMatchObject({

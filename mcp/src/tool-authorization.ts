@@ -3,7 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import {
   effectiveAuthorityRole,
-  documentationBriefWriteCapability,
+  workerDocsWriteCapability,
   requireToolCapability,
 } from './authorization.js'
 import type { Config } from './config.js'
@@ -132,8 +132,8 @@ export function toolPolicyDenial(
     ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
-  if (name === 'docs.write') {
-    const capability = documentationBriefWriteCapability(config)
+  if (name === 'docs.write' || name === 'docs.annotate_error') {
+    const capability = workerDocsWriteCapability(config)
     if (capability) return requireToolCapability(config, capability, 'write')
   }
   if (name === 'issue.update') {

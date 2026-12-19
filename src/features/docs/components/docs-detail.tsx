@@ -25,6 +25,12 @@ import {
 } from '../docs-units.js'
 import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsCodePanel } from './docs-code-panel.js'
+import {
+  DocsEndpointErrors,
+  DocsEndpointGap,
+} from './docs-endpoint-contract.js'
+import { endpointGaps, hasStoredErrors } from '../docs-endpoint-contract.js'
+import { DocsSdkMethod, DocsSdkType } from './docs-sdk-reference.js'
 import { DocsBuiltDisclosure } from './docs-layer-context.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsFields } from './docs-fields.js'
@@ -55,6 +61,12 @@ const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 const EXAMPLE_FIELDS = ['examples', 'example'] as const
+
+/** Stored fields the discovered SDK contract already shows (D05). */
+const SDK_CONTRACT_FIELDS = {
+  'sdk-method': ['signature', 'parameters', 'returns', 'delivery', 'endpoint'],
+  type: ['properties', 'members', 'typeKind', 'discriminator'],
+} as const
 
 function DocsSectionHeading({
   id,
@@ -408,6 +420,11 @@ export function DocsDetail({
           </p>
         ) : null}
         <DocsEndpointAuth lede={view.lede} />
+        {detail.sdk?.kind === 'sdk-method' ? (
+          <DocsSdkMethod contract={detail.sdk} base={base} />
+        ) : detail.sdk?.kind === 'type' ? (
+          <DocsSdkType contract={detail.sdk} base={base} />
+        ) : null}
       </header>
       <div className="mt-6 flex flex-col gap-10">
         {view.blocks.map((block) => {
@@ -452,6 +469,9 @@ export function DocsDetail({
                     kind={kind}
                     omit={[
                       'purpose',
+                      ...(detail.sdk
+                        ? SDK_CONTRACT_FIELDS[detail.sdk.kind]
+                        : []),
                       ...(hasFieldExamples ? EXAMPLE_FIELDS : []),
                       ...(kind === 'feature'
                         ? ['businessRules', 'dependsOn']
@@ -484,6 +504,41 @@ export function DocsDetail({
             </DocsBlockSection>
           )
         })}
+        {kind === 'endpoint'
+          ? (() => {
+              const allBlocks = [...view.blocks, ...view.built]
+              const raises = detail.contract?.raises ?? []
+              const showRaises =
+                raises.length > 0 && !hasStoredErrors(allBlocks)
+              return [
+                ...(showRaises
+                  ? [
+                      <DocsBlockSection
+                        key="contract-errors"
+                        id={`${idPrefix}errors`}
+                        title="Errors"
+                        spy={spy}
+                      >
+                        <DocsSectionHeading
+                          id={`${idPrefix}errors`}
+                          title="Errors"
+                        />
+                        <DocsEndpointErrors raises={raises} base={base} />
+                      </DocsBlockSection>,
+                    ]
+                  : []),
+                ...endpointGaps(allBlocks, detail.contract).map((title) => {
+                  const id = `${idPrefix}gap-${title.toLowerCase()}`
+                  return (
+                    <DocsBlockSection key={id} id={id} title={title} spy={spy}>
+                      <DocsSectionHeading id={id} title={title} />
+                      <DocsEndpointGap />
+                    </DocsBlockSection>
+                  )
+                }),
+              ]
+            })()
+          : null}
         {hasFieldExamples && !codeBlockId ? (
           <div className="mt-4 xl:hidden" data-column="right">
             <DocsCodePanel examples={view.examples} />

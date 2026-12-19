@@ -99,3 +99,15 @@ export const loadHiddenDocsPageIds = cache(
     return hidden
   }
 )
+
+/** The Project's publications and the required ones still missing (D02). */
+export const loadDocsPublications = cache(
+  async (orgId: string, projectId: string) =>
+    projects.docs.publications.list(orgId, projectId)
+)
+
+/** One publication with its page tree, by slug or id. */
+export const loadDocsPublication = cache(
+  async (orgId: string, projectId: string, publicationRef: string) =>
+    projects.docs.publications.retrieve(orgId, projectId, publicationRef)
+)

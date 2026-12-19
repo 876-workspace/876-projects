@@ -22,6 +22,7 @@
     "agent-tools:build": "node scripts/agent-tools/build.mjs",
     "check:architecture": "node scripts/check-api-workspace.mjs",
     "check:attribution": "node scripts/check-ai-attribution.mjs",
+    "docs:discover": "tsx -C react-server -C projects-source mcp/src/scripts/docs-discover.ts",
     "changeset": "changeset",
     "hooks:install": "node scripts/install-git-hooks.mjs",
     "dev:web": "pnpm --filter @876/projects build && pnpm brand-assets && next dev --webpack --port 3008",

@@ -108,6 +108,43 @@ export function listAll(tenantId: string, projectId: string, limit: number) {
   })
 }
 
+/** The error entity a project owns for a code (D11), if discovery stored one. */
+export function findErrorEntityByCode(
+  tenantId: string,
+  projectId: string,
+  code: string
+) {
+  return prisma.softwareEntity.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      kind: 'error',
+      archivedAt: null,
+      attributes: { path: ['details', 'code'], equals: code },
+    },
+    select: { id: true, key: true, lifecycle: true },
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
+/** Live entities per kind, without a limit; removed contracts are not counted. */
+export async function countByKind(
+  tenantId: string,
+  projectId: string
+): Promise<Record<string, number>> {
+  const rows = await prisma.softwareEntity.groupBy({
+    by: ['kind'],
+    where: {
+      tenantId,
+      projectId,
+      archivedAt: null,
+      lifecycle: { not: 'removed' },
+    },
+    _count: { _all: true },
+  })
+  return Object.fromEntries(rows.map((row) => [row.kind, row._count._all]))
+}
+
 const DOC_DEPTH_RANK = { stub: 0, outline: 1, documented: 2 } as const
 
 // Doc depth only advances: page creation moves stub → outline, first

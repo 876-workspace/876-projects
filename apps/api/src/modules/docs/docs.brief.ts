@@ -1,44 +1,19 @@
 import {
-  DOCS_DEPTHS,
   DOCS_MESSAGES,
   docsProjectProfileSchema,
   resolveDocsRequirements,
   type DocsDepth,
   type DocsRequirement,
 } from '@876/projects/contracts'
+import { resolveDocsPolicy } from './docs.policy.js'
 import { prisma } from '../../db/index.js'
-import { resolveForProject } from '../preferences/index.js'
-import * as tenants from '../tenants/index.js'
 import { ownersForPaths, runIsFeature } from './docs.requirements.repository.js'
-
-function parseDocsDepth(value: unknown): DocsDepth | null {
-  return typeof value === 'string' &&
-    (DOCS_DEPTHS as readonly string[]).includes(value)
-    ? (value as DocsDepth)
-    : null
-}
 
 async function resolveProjectDocsDepth(
   tenantId: string,
   projectId: string
 ): Promise<DocsDepth> {
-  let organizationId: string | null = null
-  try {
-    organizationId = await tenants.resolveOrganizationId(tenantId)
-  } catch {
-    organizationId = null
-  }
-  const preferences = await resolveForProject(
-    organizationId ?? tenantId,
-    projectId,
-    ['docs.depth']
-  )
-  return (
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
-  )
+  return (await resolveDocsPolicy(tenantId, projectId)).depth
 }
 
 export const BRIEF_DOCS_MAX_LINES = 20

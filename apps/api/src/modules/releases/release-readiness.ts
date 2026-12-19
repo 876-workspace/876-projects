@@ -1,4 +1,5 @@
-import { DOCS_DEPTHS, type DocsDepth } from '@876/projects/contracts'
+import type { DocsDepth } from '@876/projects/contracts'
+import { resolveDocsPolicy } from '../docs/docs.policy.js'
 import { computeDocsGaps } from '../docs/docs.gaps.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as changeEntries from './change-entries.repository.js'
@@ -148,25 +149,21 @@ export async function readiness(
   unit: ReleaseUnitRow
 ): Promise<Readiness> {
   const tenantId = release.tenantId
-  const [entries, unreleased, deploymentRows, prefs] = await Promise.all([
-    changeEntries.listForRelease(tenantId, release.id),
-    changeEntries.listUnreleased(tenantId, unit.id),
-    deployments.listForRelease(tenantId, release.id),
-    resolveForProject(organizationId, release.projectId, [
-      READINESS_CHECKS_KEY,
-      NOTES_APPROVAL_KEY,
-      'docs.depth',
-    ]),
-  ])
+  const [entries, unreleased, deploymentRows, prefs, docsPolicy] =
+    await Promise.all([
+      changeEntries.listForRelease(tenantId, release.id),
+      changeEntries.listUnreleased(tenantId, unit.id),
+      deployments.listForRelease(tenantId, release.id),
+      resolveForProject(organizationId, release.projectId, [
+        READINESS_CHECKS_KEY,
+        NOTES_APPROVAL_KEY,
+      ]),
+      resolveDocsPolicy(tenantId, release.projectId),
+    ])
   const blocking = (prefs.find((p) => p.key === READINESS_CHECKS_KEY)?.value ??
     []) as string[]
   const approval = prefs.find((p) => p.key === NOTES_APPROVAL_KEY)?.value
-  const depthValue = prefs.find((p) => p.key === 'docs.depth')?.value
-  const docsDepth = (
-    (DOCS_DEPTHS as readonly unknown[]).includes(depthValue)
-      ? depthValue
-      : 'standard'
-  ) as DocsDepth
+  const docsDepth: DocsDepth = docsPolicy.depth
 
   const issueIds = [
     ...new Set(
