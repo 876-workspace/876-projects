@@ -10,6 +10,7 @@ import { requireAppPermission } from '@/lib/auth/require-projects-context'
 import { AGENTS_FLAG } from '@/lib/features'
 
 import { Page } from '@/design-system/layout/page'
+import { InstallHint } from '@/design-system/adaptive/pwa/install-hint'
 import { DashboardWidgetsData } from './_components/dashboard-widgets-data.js'
 import { HomeData, HomeSkeleton } from './_components/home-data.js'
 
@@ -41,6 +42,8 @@ export default async function HomePage({ searchParams }: {
       <Suspense fallback={null}>
         <DashboardWidgetsData />
       </Suspense>
+      {/* Phones in a browser tab, from the second visit (Phase 7). */}
+      <InstallHint />
     </Page>
   )
 }

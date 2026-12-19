@@ -42,6 +42,7 @@ import { DockHost } from '@/design-system/adaptive/shell/dock-host'
 import { PageChromeProvider } from '@/design-system/adaptive/shell/page-chrome'
 
 import { PhoneShell } from './phone-shell.js'
+import { OfflineBanner } from '@/design-system/adaptive/pwa/offline-banner'
 import { ShellChromeProvider } from './shell-chrome.js'
 import { Sidebar } from './sidebar.js'
 
@@ -226,6 +227,7 @@ export async function Shell({
                             ) : null
                           }
                         />
+                        <OfflineBanner />
                         {children}
                       </AppShellMain>
                     </DockHost>

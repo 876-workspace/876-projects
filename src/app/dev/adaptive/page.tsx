@@ -9,6 +9,7 @@ import { ActionsSection } from './_sections/actions-section'
 import { EnvironmentSection } from './_sections/environment-section'
 import { ListsSection } from './_sections/lists-section'
 import { OverlaysSection } from './_sections/overlays-section'
+import { PwaSection } from './_sections/pwa-section'
 import { RecordFixturePage, RecordsSection } from './_sections/records-section'
 import { ShellFixturePage, ShellSection } from './_sections/shell-section'
 import { StatesSection } from './_sections/states-section'
@@ -106,6 +107,8 @@ export default async function AdaptiveGalleryPage({
             <ListsSection resource={first(params.resource)} />
           ) : section === 'records' ? (
             <RecordsSection />
+          ) : section === 'pwa' ? (
+            <PwaSection />
           ) : section === 'states' ? (
             <StatesSection />
           ) : (
