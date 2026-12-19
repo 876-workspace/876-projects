@@ -458,6 +458,7 @@ model DocsPublication {
   // and one per kind without a subject.
   @@unique([tenantId, projectId, kind, subjectEntityId])
   @@index([tenantId, projectId, position])
+  @@index([tenantId, subjectEntityId])
   @@map("projects_docs_publications")
 }
 
