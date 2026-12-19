@@ -1,0 +1,16 @@
+# AI catalog sync and Projects request volume
+
+Issues: PROJ-986, PROJ-987. Branch: `fix/catalog-sync-and-request-volume`. Related 876 plan: `plans/worker-cpu-and-typecheck` (CORE-118..120). Deploy: the orchestrator ships the Projects API and Cloud once after merge.
+
+## Why
+
+Cloudflare CPU is ~7,700 CPU-s/day; `876-projects-api` is 60% of it (56,617 requests, 4,535 CPU-s in 24 h). Separately, the hourly AI catalog sync has failed every run since the move to Workers, so new models (Gemini Helium) never appear.
+
+## Phases
+
+| Phase | Brief | Issue | Worker |
+| --- | --- | --- | --- |
+| Phase 1 | briefs/01-catalog-sync-on-workers.md | PROJ-986 | Codex Sol medium |
+| Phase 2 | briefs/02-request-volume.md | PROJ-987 | Codex Sol medium |
+
+Phase 1 is small and lands first; Phase 2 starts after it (shared `apps/api/wrangler.jsonc`).
