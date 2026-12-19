@@ -9,7 +9,7 @@ import type {
   ReleaseUnit,
   ReleaseUnitStatus,
 } from '@876/projects/contracts'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { ArchiveBoxIcon } from '@/components/ui/icons'
 import {
   Card,
@@ -108,31 +108,33 @@ export function ReleaseUnitView({
 
   return (
     <div className="space-y-6">
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="blue" variant="solid" size="xl">
-            <ArchiveBoxIcon aria-hidden="true" />
-          </IconTile>
-        }
-        title={`${displayName} · ${latestVersion} · in production ${prodLabel}`}
-        facts={[
-          `Distribution: ${unit.distribution}`,
-          `Policy: ${unit.releasePolicy}`,
-          unit.sourcePath ? `Path: ${unit.sourcePath}` : null,
-        ]}
-        actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setImpactOpen(true)}
-          >
-            Who this affects
-          </Button>
-        }
-      />
+      <>
+        <RecordDetail.Header
+          media={
+            <IconTile tone="blue" variant="solid" size="xl">
+              <ArchiveBoxIcon aria-hidden="true" />
+            </IconTile>
+          }
+          title={`${displayName} · ${latestVersion} · in production ${prodLabel}`}
+          meta={[
+            `Distribution: ${unit.distribution}`,
+            `Policy: ${unit.releasePolicy}`,
+            unit.sourcePath ? `Path: ${unit.sourcePath}` : null,
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImpactOpen(true)}
+            >
+              Who this affects
+            </Button>
+          }
+        </div>
+      </>
 
       <div>
         <div role="tablist" aria-label="Unit views" className="ds-segmented">
@@ -186,7 +188,11 @@ export function ReleaseUnitView({
                         return (
                           <TableRow key={consumer.unit.id}>
                             <TableCell className="text-fg-muted">
-                              {recordDisplayName(consumer.projectName, 'Project unavailable', consumer.unit.projectId)}
+                              {recordDisplayName(
+                                consumer.projectName,
+                                'Project unavailable',
+                                consumer.unit.projectId
+                              )}
                             </TableCell>
                             <TableCell>
                               <Link
@@ -364,10 +370,7 @@ export function ReleaseUnitView({
                       const noteText = extractChangelogText(release)
                       const entries = entriesByReleaseId[release.id] ?? []
                       return (
-                        <li
-                          key={release.id}
-                          className="px-card space-y-2 py-4"
-                        >
+                        <li key={release.id} className="px-card space-y-2 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Link
                               href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}

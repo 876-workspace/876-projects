@@ -1,7 +1,7 @@
 import { memberDisplayName, UNKNOWN_PERSON } from '@/lib/people/display'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { Users } from '@/components/ui/icons'
 import {
   requireAppPermission,
@@ -56,7 +56,10 @@ export default async function TeamMembersPage({
     (member) => member.membershipId === actorId
   )
   const canManage = ownMembership?.effectiveRole === 'owner'
-  const canEditSettings = canManage && ownMembership?.status === 'active' && canAccess(appAccess, 'projects.edit')
+  const canEditSettings =
+    canManage &&
+    ownMembership?.status === 'active' &&
+    canAccess(appAccess, 'projects.edit')
   const teamsResult = actorId
     ? await projects.teams.list(orgId, {}, { actorMembershipId: actorId })
     : null
@@ -80,36 +83,42 @@ export default async function TeamMembersPage({
     teamId
   )
   const templateOptions = actorId ? { actorMembershipId: actorId } : {}
-  const [templatesResult, templateDefaultsResult, workspaceStates, templateTypes, templateLabels, projectTemplates] =
-    await Promise.all([
-      projects.issueTemplates.list(orgId, { teamId }, templateOptions),
-      projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
-      workflowResult.data?.data.length
-        ? Promise.resolve(null)
-        : projects.workflowStates.list(orgId),
-      canManage ? projects.workItemTypes.list(orgId) : null,
-      canManage ? projects.labels.list(orgId) : null,
-      ownMembership ? projects.projectTemplates.list(orgId, { teamId }) : null,
-    ])
+  const [
+    templatesResult,
+    templateDefaultsResult,
+    workspaceStates,
+    templateTypes,
+    templateLabels,
+    projectTemplates,
+  ] = await Promise.all([
+    projects.issueTemplates.list(orgId, { teamId }, templateOptions),
+    projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
+    workflowResult.data?.data.length
+      ? Promise.resolve(null)
+      : projects.workflowStates.list(orgId),
+    canManage ? projects.workItemTypes.list(orgId) : null,
+    canManage ? projects.labels.list(orgId) : null,
+    ownMembership ? projects.projectTemplates.list(orgId, { teamId }) : null,
+  ])
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="blue" variant="solid" size="xl">
-            <Users aria-hidden="true" />
-          </IconTile>
-        }
-        eyebrow={
-          <Link href="/settings/teams" className="hover:text-fg">
-            Teams
-          </Link>
-        }
-        title={team.name}
-        description={`Manage settings, membership and ownership for ${team.name}.`}
-      />
+      <>
+        <RecordDetail.Header
+          media={
+            <IconTile tone="blue" variant="solid" size="xl">
+              <Users aria-hidden="true" />
+            </IconTile>
+          }
+          title={team.name}
+          meta={[
+            <Link href="/settings/teams" className="hover:text-fg">
+              Teams
+            </Link>,
+          ]}
+        />
+        <div className="text-body text-fg-body">{`Manage settings, membership and ownership for ${team.name}.`}</div>
+      </>
       {membersResult.error ? (
         <Callout
           tone="negative"
@@ -128,7 +137,9 @@ export default async function TeamMembersPage({
           {teamMembersResult.error.message}
         </Callout>
       ) : null}
-      {canEditSettings ? <TeamSettingsManager key={team.id} team={team} /> : null}
+      {canEditSettings ? (
+        <TeamSettingsManager key={team.id} team={team} />
+      ) : null}
       <TeamMembersManager
         teamId={teamId}
         members={teamMembers.map((member) => {
@@ -140,7 +151,9 @@ export default async function TeamMembersPage({
             sourceTypes: [
               ...new Set(member.sources.map((source) => source.sourceType)),
             ],
-            label: directoryMember ? memberDisplayName(directoryMember) : UNKNOWN_PERSON,
+            label: directoryMember
+              ? memberDisplayName(directoryMember)
+              : UNKNOWN_PERSON,
           }
         })}
         candidates={activeMembers
@@ -188,8 +201,12 @@ export default async function TeamMembersPage({
         }))}
         canManage={canManage}
       />
-      {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueRetention key={teamId} teamId={teamId} /> : null}
-      {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueAutoClose key={teamId} teamId={teamId} /> : null}
+      {canManage && canAccess(appAccess, 'projects.edit') ? (
+        <TeamIssueRetention key={teamId} teamId={teamId} />
+      ) : null}
+      {canManage && canAccess(appAccess, 'projects.edit') ? (
+        <TeamIssueAutoClose key={teamId} teamId={teamId} />
+      ) : null}
       <TeamCycleSettings
         teamId={teamId}
         initial={cycleSettingsResult?.data ?? null}
@@ -206,7 +223,10 @@ export default async function TeamMembersPage({
         <section aria-label="Project templates" className="flex flex-col gap-2">
           <h2 className="text-heading font-semibold">Team project templates</h2>
           {projectTemplates.error ? (
-            <Callout tone="negative" label="Project templates could not be loaded">
+            <Callout
+              tone="negative"
+              label="Project templates could not be loaded"
+            >
               {projectTemplates.error.message}
             </Callout>
           ) : (

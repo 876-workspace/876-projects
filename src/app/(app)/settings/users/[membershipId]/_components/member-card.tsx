@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { Badge } from '@/design-system/primitives/badge'
 import { RouteTabs } from '@/design-system/data/route-tabs'
 import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
@@ -45,22 +45,21 @@ export function MemberCard({
 
 export function MemberCardHeader({ member }: { member: OrgMember }) {
   return (
-    <DetailHero
-      responsive
-      className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
-      icon={<MemberAvatar member={member} size="lg" />}
-      title={memberName(member)}
-      status={
-        member.status === 'active' ? undefined : (
-          <Badge tone="warning">
-            <span className="capitalize">{member.status}</span>
-          </Badge>
-        )
-      }
-      facts={[
-        member.email ?? `@${member.user_id}`,
-        member.position ?? memberRoleLabel(member.role),
-      ]}
-    />
+    <>
+      <RecordDetail.Header
+        className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
+        media={<MemberAvatar member={member} size="lg" />}
+        title={memberName(member)}
+        meta={[
+          member.status === 'active' ? undefined : (
+            <Badge tone="warning">
+              <span className="capitalize">{member.status}</span>
+            </Badge>
+          ),
+          member.email ?? `@${member.user_id}`,
+          member.position ?? memberRoleLabel(member.role),
+        ]}
+      />
+    </>
   )
 }
