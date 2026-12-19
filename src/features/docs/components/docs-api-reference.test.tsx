@@ -240,7 +240,7 @@ describe('API introduction (D04)', () => {
         ]}
       />
     )
-    const intro = screen.getByTestId('docs-api-introduction')
+    const intro = screen.getByTestId('docs-intro-sections')
     expect(intro).toHaveTextContent('The CRM API has 2 endpoints.')
     expect(
       within(intro).getByRole('link', { name: 'Authentication' })

@@ -24,11 +24,17 @@ vi.mock('../docs.policy.js', () => ({
 vi.mock('../docs.reference-contracts.js', () => ({
   apiIntroductionEvidence: vi.fn(),
   introductionWithPages: vi.fn(() => []),
+  sdkSetupEvidence: vi.fn(async () => ({})),
+  setupWithPages: vi.fn(() => []),
+  uncoveredEndpoints: vi.fn(async () => []),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
     docsPage: { count: vi.fn(async () => 3) },
     project: { findFirst: vi.fn(async () => ({ name: 'CRM' })) },
+    softwareEntity: {
+      findFirst: vi.fn(async () => ({ key: 'packages/crm-support' })),
+    },
   },
 }))
 vi.mock('../docs.publications.repository.js', () => mocks.repository)
