@@ -5,7 +5,9 @@ import { EnvironmentProvider } from '@/design-system/adaptive/environment/enviro
 import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/resolve-initial-environment'
 import { cn } from '@/lib/utils'
 
+import { ActionsSection } from './_sections/actions-section'
 import { EnvironmentSection } from './_sections/environment-section'
+import { OverlaysSection } from './_sections/overlays-section'
 import { StatesSection } from './_sections/states-section'
 import { GALLERY_SECTIONS, resolveGallerySection } from './sections'
 
@@ -57,6 +59,10 @@ export default async function AdaptiveGalleryPage({
           </nav>
           {section === 'environment' ? (
             <EnvironmentSection />
+          ) : section === 'overlays' ? (
+            <OverlaysSection />
+          ) : section === 'actions' ? (
+            <ActionsSection />
           ) : section === 'states' ? (
             <StatesSection />
           ) : (
