@@ -36,6 +36,7 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `adaptive/shell/` | `adaptive/shell/` | Phase 2 (copied with the overlays and actions it is entangled with; wired into the Projects shell in Phase 3) |
 | `adaptive/no-arbitrary-values.test.ts` | `adaptive/no-arbitrary-values.test.ts` | Phase 2 |
 | `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
+| `adaptive/resource-list/` | `adaptive/resource-list/` | Phase 4 |
 | `design-system/layout/app-shell.tsx` | `design-system/layout/app-shell.tsx` | Phase 3 (document scroll on compact, Console D07) |
 
 ## Vendored shared modules (D05)
@@ -69,7 +70,7 @@ These are the only edits allowed inside copied layer files (D05). Apply them aft
 | `@876/core/utils` | `@/lib/utils` |
 | `@876/ui/<path>` | `@/components/ui/<path>` |
 
-Files rewritten so far: `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`.
+Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`.
 
 ## Intentional differences
 
@@ -82,6 +83,9 @@ Files rewritten so far: `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/co
 | `adaptive/actions/place-actions.test.ts`, `adaptive/page-header/page-header.test.tsx` | The Console header cases (Users, Organizations, Apps) are replaced by Issues and Goals headers built from `projects-common-actions.ts`. | As above. The rest of each test is unchanged. |
 | `app/dev/adaptive/_sections/actions-section.tsx`, `tests/ui/projects/adaptive/actions.spec.ts` | Header switcher offers Fixtures, Issues and Goals instead of Fixtures, Users, Organizations and Apps; the Search command replaces Sync from code. | As above. |
 | `tests/ui/projects/adaptive/*.spec.ts` | Screenshot projects are `projects-phone-ios` and `projects-desktop-chromium`. | Projects' Playwright project names. |
+| `adaptive/resource-list/held-rows.ts` (and its test) | Projects only: `heldRows(rows)`, a `ResourceList` loader that returns rows the server already loaded in full as one page. | Several Projects lists (cycles, labels) load every row on the server and have no paging API. |
+| `adaptive/actions/projects-common-actions.ts`: `newAction`, `reloadAction` | Projects only: Console's `addAction` and `refreshAction` with icons created once at module scope. | Client components build header actions during render; an icon element created there carries its owner, and the phone actions registry compares descriptors as JSON, which fails on that in development. Console builds most of its actions on the server. |
+| `app/dev/adaptive/_sections/lists-section.tsx`, `tests/ui/projects/adaptive/lists.spec.ts` | Projects-only fixtures (cycles and labels on the real Projects list components) instead of Console's users, organizations and apps lists. | Console's lists section is built on Console resources. |
 | `adaptive/shell/projects-top-bars.ts` (and its test) | Projects only: `resolveProjectsTopBar` and `projectsParentRoute`, with Projects' route tables. | Console's `resolve-top-bar.ts` holds Console's routes and stays a clean copy; the Projects shell passes `resolveProjectsTopBar(pathname)` to `PhoneTopBar` as `defaults`. Its matching rules are the same as Console's. Source of the tables: `plans/projects-adaptive-layer/research/phone-top-bar-survey.md`. |
 | `adaptive/shell/phone-dock.tsx`, `adaptive/shell/more-navigation.tsx`, `adaptive/states/list-states.tsx` | Product name strings read "Projects" instead of "Console": the dock's "Projects navigation" label, More's "Every other place in Projects", and the access state's default contact "a Projects administrator". | User-visible copy. Re-apply after each sync, or make the name a prop in Console. |
 | `app/dev/adaptive/_sections/shell-section.tsx`, `tests/ui/projects/adaptive/shell.spec.ts` | Fixture titles, dock tabs and More groups are Projects destinations (Issues, Home, Webhook endpoints, an issue record and form). | Console's fixtures name Console pages. |
