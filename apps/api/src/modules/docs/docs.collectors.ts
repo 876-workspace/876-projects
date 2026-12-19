@@ -473,7 +473,8 @@ export async function collectReference(
           tx
         )) {
           const entry = entries.get(row.code)
-          if (entry) {
+          // A draft-only row (version 0) has nothing published yet (D11).
+          if (entry && row.version > 0) {
             entry.annotation = errorAnnotationSchema.parse(row.annotation)
             entry.annotationVersion = row.version
             if (row.provenance)
@@ -563,7 +564,8 @@ export async function annotateError(
   organizationId: string,
   projectRef: string,
   code: string,
-  input: ErrorAnnotationInput
+  input: ErrorAnnotationInput,
+  options: { draftOnly?: boolean; executionId?: string | null } = {}
 ) {
   const parsed = errorAnnotationInputSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error.message)
@@ -606,11 +608,48 @@ export async function annotateError(
         .parse({ errors: row.history })
         .errors.some((entry) => entry.code === code)
   )
-  if (!found)
+  // The annotation attaches to the code's error entity (D11); a code that
+  // discovery stored needs no registry snapshot.
+  const entity = await software.findErrorEntityByCode(
+    tenant.id,
+    project.id,
+    code
+  )
+  if (!found && !entity)
     return invalid('Collect this error registry before annotating the code.')
+  if (options.draftOnly) {
+    const drafted = await repository.draftErrorAnnotation(
+      tenant.id,
+      project.id,
+      code,
+      parsed.data.annotation,
+      {
+        ...evidence,
+        trust: 'agent-attested' as const,
+        verifiedAt: Math.floor(Date.now() / 1000),
+      },
+      options.executionId ?? null
+    )
+    return {
+      data: errorAnnotationResultSchema.parse({
+        object: 'projects.error-annotation',
+        status: 'drafted',
+        entityId: entity?.id ?? null,
+        annotation: {
+          code,
+          version: drafted.row.version,
+          content: drafted.draft,
+          provenance: drafted.row.draftProvenance,
+        },
+        reference: 'unchanged',
+        retryable: false,
+      }),
+      error: null,
+    }
+  }
   if (
     evidence.origin === 'code-derived' &&
-    found.observedRevision &&
+    found?.observedRevision &&
     evidence.sources.some((source) => source.path && !source.revision)
   )
     return invalid(
@@ -636,26 +675,29 @@ export async function annotateError(
           'Read the current annotation version before changing its content or evidence.',
       }),
     }
-  let reference: 'refreshed' | 'unchanged' | 'refresh-failed' = 'refresh-failed'
-  try {
-    const refreshed = await collectReference(organizationId, project.id, {
-      snapshot: {
-        collectorKey: '876-error-registry',
-        sourceId: found.sourceId,
-        sourcePath: found.sourcePath,
-        collectorVersion: found.collectorVersion,
-        trust: 'client-observed',
-        observedRevision: found.observedRevision,
-        collectedAt: Number(found.collectedAt),
-        fingerprint: found.fingerprint,
-        payload: errorCatalogSnapshotSchema.parse(found.payload),
-      },
-    })
-    if (!refreshed.error)
-      reference = refreshed.data.refreshed ? 'refreshed' : 'unchanged'
-  } catch {
-    /* Annotation is committed. A later refresh converges from storage. */
-  }
+  let reference: 'refreshed' | 'unchanged' | 'refresh-failed' = found
+    ? 'refresh-failed'
+    : 'unchanged'
+  if (found)
+    try {
+      const refreshed = await collectReference(organizationId, project.id, {
+        snapshot: {
+          collectorKey: '876-error-registry',
+          sourceId: found.sourceId,
+          sourcePath: found.sourcePath,
+          collectorVersion: found.collectorVersion,
+          trust: 'client-observed',
+          observedRevision: found.observedRevision,
+          collectedAt: Number(found.collectedAt),
+          fingerprint: found.fingerprint,
+          payload: errorCatalogSnapshotSchema.parse(found.payload),
+        },
+      })
+      if (!refreshed.error)
+        reference = refreshed.data.refreshed ? 'refreshed' : 'unchanged'
+    } catch {
+      /* Annotation is committed. A later refresh converges from storage. */
+    }
   return {
     data: errorAnnotationResultSchema.parse({
       object: 'projects.error-annotation',
@@ -665,6 +707,7 @@ export async function annotateError(
           : updated.changed
             ? 'updated'
             : 'unchanged',
+      entityId: entity?.id ?? null,
       annotation: {
         code,
         version: updated.row.version,

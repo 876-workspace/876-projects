@@ -95,7 +95,8 @@ function database() {
     sections: Row[] = [],
     generated: Row[] = [],
     snapshots: Row[] = [],
-    createdEntities: Row[] = []
+    createdEntities: Row[] = [],
+    publications: Row[] = []
   const sdkEntity: Record<string, unknown> & {
     id: string
     key: string
@@ -390,7 +391,28 @@ function database() {
     },
     docsSearchDocument: { deleteMany: vi.fn(), create: vi.fn() },
     docsRevision: { create: vi.fn(), updateMany: vi.fn() },
-    docsPublication: { create: vi.fn() },
+    docsPageRelease: { create: vi.fn() },
+    project: {
+      findFirst: vi.fn().mockResolvedValue({ name: '876 Projects' }),
+    },
+    docsPublication: {
+      findFirst: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }: { where: Row }) =>
+            publications.find(
+              (row) =>
+                row.kind === where.kind &&
+                row.subjectEntityId === where.subjectEntityId
+            ) ?? null
+        ),
+      createMany: vi
+        .fn()
+        .mockImplementation(async ({ data }: { data: Row[] }) => {
+          publications.push(...data)
+          return { count: data.length }
+        }),
+    },
   }
   const db = {
     ...tx,
@@ -403,6 +425,7 @@ function database() {
     pages,
     sections,
     generated,
+    publications,
     snapshots,
     sdkEntity,
     createdEntities,
@@ -479,7 +502,7 @@ describe('statistics generated references', () => {
       )
     }
     expect(db.docsRevision.create).toHaveBeenCalledTimes(3)
-    expect(db.docsPublication.create).toHaveBeenCalledTimes(3)
+    expect(db.docsPageRelease.create).toHaveBeenCalledTimes(3)
     expect(db.docsRevision.create.mock.calls[0]![0].data).toMatchObject({
       publicationBoundary: 'workspace-observation',
       publicationRevision: null,
@@ -521,7 +544,7 @@ describe('statistics generated references', () => {
       db.docsSection.update,
       db.docsGeneratedSource.upsert,
       db.docsRevision.create,
-      db.docsPublication.create,
+      db.docsPageRelease.create,
       db.docsPageLink.createMany,
       db.docsSearchDocument.create,
       db.docsSearchDocument.deleteMany,
@@ -1049,7 +1072,7 @@ describe('typedoc generated references', () => {
       db.docsSection.update,
       db.docsGeneratedSource.upsert,
       db.docsRevision.create,
-      db.docsPublication.create,
+      db.docsPageRelease.create,
       db.docsSearchDocument.create,
       db.docsSearchDocument.deleteMany,
       db.docsCollectorSnapshot.upsert,
@@ -1302,7 +1325,7 @@ describe('schema generated references', () => {
       db.docsSection.update,
       db.docsGeneratedSource.upsert,
       db.docsRevision.create,
-      db.docsPublication.create,
+      db.docsPageRelease.create,
       db.docsSearchDocument.create,
       db.docsSearchDocument.deleteMany,
       db.docsCollectorSnapshot.upsert,
@@ -1436,6 +1459,15 @@ describe('mcp-tools generated references', () => {
       error: null,
     })
     expect(mcpSection.owner).toBe('generated-tool-registry')
+    // Generated pages join the publication of their generator (D02).
+    const apiParent = db.pages.find((p) => p.key === 'api')!
+    const publicationKind = (id: unknown) =>
+      db.publications.find((row) => row.id === id)?.kind
+    expect(publicationKind(mcpPage.publicationId)).toBe('mcp-tools')
+    expect(publicationKind(apiParent.publicationId)).toBe('api-reference')
+    expect(
+      db.publications.find((row) => row.kind === 'mcp-tools')
+    ).toMatchObject({ title: '876 Projects MCP tools', slug: 'mcp-tools' })
 
     const genSource = db.generated.find((g) => g.sectionId === mcpSection.id)!
     expect(genSource.rendererKey).toBe('mcp-tool-registry')
@@ -1560,7 +1592,7 @@ describe('mcp-tools generated references', () => {
       db.docsSection.update,
       db.docsGeneratedSource.upsert,
       db.docsRevision.create,
-      db.docsPublication.create,
+      db.docsPageRelease.create,
       db.docsSearchDocument.create,
       db.docsSearchDocument.deleteMany,
       db.docsCollectorSnapshot.upsert,

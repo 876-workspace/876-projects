@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { docsEffectivePolicySchema } from './docs-policy.js'
 import { DOCS_GATES, DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
 import {
   DOCS_DEPTHS,
@@ -164,6 +165,8 @@ export type DocsUnitFinding = z.infer<typeof docsUnitFindingSchema>
 export const docsCheckUnitsResultSchema = z.object({
   depth: z.enum(DOCS_DEPTHS).default('standard'),
   gate: z.enum(DOCS_GATES).default('off'),
+  /** The effective documentation policy for the project (D08). */
+  policy: docsEffectivePolicySchema.optional(),
   profile: docsProjectProfileSchema.nullable(),
   repoWrites: z.boolean(),
   covered: z.array(
@@ -285,7 +288,7 @@ export const docsWriteUnitsResultSchema = z.object({
       unitKey: z.string(),
       pageId: z.string(),
       revisionId: z.string(),
-      status: z.enum(['published', 'awaiting-approval']),
+      status: z.enum(['published', 'awaiting-approval', 'draft']),
       missingFields: z.array(z.string()).default([]),
       findings: z.array(docsUnitFindingSchema).default([]),
     })

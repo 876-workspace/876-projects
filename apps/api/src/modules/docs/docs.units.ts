@@ -1,8 +1,6 @@
 import type { z } from 'zod'
 import {
   compactDocsTemplate,
-  DOCS_DEPTHS,
-  DOCS_GATES,
   docsCheckUnitsResultSchema,
   docsGapsResponseSchema,
   docsUnitKey,
@@ -10,8 +8,6 @@ import {
   resolveDocsRequirements,
   validateNoImpact,
   type DocsCheckUnitsInput,
-  type DocsDepth,
-  type DocsGate,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
   type DocsProjectProfile,
@@ -21,6 +17,7 @@ import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as repository from './docs.units.repository.js'
+import { resolveDocsPolicy } from './docs.policy.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
@@ -29,20 +26,6 @@ import { listForTarget } from '../delivery/delivery.decision-references.js'
 import { findEntityById, findEntityByKey } from '../software/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { computeDocsGaps } from './docs.gaps.js'
-
-function parseDocsDepth(value: unknown): DocsDepth | null {
-  return typeof value === 'string' &&
-    (DOCS_DEPTHS as readonly string[]).includes(value)
-    ? (value as DocsDepth)
-    : null
-}
-
-function parseDocsGate(value: unknown): DocsGate | null {
-  return typeof value === 'string' &&
-    (DOCS_GATES as readonly string[]).includes(value)
-    ? (value as DocsGate)
-    : null
-}
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -88,14 +71,7 @@ export async function gaps(
     : null
   if (query.entity && !entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
-  const preferences = await resolveForProject(organizationId, projectId, [
-    'docs.depth',
-  ])
-  const depth =
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
+  const { depth } = await resolveDocsPolicy(tenantId, projectId)
   const result = await computeDocsGaps({
     tenantId,
     projectId,
@@ -159,21 +135,11 @@ export async function checkUnits(
     ? ((await requirementsRepository.runIsFeature(tenantId, input.runId)) ??
       false)
     : false
-  const preferences = await resolveForProject(organizationId, projectId, [
-    'docs.depth',
-    'docs.gate',
-    'docs.stoppedKinds',
+  const [preferences, policy] = await Promise.all([
+    resolveForProject(organizationId, projectId, ['docs.stoppedKinds']),
+    resolveDocsPolicy(tenantId, projectId),
   ])
-  const depth =
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
-  const gate =
-    parseDocsGate(
-      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
-        ?.value
-    ) ?? 'off'
+  const { depth, gate } = policy
   const rawStoppedKinds = (preferences ?? []).find(
     (preference) => preference.key === 'docs.stoppedKinds'
   )?.value
@@ -491,6 +457,7 @@ export async function checkUnits(
     data: docsCheckUnitsResultSchema.parse({
       depth,
       gate,
+      policy,
       profile: state.profile,
       repoWrites: state.repoWrites,
       covered,
@@ -506,10 +473,20 @@ export async function checkUnits(
     error: null,
   }
 }
+/** Review and depth for docs.write come from the documentation policy (D08). */
+async function policyWriteOptions(tenantId: string, projectId: string) {
+  const policy = await resolveDocsPolicy(tenantId, projectId)
+  return {
+    requireReview: policy.publishing.requireReview,
+    depth: policy.depth,
+  }
+}
+
 export async function writeUnits(
   organizationId: string,
   projectRef: string,
-  input: DocsWriteUnitsInput
+  input: DocsWriteUnitsInput,
+  options: { draftOnly?: boolean } = {}
 ) {
   const resolved = await scope(organizationId, projectRef)
   if (!resolved.data) return resolved
@@ -526,7 +503,14 @@ export async function writeUnits(
         organizationId,
         resolved.data.tenantId,
         resolved.data.projectId,
-        input
+        input,
+        {
+          draftOnly: options.draftOnly === true,
+          ...(await policyWriteOptions(
+            resolved.data.tenantId,
+            resolved.data.projectId
+          )),
+        }
       ),
       error: null,
     }
