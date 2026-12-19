@@ -129,6 +129,18 @@ const store = vi.hoisted(() => {
             )
           return typeof take === 'number' ? matched.slice(0, take) : matched
         },
+        groupBy: async ({ by, where }: { by: string[]; where?: Row }) => {
+          const field = by[0]!
+          const counts = new Map<unknown, number>()
+          for (const row of entities.values()) {
+            if (!matchesWhere(row, where)) continue
+            counts.set(row[field], (counts.get(row[field]) ?? 0) + 1)
+          }
+          return [...counts.entries()].map(([value, count]) => ({
+            [field]: value,
+            _count: { _all: count },
+          }))
+        },
       },
       softwareBinding: {
         create: async ({ data }: { data: Row }) => {

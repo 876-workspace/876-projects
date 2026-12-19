@@ -120,6 +120,7 @@ AS $$
       ('sdk-resource', 'sdk-reference'),
       ('sdk-method', 'sdk-reference'),
       ('symbol', 'sdk-reference'),
+      ('type', 'sdk-reference'),
       ('cli-command', 'cli-reference'),
       ('config', 'configuration'),
       ('metric', 'metrics'),

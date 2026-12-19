@@ -39,6 +39,7 @@ import {
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
+type DocsUnitInput = z.output<typeof docsUnitInputSchema>
 
 export function formatDocsGaps(data: DocsGapsResponse): string {
   const { missing, stub, stale, incomplete, ok } = data.totals
@@ -608,7 +609,7 @@ export function registerDocsUnitTools(
         // implementation Brief without them accepts any repository path.
         const scopePaths = config.principal!.briefScopePaths ?? []
         const forbiddenPaths = config.principal!.briefForbiddenPaths ?? []
-        for (const unit of args.units) {
+        for (const unit of args.units as DocsUnitInput[]) {
           for (const source of unit.sources) {
             const allowed = isPathWithinBriefScope(source.path, {
               scopePaths: scopePaths.length > 0 ? scopePaths : ['**'],
@@ -629,10 +630,10 @@ export function registerDocsUnitTools(
         if (denial) return denial
       }
       const directory = process.env.INIT_CWD ?? process.cwd()
-      let units: typeof args.units
+      let units: DocsUnitInput[]
       try {
         units = await Promise.all(
-          args.units.map(async (unit) => ({
+          (args.units as DocsUnitInput[]).map(async (unit) => ({
             ...unit,
             sources: await Promise.all(
               unit.sources.map(async (source) => ({
