@@ -8,8 +8,13 @@ import { cn } from '@/lib/utils'
 import { ActionsSection } from './_sections/actions-section'
 import { EnvironmentSection } from './_sections/environment-section'
 import { OverlaysSection } from './_sections/overlays-section'
+import { ShellFixturePage, ShellSection } from './_sections/shell-section'
 import { StatesSection } from './_sections/states-section'
-import { GALLERY_SECTIONS, resolveGallerySection } from './sections'
+import {
+  GALLERY_SECTIONS,
+  resolveGallerySection,
+  resolveShellFixture,
+} from './sections'
 
 export const metadata = { title: 'Adaptive gallery' }
 
@@ -30,6 +35,21 @@ export default async function AdaptiveGalleryPage({
     searchParams,
   ])
   const section = resolveGallerySection(params.section)
+  const fixture =
+    section === 'shell' ? resolveShellFixture(params.fixture) : null
+
+  // A shell fixture is a whole phone page, without the gallery's chrome.
+  if (fixture)
+    return (
+      <EnvironmentProvider initial={environment}>
+        <ShellFixturePage
+          fixture={fixture}
+          more={pick(params.more, ['sheet', 'drawer'])}
+          theme={pick(params.theme, ['light', 'dark'])}
+          perf={pick(params.perf, ['full', 'lite'])}
+        />
+      </EnvironmentProvider>
+    )
 
   return (
     <EnvironmentProvider initial={environment}>
@@ -63,6 +83,8 @@ export default async function AdaptiveGalleryPage({
             <OverlaysSection />
           ) : section === 'actions' ? (
             <ActionsSection />
+          ) : section === 'shell' ? (
+            <ShellSection />
           ) : section === 'states' ? (
             <StatesSection />
           ) : (
@@ -74,4 +96,11 @@ export default async function AdaptiveGalleryPage({
       </div>
     </EnvironmentProvider>
   )
+}
+
+function pick<T extends string>(
+  value: string | string[] | undefined,
+  allowed: readonly T[]
+): T | null {
+  return allowed.find((item) => item === value) ?? null
 }

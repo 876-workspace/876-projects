@@ -164,7 +164,7 @@ export function ErrorState({
 /** The viewer lacks the permission for this section; no action would work. */
 export function AccessState({
   section,
-  contact = 'a Console administrator',
+  contact = 'a Projects administrator',
   className,
 }: {
   section: string

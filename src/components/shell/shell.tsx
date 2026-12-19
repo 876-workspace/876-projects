@@ -32,8 +32,16 @@ import { usageRingVisible } from '@/features/usage/usage-visibility'
 import { GlobalTimer } from '@/features/time/components/global-timer'
 import { HostedExtensions } from '@/app-host/extensions'
 
-import { FloatingGlobalAdd } from './global-add.js'
-import { MobileDock } from './mobile-dock.js'
+import { ActionCommandsProvider } from '@/design-system/adaptive/actions/action-commands'
+import { PhoneActionsRegistry } from '@/design-system/adaptive/actions/phone-actions'
+import {
+  CompactOnly,
+  RegularOnly,
+} from '@/design-system/adaptive/environment/size-class-gate'
+import { DockHost } from '@/design-system/adaptive/shell/dock-host'
+import { PageChromeProvider } from '@/design-system/adaptive/shell/page-chrome'
+
+import { PhoneShell } from './phone-shell.js'
 import { ShellChromeProvider } from './shell-chrome.js'
 import { Sidebar } from './sidebar.js'
 
@@ -130,87 +138,104 @@ export async function Shell({
         triageCount,
       }}
     >
-      <AppShell defaultOpen={defaultSidebarOpen}>
-        {storedTheme?.data ? (
-          <PersonalThemeBridge
-            key={`${orgId}:${userId}`}
-            workspaceId={orgId}
-            initial={storedTheme.data}
-          />
-        ) : null}
-        <NavProgress />
+      {/* Page actions and the phone top bar (Console D05, D08): command
+          handlers, and what the current page declares for the bar. */}
+      <ActionCommandsProvider>
+        <PhoneActionsRegistry>
+          <PageChromeProvider>
+            <AppShell defaultOpen={defaultSidebarOpen}>
+              {storedTheme?.data ? (
+                <PersonalThemeBridge
+                  key={`${orgId}:${userId}`}
+                  workspaceId={orgId}
+                  initial={storedTheme.data}
+                />
+              ) : null}
+              <NavProgress />
 
-        <AppShellSidebarArea>
-          <Sidebar
-            navigation={navigation}
-            user={user}
-            currentOrg={currentOrg}
-            orgs={orgs}
-            uiFeatures={uiFeatures}
-            triageCount={triageCount}
-            searchNavigation={searchNavigation}
-            createActions={createActions}
-            quickCreateEnabled={canCreateIssue}
-            favorites={
-              canReadIssues ? (
-                <Suspense fallback={null}>
-                  <IssueFavoritesSidebar orgId={orgId} userId={userId} />
-                </Suspense>
-              ) : undefined
-            }
-            headerActions={
-              <HostedExtensions location="workspace-header-actions" />
-            }
-          />
-        </AppShellSidebarArea>
+              <AppShellSidebarArea>
+                <Sidebar
+                  navigation={navigation}
+                  user={user}
+                  currentOrg={currentOrg}
+                  orgs={orgs}
+                  uiFeatures={uiFeatures}
+                  triageCount={triageCount}
+                  searchNavigation={searchNavigation}
+                  createActions={createActions}
+                  quickCreateEnabled={canCreateIssue}
+                  favorites={
+                    canReadIssues ? (
+                      <Suspense fallback={null}>
+                        <IssueFavoritesSidebar orgId={orgId} userId={userId} />
+                      </Suspense>
+                    ) : undefined
+                  }
+                  headerActions={
+                    <HostedExtensions location="workspace-header-actions" />
+                  }
+                />
+              </AppShellSidebarArea>
 
-        <AppShellContent>
-          <InteractionPreferencesProvider settings={interaction}>
-            <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
-            {canTrackTime || showUsageRing ? (
-              <div
-                className={cn(
-                  'flex items-center justify-end gap-2 px-3 py-1',
-                  !canTrackTime && 'max-md:h-0 max-md:p-0'
-                )}
-              >
-                {showUsageRing ? (
-                  <UsageControl className="max-md:border-line max-md:bg-raised/80 max-md:shadow-pop max-md:fixed max-md:top-(--console-phone-bar-top) max-md:right-[calc(var(--console-page-pad-right)+98px)] max-md:z-45 max-md:size-11 max-md:rounded-full max-md:border max-md:backdrop-blur-xl" />
-                ) : null}
-                {canTrackTime ? (
-                  <GlobalTimer key={JSON.stringify([orgId, userId])} />
-                ) : null}
-              </div>
-            ) : null}
-            <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
-            <QuickCreateIssueHost
-              orgId={orgId}
-              userId={userId}
-              enabled={canCreateIssue}
-            />
+              <AppShellContent>
+                <InteractionPreferencesProvider settings={interaction}>
+                  <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
+                  {canTrackTime || showUsageRing ? (
+                    <div
+                      className={cn(
+                        'flex items-center justify-end gap-2 px-3 py-1',
+                        !canTrackTime && 'compact:hidden'
+                      )}
+                    >
+                      {showUsageRing ? (
+                        <RegularOnly>
+                          <UsageControl />
+                        </RegularOnly>
+                      ) : null}
+                      {canTrackTime ? (
+                        <GlobalTimer key={JSON.stringify([orgId, userId])} />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
+                  <QuickCreateIssueHost
+                    orgId={orgId}
+                    userId={userId}
+                    enabled={canCreateIssue}
+                  />
 
-            <AppShellBody>
-              <AppShellMain>{children}</AppShellMain>
-            </AppShellBody>
-          </InteractionPreferencesProvider>
-        </AppShellContent>
-
-        <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
-          <MobileDock
-            navigation={navigation}
-            settingsEntries={settingsEntries}
-            createActions={createActions}
-            quickCreateEnabled={canCreateIssue}
-            showSearch={uiFeatures.searchBar}
-            notificationCount={notificationCount}
-            triageCount={triageCount}
-          />
-        </div>
-        <FloatingGlobalAdd
-          actions={createActions}
-          enabled={uiFeatures.globalAdd}
-        />
-      </AppShell>
+                  <AppShellBody>
+                    {/* The right-hand region on desktop: the newest docked
+                        inspector. */}
+                    <DockHost>
+                      <AppShellMain>
+                        {/* The phone shell: the top bar and its in-flow
+                            reserve, the dock and More. */}
+                        <PhoneShell
+                          navigation={navigation}
+                          settingsEntries={settingsEntries}
+                          createActions={createActions}
+                          globalAdd={uiFeatures.globalAdd}
+                          quickCreateEnabled={canCreateIssue}
+                          showSearch={uiFeatures.searchBar}
+                          status={
+                            showUsageRing ? (
+                              <CompactOnly>
+                                <UsageControl />
+                              </CompactOnly>
+                            ) : null
+                          }
+                        />
+                        {children}
+                      </AppShellMain>
+                    </DockHost>
+                  </AppShellBody>
+                </InteractionPreferencesProvider>
+              </AppShellContent>
+            </AppShell>
+          </PageChromeProvider>
+        </PhoneActionsRegistry>
+      </ActionCommandsProvider>
     </ShellChromeProvider>
   )
 }

@@ -43,6 +43,7 @@ function isActive(pathname: string, href: string): boolean {
 export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
   const pathname = usePathname()
   const [query, setQuery] = useState('')
+  const [accountOpen, setAccountOpen] = useState(false)
   const chrome = useShellChrome()
   const isIndex = pathname === '/settings' || pathname === '/settings/'
 
@@ -64,11 +65,19 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
         </PageHeader>
       ) : null}
 
-      <SettingsSearch query={query} onChange={setQuery}
-        resultCount={matching.reduce((count, group) => count + group.items.length, 0)}
-        className={isIndex ? 'md:hidden' : undefined} />
+      <SettingsSearch
+        query={query}
+        onChange={setQuery}
+        resultCount={matching.reduce(
+          (count, group) => count + group.items.length,
+          0
+        )}
+        className={isIndex ? 'md:hidden' : undefined}
+      />
       {matching.length === 0 && query.trim() ? (
-        <p className="text-fg-muted text-small">No settings match your search.</p>
+        <p className="text-fg-muted text-small">
+          No settings match your search.
+        </p>
       ) : null}
       <GroupedList className="gap-5 md:gap-4">
         {isIndex && chrome && !query.trim() ? (
@@ -84,41 +93,44 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                 showOrgSwitcher={chrome.uiFeatures.orgSwitcher}
                 showAppSwitcher={chrome.uiFeatures.appSwitcher}
                 notificationCount={chrome.notificationCount}
-                trigger={
-                  <button
-                    type="button"
-                    aria-label="Open account"
-                    className="ds-grouped-row hover:bg-hover active:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) focus-visible:ring-inset"
-                  >
-                    <Avatar className="size-12 after:border-0">
-                      {chrome.user.avatar ? (
-                        <AvatarImage src={chrome.user.avatar} alt="" />
-                      ) : null}
-                      <AvatarFallback className="bg-accent-solid text-on-accent text-body font-semibold">
-                        {getInitials(chrome.user.name, chrome.user.email)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-body text-fg font-semibold break-words">
-                        {chrome.user.name || chrome.user.email}
-                      </span>
-                      <span className="text-small text-fg-muted truncate">
-                        {[
-                          chrome.currentOrg.name,
-                          chrome.userRole,
-                          chrome.user.email,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="text-fg-muted size-4 shrink-0"
-                    />
-                  </button>
-                }
+                open={accountOpen}
+                onOpenChange={setAccountOpen}
               />
+              <button
+                type="button"
+                aria-label="Open account"
+                aria-haspopup="dialog"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen(true)}
+                className="ds-grouped-row hover:bg-hover active:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) focus-visible:ring-inset"
+              >
+                <Avatar className="size-12 after:border-0">
+                  {chrome.user.avatar ? (
+                    <AvatarImage src={chrome.user.avatar} alt="" />
+                  ) : null}
+                  <AvatarFallback className="bg-accent-solid text-on-accent text-body font-semibold">
+                    {getInitials(chrome.user.name, chrome.user.email)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body text-fg font-semibold break-words">
+                    {chrome.user.name || chrome.user.email}
+                  </span>
+                  <span className="text-small text-fg-muted truncate">
+                    {[
+                      chrome.currentOrg.name,
+                      chrome.userRole,
+                      chrome.user.email,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="text-fg-muted size-4 shrink-0"
+                />
+              </button>
             </li>
           </GroupedListSection>
         ) : null}

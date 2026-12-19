@@ -202,7 +202,7 @@ export function MoreOverlay({
       open={open}
       onOpenChange={onOpenChange}
       title="More"
-      description="Every other place in Console"
+      description="Every other place in Projects"
     >
       {children}
     </Overlay>
@@ -245,7 +245,7 @@ function MoreDrawer({
           >
             <Drawer.Title className="sr-only">More</Drawer.Title>
             <Drawer.Description className="sr-only">
-              Every other place in Console
+              Every other place in Projects
             </Drawer.Description>
             {children}
           </Drawer.Popup>
