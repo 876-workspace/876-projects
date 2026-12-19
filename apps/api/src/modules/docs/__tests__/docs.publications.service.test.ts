@@ -21,6 +21,11 @@ vi.mock('../docs.policy.js', () => ({
     scope: 'contracts',
   })),
 }))
+vi.mock('../docs.contract-coverage.js', () => ({
+  loadContractItems: vi.fn(async () => []),
+  summarizeContractCoverage: vi.fn(() => ({ byPublication: [] })),
+  errorReference: vi.fn(async () => []),
+}))
 vi.mock('../docs.reference-contracts.js', () => ({
   apiIntroductionEvidence: vi.fn(),
   introductionWithPages: vi.fn(() => []),

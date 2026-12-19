@@ -16,6 +16,7 @@ import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { DocsWhyData } from '@/features/docs/components/docs-why-data'
 import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
+import { DocsPublicationView } from '@/features/docs/components/docs-publication-view'
 import { DocsContinuousReader } from '@/features/docs/components/docs-continuous-reader'
 import { DocsScrollProvider } from '@/features/docs/components/docs-scroll-context'
 import {
@@ -44,6 +45,7 @@ import {
 } from '@/features/docs/docs-continuous'
 import {
   loadDocsCatalog,
+  loadDocsPublication,
   loadDocsPublications,
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
@@ -123,6 +125,31 @@ export default async function DocsPageDetailPage({
   // Page links stay inside the publication being read.
   const pageBase = publicationBase(base, publication?.slug ?? NO_PUBLICATION)
   const result = await projects.docs.pageByKey(orgId, projectId, pageKey)
+  if (
+    result.error?.code === 'projects/docs-page-not-found' &&
+    publication?.kind === 'error-reference'
+  ) {
+    // An error code's page (D05) is built from the error reference itself.
+    const [reference, catalog] = await Promise.all([
+      loadDocsPublication(orgId, projectId, publication.id),
+      loadDocsCatalog(orgId, projectId),
+    ])
+    if (reference.data?.errors?.some((entry) => entry.code === pageKey))
+      return (
+        <Page>
+          <DocsLayerProvider initialMode={initialMode}>
+            <DocsPublicationView
+              publication={reference.data}
+              publications={publicationTabs(base, publicationList)}
+              base={base}
+              projectName={catalog.data?.project.name ?? 'Project'}
+              canMaintain={canAccess(access, 'docs.maintain')}
+              errorCode={pageKey}
+            />
+          </DocsLayerProvider>
+        </Page>
+      )
+  }
   if (result.error?.code === 'projects/docs-page-not-found') {
     // A page key that starts with a publication's slug or kind.
     const location = publication
