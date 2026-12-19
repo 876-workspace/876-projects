@@ -81,9 +81,10 @@ describe('PhoneTopBar', () => {
     ).toHaveAttribute('data-reserve', 'none')
     cleanup()
     renderAt('/users')
+    // A root list has no back button: its actions float over the title row.
     expect(
       document.querySelector('[data-slot="topbar-space"]')
-    ).toHaveAttribute('data-reserve', 'bar')
+    ).toHaveAttribute('data-reserve', 'float')
   })
 
   it('draws no bar for a redirect', () => {

@@ -63,6 +63,13 @@ export function PhoneTopBar({
   const titleVisible =
     config.title === 'after-scroll' && collapsed.collapsed && Boolean(title)
 
+  // A root list has no back button: its actions float over the title row.
+  const reserve = !reservesTopBarRow(config)
+    ? 'none'
+    : back
+      ? 'bar'
+      : 'float'
+
   return (
     <>
       <div
@@ -70,7 +77,7 @@ export function PhoneTopBar({
         data-slot="topbar-space"
         data-console-ds=""
         data-topbar={name}
-        data-reserve={reservesTopBarRow(config) ? 'bar' : 'none'}
+        data-reserve={reserve}
         className="ds-topbar-space"
       />
       {config.title === 'none' ? null : (
