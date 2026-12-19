@@ -46,6 +46,7 @@ Projects on a phone now uses the adaptive shell: one top bar (round back, title 
 - The usage popover is 320 px wide (the `picker` popover token) instead of 360 px, and the phone sheet drags to full height instead of having a Show more button.
 - More's Triage and Notifications counts are in the row title ("Triage (3)") instead of a red pill, because `MoreNavigation` rows have no badge.
 - `useIsMobile` lost one caller: the usage sheet now uses `useIsCompact`.
+- Added after review: `design-system/layout/page.tsx` now matches Console, so `PageBack` only declares the back target to the top bar. Before, it also drew a fixed round back button on phones, which showed a second back button beside the top bar's. The unused `.ds-back` rule is gone from `phone.css`, and four page tests now render inside `PhoneShellHarness` to find the back link in the top bar.
 
 ## Known limitations
 

@@ -1,13 +1,20 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { PhoneShellHarness } from '@/test/phone-shell-harness'
 
 import { buildCountRankedMetric, buildTrendMetric } from '../dashboard-metrics'
 import { DashboardKpiStrip } from './dashboard-kpi-strip'
 import { ReportBreadcrumb } from './report-breadcrumb'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import { TabbedTrendTile } from './tabbed-trend-tile'
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/',
+}))
 
 afterEach(() => {
   cleanup()
@@ -150,8 +157,12 @@ describe('Phase 6 shared dashboard components', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders desktop breadcrumb and phone back link', () => {
-    render(<ReportBreadcrumb current="Time report" />)
+  it('renders desktop breadcrumb and declares the phone back target', () => {
+    render(
+      <PhoneShellHarness>
+        <ReportBreadcrumb current="Time report" />
+      </PhoneShellHarness>
+    )
 
     expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
       'href',
