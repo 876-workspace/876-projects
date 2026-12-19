@@ -100,6 +100,7 @@ Phase numbers are fixed once imported, so the documentation phase keeps number 8
 | Phase 14: Late exit facts accepted after the server ends an execution | PROJ-999 | `14-late-exit-facts-accepted.md` | now, on Duet (cloud) |
 | Phase 15: Tests and typecheck errors failing on main | PROJ-1013 | `15-tests-failing-on-main.md` | now, on Codex |
 | Phase 16: Codex exit cause in recovery reports | PROJ-1012 | `16-codex-exit-cause-in-recovery-reports.md` | now, on Codex Terra high |
+| Phase 4b: Rex event forwarder | PROJ-994 | `04b-rex-event-forwarder.md` | now, on Codex Sol medium (split from Phase 4) |
 
 Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase 4: if Rex cannot report exits reliably or leaks secrets, stop and record why.
 
