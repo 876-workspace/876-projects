@@ -254,3 +254,86 @@ describe('registered tool authority', () => {
     await granted.close()
   })
 })
+
+describe('docs.write authority for workers', () => {
+  const worker = (
+    overrides: Partial<NonNullable<Config['principal']>>
+  ): Config =>
+    ({
+      ...config,
+      principal: {
+        ...principal,
+        grant: { ...principal.grant, projectId: 'prj_1' },
+        ...overrides,
+      },
+    }) as Config
+
+  it('allows an implementation worker holding the default worker capabilities', async () => {
+    const { policyPreview } = await import('./tool-authorization.js')
+    const { workerDocsWriteCapability } = await import('./authorization.js')
+    const implementation = worker({
+      briefKind: 'implementation',
+      capabilities: null,
+    })
+    expect(workerDocsWriteCapability(implementation)).toBe(
+      'documentation.propose'
+    )
+    expect(policyPreview('docs.write', implementation).allowed).toBe(true)
+  })
+
+  it('allows an implementation worker with an explicit propose grant', async () => {
+    const { policyPreview } = await import('./tool-authorization.js')
+    expect(
+      policyPreview(
+        'docs.write',
+        worker({
+          briefKind: 'implementation',
+          capabilities: ['documentation.propose'],
+        })
+      ).allowed
+    ).toBe(true)
+  })
+
+  it('refuses a worker whose launcher removed documentation.propose', async () => {
+    const { policyPreview } = await import('./tool-authorization.js')
+    const { workerDocsWriteCapability } = await import('./authorization.js')
+    const stripped = worker({
+      briefKind: 'implementation',
+      capabilities: ['issue.read'],
+    })
+    expect(workerDocsWriteCapability(stripped)).toBeNull()
+    expect(policyPreview('docs.write', stripped).allowed).toBe(false)
+  })
+
+  it('keeps documentation.manage for a worker that holds only manage', async () => {
+    const { workerDocsWriteCapability } = await import('./authorization.js')
+    expect(
+      workerDocsWriteCapability(
+        worker({
+          briefKind: 'implementation',
+          capabilities: ['documentation.manage'],
+        })
+      )
+    ).toBe('documentation.manage')
+  })
+
+  it('leaves orchestrators on documentation.manage', async () => {
+    const { policyPreview } = await import('./tool-authorization.js')
+    const { workerDocsWriteCapability } = await import('./authorization.js')
+    const orchestrator = {
+      ...config,
+      principal: { ...principal, role: 'orchestrator', capabilities: null },
+    } as Config
+    expect(workerDocsWriteCapability(orchestrator)).toBeNull()
+    expect(policyPreview('docs.write', orchestrator).allowed).toBe(true)
+    const withoutManage = {
+      ...config,
+      principal: {
+        ...principal,
+        role: 'orchestrator',
+        capabilities: ['documentation.propose'],
+      },
+    } as Config
+    expect(policyPreview('docs.write', withoutManage).allowed).toBe(false)
+  })
+})

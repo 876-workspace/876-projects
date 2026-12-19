@@ -1,6 +1,7 @@
 import { registerDocsInitTool } from './docs-init-tool.js'
 import { registerCustomFieldTools } from './custom-field-tools.js'
 import { registerDocsUnitTools } from './docs-unit-tools.js'
+import { registerDocsPublicationTools } from './docs-publication-tools.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
 import { registerResearchWorkflowTools } from './research-workflow-tools.js'
@@ -495,6 +496,7 @@ export function registerProjectTools(
   registerSoftwareTools(server, client, config)
   registerKnowledgeTools(server, client, config)
   registerDocsUnitTools(server, client, config)
+  registerDocsPublicationTools(server, client, config)
   registerDocsInitTool(server, client, config)
   registerDelegationAccessTools(server, client, config)
   registerDelegationTools(server, client, config)

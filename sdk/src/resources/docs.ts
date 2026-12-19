@@ -31,6 +31,10 @@ import {
 
 import type { DocsSetKey } from '../docs-templates.js'
 import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
+import {
+  docsPublicationDetailSchema,
+  docsPublicationListSchema,
+} from '../types/docs-publications.js'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -416,6 +420,41 @@ export function createDocsResource(runtime: Runtime) {
         },
         docsCatalogSchema
       )
+    },
+    /** Publications: the typed books of pages in a project (D02). */
+    publications: {
+      list(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/publications`,
+            signal: options.signal,
+          },
+          docsPublicationListSchema
+        )
+      },
+      /** One publication by id or slug, with its page tree. */
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        publicationRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/publications/${encodeURIComponent(publicationRef)}`,
+            signal: options.signal,
+          },
+          docsPublicationDetailSchema
+        )
+      },
     },
     setMenu(
       organizationId: string,

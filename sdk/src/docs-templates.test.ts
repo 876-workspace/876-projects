@@ -520,6 +520,7 @@ describe('doc sets', () => {
       'Knowledge base',
       'API reference',
       'SDK reference',
+      'Error reference',
       'CLI reference',
       'MCP tools',
       'Configuration',
@@ -530,9 +531,21 @@ describe('doc sets', () => {
     expect(DOCS_SETS.filter((set) => set.reference).map((s) => s.key)).toEqual([
       'api-reference',
       'sdk-reference',
+      'error-reference',
       'cli-reference',
       'mcp-tools',
     ])
+  })
+  it('places errors and the error catalog in the error reference, not the API reference', () => {
+    expect(docsSetForPage({ unitKind: 'error', generator: null })).toBe(
+      'error-reference'
+    )
+    expect(
+      docsSetForPage({ unitKind: null, generator: 'error-catalog' })
+    ).toBe('error-reference')
+    const api = DOCS_SETS.find((set) => set.key === 'api-reference')!
+    expect(api.kinds).not.toContain('error')
+    expect(api.generators).not.toContain('error-catalog')
   })
   it.each(DOCS_UNIT_KINDS)('maps the %s kind to exactly one set', (kind) => {
     expect(DOCS_SETS.filter((set) => set.kinds.includes(kind))).toHaveLength(1)

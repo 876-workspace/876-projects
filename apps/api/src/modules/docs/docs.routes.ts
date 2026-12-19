@@ -53,6 +53,12 @@ export function createDocsRouter(): Router {
   router.get('/pages', readDocs, controller.listNav)
   router.get('/catalog', readDocs, controller.catalog)
   router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)
+  router.get('/publications', readDocs, controller.listPublications)
+  router.get(
+    '/publications/:publicationRef',
+    readDocs,
+    controller.retrievePublication
+  )
   const pageDetailAccess = [
     requireInternalKeyOrSession({ module: 'documentation' }),
     docsTeamAuthorization(),

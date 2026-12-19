@@ -261,8 +261,10 @@ export async function writeBatch(
   organizationId: string,
   tenantId: string,
   projectId: string,
-  input: DocsWriteUnitsInput
+  input: DocsWriteUnitsInput,
+  options: { draftOnly?: boolean } = {}
 ) {
+  const draftOnly = options.draftOnly === true
   const preferences = await resolveForProject(organizationId, projectId, [
     'docs.approval',
     'docs.depth',
@@ -306,6 +308,8 @@ export async function writeBatch(
     fingerprint,
     {
       approvalEnabled,
+      draftOnly,
+      executionId: input.executionId ?? null,
       prepare: async (tx) => {
         await lockDocsHierarchy(tx, tenantId, projectId)
         const src = await tx.projectSource.upsert({
@@ -596,7 +600,11 @@ export async function writeBatch(
             unitKey: unit.unitKey,
             pageId: page.id,
             revisionId: draft.revisionId,
-            status: approvalEnabled ? 'awaiting-approval' : 'published',
+            status: approvalEnabled
+              ? 'awaiting-approval'
+              : draftOnly
+                ? 'draft'
+                : 'published',
             missingFields: missingDocsFields(unit.kind, unit.fields, depth),
             findings: findingsByUnit.get(unit.unitKey) ?? [],
           })

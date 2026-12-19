@@ -20,7 +20,7 @@ import {
 import { readCollectorEntry } from './docs-collectors.js'
 import { isPathWithinBriefScope } from '@876/projects/agent-authority'
 import {
-  documentationBriefWriteCapability,
+  workerDocsWriteCapability,
   requireReadCapability,
   requireToolCapability,
   requireWriteCapability,
@@ -162,10 +162,15 @@ export function formatDocsWrite(data: WriteData): string {
   const approval =
     data.approvalEnabled ??
     data.published.some((unit) => unit.status === 'awaiting-approval')
+  const drafts =
+    data.published.length > 0 &&
+    data.published.every((unit) => unit.status === 'draft')
   const lines = [
-    approval
-      ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
-      : `Published ${data.published.length} pages.`,
+    drafts
+      ? `Saved ${data.published.length} pages as Run drafts. They publish after the pull request merges and the Run is finalized.`
+      : approval
+        ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
+        : `Published ${data.published.length} pages.`,
     ...data.published.map(
       (u) =>
         `${u.unitKey} ${u.status} (page ${u.pageId}, revision ${u.revisionId})`
@@ -519,7 +524,7 @@ export function registerDocsUnitTools(
           'Supply project or set PROJECTS_PROJECT_ID.'
         )
       let targetProjectRef = ref
-      const briefWriteCapability = documentationBriefWriteCapability(config)
+      const briefWriteCapability = workerDocsWriteCapability(config)
       if (briefWriteCapability) {
         const denial = requireToolCapability(
           config,
@@ -531,7 +536,7 @@ export function registerDocsUnitTools(
         if (!grantedProjectId) {
           return toolError(
             'auth/forbidden-capability',
-            'Documentation worker lacks a bound project scope.'
+            'The worker lacks a bound project scope.'
           )
         }
         if (ref !== grantedProjectId) {
@@ -545,21 +550,25 @@ export function registerDocsUnitTools(
           ) {
             return toolError(
               'auth/forbidden-capability',
-              `Project '${ref}' is outside the documentation Brief's project scope.`
+              `Project '${ref}' is outside the Brief's project scope.`
             )
           }
           targetProjectRef = resolvedProject.data.id
         }
-        const scopeSpec = {
-          scopePaths: config.principal!.briefScopePaths ?? [],
-          forbiddenPaths: config.principal!.briefForbiddenPaths ?? [],
-        }
+        // A Brief with scopePaths limits sources to its scope; an
+        // implementation Brief without them accepts any repository path.
+        const scopePaths = config.principal!.briefScopePaths ?? []
+        const forbiddenPaths = config.principal!.briefForbiddenPaths ?? []
         for (const unit of args.units) {
           for (const source of unit.sources) {
-            if (!isPathWithinBriefScope(source.path, scopeSpec)) {
+            const allowed = isPathWithinBriefScope(source.path, {
+              scopePaths: scopePaths.length > 0 ? scopePaths : ['**'],
+              forbiddenPaths,
+            })
+            if (!allowed) {
               return toolError(
                 'auth/forbidden-capability',
-                `Source path '${source.path}' in unit '${unit.unitKey}' is outside the documentation Brief's scope.`
+                `Source path '${source.path}' in unit '${unit.unitKey}' is outside the Brief's scope.`
               )
             }
           }

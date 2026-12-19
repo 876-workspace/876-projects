@@ -34,6 +34,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   discussion: 'A discussion thread',
   discussion_post: 'A post in a discussion',
   docs_gap: 'Missing or stale documentation',
+  docs_publication: 'A typed book of documentation pages',
   document_register: 'A document filed against a Customers record',
   escaped_defect: 'A defect found after release',
   example: 'A concrete example of a statement or entity',

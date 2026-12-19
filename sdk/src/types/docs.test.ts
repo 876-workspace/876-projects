@@ -20,7 +20,7 @@ import {
   defaultDocsProjectConfig,
   docsProjectConfigInputSchema,
   docsProjectConfigSchema,
-  docsPublicationSchema,
+  docsPageReleaseSchema,
   docsRefreshSectionSchema,
   docsRevisionSchema,
   docsRevisionSectionSchema,
