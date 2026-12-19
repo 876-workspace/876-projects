@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../db/index.js', () => ({
   prisma: { docsProjectConfig: { findFirst: mocks.findFirst } },
 }))
-vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: mocks.resolveForProject,
+vi.mock('../docs.policy.js', () => ({
+  resolveDocsPolicy: mocks.resolveForProject,
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveOrganizationId: mocks.resolveOrganizationId,
@@ -34,7 +34,7 @@ beforeEach(() => {
   mocks.owners.mockResolvedValue([])
   mocks.feature.mockResolvedValue(false)
   mocks.resolveOrganizationId.mockResolvedValue('org_1')
-  mocks.resolveForProject.mockResolvedValue([])
+  mocks.resolveForProject.mockResolvedValue({ depth: 'standard' })
 })
 
 it('reduces globs and directories to their literal prefix', () => {
@@ -86,19 +86,15 @@ it('caps requirement lines and reports the remainder', async () => {
   expect(docs.requirements.length + docs.omitted).toBeGreaterThan(0)
 })
 
-it('uses the effective docs.depth preference for the project', async () => {
-  mocks.resolveForProject.mockResolvedValueOnce([
-    { key: 'docs.depth', value: 'basic' },
-  ])
+it('uses the documentation policy depth for the project', async () => {
+  mocks.resolveForProject.mockResolvedValueOnce({ depth: 'basic' })
   const basic = await briefDocsRequirements('t', 'p', 'r', [
     'src/app/customers/page.tsx',
     'src/server/routes/customers.ts',
   ])
   expect(basic.requirements).toEqual([])
 
-  mocks.resolveForProject.mockResolvedValueOnce([
-    { key: 'docs.depth', value: 'extensive' },
-  ])
+  mocks.resolveForProject.mockResolvedValueOnce({ depth: 'extensive' })
   const extensive = await briefDocsRequirements('t', 'p', 'r', [
     'src/app/customers/page.tsx',
   ])

@@ -1340,6 +1340,47 @@ describe('delegated hook session authority', () => {
     ).toBe(false)
   })
 
+  it('lets agents read the documentation policy but write it only with documentation.manage', async () => {
+    const call = (method: string, route: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method,
+        route,
+        params: { projectId: 'project' },
+        body: method === 'PUT' ? { enforcement: 'strict' } : {},
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('GET', '/projects/:projectId/docs/policy')).toBe(true)
+    expect(
+      await call('GET', '/projects/:projectId/docs/policy/effective')
+    ).toBe(true)
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(false)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+        capabilities: ['documentation.read', 'documentation.manage'],
+      },
+      error: null,
+    })
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(true)
+    // The organization default is never written by an agent credential.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method: 'PUT',
+        route: '/docs/policy',
+        params: {},
+        body: { enforcement: 'strict' },
+      })
+    ).toBe(false)
+  })
+
   it('enforces scopePaths for an implementation worker that has them', async () => {
     verify.mockResolvedValue({
       data: {
