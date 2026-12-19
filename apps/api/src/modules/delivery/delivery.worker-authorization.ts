@@ -183,8 +183,7 @@ async function authorizeGrantedWorkerRequest(
   )
   const crossProject = beyondRole && Boolean(grant.launchedByUserId)
   const reachCache = new Map<string, Promise<boolean>>()
-  const reach: ProjectReach = (projectRef, access) => {
-    if (!crossProject) return Promise.resolve(false)
+  const launcherReach: ProjectReach = (projectRef, access) => {
     const key = `${access}:${projectRef}`
     let cached = reachCache.get(key)
     if (!cached) {
@@ -206,6 +205,15 @@ async function authorizeGrantedWorkerRequest(
     }
     return cached
   }
+  const reach: ProjectReach = (projectRef, access) =>
+    crossProject ? launcherReach(projectRef, access) : Promise.resolve(false)
+  // Phase 13: published references are read across projects. A worker with
+  // documentation.read reads another project's references only where its
+  // launching person can read that project; it never writes there.
+  const referenceReach: ProjectReach = (projectRef, access) =>
+    access === 'read' && grant.launchedByUserId
+      ? launcherReach(projectRef, access)
+      : reach(projectRef, access)
   const scope = resolveDelegatedScope(input.organizationId, grant, reach)
   const projectAccess =
     input.method === 'GET' || input.method === 'HEAD' ? 'read' : 'write'
@@ -1239,17 +1247,35 @@ async function authorizeGrantedWorkerRequest(
   }
   if (
     [
-      'POST /projects/:projectId/docs/check',
-      'GET /projects/:projectId/docs/gaps',
       'GET /projects/:projectId/docs/pages',
       'GET /projects/:projectId/docs/pages/by-key',
       'GET /projects/:projectId/docs/pages/:pageRef',
-      'GET /projects/:projectId/docs/catalog',
-      'GET /projects/:projectId/docs/policy',
-      'GET /projects/:projectId/docs/policy/effective',
       'GET /projects/:projectId/docs/publications',
       'GET /projects/:projectId/docs/publications/:publicationRef',
       'GET /projects/:projectId/docs/search',
+      'GET /projects/:projectId/docs/coverage/contracts',
+      'GET /projects/:projectId/docs/entities/by-key',
+      'GET /projects/:projectId/docs/errors',
+      'GET /projects/:projectId/docs/errors/by-code',
+    ].includes(route)
+  )
+    return (
+      allowed('documentation.read') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        referenceReach,
+        'read'
+      )
+    )
+  if (
+    [
+      'POST /projects/:projectId/docs/check',
+      'GET /projects/:projectId/docs/gaps',
+      'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/policy',
+      'GET /projects/:projectId/docs/policy/effective',
     ].includes(route)
   )
     return (

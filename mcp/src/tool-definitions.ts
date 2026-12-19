@@ -2,6 +2,7 @@ import { registerDocsInitTool } from './docs-init-tool.js'
 import { registerCustomFieldTools } from './custom-field-tools.js'
 import { registerDocsUnitTools } from './docs-unit-tools.js'
 import { registerDocsPublicationTools } from './docs-publication-tools.js'
+import { registerDocsReferenceTools } from './docs-reference-tools.js'
 import { registerDocsPolicyTool } from './docs-policy-tool.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
@@ -498,6 +499,7 @@ export function registerProjectTools(
   registerKnowledgeTools(server, client, config)
   registerDocsUnitTools(server, client, config)
   registerDocsPublicationTools(server, client, config)
+  registerDocsReferenceTools(server, client, config)
   registerDocsPolicyTool(server, client, config)
   registerDocsInitTool(server, client, config)
   registerDelegationAccessTools(server, client, config)
