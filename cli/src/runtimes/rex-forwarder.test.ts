@@ -103,6 +103,30 @@ async function connect(forwarder: RexForwarder) {
 }
 
 describe('Rex forwarder', () => {
+  it('persists the launched PID and never adopts a restored shell as that worker', async () => {
+    const s = await setup()
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123)
+    const restarted = new RexForwarder(s.options)
+    s.setProcess({ child: { pid: 456 }, last_exit: null })
+    await restarted.reconcile(false)
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      expect.objectContaining({
+        provider: 'rex',
+        authority: 'projects',
+        runtimeStatus: 'running',
+        threadRef: ref,
+        pid: 123,
+      }),
+      expect.objectContaining({
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason: 'Rex server restarted',
+      }),
+    ])
+    await restarted.recordLaunch(ref, 'agex_example', 123)
+    expect(await s.queued()).toHaveLength(2)
+  })
+
   it('adopts by label, ignores other blocks, and queues runtime-only activity and one exit', async () => {
     const s = await setup()
     s.setBlocks([

@@ -12,6 +12,7 @@ import {
   buildWorkerPreamble,
   clearLiveCaptureCache,
   startDelegation,
+  settleRexDelegation,
   type DelegationApi,
 } from './delegations.js'
 import type { Engine } from './engine.js'
@@ -24,6 +25,9 @@ import { writeAccountsConfig } from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
+import { runInRex } from '../runtimes/rex-runner.js'
+
+vi.mock('../runtimes/rex-runner.js', () => ({ runInRex: vi.fn() }))
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -1572,6 +1576,44 @@ if (process.env.TEST_QUOTA === '1') {
           'Could not read what exec_initial waits for: delegation was not found',
       })
       expect((await client.call('status', {})).processes).toEqual([])
+    })
+
+    it('launches a Rex install with the existing command and environment', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const launch = vi.fn()
+      const engine = { launch } as unknown as Engine
+      const recordRexLaunch = vi.fn()
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch,
+        })
+        expect(result).toMatchObject({ ok: true, state: 'running' })
+        expect(launch).not.toHaveBeenCalled()
+        expect(runInRex).toHaveBeenCalledWith(
+          expect.objectContaining({
+            executionId: 'exec_initial',
+            cwd: work,
+            command: expect.arrayContaining(['codex']),
+            env: expect.objectContaining({ PROJECTS_DELEGATION_TOKEN: 'secret-token' }),
+          }),
+          expect.anything()
+        )
+        expect(recordRexLaunch).toHaveBeenCalledWith('block:123', 'exec_initial', 123)
+      } finally {
+        await settleRexDelegation(engine, 'exec_initial')
+      }
     })
 
     it('uses the initiating person’s standard worker policy before a managed launch', async () => {

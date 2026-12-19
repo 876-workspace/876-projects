@@ -89,16 +89,17 @@ export class RexServerRestarted extends Error {}
 export class RexClient {
   constructor(
     private readonly binary = 'rex',
-    private readonly timeoutMs = TIMEOUT_MS
+    private readonly timeoutMs = TIMEOUT_MS,
+    private readonly machine?: string
   ) {}
 
   private args(args: string[]) {
-    return ['--autostart=false', '--timeout', `${this.timeoutMs}ms`, ...args]
+    return ['--autostart=false', '--timeout', `${this.timeoutMs}ms`, ...(this.machine ? ['-S', this.machine] : []), ...args]
   }
 
-  private async call(args: string[]) {
+  private async call(args: string[], timeout = this.timeoutMs) {
     const { stdout } = await exec(this.binary, this.args(args), {
-      timeout: this.timeoutMs,
+      timeout,
       killSignal: 'SIGKILL',
       maxBuffer: MAX_OUTPUT,
     })
@@ -118,11 +119,65 @@ export class RexClient {
       version.extend({ instance_id: z.string() })
     )
   }
+  onMachine(machine: string) {
+    return new RexClient(this.binary, this.timeoutMs, machine)
+  }
+
+  private sessions() {
+    return this.json(['list', '--json'], z.object({
+      sessions: z.array(z.object({ session_id: ref, label: z.string().optional() })),
+    }))
+  }
+
+  async ensureSession(label: string) {
+    if ((await this.sessions()).sessions.some((session) => session.label === label)) return
+    try {
+      await this.json(['new', label, '--json'], z.object({ session_id: ref }))
+    } catch (error) {
+      if (!(await this.sessions()).sessions.some((session) => session.label === label)) throw error
+    }
+  }
+
+  async run(args: string[]) {
+    const creation = z.object({ block_ids: z.tuple([ref]).rest(ref) })
+    const separator = args.indexOf('--')
+    const wait = args.slice(0, separator < 0 ? args.length : separator).includes('--wait')
+    let stdout: string
+    try {
+      stdout = await this.call(['run', ...args])
+    } catch (error) {
+      if (!wait) throw error
+      const result = error as { code?: unknown; stdout?: unknown }
+      if (typeof result.code !== 'number' || typeof result.stdout !== 'string' || !result.stdout.trim()) throw error
+      stdout = result.stdout
+    }
+    return creation.parse(JSON.parse(stdout)).block_ids[0]
+  }
+
+  async wait(blockRef: string) {
+    const target = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/).parse(blockRef)
+    const args = ['wait', target, '--json', '--for', '24h']
+    let stdout: string
+    try {
+      stdout = await this.call(args, 24 * 60 * 60_000 + this.timeoutMs)
+    } catch (error) {
+      const result = error as { code?: unknown; stdout?: unknown }
+      if (typeof result.code !== 'number' || typeof result.stdout !== 'string' || !result.stdout.trim()) throw error
+      stdout = result.stdout
+    }
+    return exit.parse(JSON.parse(stdout))
+  }
+
+  async copyFile(source: string, destination: string) {
+    await this.call(['cp', source, `:${destination}`])
+  }
+
+  async removeFile(path: string) {
+    await this.call(['run', '-s', 'eight76', '--shell=none', '--focus=false', '--wait', '--', 'rm', '-f', path])
+  }
+
   async list(): Promise<RexBlock[]> {
-    const { sessions } = await this.json(
-      ['list', '--json'],
-      z.object({ sessions: z.array(z.object({ session_id: ref })) })
-    )
+    const { sessions } = await this.sessions()
     const blocks: RexBlock[] = []
     for (const session of sessions) {
       const result = await this.json(
