@@ -1,0 +1,160 @@
+{
+  "batchId": "docs-bill-errors-billing-13",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/time-rejected-by-customer",
+      "kind": "error",
+      "title": "Time rejected by customer",
+      "summary": "The customer rejected this time entry.",
+      "fields": {
+        "code": "billing/time-rejected-by-customer",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The customer rejected this time entry.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-rejected-by-customer` · HTTP 422\n\nThe customer rejected this time entry."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-rejected-by-customer"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-unpriced",
+      "kind": "error",
+      "title": "Time unpriced",
+      "summary": "One or more time entries have no applicable billing rate.",
+      "fields": {
+        "code": "billing/time-unpriced",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "One or more time entries have no applicable billing rate.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-unpriced` · HTTP 422\n\nOne or more time entries have no applicable billing rate."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-unpriced"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-written-off",
+      "kind": "error",
+      "title": "Time written off",
+      "summary": "The selected time was written off and cannot be billed.",
+      "fields": {
+        "code": "billing/time-written-off",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The selected time was written off and cannot be billed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-written-off` · HTTP 409\n\nThe selected time was written off and cannot be billed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-written-off"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/workspace-not-found",
+      "kind": "error",
+      "title": "Workspace not found",
+      "summary": "The Billing workspace was not found.",
+      "fields": {
+        "code": "billing/workspace-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Billing workspace was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/workspace-not-found` · HTTP 404\n\nThe Billing workspace was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/workspace-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/writer-inactive",
+      "kind": "error",
+      "title": "Writer inactive",
+      "summary": "The Billing API is not the active writer.",
+      "fields": {
+        "code": "billing/writer-inactive",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The Billing API is not the active writer.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/writer-inactive` · HTTP 503\n\nThe Billing API is not the active writer."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/writer-inactive"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,874 @@
+{
+  "batchId": "docs-bill-api-catalog-13",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/variants/{variantId}/stock-adjustments",
+      "kind": "endpoint",
+      "title": "Adjust item variant stock",
+      "summary": "Sets an absolute stock quantity or applies a signed delta with an auditable reason on a specific item variant.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/variants/{variantId}/stock-adjustments",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemStockAdjustment"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/variants/{variantId}/stock-adjustments\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `quantity` | `string` | No | Target absolute on-hand stock count; provide either `quantity` or `delta`, never both. |\n| `delta` | `string` | No | Signed relative stock count change (positive or negative); requires `reason` and excludes `quantity`. |\n| `locationId` | `string` | No | Optional stock location identifier; defaults to the organization primary stock location. |\n| `reason` | `\"received\" \\| \"sale\" \\| \"return\" \\| \"damaged\" \\| \"correction\" \\| \"transfer\" \\| \"restock\" \\| \"loss\" \\| \"manual\"` | No | Auditable movement reason; required when supplying `delta`. - `received`: Supplier receipt. - `sale`: Customer sale. - `return`: Customer return. - `damaged`: Damaged write-off. - `correction`: Cycle count reconciliation. - `transfer`: Inter-location transfer. - `restock`: Internal replenishment. - `loss`: Shrinkage or loss. - `manual`: Ad-hoc adjustment. |\n| `note` | `string \\| null` | No | Optional free-text audit note explaining the inventory adjustment. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant stock adjusted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_variants_variantId_stock_adjustments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/variants/generate",
+      "kind": "endpoint",
+      "title": "Generate item variants",
+      "summary": "Converts a single item into variant mode or generates variants from option axes, optionally redistributing existing parent stock.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/variants/generate",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantGenerate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/variants/generate\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `options` | `ItemVariantOptionInput[]` | Yes | One to three option axes whose Cartesian product defines the generated child variants. |\n| `variantDetails` | `ItemVariantDetails[]` | No | Optional per-variant SKU, price, and physical attribute overrides keyed by option values. |\n| `stockAllocations` | `ItemVariantStockAllocation[]` | No | Stock allocation entries redistributing all current parent stock when converting a tracked single item. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item converted to variants |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_variants_generate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/import",
+      "kind": "endpoint",
+      "title": "Import items",
+      "summary": "Imports up to 2,000 mapped rows one at a time.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/import",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemImportRequest"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ItemImportResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/import\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `rows` | `object[]` | Yes | Batch of mapped spreadsheet rows keyed by importable item field name; up to 2,000 rows per request. |\n| `onDuplicate` | `\"skip\" \\| \"update\"` | No | What to do with a row that matches an existing item; defaults to `skip`. - `skip`: Leave the item unchanged. - `update`: Change the mapped fields except stock. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Items imported |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_import"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/view-counts",
+      "kind": "endpoint",
+      "title": "Count items per view",
+      "summary": "Returns the count of items for each requested standard view (at most 20), or with `group` the count per group value for the current view, filter and search.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/view-counts",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "views",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "view_counts",
+                        "description": "Identifies counts by view.",
+                        "examples": [
+                          "view_counts"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string",
+                              "description": "Reference identifying the counted selection.",
+                              "examples": [
+                                "system:active"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each requested view.",
+                        "examples": [
+                          [
+                            {
+                              "view": "system:active",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "group_counts",
+                        "description": "Identifies counts by group.",
+                        "examples": [
+                          "group_counts"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "Field used to group records.",
+                        "examples": [
+                          "status"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Group value, or null for an empty value.",
+                              "examples": [
+                                "DRAFT"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records in this group.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each group value.",
+                        "examples": [
+                          [
+                            {
+                              "value": "DRAFT",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "group",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/view-counts\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `views` | query | `string` | No | Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND. |\n| `group` | query | `string` | No | Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_view_counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/view-fields",
+      "kind": "endpoint",
+      "title": "List item view fields",
+      "summary": "Lists the fields an item view can filter, sort or group by, with each field type, options and group.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/view-fields",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/view-fields\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /plans",
+      "kind": "endpoint",
+      "title": "List plans",
+      "summary": "Returns recurring subscription plans in the active organization, optionally filtered by product, active state, or search query.",
+      "fields": {
+        "method": "GET",
+        "path": "/plans",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search substring matching names, codes, or SKUs."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of matching catalog records returned in this response (1 to 100, default 100)."
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional parent product identifier restricting results to records belonging to that product."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /plans\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `q` | query | `string` | No | Optional case-insensitive search substring matching names, codes, or SKUs. |\n| `limit` | query | `integer` | No | Maximum number of matching catalog records returned in this response (1 to 100, default 100). Default 100. |\n| `productId` | query | `string` | No | Optional parent product identifier restricting results to records belonging to that product. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_plans"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /plans",
+      "kind": "endpoint",
+      "title": "Create plans",
+      "summary": "Creates a recurring subscription plan under a parent product with cadence, trial, and optional setup fee rules.",
+      "fields": {
+        "method": "POST",
+        "path": "/plans",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/PlanCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /plans\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `productId` | `string` | Yes | Opaque identifier of the parent catalog product to which this plan belongs. |\n| `code` | `string` | Yes | Unique alphanumeric plan code within the product using letters, digits, hyphens, or underscores. |\n| `name` | `string` | Yes | Customer-facing plan display name shown during checkout and on recurring invoices. |\n| `description` | `string \\| null` | No | Optional plan description summarizing included capabilities and billing terms. |\n| `imageUrl` | `string \\| null` | No | Optional HTTPS URL of a promotional thumbnail representing this plan. |\n| `unitName` | `string \\| null` | No | Optional singular unit label displayed beside per-unit quantities (for example, \"seat\"). |\n| `taxCode` | `string \\| null` | No | Optional tax classification code passed to tax calculation rules when billing this plan. |\n| `entitlementReferenceId` | `string \\| null` | No | Optional external entitlement identifier mapped by downstream apps when activating subscriptions. |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\"` | Yes | Recurring billing cadence unit. - `DAY`: Daily interval. - `WEEK`: Weekly interval. - `MONTH`: Monthly interval. - `YEAR`: Annual interval. |\n| `intervalCount` | `integer` | No | Number of interval units elapsed between consecutive recurring charges; defaults to 1. |\n| `billingCycleCount` | `integer \\| null` | No | Optional fixed number of billing cycles before the subscription completes, or null for indefinite renewal. |\n| `trialDays` | `integer` | No | Number of complimentary trial days granted before the first recurring charge; defaults to 0. |\n| `setupFeeAmount` | `integer \\| string \\| null` | No | Optional one-time onboarding fee in integer minor currency units; requires `setupFeeCurrency`. |\n| `setupFeeCurrency` | `string \\| null` | No | Three-letter ISO 4217 currency code for the setup fee, normalized to uppercase; requires `setupFeeAmount`. |\n| `isTaxable` | `boolean` | No | Whether recurring and setup charges for this plan are subject to indirect tax. |\n| `isFree` | `boolean` | No | Indicates whether this plan is offered at zero cost without requiring payment collection. |\n| `showInCheckout` | `boolean` | No | Whether this plan is visible for self-serve selection in hosted checkout flows. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_plans"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /plans/{planId}",
+      "kind": "endpoint",
+      "title": "Delete plans",
+      "summary": "Archives or deletes a subscription plan so it cannot be assigned to new subscriptions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/plans/{planId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "planId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription plan."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /plans/{planId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `planId` | path | `string` | Yes | Opaque identifier of the target subscription plan. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_plans_planId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

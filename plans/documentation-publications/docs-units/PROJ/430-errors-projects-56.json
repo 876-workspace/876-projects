@@ -1,0 +1,324 @@
+{
+  "batchId": "docs-proj-errors-projects-56",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/runtime-observer-conflict",
+      "kind": "error",
+      "title": "Runtime observer conflict",
+      "summary": "A competing observer already owns this native session. One live observer owns one session.",
+      "fields": {
+        "code": "projects/runtime-observer-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/observers"
+        ],
+        "status": 409,
+        "meaning": "A competing observer already owns this native session. One live observer owns one session.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-observer-conflict` · HTTP 409\n\nA competing observer already owns this native session. One live observer owns one session."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/observers`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-observer-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-observer-not-found",
+      "kind": "error",
+      "title": "Runtime observer not found",
+      "summary": "The runtime observer could not be found.",
+      "fields": {
+        "code": "projects/runtime-observer-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/events",
+          "POST /v1/organizations/:organizationId/runtime/observers",
+          "POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials",
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 404,
+        "meaning": "The runtime observer could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/events.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-observer-not-found` · HTTP 404\n\nThe runtime observer could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/events`\n- `POST /v1/organizations/:organizationId/runtime/observers`\n- `POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials`\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-observer-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-otlp-ambiguous",
+      "kind": "error",
+      "title": "Runtime otlp ambiguous",
+      "summary": "The OTLP payload decodes as both logs and traces. Send one signal per request.",
+      "fields": {
+        "code": "projects/runtime-otlp-ambiguous",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The OTLP payload decodes as both logs and traces. Send one signal per request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-otlp-ambiguous` · HTTP 422\n\nThe OTLP payload decodes as both logs and traces. Send one signal per request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-otlp-ambiguous"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-otlp-empty",
+      "kind": "error",
+      "title": "Runtime otlp empty",
+      "summary": "The OTLP payload carried no valid log or span records.",
+      "fields": {
+        "code": "projects/runtime-otlp-empty",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 422,
+        "meaning": "The OTLP payload carried no valid log or span records.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-otlp-empty` · HTTP 422\n\nThe OTLP payload carried no valid log or span records."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-otlp-empty"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-otlp-unsupported-media",
+      "kind": "error",
+      "title": "Runtime otlp unsupported media",
+      "summary": "The OTLP endpoint accepts application/x-protobuf only. Send JSON envelopes to /runtime/events.",
+      "fields": {
+        "code": "projects/runtime-otlp-unsupported-media",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 415,
+        "meaning": "The OTLP endpoint accepts application/x-protobuf only. Send JSON envelopes to /runtime/events.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-otlp-unsupported-media` · HTTP 415\n\nThe OTLP endpoint accepts application/x-protobuf only. Send JSON envelopes to /runtime/events."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-otlp-unsupported-media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-payload-too-large",
+      "kind": "error",
+      "title": "Runtime payload too large",
+      "summary": "The runtime payload exceeds the per-request limit.",
+      "fields": {
+        "code": "projects/runtime-payload-too-large",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 413,
+        "meaning": "The runtime payload exceeds the per-request limit.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-payload-too-large` · HTTP 413\n\nThe runtime payload exceeds the per-request limit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-payload-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-session-missing",
+      "kind": "error",
+      "title": "Runtime session missing",
+      "summary": "Every OTLP batch must carry exactly one native session identity.",
+      "fields": {
+        "code": "projects/runtime-session-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 422,
+        "meaning": "Every OTLP batch must carry exactly one native session identity.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-session-missing` · HTTP 422\n\nEvery OTLP batch must carry exactly one native session identity."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-session-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-status-terminal",
+      "kind": "error",
+      "title": "Runtime status terminal",
+      "summary": "Execution {executionId} already ended as {status}; its process status cannot change.",
+      "fields": {
+        "code": "projects/runtime-status-terminal",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/runtime-update"
+        ],
+        "status": 409,
+        "meaning": "Execution {executionId} already ended as {status}; its process status cannot change.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/runtime-update."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-status-terminal` · HTTP 409\n\nExecution {executionId} already ended as {status}; its process status cannot change."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/runtime-update`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/runtime-update`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-status-terminal"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

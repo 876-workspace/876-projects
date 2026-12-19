@@ -1,0 +1,1140 @@
+{
+  "batchId": "docs-bill-api-billing-7",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /banking/statement-lines/{lineId}/unmatch",
+      "kind": "endpoint",
+      "title": "Reverse a statement-line match",
+      "summary": "Reverse a statement-line match through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/banking/statement-lines/{lineId}/unmatch",
+        "auth": "Requires a tenant OAuth token with the `banking:write` permission.",
+        "params": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank-statement-match"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "statementLineId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "reversed"
+                    ]
+                  },
+                  "matchedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reversedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-statement-match-item"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "bankTransactionId": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "bankTransactionId",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "statementLineId",
+                  "status",
+                  "matchedAt",
+                  "reversedAt",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /banking/statement-lines/{lineId}/unmatch\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `lineId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_unmatch_statement_line"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/transfers",
+      "kind": "endpoint",
+      "title": "List bank transfers",
+      "summary": "List bank transfers through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/transfers",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-transfer"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "fromAccountId": {
+                          "type": "string"
+                        },
+                        "toAccountId": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "transferredAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reference": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "posted",
+                            "reversed"
+                          ]
+                        },
+                        "reversedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "fromAccountId",
+                        "toAccountId",
+                        "amount",
+                        "currency",
+                        "transferredAt",
+                        "description",
+                        "reference",
+                        "status",
+                        "reversedAt",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/transfers\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_list_transfers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /banking/transfers",
+      "kind": "endpoint",
+      "title": "Create a same-currency bank transfer",
+      "summary": "Create a same-currency bank transfer through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/banking/transfers",
+        "auth": "Requires a tenant OAuth token with the `banking:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "fromAccountId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "toAccountId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            },
+            "transferredAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "fromAccountId",
+            "toAccountId",
+            "amount",
+            "currency",
+            "transferredAt"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank-transfer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "fromAccountId": {
+                    "type": "string"
+                  },
+                  "toAccountId": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "transferredAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "posted",
+                      "reversed"
+                    ]
+                  },
+                  "reversedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "fromAccountId",
+                  "toAccountId",
+                  "amount",
+                  "currency",
+                  "transferredAt",
+                  "description",
+                  "reference",
+                  "status",
+                  "reversedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /banking/transfers\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fromAccountId` | `string` | Yes |  |\n| `toAccountId` | `string` | Yes |  |\n| `amount` | `string` | Yes |  |\n| `currency` | `string` | Yes |  |\n| `transferredAt` | `integer` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `reference` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_create_transfer"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /currencies",
+      "kind": "endpoint",
+      "title": "List enabled currencies",
+      "summary": "List enabled currencies through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/currencies",
+        "auth": "Requires a tenant OAuth token with the `currencies:read` permission.",
+        "params": [
+          {
+            "name": "include",
+            "in": "query",
+            "type": "\"settings\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "currency"
+                        },
+                        "currencyCode": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 3
+                        },
+                        "isDefault": {
+                          "type": "boolean"
+                        },
+                        "isEnabled": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "currency": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 3
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "symbol": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "decimalPlaces": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "isActive": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name",
+                            "symbol",
+                            "decimalPlaces",
+                            "isActive"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "currencyCode",
+                        "isDefault",
+                        "isEnabled",
+                        "createdAt",
+                        "updatedAt",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /currencies\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `include` | query | `\"settings\"` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /currencies",
+      "kind": "endpoint",
+      "title": "Set the default workspace currency",
+      "summary": "Set the default workspace currency through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/currencies",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            }
+          },
+          "required": [
+            "currency"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  }
+                },
+                "required": [
+                  "object",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /currencies\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /currencies",
+      "kind": "endpoint",
+      "title": "Enable a workspace currency",
+      "summary": "Enable a workspace currency through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/currencies",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            }
+          },
+          "required": [
+            "currency"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /currencies\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | tenant_currency created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /currencies/{code}",
+      "kind": "endpoint",
+      "title": "Disable a workspace currency",
+      "summary": "Disable a workspace currency through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/currencies/{code}",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [
+          {
+            "name": "code",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  }
+                },
+                "required": [
+                  "object",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /currencies/{code}\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `code` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_currencies_code"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /currencies/{code}",
+      "kind": "endpoint",
+      "title": "Update a workspace currency",
+      "summary": "Update a workspace currency through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/currencies/{code}",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [
+          {
+            "name": "code",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "symbol": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decimalPlaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "numberFormat": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "1,234,567.89",
+                    "1.234.567,89",
+                    "12,34,567.89",
+                    "1 234 567,89",
+                    "1 234 567.89"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  }
+                },
+                "required": [
+                  "object",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /currencies/{code}\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `code` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `symbol` | `string \\| null` | No |  |\n| `decimalPlaces` | `integer` | No |  |\n| `numberFormat` | `\"1,234,567.89\" \\| \"1.234.567,89\" \\| \"12,34,567.89\" \\| \"1 234 567,89\" \\| \"1 234 567.89\" \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_currencies_code"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

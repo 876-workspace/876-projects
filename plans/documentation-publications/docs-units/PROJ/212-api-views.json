@@ -1,0 +1,269 @@
+{
+  "batchId": "docs-proj-api-views",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/views",
+      "kind": "endpoint",
+      "title": "List views",
+      "summary": "List views through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/views",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/views\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/views"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/views",
+      "kind": "endpoint",
+      "title": "Create a view",
+      "summary": "Create a view through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/views",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/initiative-not-found",
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/saved-view-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/views\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/initiative-not-found`\n- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/saved-view-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/views"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/views/:viewId",
+      "kind": "endpoint",
+      "title": "Delete a view",
+      "summary": "Delete a view through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/views/:viewId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/forbidden",
+          "projects/saved-view-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/views/:viewId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `viewId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/saved-view-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/views/:viewId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/views/:viewId",
+      "kind": "endpoint",
+      "title": "Retrieve a view",
+      "summary": "Retrieve a view through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/views/:viewId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/saved-view-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/views/:viewId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `viewId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/saved-view-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/views/:viewId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/views/:viewId",
+      "kind": "endpoint",
+      "title": "Update a view",
+      "summary": "Update a view through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/views/:viewId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "viewId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/saved-view-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/views/:viewId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `viewId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/saved-view-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/views/:viewId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

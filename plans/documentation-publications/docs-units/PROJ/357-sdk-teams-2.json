@@ -1,0 +1,461 @@
+{
+  "batchId": "docs-proj-sdk-teams-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/teams.people",
+      "kind": "sdk-method",
+      "title": "People teams",
+      "summary": "People teams with teams.people in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.people",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.people(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { membershipId: string; status: string; memberType: \"unknown\" | \"member\" | \"guest\"; projectsAccess: boolean; teams: { id: string; name: string; key: string; role: \"owner\" | \"member\"; sources: { sourceType: string; sourceId: string; }[]; }[]; projects: { id: string; name: string; role: \"lead\" | \"editor\" | \"viewer\"; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { membershipId: string; status: string; memberType: \"unknown\" | \"member\" | \"guest\"; projectsAccess: boolean; teams: { id: string; name: string; key: string; role: \"owner\" | \"member\"; sources: { sourceType: string; sourceId: string; }[]; }[]; projects: { id: string; name: string; role: \"lead\" | \"editor\" | \"viewer\"; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.people(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { membershipId: string; status: string; memberType: \"unknown\" | \"member\" | \"guest\"; projectsAccess: boolean; teams: { id: string; name: string; key: string; role: \"owner\" | \"member\"; sources: { sourceType: string; sourceId: string; }[]; }[]; projects: { id: string; name: string; role: \"lead\" | \"editor\" | \"viewer\"; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { membershipId: string; status: string; memberType: \"unknown\" | \"member\" | \"guest\"; projectsAccess: boolean; teams: { id: string; name: string; key: string; role: \"owner\" | \"member\"; sources: { sourceType: string; sourceId: string; }[]; }[]; projects: { id: string; name: string; role: \"lead\" | \"editor\" | \"viewer\"; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "people"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.list",
+      "kind": "sdk-method",
+      "title": "List teams",
+      "summary": "List teams with teams.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; startingAfter?: string | undefined; includeRetired?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.list(organizationId: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; includeRetired?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.list(organizationId: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; includeRetired?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; startingAfter?: string \\| undefined; includeRetired?: boolean \\| undefined; }` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.create",
+      "kind": "sdk-method",
+      "title": "Create a team",
+      "summary": "Create a team with teams.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ name: string; key: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; color?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.create(organizationId: string, input: { name: string; key: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; color?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.create(organizationId: string, input: { name: string; key: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; color?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ name: string; key: string; slug: string; description?: string \\| null \\| undefined; icon?: string \\| null \\| undefined; color?: string \\| null \\| undefined; accessMode?: \"closed\" \\| \"open\" \\| \"private\" \\| undefined; nonMemberAccess?: \"view\" \\| \"comment\" \\| \"none\" \\| \"contribute\" \\| undefined; allowGuests?: boolean \\| undefined; timezone?: string \\| null \\| undefined; triageEnabled?: boolean \\| undefined; triageApiEnabled?: boolean \\| undefined; triageOwnerUserId?: string \\| null \\| undefined; triageRotationUserIds?: string[] \\| undefined; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a team",
+      "summary": "Retrieve a team with teams.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.retrieve(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.retrieve(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.update",
+      "kind": "sdk-method",
+      "title": "Update a team",
+      "summary": "Update a team with teams.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; name?: string | undefined; description?: string | null | undefined; color?: string | null | undefined; icon?: string | null | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.update(organizationId: string, teamId: string, input: { accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; name?: string | undefined; description?: string | null | undefined; color?: string | null | undefined; icon?: string | null | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.update(organizationId: string, teamId: string, input: { accessMode?: \"closed\" | \"open\" | \"private\" | undefined; nonMemberAccess?: \"view\" | \"comment\" | \"none\" | \"contribute\" | undefined; allowGuests?: boolean | undefined; name?: string | undefined; description?: string | null | undefined; color?: string | null | undefined; icon?: string | null | undefined; timezone?: string | null | undefined; triageEnabled?: boolean | undefined; triageApiEnabled?: boolean | undefined; triageOwnerUserId?: string | null | undefined; triageRotationUserIds?: string[] | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `{ accessMode?: \"closed\" \\| \"open\" \\| \"private\" \\| undefined; nonMemberAccess?: \"view\" \\| \"comment\" \\| \"none\" \\| \"contribute\" \\| undefined; allowGuests?: boolean \\| undefined; name?: string \\| undefined; description?: string \\| null \\| undefined; color?: string \\| null \\| undefined; icon?: string \\| null \\| undefined; timezone?: string \\| null \\| undefined; triageEnabled?: boolean \\| undefined; triageApiEnabled?: boolean \\| undefined; triageOwnerUserId?: string \\| null \\| undefined; triageRotationUserIds?: string[] \\| undefined; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.retire",
+      "kind": "sdk-method",
+      "title": "Retire teams",
+      "summary": "Retire teams with teams.retire in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.retire",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.retire(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.retire(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "retire"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.restore",
+      "kind": "sdk-method",
+      "title": "Restore a team",
+      "summary": "Restore a team with teams.restore in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.restore",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.restore(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.restore(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.team\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; icon: string | null; color: string | null; accessMode: \"closed\" | \"open\" | \"private\"; nonMemberAccess: \"view\" | \"comment\" | \"none\" | \"contribute\"; allowGuests: boolean; triageEnabled: boolean; triageApiEnabled: boolean; triageOwnerUserId: string | null; triageRotationUserIds: string[]; status: \"active\" | \"retired\"; timezone: string | null; retiredAt: number | null; createdAt: number; updatedAt: number; parentTeamId?: string | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teams.join",
+      "kind": "sdk-method",
+      "title": "Join teams",
+      "summary": "Join teams with teams.join in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teams",
+        "qualifiedName": "teams.join",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teams.join(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ membershipId: string; role: \"owner\" | \"member\"; }>>",
+        "returns": {
+          "type": "Result<{ membershipId: string; role: \"owner\" | \"member\"; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteams.join(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ membershipId: string; role: \"owner\" | \"member\"; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ membershipId: string; role: \"owner\" | \"member\"; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/teams.ts",
+          "symbol": "join"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

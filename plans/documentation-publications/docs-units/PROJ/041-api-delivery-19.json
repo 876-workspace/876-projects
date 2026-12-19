@@ -1,0 +1,433 @@
+{
+  "batchId": "docs-proj-api-delivery-19",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/machines/enroll",
+      "kind": "endpoint",
+      "title": "Run enroll",
+      "summary": "Run enroll through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/machines/enroll",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/machines/enroll\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/machines/enroll"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/module-state",
+      "kind": "endpoint",
+      "title": "List module state",
+      "summary": "List module state through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/module-state",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/module-state\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/module-state"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/delivery/module-state",
+      "kind": "endpoint",
+      "title": "Update module state",
+      "summary": "Update module state through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/delivery/module-state",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/delivery/module-state\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/delivery/module-state"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/operation-locks",
+      "kind": "endpoint",
+      "title": "List operation locks",
+      "summary": "List operation locks through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/operation-locks",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/operation-locks\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.locks-routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/operation-locks"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+      "kind": "endpoint",
+      "title": "List briefs",
+      "summary": "List briefs through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/plan-phase-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `phaseId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/plan-phase-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+      "kind": "endpoint",
+      "title": "Create a brief",
+      "summary": "Create a brief through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "plan/completed",
+          "projects/brief-parent-invalid",
+          "projects/brief-phase-has-brief",
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/invalid-request",
+          "projects/plan-phase-not-found",
+          "projects/planning-incomplete",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `phaseId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `plan/completed`\n- `projects/brief-parent-invalid`\n- `projects/brief-phase-has-brief`\n- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/invalid-request`\n- `projects/plan-phase-not-found`\n- `projects/planning-incomplete`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+      "kind": "endpoint",
+      "title": "List decisions",
+      "summary": "List decisions through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/plan-not-found",
+          "projects/plan-phase-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `phaseId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/plan-not-found`\n- `projects/plan-phase-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+      "kind": "endpoint",
+      "title": "Create a decision",
+      "summary": "Create a decision through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/decision-approval-required",
+          "projects/decision-transition-invalid",
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/invalid-request",
+          "projects/plan-not-found",
+          "projects/plan-phase-not-found",
+          "projects/run-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `phaseId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/decision-approval-required`\n- `projects/decision-transition-invalid`\n- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/invalid-request`\n- `projects/plan-not-found`\n- `projects/plan-phase-not-found`\n- `projects/run-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

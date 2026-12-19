@@ -1,0 +1,133 @@
+{
+  "batchId": "docs-bill-sdk-reportpreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/reportPreferences",
+      "kind": "sdk-resource",
+      "title": "Report preferences",
+      "summary": "The reportPreferences resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "reportPreferences",
+        "package": "@876/billing",
+        "methods": [
+          "reportPreferences.retrieve",
+          "reportPreferences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reportPreferences` is a resource of `@876/billing`. Call its methods on the client as `client.reportPreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reportPreferences.retrieve`\n- `reportPreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "reportPreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reportPreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a report preference",
+      "summary": "Retrieve a report preference with reportPreferences.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reportPreferences",
+        "qualifiedName": "reportPreferences.retrieve",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reportPreferences.retrieve(options?: RequestOptions | undefined): Promise<Result<ReportPreferences>>",
+        "returns": {
+          "type": "Result<ReportPreferences>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPreferences.retrieve(options?: RequestOptions | undefined): Promise<Result<ReportPreferences>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ReportPreferences>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/report-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reportPreferences.update",
+      "kind": "sdk-method",
+      "title": "Update a report preference",
+      "summary": "Update a report preference with reportPreferences.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reportPreferences",
+        "qualifiedName": "reportPreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReportPreferencesUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reportPreferences.update(params: ReportPreferencesUpdateParams, options?: RequestOptions | undefined): Promise<Result<ReportPreferences>>",
+        "returns": {
+          "type": "Result<ReportPreferences>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPreferences.update(params: ReportPreferencesUpdateParams, options?: RequestOptions | undefined): Promise<Result<ReportPreferences>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReportPreferencesUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ReportPreferences>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/report-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

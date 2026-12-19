@@ -1,0 +1,446 @@
+{
+  "batchId": "docs-proj-errors-projects-7",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/client-outdated",
+      "kind": "error",
+      "title": "Client outdated",
+      "summary": "This client is older than the Projects API supports. Update it and restart the harness.",
+      "fields": {
+        "code": "projects/client-outdated",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 426,
+        "meaning": "This client is older than the Projects API supports. Update it and restart the harness.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/client-outdated` · HTTP 426\n\nThis client is older than the Projects API supports. Update it and restart the harness."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/client-outdated"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/comment-not-found",
+      "kind": "error",
+      "title": "Comment not found",
+      "summary": "The comment could not be found.",
+      "fields": {
+        "code": "projects/comment-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId",
+          "PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId",
+          "PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId/client-visibility",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId/client-visibility",
+          "GET /v1/organizations/:organizationId/record-attachments",
+          "GET /v1/organizations/:organizationId/record-attachments/:fileId/content"
+        ],
+        "status": 404,
+        "meaning": "The comment could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId/client-visibility.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId/client-visibility.",
+          "Returned by GET /v1/organizations/:organizationId/record-attachments.",
+          "Returned by GET /v1/organizations/:organizationId/record-attachments/:fileId/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/comment-not-found` · HTTP 404\n\nThe comment could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId`\n- `PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId`\n- `PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId/client-visibility`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/comments/:commentId/client-visibility`\n- `GET /v1/organizations/:organizationId/record-attachments`\n- `GET /v1/organizations/:organizationId/record-attachments/:fileId/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/comment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/comment-not-owned",
+      "kind": "error",
+      "title": "Comment not owned",
+      "summary": "You can only change your own comments.",
+      "fields": {
+        "code": "projects/comment-not-owned",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId",
+          "PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId"
+        ],
+        "status": 403,
+        "meaning": "You can only change your own comments.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/comment-not-owned` · HTTP 403\n\nYou can only change your own comments."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/goals/:id/comments/:commentId`\n- `PATCH /v1/organizations/:organizationId/goals/:id/comments/:commentId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/comment-not-owned"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/completion-blocked",
+      "kind": "error",
+      "title": "Completion blocked",
+      "summary": "This run cannot be completed yet.",
+      "fields": {
+        "code": "projects/completion-blocked",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This run cannot be completed yet.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/completion-blocked` · HTTP 409\n\nThis run cannot be completed yet."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/delivery/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/completion-blocked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-field-key-taken",
+      "kind": "error",
+      "title": "Custom field key taken",
+      "summary": "Another custom field already uses that key.",
+      "fields": {
+        "code": "projects/custom-field-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-fields",
+          "POST /v1/organizations/:organizationId/goal-custom-fields",
+          "POST /v1/organizations/:organizationId/project-custom-fields"
+        ],
+        "status": 409,
+        "meaning": "Another custom field already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-fields.",
+          "Returned by POST /v1/organizations/:organizationId/goal-custom-fields.",
+          "Returned by POST /v1/organizations/:organizationId/project-custom-fields."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-field-key-taken` · HTTP 409\n\nAnother custom field already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-fields`\n- `POST /v1/organizations/:organizationId/goal-custom-fields`\n- `POST /v1/organizations/:organizationId/project-custom-fields`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-field-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-field-not-found",
+      "kind": "error",
+      "title": "Custom field not found",
+      "summary": "The custom field could not be found.",
+      "fields": {
+        "code": "projects/custom-field-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "DELETE /v1/organizations/:organizationId/custom-fields/:id",
+          "GET /v1/organizations/:organizationId/custom-fields/:id",
+          "PATCH /v1/organizations/:organizationId/custom-fields/:id",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "DELETE /v1/organizations/:organizationId/goal-custom-fields/:fieldId",
+          "PATCH /v1/organizations/:organizationId/goal-custom-fields/:fieldId",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "PUT /v1/organizations/:organizationId/goals/:id/custom-field-values",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id",
+          "DELETE /v1/organizations/:organizationId/project-custom-fields/:fieldId",
+          "PATCH /v1/organizations/:organizationId/project-custom-fields/:fieldId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 404,
+        "meaning": "The custom field could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-fields/:id.",
+          "Returned by GET /v1/organizations/:organizationId/custom-fields/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-fields/:id.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by DELETE /v1/organizations/:organizationId/goal-custom-fields/:fieldId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goal-custom-fields/:fieldId.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by PUT /v1/organizations/:organizationId/goals/:id/custom-field-values.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id.",
+          "Returned by DELETE /v1/organizations/:organizationId/project-custom-fields/:fieldId.",
+          "Returned by PATCH /v1/organizations/:organizationId/project-custom-fields/:fieldId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-field-not-found` · HTTP 404\n\nThe custom field could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `DELETE /v1/organizations/:organizationId/custom-fields/:id`\n- `GET /v1/organizations/:organizationId/custom-fields/:id`\n- `PATCH /v1/organizations/:organizationId/custom-fields/:id`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `DELETE /v1/organizations/:organizationId/goal-custom-fields/:fieldId`\n- `PATCH /v1/organizations/:organizationId/goal-custom-fields/:fieldId`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `PUT /v1/organizations/:organizationId/goals/:id/custom-field-values`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id`\n- `DELETE /v1/organizations/:organizationId/project-custom-fields/:fieldId`\n- `PATCH /v1/organizations/:organizationId/project-custom-fields/:fieldId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-field-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-field-option-invalid",
+      "kind": "error",
+      "title": "Custom field option invalid",
+      "summary": "The selected option is not declared for this custom field.",
+      "fields": {
+        "code": "projects/custom-field-option-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "PUT /v1/organizations/:organizationId/goals/:id/custom-field-values",
+          "PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values"
+        ],
+        "status": 400,
+        "meaning": "The selected option is not declared for this custom field.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by PUT /v1/organizations/:organizationId/goals/:id/custom-field-values.",
+          "Returned by PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-field-option-invalid` · HTTP 400\n\nThe selected option is not declared for this custom field."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `PUT /v1/organizations/:organizationId/goals/:id/custom-field-values`\n- `PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-field-option-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-field-value-invalid",
+      "kind": "error",
+      "title": "Custom field value invalid",
+      "summary": "The custom field value does not match the field type.",
+      "fields": {
+        "code": "projects/custom-field-value-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "PUT /v1/organizations/:organizationId/goals/:id/custom-field-values",
+          "PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values"
+        ],
+        "status": 400,
+        "meaning": "The custom field value does not match the field type.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by PUT /v1/organizations/:organizationId/goals/:id/custom-field-values.",
+          "Returned by PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-field-value-invalid` · HTTP 400\n\nThe custom field value does not match the field type."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `PUT /v1/organizations/:organizationId/goals/:id/custom-field-values`\n- `PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-field-value-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "batchId": "docs-bill-sdk-clientapprovals-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.reject",
+      "kind": "sdk-method",
+      "title": "Reject client approvals",
+      "summary": "Reject client approvals with clientApprovals.reject in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.reject",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ClientApprovalDecideParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.reject(id: string, params: ClientApprovalDecideParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.reject(id: string, params: ClientApprovalDecideParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ClientApprovalDecideParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.recall",
+      "kind": "sdk-method",
+      "title": "Recall client approvals",
+      "summary": "Recall client approvals with clientApprovals.recall in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.recall",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.recall(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.recall(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "recall"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

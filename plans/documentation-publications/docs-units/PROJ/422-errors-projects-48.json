@@ -1,0 +1,330 @@
+{
+  "batchId": "docs-proj-errors-projects-48",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/preset-not-found",
+      "kind": "error",
+      "title": "Preset not found",
+      "summary": "The requested work structure preset could not be found.",
+      "fields": {
+        "code": "projects/preset-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/presets/apply"
+        ],
+        "status": 404,
+        "meaning": "The requested work structure preset could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/presets/apply."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preset-not-found` · HTTP 404\n\nThe requested work structure preset could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/presets/apply`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preset-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-collaborator-not-found",
+      "kind": "error",
+      "title": "Project collaborator not found",
+      "summary": "The Project collaborator could not be found.",
+      "fields": {
+        "code": "projects/project-collaborator-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Project collaborator could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-collaborator-not-found` · HTTP 404\n\nThe Project collaborator could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-collaborator-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-dependency-cycle",
+      "kind": "error",
+      "title": "Project dependency cycle",
+      "summary": "This dependency would create a dependency cycle.",
+      "fields": {
+        "code": "projects/project-dependency-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/dependencies"
+        ],
+        "status": 409,
+        "meaning": "This dependency would create a dependency cycle.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/dependencies."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-dependency-cycle` · HTTP 409\n\nThis dependency would create a dependency cycle."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/dependencies`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-dependency-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-dependency-exists",
+      "kind": "error",
+      "title": "Project dependency exists",
+      "summary": "This project dependency already exists.",
+      "fields": {
+        "code": "projects/project-dependency-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/dependencies"
+        ],
+        "status": 409,
+        "meaning": "This project dependency already exists.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/dependencies."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-dependency-exists` · HTTP 409\n\nThis project dependency already exists."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/dependencies`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-dependency-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-dependency-not-found",
+      "kind": "error",
+      "title": "Project dependency not found",
+      "summary": "The project dependency could not be found.",
+      "fields": {
+        "code": "projects/project-dependency-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/dependencies/:dependencyId"
+        ],
+        "status": 404,
+        "meaning": "The project dependency could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/dependencies/:dependencyId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-dependency-not-found` · HTTP 404\n\nThe project dependency could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/dependencies/:dependencyId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-dependency-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-dependency-self-link",
+      "kind": "error",
+      "title": "Project dependency self link",
+      "summary": "A project cannot depend on itself.",
+      "fields": {
+        "code": "projects/project-dependency-self-link",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/dependencies"
+        ],
+        "status": 400,
+        "meaning": "A project cannot depend on itself.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/dependencies."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-dependency-self-link` · HTTP 400\n\nA project cannot depend on itself."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/dependencies`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-dependency-self-link"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-key-taken",
+      "kind": "error",
+      "title": "Project key taken",
+      "summary": "Another project already uses that key.",
+      "fields": {
+        "code": "projects/project-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone"
+        ],
+        "status": 409,
+        "meaning": "Another project already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-key-taken` · HTTP 409\n\nAnother project already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/project-lead-collaborator-required",
+      "kind": "error",
+      "title": "Project lead collaborator required",
+      "summary": "The current Project lead must remain a lead collaborator.",
+      "fields": {
+        "code": "projects/project-lead-collaborator-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId"
+        ],
+        "status": 409,
+        "meaning": "The current Project lead must remain a lead collaborator.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/project-lead-collaborator-required` · HTTP 409\n\nThe current Project lead must remain a lead collaborator."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/project-lead-collaborator-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,1079 @@
+{
+  "batchId": "docs-bill-api-billing-projects-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/billing-projects/{projectId}/members",
+      "kind": "endpoint",
+      "title": "Create project members (service)",
+      "summary": "Create project members (service) through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/members",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "role": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "userId"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-member"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/billing-projects/{projectId}/members\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `role` | `string \\| null` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_members"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}",
+      "kind": "endpoint",
+      "title": "Delete project members (service)",
+      "summary": "Delete project members (service) through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_members_childId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}",
+      "kind": "endpoint",
+      "title": "Update project members (service)",
+      "summary": "Update project members (service) through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-member"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `role` | `string \\| null` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_members_childId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/billing-projects/{projectId}/profitability",
+      "kind": "endpoint",
+      "title": "Read project profitability (service)",
+      "summary": "Read project profitability (service) through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/profitability",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-profitability"
+                  },
+                  "projectId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "projectId"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/billing-projects/{projectId}/profitability\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Profitability |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_profitability"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates",
+      "kind": "endpoint",
+      "title": "List project rates (service)",
+      "summary": "List project rates (service) through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing-project-rate"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | List |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates",
+      "kind": "endpoint",
+      "title": "Create project rates (service)",
+      "summary": "Create project rates (service) through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "bill",
+                "cost"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "hour",
+                "day"
+              ]
+            },
+            "taskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "memberUserId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amountMinor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ]
+            },
+            "effectiveFrom": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "effectiveTo": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "unit",
+            "amountMinor",
+            "effectiveFrom"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-rate"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `kind` | `\"bill\" \\| \"cost\"` | Yes |  |\n| `unit` | `\"hour\" \\| \"day\"` | Yes |  |\n| `taskId` | `string \\| null` | No |  |\n| `memberUserId` | `string \\| null` | No |  |\n| `amountMinor` | `string \\| integer` | Yes |  |\n| `effectiveFrom` | `integer` | Yes |  |\n| `effectiveTo` | `integer \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}",
+      "kind": "endpoint",
+      "title": "Delete project rates (service)",
+      "summary": "Delete project rates (service) through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_rates_childId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}",
+      "kind": "endpoint",
+      "title": "Update project rates (service)",
+      "summary": "Update project rates (service) through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "bill",
+                "cost"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "hour",
+                "day"
+              ]
+            },
+            "taskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "memberUserId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amountMinor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ]
+            },
+            "effectiveFrom": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "effectiveTo": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-rate"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `kind` | `\"bill\" \\| \"cost\"` | No |  |\n| `unit` | `\"hour\" \\| \"day\"` | No |  |\n| `taskId` | `string \\| null` | No |  |\n| `memberUserId` | `string \\| null` | No |  |\n| `amountMinor` | `string \\| integer` | No |  |\n| `effectiveFrom` | `integer` | No |  |\n| `effectiveTo` | `integer \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_rates_childId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

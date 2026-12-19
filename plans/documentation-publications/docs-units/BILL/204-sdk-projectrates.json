@@ -1,0 +1,267 @@
+{
+  "batchId": "docs-bill-sdk-projectrates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/projectRates",
+      "kind": "sdk-resource",
+      "title": "Project rates",
+      "summary": "The projectRates resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "projectRates",
+        "package": "@876/billing",
+        "methods": [
+          "projectRates.list",
+          "projectRates.create",
+          "projectRates.update",
+          "projectRates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projectRates` is a resource of `@876/billing`. Call its methods on the client as `client.projectRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projectRates.list`\n- `projectRates.create`\n- `projectRates.update`\n- `projectRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "projectRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectRates.list",
+      "kind": "sdk-method",
+      "title": "List project rates",
+      "summary": "List project rates with projectRates.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.list",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.list(projectId: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectRate>>>",
+        "returns": {
+          "type": "Result<List<BillingProjectRate>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.list(projectId: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectRate>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingProjectRate>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectRates.create",
+      "kind": "sdk-method",
+      "title": "Create a project rate",
+      "summary": "Create a project rate with projectRates.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.create",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingProjectRateCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.create(projectId: string, params: BillingProjectRateCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProjectRate>>",
+        "returns": {
+          "type": "Result<BillingProjectRate>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.create(projectId: string, params: BillingProjectRateCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProjectRate>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `BillingProjectRateCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProjectRate>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectRates.update",
+      "kind": "sdk-method",
+      "title": "Update a project rate",
+      "summary": "Update a project rate with projectRates.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<BillingProjectRateCreateParams>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.update(projectId: string, rateId: string, params: Partial<BillingProjectRateCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProjectRate>>",
+        "returns": {
+          "type": "Result<BillingProjectRate>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.update(projectId: string, rateId: string, params: Partial<BillingProjectRateCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProjectRate>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `params` | `Partial<BillingProjectRateCreateParams>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProjectRate>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projectRates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project rate",
+      "summary": "Delete a project rate with projectRates.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.delete(projectId: string, rateId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>",
+        "returns": {
+          "type": "Result<DeletedBillingProjectResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.delete(projectId: string, rateId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingProjectResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

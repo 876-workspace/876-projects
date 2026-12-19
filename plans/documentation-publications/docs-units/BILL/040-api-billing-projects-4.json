@@ -1,0 +1,1255 @@
+{
+  "batchId": "docs-bill-api-billing-projects-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+      "kind": "endpoint",
+      "title": "List the time on an invoice (service)",
+      "summary": "Lists the time allocated to an invoice, one item per time fact, with the minutes and amount billed on this invoice.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the draft invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceTimeList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/invoices/{invoiceId}/time\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the draft invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Time on the invoice |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_time"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+      "kind": "endpoint",
+      "title": "Add time to a draft invoice (service)",
+      "summary": "Adds unbilled time to an existing draft invoice, the way expense lines are added.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the draft invoice."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "grouping": {
+              "type": "string",
+              "enum": [
+                "project",
+                "task",
+                "staff",
+                "day",
+                "detailed"
+              ],
+              "description": "How time is grouped into invoice lines.",
+              "examples": [
+                "task"
+              ],
+              "x-enum-descriptions": {
+                "project": "One line for each project and rate.",
+                "task": "One line for each task and rate.",
+                "staff": "One line for each team member and rate.",
+                "day": "One line for each day worked and rate.",
+                "detailed": "One line for each time fact."
+              }
+            },
+            "timeBillingIds": {
+              "minItems": 1,
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "description": "Time facts to add to the invoice.",
+              "examples": [
+                [
+                  "btb_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ]
+            },
+            "internalApprovalRequired": {
+              "type": "boolean",
+              "description": "Whether each selected time entry requires internal approval.",
+              "examples": [
+                true
+              ]
+            },
+            "approvedTimeEntryIds": {
+              "default": [],
+              "description": "Time entry identifiers the host has verified as approved. Accepted only from a trusted service credential.",
+              "examples": [
+                [
+                  "te_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ],
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "workerNames": {
+              "default": {},
+              "description": "Worker display names keyed by worker ID.",
+              "examples": [
+                {
+                  "user_123": "Test Person"
+                }
+              ],
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "entryNotes": {
+              "default": {},
+              "description": "Notes to show on detailed lines, keyed by time entry ID.",
+              "examples": [
+                {
+                  "te_123": "Design review"
+                }
+              ],
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "roundingIncrementMinutes": {
+              "description": "Minutes to round each time fact to when pricing it. 0 turns rounding off.",
+              "examples": [
+                15
+              ],
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 5
+                },
+                {
+                  "type": "number",
+                  "const": 6
+                },
+                {
+                  "type": "number",
+                  "const": 10
+                },
+                {
+                  "type": "number",
+                  "const": 15
+                },
+                {
+                  "type": "number",
+                  "const": 30
+                }
+              ]
+            },
+            "roundingMode": {
+              "description": "How to round a time fact to the rounding increment.",
+              "examples": [
+                "up"
+              ],
+              "x-enum-descriptions": {
+                "up": "Rounds to the next increment.",
+                "down": "Rounds to the previous increment.",
+                "nearest": "Rounds to the closer increment."
+              },
+              "type": "string",
+              "enum": [
+                "up",
+                "down",
+                "nearest"
+              ]
+            }
+          },
+          "required": [
+            "grouping",
+            "timeBillingIds",
+            "internalApprovalRequired"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "invoice",
+                    "description": "Resource type, always invoice.",
+                    "examples": [
+                      "invoice"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier of the invoice.",
+                    "examples": [
+                      "inv_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "attached": {
+                    "description": "Number of time facts added. Present when time was added.",
+                    "examples": [
+                      1
+                    ],
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "detached": {
+                    "description": "Number of time facts removed. Present when time was removed.",
+                    "examples": [
+                      1
+                    ],
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/invoices/{invoiceId}/time\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the draft invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `grouping` | `\"project\" \\| \"task\" \\| \"staff\" \\| \"day\" \\| \"detailed\"` | Yes | How time is grouped into invoice lines. |\n| `timeBillingIds` | `string[]` | Yes | Time facts to add to the invoice. |\n| `internalApprovalRequired` | `boolean` | Yes | Whether each selected time entry requires internal approval. |\n| `approvedTimeEntryIds` | `string[]` | No | Time entry identifiers the host has verified as approved. Accepted only from a trusted service credential. |\n| `workerNames` | `object` | No | Worker display names keyed by worker ID. |\n| `entryNotes` | `object` | No | Notes to show on detailed lines, keyed by time entry ID. |\n| `roundingIncrementMinutes` | `number \\| number \\| number \\| number \\| number \\| number` | No | Minutes to round each time fact to when pricing it. 0 turns rounding off. |\n| `roundingMode` | `\"up\" \\| \"down\" \\| \"nearest\"` | No | How to round a time fact to the rounding increment. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Invoice |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_time"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/time-billings",
+      "kind": "endpoint",
+      "title": "List time billing facts (service)",
+      "summary": "List time billing facts (service) through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/time-billings",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"unbilled\" | \"billed\" | \"written-off\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "workerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodStart",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodEnd",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing-time-billing"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/time-billings\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | query | `string` | No |  |\n| `customerId` | query | `string` | No |  |\n| `status` | query | `\"unbilled\" \\| \"billed\" \\| \"written-off\"` | No |  |\n| `workerId` | query | `string` | No |  |\n| `timeEntryId` | query | `string` | No |  |\n| `periodStart` | query | `integer` | No |  |\n| `periodEnd` | query | `integer` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Time billings |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_time_billings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/time-billings/{timeEntryId}",
+      "kind": "endpoint",
+      "title": "Delete an unbilled Time fact",
+      "summary": "Idempotently removes a tenant-scoped Time billing fact keyed by timeEntryId inside a row-locked transaction; refuses facts with invoice allocations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/time-billings/{timeEntryId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-time-billing"
+                  },
+                  "timeEntryId": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "timeEntryId",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/time-billings/{timeEntryId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `timeEntryId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted time billing |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_time_billings_timeEntryId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/time-billings/unbilled-summary",
+      "kind": "endpoint",
+      "title": "Summarize unbilled time per project (service)",
+      "summary": "Summarize unbilled time per project (service) through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/time-billings/unbilled-summary",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "workerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodStart",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "periodEnd",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "roundingIncrementMinutes",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "roundingMode",
+            "in": "query",
+            "type": "\"up\" | \"down\" | \"nearest\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing-time-unbilled-summary"
+                        },
+                        "projectId": {
+                          "type": "string"
+                        },
+                        "customerId": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "unbilledMinutes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unbilledHours": {
+                          "type": "number"
+                        },
+                        "unbilledAmountMinor": {
+                          "type": "string"
+                        },
+                        "unpricedCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "projectId",
+                        "customerId",
+                        "currency",
+                        "unbilledMinutes",
+                        "unbilledHours",
+                        "unbilledAmountMinor",
+                        "unpricedCount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/time-billings/unbilled-summary\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | query | `string` | No |  |\n| `customerId` | query | `string` | No |  |\n| `workerId` | query | `string` | No |  |\n| `periodStart` | query | `integer` | No |  |\n| `periodEnd` | query | `integer` | No |  |\n| `roundingIncrementMinutes` | query | `integer` | No |  |\n| `roundingMode` | query | `\"up\" \\| \"down\" \\| \"nearest\"` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Unbilled summary |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_time_billings_unbilled_summary"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/time-billings/upsert",
+      "kind": "endpoint",
+      "title": "Upsert a finished Time fact",
+      "summary": "Service callers must submit only finished Time entries.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/time-billings/upsert",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "timeEntryId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "taskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "workDate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "minutes": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "billable": {
+              "type": "boolean"
+            },
+            "customerApprovalStatus": {
+              "type": "string",
+              "enum": [
+                "not-required",
+                "pending",
+                "approved",
+                "rejected"
+              ]
+            }
+          },
+          "required": [
+            "timeEntryId",
+            "projectId",
+            "workerId",
+            "workDate",
+            "minutes"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-time-billing"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/time-billings/upsert\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `timeEntryId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `taskId` | `string \\| null` | No |  |\n| `workerId` | `string` | Yes |  |\n| `workDate` | `integer` | Yes |  |\n| `minutes` | `integer` | Yes |  |\n| `billable` | `boolean` | No |  |\n| `customerApprovalStatus` | `\"not-required\" \\| \"pending\" \\| \"approved\" \\| \"rejected\"` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Time billing |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_time_billings_upsert"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/time-billings/write-off",
+      "kind": "endpoint",
+      "title": "Write off time billings (service)",
+      "summary": "Write off time billings (service) through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/time-billings/write-off",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {},
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/time-billings/write-off\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `ids` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Write-off result |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_time_billings_write_off"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /projects",
+      "kind": "endpoint",
+      "title": "List billing projects",
+      "summary": "List billing projects through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/projects",
+        "auth": "Requires a tenant OAuth token with the `projects.view` permission.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"active\" | \"completed\" | \"cancelled\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "includeGeneral",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Set to true to list every general work project. By default a general project is listed only while it has unbilled time."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing-project"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /projects\n```\n\nWho can call it: Requires a tenant OAuth token with the `projects.view` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `status` | query | `\"active\" \\| \"completed\" \\| \"cancelled\"` | No |  |\n| `includeGeneral` | query | `\"true\" \\| \"false\"` | No | Set to true to list every general work project. By default a general project is listed only while it has unbilled time. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Projects |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_projects"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

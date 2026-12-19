@@ -1,0 +1,390 @@
+{
+  "batchId": "docs-proj-errors-projects-35",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/initiative-project-already-attached",
+      "kind": "error",
+      "title": "Initiative project already attached",
+      "summary": "This project is already attached to the initiative.",
+      "fields": {
+        "code": "projects/initiative-project-already-attached",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new"
+        ],
+        "status": 409,
+        "meaning": "This project is already attached to the initiative.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-project-already-attached` · HTTP 409\n\nThis project is already attached to the initiative."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-project-already-attached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/initiative-project-not-attached",
+      "kind": "error",
+      "title": "Initiative project not attached",
+      "summary": "This project is not attached to the initiative.",
+      "fields": {
+        "code": "projects/initiative-project-not-attached",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId"
+        ],
+        "status": 404,
+        "meaning": "This project is not attached to the initiative.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-project-not-attached` · HTTP 404\n\nThis project is not attached to the initiative."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-project-not-attached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/initiative-revision-conflict",
+      "kind": "error",
+      "title": "Initiative revision conflict",
+      "summary": "This initiative changed while it was being edited. Reload it first.",
+      "fields": {
+        "code": "projects/initiative-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent"
+        ],
+        "status": 409,
+        "meaning": "This initiative changed while it was being edited. Reload it first.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-revision-conflict` · HTTP 409\n\nThis initiative changed while it was being edited. Reload it first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/integration-client-not-found",
+      "kind": "error",
+      "title": "Integration client not found",
+      "summary": "The integration client could not be found.",
+      "fields": {
+        "code": "projects/integration-client-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /internal/integration-clients/:clientId/revoke"
+        ],
+        "status": 404,
+        "meaning": "The integration client could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /internal/integration-clients/:clientId/revoke."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/integration-client-not-found` · HTTP 404\n\nThe integration client could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /internal/integration-clients/:clientId/revoke`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/integration-client-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "Something went wrong. Please try again.",
+      "fields": {
+        "code": "projects/internal-error",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/webhook-endpoints",
+          "PATCH /v1/integration/webhook-endpoints/:endpointId",
+          "POST /v1/organizations/:organizationId/automation-rules",
+          "PATCH /v1/organizations/:organizationId/automation-rules/:id",
+          "GET /v1/organizations/:organizationId/calendar",
+          "POST /v1/organizations/:organizationId/code/automation/suggested-rules",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "GET /v1/organizations/:organizationId/events",
+          "POST /v1/organizations/:organizationId/events/:eventId/attendees",
+          "PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/code/branch",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/code/branch-copied",
+          "GET /v1/organizations/:organizationId/my-work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/catalog",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed",
+          "GET /v1/organizations/:organizationId/record-attachments",
+          "GET /v1/organizations/:organizationId/reminders",
+          "GET /v1/organizations/:organizationId/reminders/due"
+        ],
+        "status": 500,
+        "meaning": "Something went wrong. Please try again.",
+        "causes": [
+          "Returned by POST /v1/integration/webhook-endpoints.",
+          "Returned by PATCH /v1/integration/webhook-endpoints/:endpointId.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules.",
+          "Returned by PATCH /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by GET /v1/organizations/:organizationId/calendar.",
+          "Returned by POST /v1/organizations/:organizationId/code/automation/suggested-rules.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by GET /v1/organizations/:organizationId/events.",
+          "Returned by POST /v1/organizations/:organizationId/events/:eventId/attendees.",
+          "Returned by PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/code/branch.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/code/branch-copied.",
+          "Returned by GET /v1/organizations/:organizationId/my-work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/catalog.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed.",
+          "Returned by GET /v1/organizations/:organizationId/record-attachments.",
+          "Returned by GET /v1/organizations/:organizationId/reminders.",
+          "Returned by GET /v1/organizations/:organizationId/reminders/due."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/internal-error` · HTTP 500\n\nSomething went wrong. Please try again."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/webhook-endpoints`\n- `PATCH /v1/integration/webhook-endpoints/:endpointId`\n- `POST /v1/organizations/:organizationId/automation-rules`\n- `PATCH /v1/organizations/:organizationId/automation-rules/:id`\n- `GET /v1/organizations/:organizationId/calendar`\n- `POST /v1/organizations/:organizationId/code/automation/suggested-rules`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `GET /v1/organizations/:organizationId/events`\n- `POST /v1/organizations/:organizationId/events/:eventId/attendees`\n- `PATCH /v1/organizations/:organizationId/events/:eventId/attendees/:userId`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/code/branch`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/code/branch-copied`\n- `GET /v1/organizations/:organizationId/my-work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plan-artifacts/:artifactRef/versions/:versionRef/content`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/catalog`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed`\n- `GET /v1/organizations/:organizationId/record-attachments`\n- `GET /v1/organizations/:organizationId/reminders`\n- `GET /v1/organizations/:organizationId/reminders/due`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-execution-route",
+      "kind": "error",
+      "title": "Invalid execution route",
+      "summary": "This route is not available for this harness.",
+      "fields": {
+        "code": "projects/invalid-execution-route",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/executions/:executionId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions"
+        ],
+        "status": 422,
+        "meaning": "This route is not available for this harness.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/executions/:executionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-execution-route` · HTTP 422\n\nThis route is not available for this harness."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/executions/:executionId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-execution-route"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-execution-transition",
+      "kind": "error",
+      "title": "Invalid execution transition",
+      "summary": "This execution status transition is not allowed. A retry requires a new execution.",
+      "fields": {
+        "code": "projects/invalid-execution-transition",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/executions/:executionId",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/report",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/report"
+        ],
+        "status": 409,
+        "meaning": "This execution status transition is not allowed. A retry requires a new execution.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/executions/:executionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/report.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/report."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-execution-transition` · HTTP 409\n\nThis execution status transition is not allowed. A retry requires a new execution."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/executions/:executionId`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/report`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/executions/:executionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/report`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-execution-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-initiative-owner",
+      "kind": "error",
+      "title": "Invalid initiative owner",
+      "summary": "The owner must be an active Projects user.",
+      "fields": {
+        "code": "projects/invalid-initiative-owner",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/initiatives",
+          "PATCH /v1/organizations/:organizationId/initiatives/:initiativeId"
+        ],
+        "status": 422,
+        "meaning": "The owner must be an active Projects user.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:initiativeId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-initiative-owner` · HTTP 422\n\nThe owner must be an active Projects user."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/initiatives`\n- `PATCH /v1/organizations/:organizationId/initiatives/:initiativeId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-initiative-owner"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

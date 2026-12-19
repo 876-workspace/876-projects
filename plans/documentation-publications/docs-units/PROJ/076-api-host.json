@@ -1,0 +1,42 @@
+{
+  "batchId": "docs-proj-api-host",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/host/time/configuration",
+      "kind": "endpoint",
+      "title": "List configuration",
+      "summary": "List configuration through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/host/time/configuration",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/host/time/configuration\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `host.timeConfiguration`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/host-services/index.ts",
+          "symbol": "GET /v1/host/time/configuration"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-bill-sdk-documentsequences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentSequences",
+      "kind": "sdk-resource",
+      "title": "Document sequences",
+      "summary": "The documentSequences resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "documentSequences",
+        "package": "@876/billing",
+        "methods": [
+          "documentSequences.list",
+          "documentSequences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentSequences` is a resource of `@876/billing`. Call its methods on the client as `client.documentSequences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentSequences.list`\n- `documentSequences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentSequences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentSequences.list",
+      "kind": "sdk-method",
+      "title": "List document sequences",
+      "summary": "List document sequences with documentSequences.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentSequences",
+        "qualifiedName": "documentSequences.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentSequences.list(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSequences.list(options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-sequences.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentSequences.update",
+      "kind": "sdk-method",
+      "title": "Update a document sequence",
+      "summary": "Update a document sequence with documentSequences.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentSequences",
+        "qualifiedName": "documentSequences.update",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentSequences.update(documentType: z.infer<any>, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSequences.update(documentType: z.infer<any>, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `z.infer<any>` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-sequences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

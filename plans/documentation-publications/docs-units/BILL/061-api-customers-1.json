@@ -1,0 +1,1350 @@
+{
+  "batchId": "docs-bill-api-customers-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/customers",
+      "kind": "endpoint",
+      "title": "List customers for one organization or all organizations",
+      "summary": "Internal operator endpoint listing customers across workspaces or scoped to one organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/customers",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"ACTIVE\" | \"ARCHIVED\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "customerNumber": {
+                          "description": "Customer code, when assigned.",
+                          "examples": [
+                            "CUS-000001"
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "object": {
+                          "type": "string",
+                          "const": "customer",
+                          "description": "Discriminator identifying this resource as a Billing customer; never changes.",
+                          "examples": [
+                            "customer"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Opaque identifier assigned when the customer is created; never changes.",
+                          "examples": [
+                            "cust_01J9A4K2M8N5P7Q3R6S9"
+                          ]
+                        },
+                        "sourceAppId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Identifier of the first-party or connected 876 app that originally created this record, or null for direct tenant creation.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "sourceExternalReference": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Calling app record key stored when created through an integration endpoint; immutable after creation.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "customerType": {
+                          "type": "string",
+                          "enum": [
+                            "EXTERNAL",
+                            "CORE_USER",
+                            "CORE_ORGANIZATION"
+                          ],
+                          "description": "Identity linkage mode with 876 Core; changes only via the link and unlink operations:\n- `EXTERNAL`: Standalone party managed in Billing with no linked 876 identity.\n- `CORE_USER`: Linked to an 876 Core user account whose profile syncs identity fields.\n- `CORE_ORGANIZATION`: Linked to an 876 Core organization whose primary contact syncs identity fields.",
+                          "examples": [
+                            "EXTERNAL"
+                          ],
+                          "x-enum-descriptions": {
+                            "EXTERNAL": "Standalone party managed in Billing with no linked 876 identity.",
+                            "CORE_USER": "Linked to an 876 Core user account whose profile syncs identity fields.",
+                            "CORE_ORGANIZATION": "Linked to an 876 Core organization whose primary contact syncs identity fields."
+                          }
+                        },
+                        "customerKind": {
+                          "type": "string",
+                          "enum": [
+                            "INDIVIDUAL",
+                            "BUSINESS"
+                          ],
+                          "description": "Classifies the party as a person or a company; editable at any time:\n- `INDIVIDUAL`: Natural person billed in their own name.\n- `BUSINESS`: Registered company, organization, or trading entity.",
+                          "examples": [
+                            "BUSINESS"
+                          ],
+                          "x-enum-descriptions": {
+                            "INDIVIDUAL": "Natural person billed in their own name.",
+                            "BUSINESS": "Registered company, organization, or trading entity."
+                          }
+                        },
+                        "organizationId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Linked 876 Core organization identifier when linked to an organization, or null otherwise; changes on link or unlink.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "userId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Linked 876 Core user identifier when linked to a person account, or null otherwise; changes on link or unlink.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "externalReference": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Tenant-supplied correlation code used to match this party in another accounting or CRM system.",
+                          "examples": [
+                            "CRM-4092"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Primary display label shown on invoices, quotes, statements, and lists; changes when updated.",
+                          "examples": [
+                            "GraceKennedy Limited"
+                          ]
+                        },
+                        "salutation": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Honorific prefix shown before an individual person name, or null when unset.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "firstName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Given name recorded for an individual party, updated on customer edits or Core sync.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "lastName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Family name recorded for an individual party, updated on customer edits or Core sync.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "companyName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Legal or trading business title printed on documents for commercial parties, or null when unset.",
+                          "examples": [
+                            "GraceKennedy Limited"
+                          ]
+                        },
+                        "email": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Primary electronic mail address used for billing notices and document delivery, or null when unset.",
+                          "examples": [
+                            "billing@gkco.com"
+                          ]
+                        },
+                        "phone": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Primary telephone number stored for the customer, updated on customer edits.",
+                          "examples": [
+                            "+18769223440"
+                          ]
+                        },
+                        "workPhone": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Secondary office or landline telephone number stored for the customer, or null when unset.",
+                          "examples": [
+                            "+18769223441"
+                          ]
+                        },
+                        "website": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "HTTP or HTTPS web address for the customer business, or null when unset.",
+                          "examples": [
+                            "https://www.gracekennedy.com"
+                          ]
+                        },
+                        "notes": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Internal staff remarks about the account that are never printed on outbound customer documents.",
+                          "examples": [
+                            "Requires purchase order reference on every invoice."
+                          ]
+                        },
+                        "taxRegistrationNumber": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Government tax registration identifier such as TRN, VAT, GST, or EIN printed on tax documents, or null when unset.",
+                          "examples": [
+                            "100-234-567"
+                          ]
+                        },
+                        "billingAddress": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Legacy free-form JSON postal snapshot when present; prefer the structured default address object.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "defaultAddress": {
+                          "description": "Structured default postal billing address attached to the customer, or null when none is saved.",
+                          "examples": [
+                            {
+                              "object": "address",
+                              "id": "addr_01J9A4K2M8N5P7Q3R6S9",
+                              "firstName": "Don",
+                              "lastName": "Wehby",
+                              "company": "GraceKennedy Limited",
+                              "line1": "73 Harbour Street",
+                              "line2": "Suite 400",
+                              "city": "Kingston",
+                              "countryCode": "JM",
+                              "phone": "+18769223440"
+                            }
+                          ],
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/DefaultAddress"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "metadata": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Opaque JSON metadata attached by internal integrations or historical migrations, or null when empty.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "defaultCurrency": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Three-letter ISO 4217 code used when creating new documents for this party; inherits the workspace default when omitted at creation.",
+                          "examples": [
+                            "JMD"
+                          ]
+                        },
+                        "language": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "BCP 47 locale tag preferred for customer communications; inherits the workspace default when omitted at creation.",
+                          "examples": [
+                            "en-JM"
+                          ]
+                        },
+                        "paymentTermId": {
+                          "description": "Default payment term identifier pre-selected on new invoices for this party, or null to use the workspace default.",
+                          "examples": [
+                            null
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "salespersonId": {
+                          "description": "Default assigned salesperson identifier pre-selected on new quotes and invoices, or null when unassigned.",
+                          "examples": [
+                            null
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "priceListId": {
+                          "description": "Default custom price list identifier used when resolving catalog prices for this party, or null for standard pricing.",
+                          "examples": [
+                            null
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "taxBehaviorOverride": {
+                          "description": "Overrides the workspace tax calculation mode for new documents when non-null:\n- `EXCLUSIVE`: Calculated tax is added on top of each line subtotal.\n- `INCLUSIVE`: Line unit prices already include calculated tax.",
+                          "examples": [
+                            "EXCLUSIVE"
+                          ],
+                          "x-enum-descriptions": {
+                            "EXCLUSIVE": "Calculated tax is added on top of each line subtotal.",
+                            "INCLUSIVE": "Line unit prices already include calculated tax."
+                          },
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "EXCLUSIVE",
+                                "INCLUSIVE"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "defaultTaxRateId": {
+                          "description": "Default tax rate identifier applied to taxable lines for this party, or null to inherit workspace or item defaults.",
+                          "examples": [
+                            null
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "defaultTaxExemptionId": {
+                          "description": "Tax exemption certificate identifier waiving tax on eligible lines for this party, or null when taxable.",
+                          "examples": [
+                            null
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lateFeeExempt": {
+                          "description": "True when overdue invoices for this party are excluded from automatic late-fee runs.",
+                          "examples": [
+                            false
+                          ],
+                          "type": "boolean"
+                        },
+                        "invoiceNotes": {
+                          "description": "Default customer-facing note copied onto newly drafted invoices, or null to fall back to workspace defaults.",
+                          "examples": [
+                            "Thank you for your continued business."
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "invoiceTerms": {
+                          "description": "Default terms and conditions copied onto newly drafted invoices, or null to fall back to workspace defaults.",
+                          "examples": [
+                            "Payment due within 30 days of issue date."
+                          ],
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outstandingReceivable": {
+                          "type": "string",
+                          "description": "Current unpaid balance owed in smallest currency units encoded as an integer string; recomputed when invoices, payments, or credits post.",
+                          "examples": [
+                            "15000"
+                          ]
+                        },
+                        "unusedCredits": {
+                          "type": "string",
+                          "description": "Current unapplied credit balance in smallest currency units encoded as an integer string; recomputed when credit notes or excess payments are applied.",
+                          "examples": [
+                            "0"
+                          ]
+                        },
+                        "coreSyncedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Unix epoch timestamp in seconds when identity details last synced from 876 Core, or null for external parties.",
+                          "examples": [
+                            null
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "ARCHIVED"
+                          ],
+                          "description": "Lifecycle state governing whether new billing documents can target this party; changes on update or delete:\n- `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments.\n- `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances.",
+                          "examples": [
+                            "ACTIVE"
+                          ],
+                          "x-enum-descriptions": {
+                            "ACTIVE": "Available for new quotes, invoices, subscriptions, and payments.",
+                            "ARCHIVED": "Hidden from active selection while retaining historical documents and ledger balances."
+                          }
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Unix epoch timestamp in seconds when the customer record was created; never changes.",
+                          "examples": [
+                            1788825600
+                          ]
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Unix epoch timestamp in seconds of the most recent change to the customer record.",
+                          "examples": [
+                            1788825600
+                          ]
+                        },
+                        "primaryContact": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/CustomerContact"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Default contact person attached to this customer, or null when no contact exists.",
+                          "examples": [
+                            {
+                              "object": "contact",
+                              "id": "cnt_01J9A4K2M8N5P7Q3R6S9",
+                              "userId": null,
+                              "salutation": "Mr",
+                              "firstName": "Don",
+                              "lastName": "Wehby",
+                              "email": "don.wehby@gkco.com",
+                              "workPhone": "+18769223440",
+                              "mobilePhone": "+18765550199",
+                              "avatar": null,
+                              "isPrimary": true,
+                              "includeInEmails": true,
+                              "coreSyncedAt": 1788825600
+                            }
+                          ]
+                        },
+                        "counts": {
+                          "description": "Aggregate subscription, invoice, and quote counts populated only on single-customer retrieve responses.",
+                          "examples": [
+                            {
+                              "subscriptions": 2,
+                              "invoices": 14,
+                              "quotes": 3
+                            }
+                          ],
+                          "$ref": "#/components/schemas/CustomerCounts"
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "organizationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "organizationId",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "sourceAppId",
+                        "sourceExternalReference",
+                        "customerType",
+                        "customerKind",
+                        "organizationId",
+                        "userId",
+                        "externalReference",
+                        "name",
+                        "salutation",
+                        "firstName",
+                        "lastName",
+                        "companyName",
+                        "email",
+                        "phone",
+                        "workPhone",
+                        "website",
+                        "notes",
+                        "taxRegistrationNumber",
+                        "billingAddress",
+                        "metadata",
+                        "defaultCurrency",
+                        "language",
+                        "outstandingReceivable",
+                        "unusedCredits",
+                        "coreSyncedAt",
+                        "status",
+                        "createdAt",
+                        "updatedAt",
+                        "primaryContact",
+                        "workspace"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "hasMore": {
+                    "type": "boolean"
+                  },
+                  "nextCursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "nextCursor"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/customers\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | query | `string` | No |  |\n| `status` | query | `\"ACTIVE\" \\| \"ARCHIVED\"` | No |  |\n| `limit` | query | `integer` | No | Default 50. |\n| `cursor` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/customers/ensure",
+      "kind": "endpoint",
+      "title": "Idempotently ensure a Core-linked customer",
+      "summary": "Internal operator endpoint invoked by 876 Core identity synchronization to upsert a CORE_USER or CORE_ORGANIZATION customer in the target workspace.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/customers/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerEnsureParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/customers/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Display label assigned to the ensured Core-linked customer record. |\n| `customerType` | `\"CORE_ORGANIZATION\" \\| \"CORE_USER\"` | No | Identity kind being synchronized from 876 Core: - `CORE_ORGANIZATION`: Synchronizes an 876 organization. - `CORE_USER`: Synchronizes an 876 user. |\n| `organizationId` | `string` | No | 876 Core organization identifier required when synchronizing a CORE_ORGANIZATION party. |\n| `userId` | `string` | No | 876 Core user identifier required when synchronizing a CORE_USER party. |\n| `tenantId` | `string` | No | Target Billing workspace identifier; falls back to tenantSlug or platform tenant when omitted. |\n| `tenantSlug` | `string` | No | Target Billing workspace slug used when tenantId is omitted. |\n| `customerKind` | `\"INDIVIDUAL\" \\| \"BUSINESS\"` | No | Optional party classification applied on creation or update: - `INDIVIDUAL`: Natural person billed in their own name. - `BUSINESS`: Registered company, organization, or trading entity. |\n| `status` | `\"ACTIVE\" \\| \"ARCHIVED\"` | No | Desired lifecycle state synchronized from Core: - `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments. - `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances. |\n| `email` | `string \\| null` | No | Primary electronic mail address synchronized from 876 Core. |\n| `companyName` | `string \\| null` | No | Business title synchronized from 876 Core. |\n| `firstName` | `string \\| null` | No | Given name synchronized from 876 Core. |\n| `lastName` | `string \\| null` | No | Family name synchronized from 876 Core. |\n| `phone` | `string \\| null` | No | Primary telephone number synchronized from 876 Core. |\n| `primaryContact` | `object \\| null` | No | Optional primary contact snapshot synchronized alongside a Core organization customer. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer ensured |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_customers_ensure"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers",
+      "kind": "endpoint",
+      "title": "List customers",
+      "summary": "Returns a cursor-paginated page of customers in the authorized Billing workspace, filtered optionally by search text, a standard or saved view (`view`…",
+      "fields": {
+        "method": "GET",
+        "path": "/customers",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Case-insensitive search text matched against display label, company, email address, or external reference."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filters to the customer linked to a specific 876 Core user identifier."
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filters to the customer linked to a specific 876 Core organization identifier."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "type": "string | string[]",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated list or repeated query values restricting results to specific customer identifiers."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward pagination cursor returning rows after the specified customer identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward pagination cursor returning rows before the specified customer identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of customer records returned in a single page, from 1 through 100; defaults to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Case-insensitive search text matched against display label, company, email address, or external reference. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `userId` | query | `string` | No | Filters to the customer linked to a specific 876 Core user identifier. |\n| `organizationId` | query | `string` | No | Filters to the customer linked to a specific 876 Core organization identifier. |\n| `ids` | query | `string \\| string[]` | No | Comma-separated list or repeated query values restricting results to specific customer identifiers. |\n| `cursor` | query | `string` | No | Forward pagination cursor returning rows after the specified customer identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward pagination cursor returning rows before the specified customer identifier; cannot be combined with cursor. |\n| `limit` | query | `integer` | No | Maximum number of customer records returned in a single page, from 1 through 100; defaults to 100. Default 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /customers",
+      "kind": "endpoint",
+      "title": "Create a customer",
+      "summary": "Creates a new customer in the authorized Billing workspace, resolving workspace currency and language defaults, validating optional tax defaults and custom…",
+      "fields": {
+        "method": "POST",
+        "path": "/customers",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerCreateParams"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /customers\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerNumber` | `string \\| null` | No | Customer code. Omit it to use automatic numbering when enabled. |\n| `customFields` | `object` | No | Map of workspace custom field keys to initial values validated against active customer field definitions. |\n| `name` | `string` | Yes | Primary display title shown across quotes, invoices, statements, and lists; trimmed on write. |\n| `customerKind` | `\"INDIVIDUAL\" \\| \"BUSINESS\"` | No | Classifies the party as a person or a company; editable at any time: - `INDIVIDUAL`: Natural person billed in their own name. - `BUSINESS`: Registered company, organization, or trading entity. |\n| `customerType` | `\"EXTERNAL\" \\| \"CORE_USER\" \\| \"CORE_ORGANIZATION\"` | No | Controls how this party links to 876 Core; defaults to EXTERNAL: - `EXTERNAL`: Standalone party managed in Billing with no linked 876 identity. - `CORE_USER`: Linked to an 876 Core user account; requires `userId`. - `CORE_ORGANIZATION`: Linked to an 876 Core organization; requires `organizationId`. |\n| `organizationId` | `string \\| null` | No | 876 Core organization identifier required when creating a CORE_ORGANIZATION customer. |\n| `userId` | `string \\| null` | No | 876 Core user identifier required when creating a CORE_USER customer. |\n| `externalReference` | `string \\| null` | No | Unique workspace correlation key for matching this party in another system; rejected on app-scoped integration calls in favor of sourceExternalReference. |\n| `salutation` | `string \\| null` | No | Optional honorific prefix printed before an individual name; null clears the value. |\n| `firstName` | `string \\| null` | No | Given name for an individual party; null clears the stored value. |\n| `lastName` | `string \\| null` | No | Family name for an individual party; null clears the stored value. |\n| `companyName` | `string \\| null` | No | Legal or trading business title printed on invoices and statements. |\n| `email` | `string \\| null` | No | Primary electronic mail address for sending invoices, quotes, and payment receipts. |\n| `phone` | `string \\| null` | No | Primary telephone number for reaching the customer. |\n| `workPhone` | `string \\| null` | No | Secondary office or landline telephone number; null clears the stored value. |\n| `website` | `string \\| null` | No | HTTP or HTTPS web address for the customer business; must include http:// or https://. |\n| `notes` | `string \\| null` | No | Internal staff remarks stored with the customer and hidden from customer-facing documents. |\n| `taxRegistrationNumber` | `string \\| null` | No | Government tax identifier such as TRN, VAT, GST, or EIN; trimmed on write and cleared when blank or null. |\n| `currency` | `string \\| null` | No | Three-letter ISO 4217 code enabled in the workspace; normalized to uppercase and defaults to the workspace currency when omitted. |\n| `language` | `string \\| null` | No | BCP 47 locale tag preferred for communications; defaults to the workspace language when omitted. |\n| `paymentTermId` | `string \\| null` | No | Default payment term identifier pre-filled on new invoices for this customer. |\n| `salespersonId` | `string \\| null` | No | Default salesperson identifier pre-filled on new quotes and invoices for this customer. |\n| `priceListId` | `string \\| null` | No | Default catalog price list identifier applied when pricing items for this customer. |\n| `taxBehaviorOverride` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\" \\| null` | No | Overrides the workspace tax calculation mode for new documents created for this party: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `defaultTaxRateId` | `string \\| null` | No | Active workspace tax rate identifier applied by default to taxable lines for this customer. |\n| `defaultTaxExemptionId` | `string \\| null` | No | Active customer-scoped tax exemption identifier waiving tax for this customer. |\n| `lateFeeExempt` | `boolean` | No | Exempts overdue invoices for this customer from automatic late-fee charges when true; defaults to false. |\n| `invoiceNotes` | `string \\| null` | No | Default customer-facing note copied onto newly created invoices for this customer. |\n| `invoiceTerms` | `string \\| null` | No | Default terms and conditions copied onto newly created invoices for this customer. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | customer created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Delete a customer",
+      "summary": "Deletes a customer nothing references and returns a deletion tombstone.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/customers/{customerId}",
+        "auth": "Requires a tenant OAuth token with the `customers:delete` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedCustomer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /customers/{customerId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:delete` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Retrieve a customer",
+      "summary": "Returns the full customer resource including active custom fields, default address, primary contact, receivable balances, and related subscription, invoice…",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /customers/{customerId}",
+      "kind": "endpoint",
+      "title": "Update a customer",
+      "summary": "Applies a partial update to mutable customer profile, billing default, lifecycle status, and custom field values.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/customers/{customerId}",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomerUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Customer"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /customers/{customerId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Map of workspace custom field keys to initial values validated against active customer field definitions. |\n| `name` | `string` | No | Primary display title shown across quotes, invoices, statements, and lists; trimmed on write. |\n| `customerKind` | `\"INDIVIDUAL\" \\| \"BUSINESS\"` | No | Changes whether the party is classified as a person or a company: - `INDIVIDUAL`: Natural person billed in their own name. - `BUSINESS`: Registered company, organization, or trading entity. |\n| `salutation` | `string \\| null` | No | Optional honorific prefix printed before an individual name; null clears the value. |\n| `firstName` | `string \\| null` | No | Given name for an individual party; null clears the stored value. |\n| `lastName` | `string \\| null` | No | Family name for an individual party; null clears the stored value. |\n| `companyName` | `string \\| null` | No | Legal or trading business title printed on invoices and statements. |\n| `email` | `string \\| null` | No | Primary electronic mail address for sending invoices, quotes, and payment receipts. |\n| `phone` | `string \\| null` | No | Primary telephone number for reaching the customer. |\n| `workPhone` | `string \\| null` | No | Secondary office or landline telephone number; null clears the stored value. |\n| `website` | `string \\| null` | No | HTTP or HTTPS web address for the customer business; must include http:// or https://. |\n| `notes` | `string \\| null` | No | Internal staff remarks stored with the customer and hidden from customer-facing documents. |\n| `taxRegistrationNumber` | `string \\| null` | No | Government tax identifier such as TRN, VAT, GST, or EIN; trimmed on write and cleared when blank or null. |\n| `currency` | `string \\| null` | No | Three-letter ISO 4217 code enabled in the workspace; normalized to uppercase and defaults to the workspace currency when omitted. |\n| `language` | `string \\| null` | No | BCP 47 locale tag preferred for communications; defaults to the workspace language when omitted. |\n| `paymentTermId` | `string \\| null` | No | Default payment term identifier pre-filled on new invoices for this customer. |\n| `salespersonId` | `string \\| null` | No | Default salesperson identifier pre-filled on new quotes and invoices for this customer. |\n| `priceListId` | `string \\| null` | No | Default catalog price list identifier applied when pricing items for this customer. |\n| `taxBehaviorOverride` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\" \\| null` | No | Overrides the workspace tax calculation mode for new documents created for this party: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `defaultTaxRateId` | `string \\| null` | No | Active workspace tax rate identifier applied by default to taxable lines for this customer. |\n| `defaultTaxExemptionId` | `string \\| null` | No | Active customer-scoped tax exemption identifier waiving tax for this customer. |\n| `lateFeeExempt` | `boolean` | No | Toggles whether overdue invoices for this customer are excluded from automatic late-fee runs. |\n| `invoiceNotes` | `string \\| null` | No | Default customer-facing note copied onto newly created invoices for this customer. |\n| `invoiceTerms` | `string \\| null` | No | Default terms and conditions copied onto newly created invoices for this customer. |\n| `status` | `\"ACTIVE\" \\| \"ARCHIVED\"` | No | Transitions the customer lifecycle state between active and archived: - `ACTIVE`: Available for new quotes, invoices, subscriptions, and payments. - `ARCHIVED`: Hidden from active selection while retaining historical documents and ledger balances. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_customers_customerId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/account",
+      "kind": "endpoint",
+      "title": "Retrieve a customer account statement",
+      "summary": "Returns the live receivable projection, overdue total, available credit, net position, subscription recurring revenue rollups, and chronological statement…",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/account",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer within the authorized workspace."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional three-letter ISO currency code of the statement entries and top-level figures; defaults to the customer's currency."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerAccount"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/account\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission and the `customers` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the target customer within the authorized workspace. |\n| `currency` | query | `string` | No | Optional three-letter ISO currency code of the statement entries and top-level figures; defaults to the customer's currency. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | customer account |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_customerId_account"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

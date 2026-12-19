@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-bill-sdk-members",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/members",
+      "kind": "sdk-resource",
+      "title": "Members",
+      "summary": "The members resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "members",
+        "package": "@876/billing",
+        "methods": [
+          "members.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`members` is a resource of `@876/billing`. Call its methods on the client as `client.members.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `members.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "members"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/members.update",
+      "kind": "sdk-method",
+      "title": "Update a member",
+      "summary": "Update a member with members.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "members",
+        "qualifiedName": "members.update",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "MemberUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "members.update(userId: string, params: MemberUpdateParams, options?: RequestOptions | undefined): Promise<Result<MemberUpdated>>",
+        "returns": {
+          "type": "Result<MemberUpdated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmembers.update(userId: string, params: MemberUpdateParams, options?: RequestOptions | undefined): Promise<Result<MemberUpdated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `params` | `MemberUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<MemberUpdated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/members.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

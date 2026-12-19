@@ -1,0 +1,578 @@
+{
+  "batchId": "docs-bill-api-billing-15",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/tax-rates/{taxRateId}",
+      "kind": "endpoint",
+      "title": "Update an organization tax rate",
+      "summary": "Toggles active or default status on an existing tax rate in the specified organization via the service integration API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/tax-rates/{taxRateId}",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          },
+          {
+            "name": "taxRateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target tax rate to update."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxRateUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxRate"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/tax-rates/{taxRateId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n| `taxRateId` | path | `string` | Yes | Opaque identifier of the target tax rate to update. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `isActive` | `boolean` | No | Whether the tax rate stays active and selectable on future financial documents. |\n| `isDefault` | `boolean` | No | Whether to make or clear this tax rate as the organization default. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_tax_rates_taxRateId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/tax-settings",
+      "kind": "endpoint",
+      "title": "Retrieve organization tax settings",
+      "summary": "Returns the tax override configuration for the specified organization via the service integration API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/tax-settings",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxSettings"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/tax-settings\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_tax_settings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/tax-settings",
+      "kind": "endpoint",
+      "title": "Update organization tax settings",
+      "summary": "Updates whether manual tax overrides are allowed for the specified organization via the service integration API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/tax-settings",
+        "auth": "Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose tax records are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/TaxSettingsUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TaxSettings"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/tax-settings\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.taxes.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose tax records are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `allowTaxOverride` | `boolean` | Yes | Enables or disables manual tax amount overrides on draft sales documents. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_tax_settings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /mileage",
+      "kind": "endpoint",
+      "title": "List mileage entries",
+      "summary": "Returns a cursor-paginated list of recorded business mileage entries and their linked expense references.",
+      "fields": {
+        "method": "GET",
+        "path": "/mileage",
+        "auth": "Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageEntryList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /mileage\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-list-mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /mileage",
+      "kind": "endpoint",
+      "title": "Create a mileage-backed expense",
+      "summary": "Logs a business mileage trip by direct distance or odometer readings, resolves the active effective mileage rate for the trip date, and creates a paired…",
+      "fields": {
+        "method": "POST",
+        "path": "/mileage",
+        "auth": "Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/MileageEntryCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageEntry"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /mileage\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `employeeId` | `string \\| null` | No | Optional employee identifier who drove the business trip. |\n| `vehicleId` | `string \\| null` | No | Optional registered vehicle identifier used to resolve vehicle-specific mileage rates. |\n| `tripDate` | `integer` | Yes | Business date of the trip in Unix epoch seconds; selects the active effective mileage rate. |\n| `calculationMethod` | `\"DISTANCE\" \\| \"ODOMETER\"` | Yes | Method determining how trip distance is calculated. - `DISTANCE`: Direct distance entered. - `ODOMETER`: Derived from start and end odometer readings. |\n| `distance` | `string` | No | Direct trip distance as a decimal string; required when calculationMethod is `DISTANCE`. |\n| `startOdometer` | `string` | No | Starting odometer reading as a decimal string; required when calculationMethod is `ODOMETER`. |\n| `endOdometer` | `string` | No | Ending odometer reading as a decimal string; required when calculationMethod is `ODOMETER`. |\n| `distanceUnit` | `\"KM\" \\| \"MILE\"` | No | Optional measurement scale for the trip distance (`KM` or `MILE`); defaults to the workspace `expenses.default-mileage-unit` preference. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code matching an active mileage rate. |\n| `customerId` | `string \\| null` | No | Optional customer identifier when the mileage expense is billable. |\n| `projectId` | `string \\| null` | No | Optional billing project identifier tracking this trip cost. |\n| `billable` | `boolean` | No | When true, marks the backing expense line eligible for customer invoicing. |\n| `purpose` | `string \\| null` | No | Optional business purpose memo for the trip. |\n| `startLocation` | `string \\| null` | No | Optional origin address or landmark. |\n| `endLocation` | `string \\| null` | No | Optional destination address or landmark. |\n| `paymentAccountId` | `string` | No | Optional funding chart account used on the automatically generated expense. |\n| `draftOnly` | `boolean` | No | When true, keeps the generated backing expense in `DRAFT` status instead of posting immediately. |\n| `createdBy` | `string` | No | Optional audit actor identifier overriding the session user when logging the entry. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-create-mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /mileage-rates",
+      "kind": "endpoint",
+      "title": "List mileage rates",
+      "summary": "Returns all configured workspace and vehicle-specific effective-dated mileage reimbursement rates.",
+      "fields": {
+        "method": "GET",
+        "path": "/mileage-rates",
+        "auth": "Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageRateList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /mileage-rates\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-list-mileage-rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /mileage-rates",
+      "kind": "endpoint",
+      "title": "Create an effective-dated mileage rate",
+      "summary": "Creates a per-kilometer or per-mile reimbursement rate effective across an optional date window, either workspace-wide or scoped to one vehicle.",
+      "fields": {
+        "method": "POST",
+        "path": "/mileage-rates",
+        "auth": "Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/MileageRateCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageRate"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /mileage-rates\n```\n\nWho can call it: Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `vehicleId` | `string \\| null` | No | Optional vehicle identifier restricting this rate to one vehicle; omit or pass null for a workspace default. |\n| `unit` | `\"KM\" \\| \"MILE\"` | No | Optional measurement scale governing this mileage rate (`KM` or `MILE`); defaults to the workspace `expenses.default-mileage-unit` preference. |\n| `rate` | `string` | Yes | Non-negative reimbursement allowance per distance unit as a decimal string in smallest currency units (multiplied directly by distance and rounded half-up to integer minor units). |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code for the mileage rate. |\n| `effectiveFrom` | `integer` | Yes | Inclusive start timestamp in Unix epoch seconds when this rate takes effect. |\n| `effectiveTo` | `integer \\| null` | No | Optional inclusive expiry timestamp in Unix epoch seconds; must be on or after effectiveFrom. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-create-mileage-rate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /mileage-rates/{rateId}",
+      "kind": "endpoint",
+      "title": "Delete or deactivate a mileage rate",
+      "summary": "Deletes an unused mileage rate or deactivates a rate referenced by existing mileage entries.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/mileage-rates/{rateId}",
+        "auth": "Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "rateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target mileage reimbursement rate."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageRateDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /mileage-rates/{rateId}\n```\n\nWho can call it: Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `rateId` | path | `string` | Yes | Opaque identifier of the target mileage reimbursement rate. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-delete-mileage-rate"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

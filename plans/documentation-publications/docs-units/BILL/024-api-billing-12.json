@@ -1,0 +1,752 @@
+{
+  "batchId": "docs-bill-api-billing-12",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /expenses/{expenseId}/attachments/{attachmentId}",
+      "kind": "endpoint",
+      "title": "Remove an expense attachment",
+      "summary": "Detaches an existing file attachment record from an expense without deleting the underlying stored file.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/expenses/{expenseId}/attachments/{attachmentId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the draft expense owning the attachment."
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the expense attachment link to remove."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseAttachmentDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /expenses/{expenseId}/attachments/{attachmentId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the draft expense owning the attachment. |\n| `attachmentId` | path | `string` | Yes | Opaque identifier of the expense attachment link to remove. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_expenses_expenseId_attachments_attachmentId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expenses/{expenseId}/duplicate",
+      "kind": "endpoint",
+      "title": "Duplicate an expense",
+      "summary": "Clones an existing expense into a brand-new `DRAFT` expense with a fresh number, preserving lines while stripping invoice links, attachments, and posting…",
+      "fields": {
+        "method": "POST",
+        "path": "/expenses/{expenseId}/duplicate",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseDuplicateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expenses/{expenseId}/duplicate\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `expenseDate` | `integer` | No | Optional replacement business date in Unix epoch seconds for the duplicated draft expense; defaults to today. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expenses_expenseId_duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expenses/{expenseId}/journal",
+      "kind": "endpoint",
+      "title": "Retrieve the journal entry for an expense",
+      "summary": "Returns the posted double-entry general ledger journal entry and debit/credit lines backing a posted or voided expense.",
+      "fields": {
+        "method": "GET",
+        "path": "/expenses/{expenseId}/journal",
+        "auth": "Requires an authenticated tenant session with both `expenses:read` and `accounting:read` permissions and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/JournalEntry"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expenses/{expenseId}/journal\n```\n\nWho can call it: Requires an authenticated tenant session with both `expenses:read` and `accounting:read` permissions and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expenses_expenseId_journal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expenses/{expenseId}/post",
+      "kind": "endpoint",
+      "title": "Post a draft expense to the ledger",
+      "summary": "Posts an editable draft expense to the general ledger by generating a balanced double-entry journal entry debiting expense/tax accounts and crediting the…",
+      "fields": {
+        "method": "POST",
+        "path": "/expenses/{expenseId}/post",
+        "auth": "Requires an authenticated tenant session with both `expenses:approve` and `accounting:post` permissions and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expenses/{expenseId}/post\n```\n\nWho can call it: Requires an authenticated tenant session with both `expenses:approve` and `accounting:post` permissions and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expenses_expenseId_post"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expenses/{expenseId}/void",
+      "kind": "endpoint",
+      "title": "Void a posted expense",
+      "summary": "Voids a posted expense permanently by posting an offsetting reversing journal entry while retaining the original expense and audit reason; there is no un-void.",
+      "fields": {
+        "method": "POST",
+        "path": "/expenses/{expenseId}/void",
+        "auth": "Requires an authenticated tenant session with both `expenses:void` and `accounting:post` permissions and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseVoidBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expenses/{expenseId}/void\n```\n\nWho can call it: Requires an authenticated tenant session with both `expenses:void` and `accounting:post` permissions and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string` | Yes | Required audit explanation recorded permanently on the voided expense and reversing journal entry. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expenses_expenseId_void"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/currencies",
+      "kind": "endpoint",
+      "title": "List organization Billing currencies",
+      "summary": "List organization Billing currencies through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/currencies",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "type": "\"settings\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "currency"
+                        },
+                        "currencyCode": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 3
+                        },
+                        "isDefault": {
+                          "type": "boolean"
+                        },
+                        "isEnabled": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "currency": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 3
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "symbol": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "decimalPlaces": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "isActive": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name",
+                            "symbol",
+                            "decimalPlaces",
+                            "isActive"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "currencyCode",
+                        "isDefault",
+                        "isEnabled",
+                        "createdAt",
+                        "updatedAt",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/currencies\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `include` | query | `\"settings\"` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Currency list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/currencies",
+      "kind": "endpoint",
+      "title": "Set an organization Billing default currency",
+      "summary": "Set an organization Billing default currency through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/currencies",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            }
+          },
+          "required": [
+            "currency"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  }
+                },
+                "required": [
+                  "object",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/currencies\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Currency updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/currencies",
+      "kind": "endpoint",
+      "title": "Enable an organization Billing currency",
+      "summary": "Enable an organization Billing currency through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/currencies",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            }
+          },
+          "required": [
+            "currency"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "tenant_currency"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/currencies\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.currencies.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Currency enabled |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_currencies"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

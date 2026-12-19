@@ -1,0 +1,2962 @@
+{
+  "batchId": "docs-bill-api-document-templates-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/document-templates/{templateId}/versions/{versionId}/restore",
+      "kind": "endpoint",
+      "title": "Restore template version",
+      "summary": "Restore template version through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/document-templates/{templateId}/versions/{versionId}/restore",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "document-template"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "quote",
+                      "sales-receipt",
+                      "credit-note",
+                      "payment-receipt",
+                      "customer-statement",
+                      "delivery-note",
+                      "packing-slip",
+                      "expense"
+                    ],
+                    "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                    "examples": [
+                      "expense"
+                    ],
+                    "x-enum-descriptions": {
+                      "invoice": "Customer invoice document template.",
+                      "quote": "Customer quote or commercial estimate template.",
+                      "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                      "credit-note": "Customer credit note document template.",
+                      "payment-receipt": "Customer payment receipt acknowledgment template.",
+                      "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                      "delivery-note": "Warehouse or shipment delivery note template.",
+                      "packing-slip": "Order fulfillment packing slip template.",
+                      "expense": "Internal workspace expense voucher template."
+                    }
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "layout": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "european",
+                      "mirrored",
+                      "total-first",
+                      "spreadsheet",
+                      "ledger-plus",
+                      "ledger-lite",
+                      "ledger-compact",
+                      "strip",
+                      "panel",
+                      "dense",
+                      "showcase",
+                      "elegant",
+                      "band",
+                      "sidebar",
+                      "retail"
+                    ],
+                    "description": "Built-in structural layout family governing header, table, and totals geometry.\n- `standard`: Classic layout.\n- `european`: European envelope alignment.\n- `mirrored`: Mirrored header.\n- `total-first`: Total above table.\n- `spreadsheet`: Grid spreadsheet.\n- `ledger-plus`: Extended ledger.\n- `ledger-lite`: Streamlined ledger.\n- `ledger-compact`: Compact ledger.\n- `strip`: Accent header strip.\n- `panel`: Framed summary panel.\n- `dense`: High-density layout.\n- `showcase`: Brand showcase.\n- `elegant`: Editorial layout.\n- `band`: Horizontal accent band.\n- `sidebar`: Accent sidebar.\n- `retail`: Point-of-sale receipt.",
+                    "examples": [
+                      "standard"
+                    ],
+                    "x-enum-descriptions": {
+                      "standard": "Classic balanced business header and itemized table layout.",
+                      "european": "European window-envelope aligned header and totals layout.",
+                      "mirrored": "Right-aligned seller identity with mirrored recipient header.",
+                      "total-first": "Highlights the grand total prominently above the line-item table.",
+                      "spreadsheet": "Grid-ruled spreadsheet layout suited for dense line tables.",
+                      "ledger-plus": "Detailed accounting ledger layout with extended tax breakdown.",
+                      "ledger-lite": "Streamlined ledger layout with understated dividers.",
+                      "ledger-compact": "Compact single-page ledger layout maximizing line density.",
+                      "strip": "Full-width accent header strip over a clean body.",
+                      "panel": "Framed summary panel beside recipient details.",
+                      "dense": "High-density layout minimizing vertical whitespace.",
+                      "showcase": "Brand-forward header emphasizing logo and accent color.",
+                      "elegant": "Serif-friendly editorial layout with generous margins.",
+                      "band": "Horizontal accent band separating document metadata and lines.",
+                      "sidebar": "Vertical accent sidebar carrying seller identity and metadata.",
+                      "retail": "Point-of-sale receipt layout supporting thermal roll widths."
+                    }
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ],
+                    "description": "Template availability status.\n- `active`: Available for document rendering.\n- `inactive`: Archived from selection.",
+                    "examples": [
+                      "active"
+                    ],
+                    "x-enum-descriptions": {
+                      "active": "Template is active and selectable for rendering.",
+                      "inactive": "Template is archived and hidden from new documents."
+                    }
+                  },
+                  "currentVersionId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "general": {
+                        "type": "object",
+                        "properties": {
+                          "filenamePattern": {
+                            "type": "string",
+                            "maxLength": 120,
+                            "description": "Tokenized PDF download filename template containing document placeholders.",
+                            "examples": [
+                              "%document.number%"
+                            ]
+                          },
+                          "locale": {
+                            "description": "BCP-47 locale tag controlling date, number, and currency formatting on rendered documents.",
+                            "examples": [
+                              "en-JM"
+                            ],
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 35
+                          },
+                          "paperSize": {
+                            "type": "string",
+                            "enum": [
+                              "a4",
+                              "a5",
+                              "letter",
+                              "receipt-58mm",
+                              "receipt-80mm",
+                              "receipt-104mm"
+                            ],
+                            "description": "Target physical page or thermal roll size.\n- `a4`: ISO A4.\n- `a5`: ISO A5.\n- `letter`: US Letter.\n- `receipt-58mm`: 58mm roll.\n- `receipt-80mm`: 80mm roll.\n- `receipt-104mm`: 104mm roll.",
+                            "examples": [
+                              "a4"
+                            ],
+                            "x-enum-descriptions": {
+                              "a4": "ISO A4 page (210 × 297 mm).",
+                              "a5": "ISO A5 page (148 × 210 mm).",
+                              "letter": "US Letter page (8.5 × 11 in).",
+                              "receipt-58mm": "Thermal 58 mm receipt roll (receipts only).",
+                              "receipt-80mm": "Thermal 80 mm receipt roll (receipts only).",
+                              "receipt-104mm": "Wide 104 mm thermal receipt roll (receipts only)."
+                            }
+                          },
+                          "orientation": {
+                            "type": "string",
+                            "enum": [
+                              "portrait",
+                              "landscape"
+                            ],
+                            "description": "Page orientation for PDF generation.\n- `portrait`: Vertical page.\n- `landscape`: Horizontal page.",
+                            "examples": [
+                              "portrait"
+                            ],
+                            "x-enum-descriptions": {
+                              "portrait": "Vertical page orientation (height exceeds width).",
+                              "landscape": "Horizontal page orientation (width exceeds height)."
+                            }
+                          },
+                          "margins": {
+                            "type": "object",
+                            "properties": {
+                              "top": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2,
+                                "description": "Top page margin in inches (0 through 2).",
+                                "examples": [
+                                  0.5
+                                ]
+                              },
+                              "bottom": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2,
+                                "description": "Bottom page margin in inches (0 through 2).",
+                                "examples": [
+                                  0.5
+                                ]
+                              },
+                              "left": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2,
+                                "description": "Left page margin in inches (0 through 2).",
+                                "examples": [
+                                  0.5
+                                ]
+                              },
+                              "right": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 2,
+                                "description": "Right page margin in inches (0 through 2).",
+                                "examples": [
+                                  0.5
+                                ]
+                              }
+                            },
+                            "required": [
+                              "top",
+                              "bottom",
+                              "left",
+                              "right"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Physical page print margins measured in inches on all four sides.",
+                            "examples": [
+                              {
+                                "top": 0.5,
+                                "bottom": 0.5,
+                                "left": 0.5,
+                                "right": 0.5
+                              }
+                            ]
+                          },
+                          "fontFamily": {
+                            "type": "string",
+                            "enum": [
+                              "inter",
+                              "roboto",
+                              "open-sans",
+                              "lato",
+                              "noto-sans",
+                              "merriweather",
+                              "source-serif",
+                              "ubuntu-mono"
+                            ],
+                            "description": "Embedded font family used across the rendered document.\n- `inter`: Inter.\n- `roboto`: Roboto.\n- `open-sans`: Open Sans.\n- `lato`: Lato.\n- `noto-sans`: Noto Sans.\n- `merriweather`: Merriweather.\n- `source-serif`: Source Serif.\n- `ubuntu-mono`: Ubuntu Mono.",
+                            "examples": [
+                              "inter"
+                            ],
+                            "x-enum-descriptions": {
+                              "inter": "Inter geometric sans-serif typeface.",
+                              "roboto": "Roboto neo-grotesque sans-serif typeface.",
+                              "open-sans": "Open Sans humanist sans-serif typeface.",
+                              "lato": "Lato warm sans-serif typeface.",
+                              "noto-sans": "Noto Sans broad-script sans-serif typeface.",
+                              "merriweather": "Merriweather screen-optimized serif typeface.",
+                              "source-serif": "Source Serif editorial serif typeface.",
+                              "ubuntu-mono": "Ubuntu Mono fixed-width monospace typeface."
+                            }
+                          },
+                          "fontSize": {
+                            "type": "integer",
+                            "minimum": 6,
+                            "maximum": 36,
+                            "description": "Base body typography size in print points (6 through 36).",
+                            "examples": [
+                              10
+                            ]
+                          },
+                          "fontColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$",
+                            "description": "Default six-digit hex text color for body copy.",
+                            "examples": [
+                              "#111827"
+                            ]
+                          },
+                          "labelColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$",
+                            "description": "Six-digit hex color used for secondary field labels and metadata captions.",
+                            "examples": [
+                              "#6b7280"
+                            ]
+                          },
+                          "backgroundColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$",
+                            "description": "Six-digit hex fill color for the document page canvas.",
+                            "examples": [
+                              "#ffffff"
+                            ]
+                          },
+                          "backgroundImageFileId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^file_[A-Za-z0-9]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional 876 Storage file identifier for a page background image, or null.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "backgroundImagePosition": {
+                            "type": "string",
+                            "enum": [
+                              "center",
+                              "top-left",
+                              "top-right",
+                              "bottom-left",
+                              "bottom-right",
+                              "tile",
+                              "stretch",
+                              "fit"
+                            ],
+                            "description": "Placement rule for the page background image.\n- `center`: Centered.\n- `top-left`: Top left.\n- `top-right`: Top right.\n- `bottom-left`: Bottom left.\n- `bottom-right`: Bottom right.\n- `tile`: Tiled.\n- `stretch`: Stretched.\n- `fit`: Fit proportionally.",
+                            "examples": [
+                              "center"
+                            ],
+                            "x-enum-descriptions": {
+                              "center": "Center the background image within the page.",
+                              "top-left": "Anchor the background image to the top-left corner.",
+                              "top-right": "Anchor the background image to the top-right corner.",
+                              "bottom-left": "Anchor the background image to the bottom-left corner.",
+                              "bottom-right": "Anchor the background image to the bottom-right corner.",
+                              "tile": "Repeat the background image as a seamless tile.",
+                              "stretch": "Scale the background image to fill width and height.",
+                              "fit": "Scale proportionally to fit inside the page bounds."
+                            }
+                          },
+                          "backgroundPattern": {
+                            "description": "Built-in decorative background artwork pattern drawn behind content when no image is set.\n- `none`: No pattern.\n- `dots`: Dot matrix.\n- `grid`: Orthogonal grid.\n- `diagonal`: Diagonal stripes.\n- `waves`: Wave lines.\n- `mesh`: Lattice mesh.\n- `confetti`: Geometric confetti.\n- `arcs`: Concentric arcs.\n- `contours`: Contour lines.",
+                            "examples": [
+                              "none"
+                            ],
+                            "x-enum-descriptions": {
+                              "none": "No generated background pattern.",
+                              "dots": "Subtle repeating dot matrix pattern.",
+                              "grid": "Fine orthogonal grid background pattern.",
+                              "diagonal": "Diagonal pinstripe background pattern.",
+                              "waves": "Soft horizontal wave lines pattern.",
+                              "mesh": "Interlocking lattice mesh background pattern.",
+                              "confetti": "Playful scattered geometric confetti accents.",
+                              "arcs": "Concentric geometric arc pattern.",
+                              "contours": "Topographic contour line background pattern."
+                            },
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "dots",
+                              "grid",
+                              "diagonal",
+                              "waves",
+                              "mesh",
+                              "confetti",
+                              "arcs",
+                              "contours"
+                            ]
+                          },
+                          "backgroundPatternOpacity": {
+                            "description": "Opacity multiplier for the decorative background pattern (0.04 through 0.4).",
+                            "examples": [
+                              0.12
+                            ],
+                            "type": "number",
+                            "minimum": 0.04,
+                            "maximum": 0.4
+                          },
+                          "accentColor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional template-specific six-digit hex accent color, or null to inherit organization branding.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "includePaymentStub": {
+                            "type": "boolean",
+                            "description": "When true on invoice templates, prints a detachable remittance payment stub at the bottom.",
+                            "examples": [
+                              false
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "header": {
+                        "type": "object",
+                        "properties": {
+                          "fontSize": {
+                            "type": "integer",
+                            "minimum": 6,
+                            "maximum": 36,
+                            "description": "Rendered typography size measured in print points (6 through 36).",
+                            "examples": [
+                              10
+                            ]
+                          },
+                          "fontColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$",
+                            "description": "Six-digit lowercase hexadecimal text color code.",
+                            "examples": [
+                              "#111827"
+                            ]
+                          },
+                          "backgroundColor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional six-digit hex background fill color for this section, or null for transparent.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "show": {
+                            "type": "boolean",
+                            "description": "When true, displays the custom top header banner on rendered pages.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "backgroundImageFileId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^file_[A-Za-z0-9]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional 876 Storage file identifier for the header banner background image, or null.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "backgroundPattern": {
+                            "description": "Built-in decorative background artwork pattern drawn behind content when no image is set.\n- `none`: No pattern.\n- `dots`: Dot matrix.\n- `grid`: Orthogonal grid.\n- `diagonal`: Diagonal stripes.\n- `waves`: Wave lines.\n- `mesh`: Lattice mesh.\n- `confetti`: Geometric confetti.\n- `arcs`: Concentric arcs.\n- `contours`: Contour lines.",
+                            "examples": [
+                              "none"
+                            ],
+                            "x-enum-descriptions": {
+                              "none": "No generated background pattern.",
+                              "dots": "Subtle repeating dot matrix pattern.",
+                              "grid": "Fine orthogonal grid background pattern.",
+                              "diagonal": "Diagonal pinstripe background pattern.",
+                              "waves": "Soft horizontal wave lines pattern.",
+                              "mesh": "Interlocking lattice mesh background pattern.",
+                              "confetti": "Playful scattered geometric confetti accents.",
+                              "arcs": "Concentric geometric arc pattern.",
+                              "contours": "Topographic contour line background pattern."
+                            },
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "dots",
+                              "grid",
+                              "diagonal",
+                              "waves",
+                              "mesh",
+                              "confetti",
+                              "arcs",
+                              "contours"
+                            ]
+                          },
+                          "backgroundPatternOpacity": {
+                            "description": "Opacity multiplier for the decorative background pattern (0.04 through 0.4).",
+                            "examples": [
+                              0.12
+                            ],
+                            "type": "number",
+                            "minimum": 0.04,
+                            "maximum": 0.4
+                          },
+                          "content": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "Plain-text header content supporting `%placeholder%` tokens on the first page.",
+                            "examples": [
+                              ""
+                            ]
+                          },
+                          "firstPageOnly": {
+                            "type": "boolean",
+                            "description": "When true, restricts the main header block to the first page and uses otherPagesContent on continuation pages.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "otherPagesContent": {
+                            "description": "Plain-text margin header printed on continuation pages when firstPageOnly is enabled.",
+                            "examples": [
+                              ""
+                            ],
+                            "type": "string",
+                            "maxLength": 2000
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "footer": {
+                        "type": "object",
+                        "properties": {
+                          "fontSize": {
+                            "type": "integer",
+                            "minimum": 6,
+                            "maximum": 36,
+                            "description": "Rendered typography size measured in print points (6 through 36).",
+                            "examples": [
+                              10
+                            ]
+                          },
+                          "fontColor": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$",
+                            "description": "Six-digit lowercase hexadecimal text color code.",
+                            "examples": [
+                              "#111827"
+                            ]
+                          },
+                          "backgroundColor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional six-digit hex background fill color for this section, or null for transparent.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "show": {
+                            "type": "boolean",
+                            "description": "When true, displays the custom footer block at the bottom of rendered pages.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "backgroundImageFileId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^file_[A-Za-z0-9]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional 876 Storage file identifier for the footer background image, or null.",
+                            "examples": [
+                              null
+                            ]
+                          },
+                          "backgroundPattern": {
+                            "description": "Built-in decorative background artwork pattern drawn behind content when no image is set.\n- `none`: No pattern.\n- `dots`: Dot matrix.\n- `grid`: Orthogonal grid.\n- `diagonal`: Diagonal stripes.\n- `waves`: Wave lines.\n- `mesh`: Lattice mesh.\n- `confetti`: Geometric confetti.\n- `arcs`: Concentric arcs.\n- `contours`: Contour lines.",
+                            "examples": [
+                              "none"
+                            ],
+                            "x-enum-descriptions": {
+                              "none": "No generated background pattern.",
+                              "dots": "Subtle repeating dot matrix pattern.",
+                              "grid": "Fine orthogonal grid background pattern.",
+                              "diagonal": "Diagonal pinstripe background pattern.",
+                              "waves": "Soft horizontal wave lines pattern.",
+                              "mesh": "Interlocking lattice mesh background pattern.",
+                              "confetti": "Playful scattered geometric confetti accents.",
+                              "arcs": "Concentric geometric arc pattern.",
+                              "contours": "Topographic contour line background pattern."
+                            },
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "dots",
+                              "grid",
+                              "diagonal",
+                              "waves",
+                              "mesh",
+                              "confetti",
+                              "arcs",
+                              "contours"
+                            ]
+                          },
+                          "backgroundPatternOpacity": {
+                            "description": "Opacity multiplier for the decorative background pattern (0.04 through 0.4).",
+                            "examples": [
+                              0.12
+                            ],
+                            "type": "number",
+                            "minimum": 0.04,
+                            "maximum": 0.4
+                          },
+                          "content": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "Plain-text footer copy supporting `%placeholder%` tokens.",
+                            "examples": [
+                              ""
+                            ]
+                          },
+                          "showPageNumber": {
+                            "type": "boolean",
+                            "description": "Visibility toggle paired with pageNumber.show controlling whether page numbering prints.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "pageNumber": {
+                            "description": "Structured page numbering placement and format configuration for the footer.",
+                            "examples": [
+                              {
+                                "show": true,
+                                "position": "center",
+                                "format": "Page {page} of {pages}"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplatePageNumberSettings"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "organization": {
+                        "type": "object",
+                        "properties": {
+                          "showLogo": {
+                            "type": "boolean",
+                            "description": "When true, renders the issuing organization logo in the seller header.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "logoHeight": {
+                            "type": "integer",
+                            "minimum": 24,
+                            "maximum": 240,
+                            "description": "Rendered height of the organization logo in pixels (24 through 240).",
+                            "examples": [
+                              48
+                            ]
+                          },
+                          "showName": {
+                            "type": "boolean",
+                            "description": "When true, prints the issuing organization display name in the header.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "name": {
+                            "description": "Typography size and color applied to the organization name.",
+                            "examples": [
+                              {
+                                "fontSize": 16,
+                                "fontColor": "#111827"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateTextStyle"
+                          },
+                          "showAddress": {
+                            "type": "boolean",
+                            "description": "When true, renders the issuing organization formatted business address.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "addressFormat": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "Multi-line plain-text placeholder template formatting the seller business address.",
+                            "examples": [
+                              "%org.address%"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "customer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "Typography size and color applied to the recipient customer name.",
+                            "examples": [
+                              {
+                                "fontSize": 11,
+                                "fontColor": "#111827"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateTextStyle"
+                          },
+                          "showBillTo": {
+                            "type": "boolean",
+                            "description": "When true, displays the recipient billing address block.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "billToLabel": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Heading label printed above the customer billing address.",
+                            "examples": [
+                              "Bill to"
+                            ]
+                          },
+                          "billingAddressFormat": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "Plain-text placeholder pattern formatting the customer billing address.",
+                            "examples": [
+                              "%customer.billingAddress%"
+                            ]
+                          },
+                          "showShipTo": {
+                            "type": "boolean",
+                            "description": "When true, displays the recipient shipping address block.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "shipToLabel": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Heading label printed above the customer shipping address.",
+                            "examples": [
+                              "Ship to"
+                            ]
+                          },
+                          "shippingAddressFormat": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "Plain-text placeholder pattern formatting the customer shipping address.",
+                            "examples": [
+                              "%customer.shippingAddress%"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "documentDetails": {
+                        "type": "object",
+                        "properties": {
+                          "showTitle": {
+                            "type": "boolean",
+                            "description": "When true, prints the large document title heading.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Display title heading printed on the document (for example INVOICE or EXPENSE).",
+                            "examples": [
+                              "EXPENSE"
+                            ]
+                          },
+                          "titleStyle": {
+                            "description": "Typography size and color applied to the document title heading.",
+                            "examples": [
+                              {
+                                "fontSize": 22,
+                                "fontColor": "#111827"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateTextStyle"
+                          },
+                          "fields": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "number",
+                                    "date",
+                                    "due-date",
+                                    "expiry-date",
+                                    "terms",
+                                    "reference",
+                                    "salesperson",
+                                    "subject",
+                                    "payment-mode",
+                                    "project",
+                                    "statement-period",
+                                    "as-of-date"
+                                  ],
+                                  "description": "Metadata field key displayed in the document details grid.\n- `number`: Document number.\n- `date`: Issue date.\n- `due-date`: Payment due date.\n- `expiry-date`: Quote expiry.\n- `terms`: Payment terms.\n- `reference`: External reference.\n- `salesperson`: Salesperson.\n- `subject`: Document subject.\n- `payment-mode`: Payment mode.\n- `project`: Billing project.\n- `statement-period`: Statement date range.\n- `as-of-date`: As-of cutoff date.",
+                                  "examples": [
+                                    "number"
+                                  ],
+                                  "x-enum-descriptions": {
+                                    "number": "Sequential document number.",
+                                    "date": "Primary document issue or transaction date.",
+                                    "due-date": "Invoice payment due date.",
+                                    "expiry-date": "Quote offer expiration date.",
+                                    "terms": "Payment terms label.",
+                                    "reference": "External PO or reference number.",
+                                    "salesperson": "Assigned salesperson display name.",
+                                    "subject": "Short document subject line.",
+                                    "payment-mode": "Recorded payment method or mode.",
+                                    "project": "Linked billing project name.",
+                                    "statement-period": "Start and end date range of a customer statement.",
+                                    "as-of-date": "Balance evaluation cutoff date on a statement."
+                                  }
+                                },
+                                "show": {
+                                  "type": "boolean",
+                                  "description": "When true, includes this metadata field or table column on rendered output.",
+                                  "examples": [
+                                    true
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "Customizable column heading or field caption displayed to the reader.",
+                                  "examples": [
+                                    "Number"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "show",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Ordered list of up to 20 toggleable metadata fields shown in the document header block.",
+                            "examples": [
+                              [
+                                {
+                                  "key": "number",
+                                  "show": true,
+                                  "label": "Number"
+                                }
+                              ]
+                            ]
+                          },
+                          "showBalanceDue": {
+                            "description": "When true, displays the balance-due callout directly beneath the document title.",
+                            "examples": [
+                              true
+                            ],
+                            "type": "boolean"
+                          },
+                          "showPhone": {
+                            "description": "When true, prints the organization telephone number in the document details header.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "contactLabels": {
+                            "description": "Customizable labels for seller contact lines printed in the detail header.",
+                            "examples": [
+                              {
+                                "phone": "Phone"
+                              }
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "phone": {
+                                "default": "Phone",
+                                "description": "Caption label printed before the organization telephone number.",
+                                "examples": [
+                                  "Phone"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              }
+                            },
+                            "required": [
+                              "phone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "statusStamp": {
+                            "description": "Configuration controlling the rotated document status watermark stamp.",
+                            "examples": [
+                              {
+                                "show": false
+                              }
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "show": {
+                                "type": "boolean",
+                                "description": "When true, overlays a rotated lifecycle status watermark stamp in the page corner.",
+                                "examples": [
+                                  false
+                                ]
+                              }
+                            },
+                            "required": [
+                              "show"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "copyLabel": {
+                            "description": "Configuration for the optional Original/Duplicate copy badge near the title.",
+                            "examples": [
+                              {
+                                "show": false,
+                                "text": "Original",
+                                "fontSize": 8
+                              }
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "show": {
+                                "type": "boolean",
+                                "description": "When true, prints a small copy indicator badge near the document title.",
+                                "examples": [
+                                  false
+                                ]
+                              },
+                              "text": {
+                                "default": "Original",
+                                "description": "Copy badge text such as Original or Duplicate.",
+                                "examples": [
+                                  "Original"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "fontSize": {
+                                "default": 8,
+                                "description": "Typography size in points for the copy badge text.",
+                                "examples": [
+                                  8
+                                ],
+                                "type": "integer",
+                                "minimum": 6,
+                                "maximum": 36
+                              }
+                            },
+                            "required": [
+                              "show",
+                              "text",
+                              "fontSize"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "attention": {
+                            "description": "Optional plain-text callout rendered above the line-items table.",
+                            "examples": [
+                              ""
+                            ],
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "showCustomFields": {
+                            "description": "When true, displays workspace document-level custom fields in the detail block.",
+                            "examples": [
+                              true
+                            ],
+                            "type": "boolean"
+                          },
+                          "customFieldKeys": {
+                            "description": "Optional allowlist of document custom field keys to display, or null to show all PDF-enabled fields.",
+                            "examples": [
+                              null
+                            ],
+                            "anyOf": [
+                              {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "table": {
+                        "type": "object",
+                        "properties": {
+                          "columns": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "line-number",
+                                    "item",
+                                    "description",
+                                    "quantity",
+                                    "unit",
+                                    "rate",
+                                    "discount",
+                                    "tax",
+                                    "tax-percent",
+                                    "amount"
+                                  ],
+                                  "description": "Line-item table column identifier.\n- `line-number`: Row index.\n- `item`: Item label.\n- `description`: Line memo.\n- `quantity`: Quantity.\n- `unit`: Unit of measure.\n- `rate`: Unit price.\n- `discount`: Line discount.\n- `tax`: Tax amount.\n- `tax-percent`: Tax rate %.\n- `amount`: Line total.",
+                                  "examples": [
+                                    "description"
+                                  ],
+                                  "x-enum-descriptions": {
+                                    "line-number": "Sequential 1-based line item index.",
+                                    "item": "Item name or formatted catalog label.",
+                                    "description": "Line item description text.",
+                                    "quantity": "Line quantity billed or ordered.",
+                                    "unit": "Unit of measure label.",
+                                    "rate": "Unit price before tax.",
+                                    "discount": "Line-level discount amount.",
+                                    "tax": "Calculated tax amount for the line.",
+                                    "tax-percent": "Applied tax percentage rate.",
+                                    "amount": "Net line total amount."
+                                  }
+                                },
+                                "show": {
+                                  "type": "boolean",
+                                  "description": "When true, includes this metadata field or table column on rendered output.",
+                                  "examples": [
+                                    true
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "Customizable column heading or field caption displayed to the reader.",
+                                  "examples": [
+                                    "Number"
+                                  ]
+                                },
+                                "widthPercent": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 4,
+                                      "maximum": 80
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Optional fixed percentage of total table width (4 through 80), or null for automatic sizing.",
+                                  "examples": [
+                                    null
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "show",
+                                "label",
+                                "widthPercent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Ordered column configuration for line-item tables on invoices, quotes, credit notes, and expenses.",
+                            "examples": [
+                              [
+                                {
+                                  "key": "description",
+                                  "show": true,
+                                  "label": "Description",
+                                  "widthPercent": null
+                                }
+                              ]
+                            ]
+                          },
+                          "statementColumns": {
+                            "description": "Ordered column configuration specific to customer statement transaction tables.",
+                            "examples": [
+                              []
+                            ],
+                            "maxItems": 7,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "date",
+                                    "type",
+                                    "number",
+                                    "details",
+                                    "amount",
+                                    "payment",
+                                    "balance"
+                                  ],
+                                  "description": "Customer statement table column identifier.\n- `date`: Transaction date.\n- `type`: Entry type.\n- `number`: Reference number.\n- `details`: Summary details.\n- `amount`: Charge amount.\n- `payment`: Payment/credit.\n- `balance`: Running balance.",
+                                  "examples": [
+                                    "date"
+                                  ],
+                                  "x-enum-descriptions": {
+                                    "date": "Transaction date on the customer statement.",
+                                    "type": "Document type (invoice, payment, credit note).",
+                                    "number": "Document reference number.",
+                                    "details": "Transaction summary details.",
+                                    "amount": "Debited invoice or charge amount.",
+                                    "payment": "Credited payment or credit-note amount.",
+                                    "balance": "Running customer account balance."
+                                  }
+                                },
+                                "show": {
+                                  "type": "boolean",
+                                  "description": "When true, includes this metadata field or table column on rendered output.",
+                                  "examples": [
+                                    true
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "Customizable column heading or field caption displayed to the reader.",
+                                  "examples": [
+                                    "Number"
+                                  ]
+                                },
+                                "widthPercent": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 4,
+                                      "maximum": 80
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Optional fixed percentage of statement table width (4 through 80), or null for auto sizing.",
+                                  "examples": [
+                                    null
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "show",
+                                "label",
+                                "widthPercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "showItemDescription": {
+                            "type": "boolean",
+                            "description": "When true, displays item descriptions beneath the primary item label in table rows.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "showBorders": {
+                            "type": "boolean",
+                            "description": "When true, renders horizontal and vertical dividing rules around table cells.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "borderColor": {
+                            "description": "Six-digit hex border color applied to table grid lines when showBorders is true.",
+                            "examples": [
+                              "#e5e5e5"
+                            ],
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "quantityShowsUnit": {
+                            "description": "When true, prints the unit of measure inside the quantity cell instead of a separate column.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "showItemImage": {
+                            "description": "When true, displays the item image beside the item name.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "amountIncludesTax": {
+                            "description": "When true, displays line totals inclusive of line tax amounts.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "itemFormat": {
+                            "description": "Tokenized display pattern formatting the item column cell.",
+                            "examples": [
+                              "%item.name%"
+                            ],
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "timeLabels": {
+                            "description": "Column headings and unit captions applied when rendering time-tracking lines.",
+                            "examples": [
+                              {
+                                "item": "Task",
+                                "description": "Description",
+                                "hours": "Hours",
+                                "days": "Days"
+                              }
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "item": {
+                                "default": "Task",
+                                "description": "Item column heading used for time-billed invoice lines.",
+                                "examples": [
+                                  "Task"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "description": {
+                                "default": "Description",
+                                "description": "Description column heading used for time-billed lines.",
+                                "examples": [
+                                  "Description"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "hours": {
+                                "default": "Hours",
+                                "description": "Quantity unit caption for hourly time-billed lines.",
+                                "examples": [
+                                  "Hours"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "days": {
+                                "default": "Days",
+                                "description": "Quantity unit caption for daily time-billed lines.",
+                                "examples": [
+                                  "Days"
+                                ],
+                                "type": "string",
+                                "maxLength": 60
+                              }
+                            },
+                            "required": [
+                              "item",
+                              "description",
+                              "hours",
+                              "days"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "showCustomFieldColumns": {
+                            "description": "When true, renders item-level custom fields as additional table columns.",
+                            "examples": [
+                              true
+                            ],
+                            "type": "boolean"
+                          },
+                          "customFieldKeys": {
+                            "description": "Optional allowlist of item custom field keys shown as columns, or null for all PDF-enabled fields.",
+                            "examples": [
+                              null
+                            ],
+                            "anyOf": [
+                              {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customFieldColumnWidth": {
+                            "description": "Optional percentage width (4 through 80) assigned to each custom-field table column, or null.",
+                            "examples": [
+                              null
+                            ],
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 4,
+                                "maximum": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "header": {
+                            "description": "Typography and background fill styling for table header cells.",
+                            "examples": [
+                              {
+                                "fontSize": 9,
+                                "fontColor": "#374151",
+                                "backgroundColor": "#f9fafb"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateBlockStyle"
+                          },
+                          "row": {
+                            "description": "Typography and background fill styling for line-item body rows.",
+                            "examples": [
+                              {
+                                "fontSize": 10,
+                                "fontColor": "#111827",
+                                "backgroundColor": null
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateBlockStyle"
+                          },
+                          "description": {
+                            "description": "Typography size and color for secondary line item description text.",
+                            "examples": [
+                              {
+                                "fontSize": 9,
+                                "fontColor": "#6b7280"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateTextStyle"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "totals": {
+                        "type": "object",
+                        "properties": {
+                          "show": {
+                            "type": "boolean",
+                            "description": "When true, displays the totals summary section beneath the line-items table.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "showPaymentDetails": {
+                            "type": "boolean",
+                            "description": "When true, shows applied payments and credits in the totals breakdown.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "showAmountInWords": {
+                            "type": "boolean",
+                            "description": "When true, spells out the grand total in words beneath the totals summary.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "showCurrencySymbol": {
+                            "type": "boolean",
+                            "description": "Visibility toggle paired with currencySymbol controlling currency symbol printing.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "currencySymbol": {
+                            "description": "Placement of the currency symbol relative to formatted amounts.\n- `before`: Prefix before digits.\n- `after`: Suffix after digits.\n- `none`: Omit currency symbol.",
+                            "examples": [
+                              "before"
+                            ],
+                            "x-enum-descriptions": {
+                              "before": "Print the currency symbol before monetary amounts.",
+                              "after": "Print the currency symbol after monetary amounts.",
+                              "none": "Omit the currency symbol on printed monetary amounts."
+                            },
+                            "type": "string",
+                            "enum": [
+                              "before",
+                              "after",
+                              "none"
+                            ]
+                          },
+                          "showQuantityTotal": {
+                            "type": "boolean",
+                            "description": "When true, prints the sum of line quantities in the totals block.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "showTaxSummary": {
+                            "type": "boolean",
+                            "description": "When true, breaks out totals per tax rate beneath the subtotal.",
+                            "examples": [
+                              true
+                            ]
+                          },
+                          "showTaxableAmount": {
+                            "description": "When true, prints the taxable subtotal before tax when tax lines exist.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "subtotalLabel": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Caption label for the pre-tax subtotal line.",
+                            "examples": [
+                              "Subtotal"
+                            ]
+                          },
+                          "discountLabel": {
+                            "description": "Caption label for the document discount line.",
+                            "examples": [
+                              "Discount"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "shippingLabel": {
+                            "description": "Caption label for shipping charges in the totals summary.",
+                            "examples": [
+                              "Shipping"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "adjustmentLabel": {
+                            "description": "Caption label for manual rounding or adjustment lines.",
+                            "examples": [
+                              "Adjustment"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "taxLabel": {
+                            "description": "Caption label for the aggregate tax line.",
+                            "examples": [
+                              "Tax"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "taxableAmountLabel": {
+                            "description": "Caption label for the net taxable subtotal line.",
+                            "examples": [
+                              "Taxable amount"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "quantityLabel": {
+                            "description": "Caption label for the total item quantity line.",
+                            "examples": [
+                              "Quantity"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "creditsAppliedLabel": {
+                            "description": "Caption label for credit-note allocations subtracted from the total.",
+                            "examples": [
+                              "Credits applied"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "paymentsReceivedLabel": {
+                            "description": "Caption label for recorded payments applied to the invoice.",
+                            "examples": [
+                              "Payments received"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "refundsLabel": {
+                            "description": "Caption label for refunded amounts in the totals summary.",
+                            "examples": [
+                              "Refunds"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "writeOffLabel": {
+                            "description": "Caption label for uncollectible written-off balances.",
+                            "examples": [
+                              "Written off"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "retentionLabel": {
+                            "description": "Caption label for contract retention held back.",
+                            "examples": [
+                              "Retention"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "totalLabel": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Caption label for the document grand total line.",
+                            "examples": [
+                              "Total"
+                            ]
+                          },
+                          "balanceDueLabel": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Caption label for the remaining balance due line.",
+                            "examples": [
+                              "Balance due"
+                            ]
+                          },
+                          "totalStyle": {
+                            "description": "Typography and background styling for the grand total row.",
+                            "examples": [
+                              {
+                                "fontSize": 11,
+                                "fontColor": "#111827",
+                                "backgroundColor": null
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateBlockStyle"
+                          },
+                          "balanceDueStyle": {
+                            "description": "Typography and background styling for the highlighted balance-due row.",
+                            "examples": [
+                              {
+                                "fontSize": 11,
+                                "fontColor": "#111827",
+                                "backgroundColor": "#f3f4f6"
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateBlockStyle"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "otherDetails": {
+                        "type": "object",
+                        "properties": {
+                          "notes": {
+                            "description": "Display settings for the customer-visible notes block.",
+                            "examples": [
+                              {
+                                "show": true,
+                                "label": "Notes",
+                                "fontSize": 9
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateLabelledBlock"
+                          },
+                          "terms": {
+                            "description": "Display settings for the terms and conditions block.",
+                            "examples": [
+                              {
+                                "show": true,
+                                "label": "Terms & Conditions",
+                                "fontSize": 9
+                              }
+                            ],
+                            "$ref": "#/components/schemas/DocumentTemplateLabelledBlock"
+                          },
+                          "showPaymentOptions": {
+                            "type": "boolean",
+                            "description": "When true, prints accepted payment methods on the document.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "paymentOptionsLabel": {
+                            "description": "Heading label above the accepted payment options section.",
+                            "examples": [
+                              "Payment options"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "showBankDetails": {
+                            "type": "boolean",
+                            "description": "When true, prints workspace bank transfer remittance details.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "bankDetailsContent": {
+                            "description": "Plain-text bank transfer instructions with document placeholders. Markup is displayed as text.",
+                            "examples": [
+                              "Use invoice %document.number% as your payment reference."
+                            ],
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "bankDetailsLabel": {
+                            "description": "Heading label above the bank remittance details section.",
+                            "examples": [
+                              "Bank details"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "showQrCode": {
+                            "type": "boolean",
+                            "description": "When true, embeds a scannable payment QR code on supported documents.",
+                            "examples": [
+                              false
+                            ]
+                          },
+                          "qrCodeLabel": {
+                            "description": "Caption printed alongside the embedded payment QR code.",
+                            "examples": [
+                              "Payment QR code"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "signature": {
+                            "type": "object",
+                            "properties": {
+                              "show": {
+                                "type": "boolean",
+                                "description": "When true, renders the primary authorized signature block.",
+                                "examples": [
+                                  false
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 60,
+                                "description": "Caption printed beneath the primary signature line.",
+                                "examples": [
+                                  "Authorized signature"
+                                ]
+                              },
+                              "imageFileId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^file_[A-Za-z0-9]+$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Optional 876 Storage file identifier for an uploaded signature image, or null.",
+                                "examples": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "show",
+                              "label",
+                              "imageFileId"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Primary authorized signature line and optional uploaded signature image.",
+                            "examples": [
+                              {
+                                "show": false,
+                                "label": "Authorized signature",
+                                "imageFileId": null
+                              }
+                            ]
+                          },
+                          "additionalSignature": {
+                            "default": {
+                              "show": false,
+                              "label": "Authorised by",
+                              "imageFileId": null
+                            },
+                            "description": "Secondary authorized signature block configuration.",
+                            "examples": [
+                              {
+                                "show": false,
+                                "label": "Authorised by",
+                                "imageFileId": null
+                              }
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "show": {
+                                "type": "boolean",
+                                "description": "When true, renders a secondary counter-signature block.",
+                                "examples": [
+                                  false
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 60,
+                                "description": "Caption printed beneath the secondary signature line.",
+                                "examples": [
+                                  "Authorised by"
+                                ]
+                              },
+                              "imageFileId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^file_[A-Za-z0-9]+$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Optional 876 Storage file identifier for the secondary signature image, or null.",
+                                "examples": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "show",
+                              "label",
+                              "imageFileId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "showPaymentLink": {
+                            "description": "When true, renders a hosted online payment link button or URL.",
+                            "examples": [
+                              false
+                            ],
+                            "type": "boolean"
+                          },
+                          "paymentLinkLabel": {
+                            "description": "Button or link label for the hosted online payment URL.",
+                            "examples": [
+                              "Pay online"
+                            ],
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "annexureContent": {
+                            "description": "Optional plain-text annexure clauses appended on a dedicated trailing page.",
+                            "examples": [
+                              ""
+                            ],
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "annexures": {
+                            "description": "Up to three uploaded PDF annexures appended to the rendered document.",
+                            "examples": [
+                              []
+                            ],
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fileId": {
+                                  "type": "string",
+                                  "pattern": "^file_[A-Za-z0-9]+$",
+                                  "description": "Opaque 876 Storage file identifier of an appended PDF annexure.",
+                                  "examples": [
+                                    "file_01J9A4K2M8N5P7Q3R6S9"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "Human-readable title identifying the appended annexure attachment.",
+                                  "examples": [
+                                    "Standard Terms Annexure"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fileId",
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "labels": {
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Localized word for Page in pagination counters.",
+                            "examples": [
+                              "Page"
+                            ]
+                          },
+                          "of": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Localized connector word between page number and page count.",
+                            "examples": [
+                              "of"
+                            ]
+                          },
+                          "paymentStubDocument": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Document type caption printed on the detachable payment stub.",
+                            "examples": [
+                              "Invoice"
+                            ]
+                          },
+                          "paymentStubDueDate": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Due date caption printed on the detachable payment stub.",
+                            "examples": [
+                              "Due date"
+                            ]
+                          },
+                          "paymentStubAmountDue": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Amount due caption printed on the detachable payment stub.",
+                            "examples": [
+                              "Amount due"
+                            ]
+                          },
+                          "paymentStubAmountEnclosed": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Amount enclosed write-in caption printed on the detachable payment stub.",
+                            "examples": [
+                              "Amount enclosed"
+                            ]
+                          },
+                          "statementOpeningBalance": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Opening balance row label printed on customer statements.",
+                            "examples": [
+                              "Opening Balance"
+                            ]
+                          },
+                          "statementClosingBalance": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "description": "Closing balance row label printed on customer statements.",
+                            "examples": [
+                              "Closing Balance"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "resolvedSettings": {
+                    "description": "Complete template configuration obtained by merging saved overrides onto layout defaults.",
+                    "examples": [
+                      {
+                        "general": {
+                          "filenamePattern": "%document.number%",
+                          "locale": "en-JM",
+                          "paperSize": "a4",
+                          "orientation": "portrait",
+                          "margins": {
+                            "top": 0.7,
+                            "bottom": 0.7,
+                            "left": 0.55,
+                            "right": 0.4
+                          },
+                          "fontFamily": "inter",
+                          "fontSize": 9,
+                          "fontColor": "#1f2937",
+                          "labelColor": "#6b7280",
+                          "backgroundColor": "#ffffff",
+                          "backgroundImageFileId": null,
+                          "backgroundImagePosition": "center",
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "accentColor": null,
+                          "includePaymentStub": false
+                        },
+                        "header": {
+                          "show": false,
+                          "fontSize": 8,
+                          "fontColor": "#6b7280",
+                          "backgroundColor": null,
+                          "backgroundImageFileId": null,
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "content": "",
+                          "firstPageOnly": false,
+                          "otherPagesContent": ""
+                        },
+                        "footer": {
+                          "show": true,
+                          "fontSize": 6,
+                          "fontColor": "#6b7280",
+                          "backgroundColor": null,
+                          "backgroundImageFileId": null,
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "content": "",
+                          "showPageNumber": true,
+                          "pageNumber": {
+                            "show": true,
+                            "position": "center",
+                            "format": "Page {page} of {pages}"
+                          }
+                        },
+                        "organization": {
+                          "showLogo": true,
+                          "logoHeight": 64,
+                          "showName": true,
+                          "name": {
+                            "fontSize": 10,
+                            "fontColor": "#1f2937"
+                          },
+                          "showAddress": true,
+                          "addressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%"
+                        },
+                        "customer": {
+                          "name": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937"
+                          },
+                          "showBillTo": true,
+                          "billToLabel": "Bill To",
+                          "billingAddressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%",
+                          "showShipTo": false,
+                          "shipToLabel": "Ship To",
+                          "shippingAddressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%"
+                        },
+                        "documentDetails": {
+                          "showTitle": true,
+                          "title": "INVOICE",
+                          "titleStyle": {
+                            "fontSize": 28,
+                            "fontColor": "#1f2937"
+                          },
+                          "fields": [
+                            {
+                              "key": "number",
+                              "show": true,
+                              "label": "Invoice#"
+                            },
+                            {
+                              "key": "date",
+                              "show": true,
+                              "label": "Invoice Date"
+                            },
+                            {
+                              "key": "terms",
+                              "show": true,
+                              "label": "Terms"
+                            },
+                            {
+                              "key": "due-date",
+                              "show": true,
+                              "label": "Due Date"
+                            },
+                            {
+                              "key": "reference",
+                              "show": true,
+                              "label": "Reference#"
+                            },
+                            {
+                              "key": "salesperson",
+                              "show": true,
+                              "label": "Salesperson"
+                            },
+                            {
+                              "key": "subject",
+                              "show": true,
+                              "label": "Subject"
+                            },
+                            {
+                              "key": "project",
+                              "show": false,
+                              "label": "Project"
+                            }
+                          ],
+                          "showBalanceDue": true,
+                          "showPhone": false,
+                          "contactLabels": {
+                            "phone": "Phone"
+                          },
+                          "statusStamp": {
+                            "show": false
+                          },
+                          "copyLabel": {
+                            "show": false,
+                            "text": "Original",
+                            "fontSize": 8
+                          },
+                          "attention": "",
+                          "showCustomFields": true,
+                          "customFieldKeys": null
+                        },
+                        "table": {
+                          "columns": [
+                            {
+                              "key": "line-number",
+                              "show": true,
+                              "label": "#",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "item",
+                              "show": true,
+                              "label": "Item & Description",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "quantity",
+                              "show": true,
+                              "label": "Qty",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "unit",
+                              "show": false,
+                              "label": "Unit",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "rate",
+                              "show": true,
+                              "label": "Rate",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "discount",
+                              "show": false,
+                              "label": "Discount",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "tax",
+                              "show": false,
+                              "label": "Tax",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "tax-percent",
+                              "show": false,
+                              "label": "Tax %",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "amount",
+                              "show": true,
+                              "label": "Amount",
+                              "widthPercent": null
+                            }
+                          ],
+                          "statementColumns": [
+                            {
+                              "key": "date",
+                              "label": "Date",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "type",
+                              "label": "Type",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "number",
+                              "label": "Number",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "details",
+                              "label": "Details",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "amount",
+                              "label": "Amount",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "payment",
+                              "label": "Payment",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "balance",
+                              "label": "Balance",
+                              "show": true,
+                              "widthPercent": null
+                            }
+                          ],
+                          "showItemDescription": true,
+                          "showBorders": false,
+                          "borderColor": "#e5e5e5",
+                          "quantityShowsUnit": false,
+                          "showItemImage": false,
+                          "amountIncludesTax": false,
+                          "itemFormat": "%item.name%",
+                          "timeLabels": {
+                            "item": "Task",
+                            "description": "Description",
+                            "hours": "Hours",
+                            "days": "Days"
+                          },
+                          "showCustomFieldColumns": true,
+                          "customFieldKeys": null,
+                          "customFieldColumnWidth": null,
+                          "header": {
+                            "fontSize": 9,
+                            "fontColor": "#ffffff",
+                            "backgroundColor": "#3c3d3a"
+                          },
+                          "row": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#ffffff"
+                          },
+                          "description": {
+                            "fontSize": 8,
+                            "fontColor": "#6b7280"
+                          }
+                        },
+                        "totals": {
+                          "show": true,
+                          "showPaymentDetails": true,
+                          "showAmountInWords": false,
+                          "showCurrencySymbol": true,
+                          "currencySymbol": "before",
+                          "showQuantityTotal": false,
+                          "showTaxSummary": false,
+                          "showTaxableAmount": false,
+                          "subtotalLabel": "Sub Total",
+                          "discountLabel": "Discount",
+                          "shippingLabel": "Shipping",
+                          "adjustmentLabel": "Adjustment",
+                          "taxLabel": "Tax",
+                          "taxableAmountLabel": "Taxable amount",
+                          "quantityLabel": "Quantity",
+                          "creditsAppliedLabel": "Credits applied",
+                          "paymentsReceivedLabel": "Payments received",
+                          "refundsLabel": "Refunds",
+                          "writeOffLabel": "Written off",
+                          "retentionLabel": "Retention",
+                          "totalLabel": "Total",
+                          "balanceDueLabel": "Balance Due",
+                          "totalStyle": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#ffffff"
+                          },
+                          "balanceDueStyle": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#f5f4f3"
+                          }
+                        },
+                        "otherDetails": {
+                          "notes": {
+                            "show": true,
+                            "label": "Notes",
+                            "fontSize": 8
+                          },
+                          "terms": {
+                            "show": true,
+                            "label": "Terms & Conditions",
+                            "fontSize": 8
+                          },
+                          "showPaymentOptions": true,
+                          "paymentOptionsLabel": "Payment options",
+                          "showBankDetails": false,
+                          "bankDetailsLabel": "Bank details",
+                          "bankDetailsContent": "",
+                          "showQrCode": false,
+                          "qrCodeLabel": "Payment QR code",
+                          "signature": {
+                            "show": false,
+                            "label": "Authorized Signature",
+                            "imageFileId": null
+                          },
+                          "additionalSignature": {
+                            "show": false,
+                            "label": "Authorised by",
+                            "imageFileId": null
+                          },
+                          "showPaymentLink": false,
+                          "paymentLinkLabel": "Pay online",
+                          "annexureContent": "",
+                          "annexures": []
+                        },
+                        "labels": {
+                          "page": "Page",
+                          "of": "of",
+                          "paymentStubDocument": "Invoice",
+                          "paymentStubDueDate": "Due date",
+                          "paymentStubAmountDue": "Amount due",
+                          "paymentStubAmountEnclosed": "Amount enclosed",
+                          "statementOpeningBalance": "Opening Balance",
+                          "statementClosingBalance": "Closing Balance"
+                        }
+                      }
+                    ],
+                    "$ref": "#/components/schemas/DocumentTemplateSettingsOutput"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "documentType",
+                  "name",
+                  "layout",
+                  "isDefault",
+                  "status",
+                  "currentVersionId",
+                  "settings",
+                  "resolvedSettings",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/document-templates/{templateId}/versions/{versionId}/restore\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `templateId` | path | `string` | Yes |  |\n| `versionId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_document_templates_templateId_versions_versionId_restore"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/document-templates/resolved",
+      "kind": "endpoint",
+      "title": "Resolve an organization document template",
+      "summary": "Resolve an organization document template through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/document-templates/resolved",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "documentType",
+            "in": "query",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\" | \"expense\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "resolved-document-template"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "quote",
+                      "sales-receipt",
+                      "credit-note",
+                      "payment-receipt",
+                      "customer-statement",
+                      "delivery-note",
+                      "packing-slip",
+                      "expense"
+                    ],
+                    "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                    "examples": [
+                      "expense"
+                    ],
+                    "x-enum-descriptions": {
+                      "invoice": "Customer invoice document template.",
+                      "quote": "Customer quote or commercial estimate template.",
+                      "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                      "credit-note": "Customer credit note document template.",
+                      "payment-receipt": "Customer payment receipt acknowledgment template.",
+                      "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                      "delivery-note": "Warehouse or shipment delivery note template.",
+                      "packing-slip": "Order fulfillment packing slip template.",
+                      "expense": "Internal workspace expense voucher template."
+                    }
+                  },
+                  "templateId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateVersionId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "versionNumber": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "explicit",
+                      "selection",
+                      "customer",
+                      "organization-default",
+                      "system-default"
+                    ]
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "layout": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "european",
+                      "mirrored",
+                      "total-first",
+                      "spreadsheet",
+                      "ledger-plus",
+                      "ledger-lite",
+                      "ledger-compact",
+                      "strip",
+                      "panel",
+                      "dense",
+                      "showcase",
+                      "elegant",
+                      "band",
+                      "sidebar",
+                      "retail"
+                    ],
+                    "description": "Built-in structural layout family governing header, table, and totals geometry.\n- `standard`: Classic layout.\n- `european`: European envelope alignment.\n- `mirrored`: Mirrored header.\n- `total-first`: Total above table.\n- `spreadsheet`: Grid spreadsheet.\n- `ledger-plus`: Extended ledger.\n- `ledger-lite`: Streamlined ledger.\n- `ledger-compact`: Compact ledger.\n- `strip`: Accent header strip.\n- `panel`: Framed summary panel.\n- `dense`: High-density layout.\n- `showcase`: Brand showcase.\n- `elegant`: Editorial layout.\n- `band`: Horizontal accent band.\n- `sidebar`: Accent sidebar.\n- `retail`: Point-of-sale receipt.",
+                    "examples": [
+                      "standard"
+                    ],
+                    "x-enum-descriptions": {
+                      "standard": "Classic balanced business header and itemized table layout.",
+                      "european": "European window-envelope aligned header and totals layout.",
+                      "mirrored": "Right-aligned seller identity with mirrored recipient header.",
+                      "total-first": "Highlights the grand total prominently above the line-item table.",
+                      "spreadsheet": "Grid-ruled spreadsheet layout suited for dense line tables.",
+                      "ledger-plus": "Detailed accounting ledger layout with extended tax breakdown.",
+                      "ledger-lite": "Streamlined ledger layout with understated dividers.",
+                      "ledger-compact": "Compact single-page ledger layout maximizing line density.",
+                      "strip": "Full-width accent header strip over a clean body.",
+                      "panel": "Framed summary panel beside recipient details.",
+                      "dense": "High-density layout minimizing vertical whitespace.",
+                      "showcase": "Brand-forward header emphasizing logo and accent color.",
+                      "elegant": "Serif-friendly editorial layout with generous margins.",
+                      "band": "Horizontal accent band separating document metadata and lines.",
+                      "sidebar": "Vertical accent sidebar carrying seller identity and metadata.",
+                      "retail": "Point-of-sale receipt layout supporting thermal roll widths."
+                    }
+                  },
+                  "settings": {
+                    "description": "Resolved template configuration ready for the HTML and PDF document renderer.",
+                    "examples": [
+                      {
+                        "general": {
+                          "filenamePattern": "%document.number%",
+                          "locale": "en-JM",
+                          "paperSize": "a4",
+                          "orientation": "portrait",
+                          "margins": {
+                            "top": 0.7,
+                            "bottom": 0.7,
+                            "left": 0.55,
+                            "right": 0.4
+                          },
+                          "fontFamily": "inter",
+                          "fontSize": 9,
+                          "fontColor": "#1f2937",
+                          "labelColor": "#6b7280",
+                          "backgroundColor": "#ffffff",
+                          "backgroundImageFileId": null,
+                          "backgroundImagePosition": "center",
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "accentColor": null,
+                          "includePaymentStub": false
+                        },
+                        "header": {
+                          "show": false,
+                          "fontSize": 8,
+                          "fontColor": "#6b7280",
+                          "backgroundColor": null,
+                          "backgroundImageFileId": null,
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "content": "",
+                          "firstPageOnly": false,
+                          "otherPagesContent": ""
+                        },
+                        "footer": {
+                          "show": true,
+                          "fontSize": 6,
+                          "fontColor": "#6b7280",
+                          "backgroundColor": null,
+                          "backgroundImageFileId": null,
+                          "backgroundPattern": "none",
+                          "backgroundPatternOpacity": 0.12,
+                          "content": "",
+                          "showPageNumber": true,
+                          "pageNumber": {
+                            "show": true,
+                            "position": "center",
+                            "format": "Page {page} of {pages}"
+                          }
+                        },
+                        "organization": {
+                          "showLogo": true,
+                          "logoHeight": 64,
+                          "showName": true,
+                          "name": {
+                            "fontSize": 10,
+                            "fontColor": "#1f2937"
+                          },
+                          "showAddress": true,
+                          "addressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%"
+                        },
+                        "customer": {
+                          "name": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937"
+                          },
+                          "showBillTo": true,
+                          "billToLabel": "Bill To",
+                          "billingAddressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%",
+                          "showShipTo": false,
+                          "shipToLabel": "Ship To",
+                          "shippingAddressFormat": "%address.line1%\n%address.line2%\n%address.city% %address.state% %address.postalCode%\n%address.country%"
+                        },
+                        "documentDetails": {
+                          "showTitle": true,
+                          "title": "INVOICE",
+                          "titleStyle": {
+                            "fontSize": 28,
+                            "fontColor": "#1f2937"
+                          },
+                          "fields": [
+                            {
+                              "key": "number",
+                              "show": true,
+                              "label": "Invoice#"
+                            },
+                            {
+                              "key": "date",
+                              "show": true,
+                              "label": "Invoice Date"
+                            },
+                            {
+                              "key": "terms",
+                              "show": true,
+                              "label": "Terms"
+                            },
+                            {
+                              "key": "due-date",
+                              "show": true,
+                              "label": "Due Date"
+                            },
+                            {
+                              "key": "reference",
+                              "show": true,
+                              "label": "Reference#"
+                            },
+                            {
+                              "key": "salesperson",
+                              "show": true,
+                              "label": "Salesperson"
+                            },
+                            {
+                              "key": "subject",
+                              "show": true,
+                              "label": "Subject"
+                            },
+                            {
+                              "key": "project",
+                              "show": false,
+                              "label": "Project"
+                            }
+                          ],
+                          "showBalanceDue": true,
+                          "showPhone": false,
+                          "contactLabels": {
+                            "phone": "Phone"
+                          },
+                          "statusStamp": {
+                            "show": false
+                          },
+                          "copyLabel": {
+                            "show": false,
+                            "text": "Original",
+                            "fontSize": 8
+                          },
+                          "attention": "",
+                          "showCustomFields": true,
+                          "customFieldKeys": null
+                        },
+                        "table": {
+                          "columns": [
+                            {
+                              "key": "line-number",
+                              "show": true,
+                              "label": "#",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "item",
+                              "show": true,
+                              "label": "Item & Description",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "quantity",
+                              "show": true,
+                              "label": "Qty",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "unit",
+                              "show": false,
+                              "label": "Unit",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "rate",
+                              "show": true,
+                              "label": "Rate",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "discount",
+                              "show": false,
+                              "label": "Discount",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "tax",
+                              "show": false,
+                              "label": "Tax",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "tax-percent",
+                              "show": false,
+                              "label": "Tax %",
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "amount",
+                              "show": true,
+                              "label": "Amount",
+                              "widthPercent": null
+                            }
+                          ],
+                          "statementColumns": [
+                            {
+                              "key": "date",
+                              "label": "Date",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "type",
+                              "label": "Type",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "number",
+                              "label": "Number",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "details",
+                              "label": "Details",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "amount",
+                              "label": "Amount",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "payment",
+                              "label": "Payment",
+                              "show": true,
+                              "widthPercent": null
+                            },
+                            {
+                              "key": "balance",
+                              "label": "Balance",
+                              "show": true,
+                              "widthPercent": null
+                            }
+                          ],
+                          "showItemDescription": true,
+                          "showBorders": false,
+                          "borderColor": "#e5e5e5",
+                          "quantityShowsUnit": false,
+                          "showItemImage": false,
+                          "amountIncludesTax": false,
+                          "itemFormat": "%item.name%",
+                          "timeLabels": {
+                            "item": "Task",
+                            "description": "Description",
+                            "hours": "Hours",
+                            "days": "Days"
+                          },
+                          "showCustomFieldColumns": true,
+                          "customFieldKeys": null,
+                          "customFieldColumnWidth": null,
+                          "header": {
+                            "fontSize": 9,
+                            "fontColor": "#ffffff",
+                            "backgroundColor": "#3c3d3a"
+                          },
+                          "row": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#ffffff"
+                          },
+                          "description": {
+                            "fontSize": 8,
+                            "fontColor": "#6b7280"
+                          }
+                        },
+                        "totals": {
+                          "show": true,
+                          "showPaymentDetails": true,
+                          "showAmountInWords": false,
+                          "showCurrencySymbol": true,
+                          "currencySymbol": "before",
+                          "showQuantityTotal": false,
+                          "showTaxSummary": false,
+                          "showTaxableAmount": false,
+                          "subtotalLabel": "Sub Total",
+                          "discountLabel": "Discount",
+                          "shippingLabel": "Shipping",
+                          "adjustmentLabel": "Adjustment",
+                          "taxLabel": "Tax",
+                          "taxableAmountLabel": "Taxable amount",
+                          "quantityLabel": "Quantity",
+                          "creditsAppliedLabel": "Credits applied",
+                          "paymentsReceivedLabel": "Payments received",
+                          "refundsLabel": "Refunds",
+                          "writeOffLabel": "Written off",
+                          "retentionLabel": "Retention",
+                          "totalLabel": "Total",
+                          "balanceDueLabel": "Balance Due",
+                          "totalStyle": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#ffffff"
+                          },
+                          "balanceDueStyle": {
+                            "fontSize": 9,
+                            "fontColor": "#1f2937",
+                            "backgroundColor": "#f5f4f3"
+                          }
+                        },
+                        "otherDetails": {
+                          "notes": {
+                            "show": true,
+                            "label": "Notes",
+                            "fontSize": 8
+                          },
+                          "terms": {
+                            "show": true,
+                            "label": "Terms & Conditions",
+                            "fontSize": 8
+                          },
+                          "showPaymentOptions": true,
+                          "paymentOptionsLabel": "Payment options",
+                          "showBankDetails": false,
+                          "bankDetailsLabel": "Bank details",
+                          "bankDetailsContent": "",
+                          "showQrCode": false,
+                          "qrCodeLabel": "Payment QR code",
+                          "signature": {
+                            "show": false,
+                            "label": "Authorized Signature",
+                            "imageFileId": null
+                          },
+                          "additionalSignature": {
+                            "show": false,
+                            "label": "Authorised by",
+                            "imageFileId": null
+                          },
+                          "showPaymentLink": false,
+                          "paymentLinkLabel": "Pay online",
+                          "annexureContent": "",
+                          "annexures": []
+                        },
+                        "labels": {
+                          "page": "Page",
+                          "of": "of",
+                          "paymentStubDocument": "Invoice",
+                          "paymentStubDueDate": "Due date",
+                          "paymentStubAmountDue": "Amount due",
+                          "paymentStubAmountEnclosed": "Amount enclosed",
+                          "statementOpeningBalance": "Opening Balance",
+                          "statementClosingBalance": "Closing Balance"
+                        }
+                      }
+                    ],
+                    "$ref": "#/components/schemas/DocumentTemplateSettingsOutput"
+                  },
+                  "branding": {
+                    "description": "Workspace visual branding applied alongside the resolved template.",
+                    "examples": [
+                      {
+                        "accentColor": "#0f172a",
+                        "appearance": "light",
+                        "sidebarTone": "light",
+                        "showPoweredBy": true
+                      }
+                    ],
+                    "$ref": "#/components/schemas/OrganizationBranding"
+                  }
+                },
+                "required": [
+                  "object",
+                  "documentType",
+                  "templateId",
+                  "templateVersionId",
+                  "versionNumber",
+                  "source",
+                  "name",
+                  "layout",
+                  "settings",
+                  "branding"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/document-templates/resolved\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `documentType` | query | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\" \\| \"expense\"` | Yes | Financial document type rendered by this template. - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. - `expense`: Expense voucher. |\n| `templateId` | query | `string` | No |  |\n| `resourceId` | query | `string` | No |  |\n| `customerId` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_document_templates_resolved"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

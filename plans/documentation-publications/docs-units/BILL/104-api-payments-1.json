@@ -1,0 +1,795 @@
+{
+  "batchId": "docs-bill-api-payments-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/payments",
+      "kind": "endpoint",
+      "title": "List payments for one organization or all organizations",
+      "summary": "List payments for one organization or all organizations through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/payments",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PENDING\" | \"REQUIRES_ACTION\" | \"AUTHORIZED\" | \"PROCESSING\" | \"SUCCEEDED\" | \"FAILED\" | \"CANCELED\" | \"PARTIALLY_REFUNDED\" | \"REFUNDED\" | \"DISPUTED\"",
+            "required": false,
+            "default": null,
+            "description": "Settlement and refund lifecycle state of the payment; live endpoints emit SUCCEEDED, PARTIALLY_REFUNDED, REFUNDED, and CANCELED (the other six values are reserved in the schema enum and not currently written on Payment):\n- `PENDING`: Reserved for asynchronous settlement (not written on Payment).\n- `REQUIRES_ACTION`: Reserved for customer authentication (not written on Payment).\n- `AUTHORIZED`: Reserved for uncaptured holds (not written on Payment).\n- `PROCESSING`: Reserved for network clearing (not written on Payment).\n- `SUCCEEDED`: Funds settled and available for invoice allocation.\n- `FAILED`: Reserved for declined attempts (not written on Payment).\n- `CANCELED`: Voided or canceled; allocations and ledger effects reversed.\n- `PARTIALLY_REFUNDED`: Some funds have been returned to the customer while a balance remains.\n- `REFUNDED`: Entire settled amount has been returned to the customer.\n- `DISPUTED`: Reserved for chargebacks (not written on Payment)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "payment"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "customFields": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "organizationId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "organizationId",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "workspace"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "hasMore": {
+                    "type": "boolean"
+                  },
+                  "nextCursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "nextCursor"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/payments\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | query | `string` | No |  |\n| `status` | query | `\"PENDING\" \\| \"REQUIRES_ACTION\" \\| \"AUTHORIZED\" \\| \"PROCESSING\" \\| \"SUCCEEDED\" \\| \"FAILED\" \\| \"CANCELED\" \\| \"PARTIALLY_REFUNDED\" \\| \"REFUNDED\" \\| \"DISPUTED\"` | No | Settlement and refund lifecycle state of the payment; live endpoints emit SUCCEEDED, PARTIALLY_REFUNDED, REFUNDED, and CANCELED (the other six values are reserved in the schema enum and not currently written on Payment): - `PENDING`: Reserved for asynchronous settlement (not written on Payment). - `REQUIRES_ACTION`: Reserved for customer authentication (not written on Payment). - `AUTHORIZED`: Reserved for uncaptured holds (not written on Payment). - `PROCESSING`: Reserved for network clearing (not written on Payment). - `SUCCEEDED`: Funds settled and available for invoice allocation. - `FAILED`: Reserved for declined attempts (not written on Payment). - `CANCELED`: Voided or canceled; allocations and ledger effects reversed. - `PARTIALLY_REFUNDED`: Some funds have been returned to the customer while a balance remains. - `REFUNDED`: Entire settled amount has been returned to the customer. - `DISPUTED`: Reserved for chargebacks (not written on Payment). |\n| `limit` | query | `integer` | No | Default 50. |\n| `cursor` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_payments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/payment-modes",
+      "kind": "endpoint",
+      "title": "List organization Billing payment modes",
+      "summary": "Returns all payment modes configured in the target organization workspace for connected 876 apps.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/payment-modes",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentModeList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/payment-modes\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Payment-mode list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_payment_modes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/payment-modes",
+      "kind": "endpoint",
+      "title": "Create an organization Billing payment mode",
+      "summary": "Creates a custom payment mode inside the target organization workspace on behalf of a connected 876 app.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/payment-modes",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentModeCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/payment-modes\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Unique display label for this workspace settlement method; shown on payment forms and receipts. |\n| `isDefault` | `boolean` | No | When true, promotes this mode to the workspace default and clears the default flag on the previous default mode. |\n| `defaultDepositAccountId` | `string \\| null` | No | Opaque identifier of the active money account that payments through this mode are deposited into when the payment names none; null for no default. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_payment_modes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/payment-modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Delete an organization Billing payment mode",
+      "summary": "Deletes a custom payment mode in the target organization workspace when it is not a system mode or in use.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/payment-modes/{modeId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentModeDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/payment-modes/{modeId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_payment_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/payment-modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Retrieve an organization Billing payment mode",
+      "summary": "Fetches one payment mode by identifier inside the target organization workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/payment-modes/{modeId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/payment-modes/{modeId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_payment_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/payment-modes/{modeId}",
+      "kind": "endpoint",
+      "title": "Update an organization Billing payment mode",
+      "summary": "Updates the label, active flag, default flag, or icon metadata of a payment mode in the target organization workspace.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/payment-modes/{modeId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "modeId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment mode to retrieve, modify, or delete."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentModeUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMode"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/payment-modes/{modeId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `modeId` | path | `string` | Yes | Opaque identifier of the workspace payment mode to retrieve, modify, or delete. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Replacement display label for the payment mode; must remain unique in the workspace. |\n| `isDefault` | `boolean` | No | When set to true, makes this mode the default selection for new payments. |\n| `isActive` | `boolean` | No | Controls whether staff can select this mode on new payments; set false to retire it without changing history. |\n| `defaultDepositAccountId` | `string \\| null` | No | Active money account that payments through this mode are deposited into when the payment names none; send null to clear it. |\n| `imageFileId` | `string \\| null` | No | Canonical Storage file identifier for the mode icon, sent together with imageUrl, or null with imageUrl null to clear. |\n| `imageUrl` | `string \\| null` | No | HTTPS display URL matching imageFileId, or null together with imageFileId null when clearing the icon. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_payment_modes_modeId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/payments",
+      "kind": "endpoint",
+      "title": "List organization Billing payments",
+      "summary": "Returns a cursor-paginated page of customer payments belonging to the target organization workspace, including source-app attribution for integration callers.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/payments",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PENDING\" | \"REQUIRES_ACTION\" | \"AUTHORIZED\" | \"PROCESSING\" | \"SUCCEEDED\" | \"FAILED\" | \"CANCELED\" | \"PARTIALLY_REFUNDED\" | \"REFUNDED\" | \"DISPUTED\"",
+            "required": false,
+            "default": null,
+            "description": "Settlement and refund lifecycle state of the payment; live endpoints emit SUCCEEDED, PARTIALLY_REFUNDED, REFUNDED, and CANCELED (the other six values are reserved in the schema enum and not currently written on Payment):\n- `PENDING`: Reserved for asynchronous settlement (not written on Payment).\n- `REQUIRES_ACTION`: Reserved for customer authentication (not written on Payment).\n- `AUTHORIZED`: Reserved for uncaptured holds (not written on Payment).\n- `PROCESSING`: Reserved for network clearing (not written on Payment).\n- `SUCCEEDED`: Funds settled and available for invoice allocation.\n- `FAILED`: Reserved for declined attempts (not written on Payment).\n- `CANCELED`: Voided or canceled; allocations and ledger effects reversed.\n- `PARTIALLY_REFUNDED`: Some funds have been returned to the customer while a balance remains.\n- `REFUNDED`: Entire settled amount has been returned to the customer.\n- `DISPUTED`: Reserved for chargebacks (not written on Payment)."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/IntegrationPaymentList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/payments\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `status` | query | `\"PENDING\" \\| \"REQUIRES_ACTION\" \\| \"AUTHORIZED\" \\| \"PROCESSING\" \\| \"SUCCEEDED\" \\| \"FAILED\" \\| \"CANCELED\" \\| \"PARTIALLY_REFUNDED\" \\| \"REFUNDED\" \\| \"DISPUTED\"` | No | Settlement and refund lifecycle state of the payment; live endpoints emit SUCCEEDED, PARTIALLY_REFUNDED, REFUNDED, and CANCELED (the other six values are reserved in the schema enum and not currently written on Payment): - `PENDING`: Reserved for asynchronous settlement (not written on Payment). - `REQUIRES_ACTION`: Reserved for customer authentication (not written on Payment). - `AUTHORIZED`: Reserved for uncaptured holds (not written on Payment). - `PROCESSING`: Reserved for network clearing (not written on Payment). - `SUCCEEDED`: Funds settled and available for invoice allocation. - `FAILED`: Reserved for declined attempts (not written on Payment). - `CANCELED`: Voided or canceled; allocations and ledger effects reversed. - `PARTIALLY_REFUNDED`: Some funds have been returned to the customer while a balance remains. - `REFUNDED`: Entire settled amount has been returned to the customer. - `DISPUTED`: Reserved for chargebacks (not written on Payment). |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Payment list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_payments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/payments",
+      "kind": "endpoint",
+      "title": "Create an organization Billing payment",
+      "summary": "Records a payment in the target organization workspace on behalf of a connected 876 app or platform service.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/payments",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Caller-generated key ensuring product app retries replay the original payment instead of recording duplicates; required for app credentials."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationPaymentCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/IntegrationPaymentCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/IntegrationPaymentCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [],
+        "idempotency": "Send an Idempotency-Key header: a retry with the same key and body returns the first result instead of repeating the change."
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/payments\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.payments.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `Idempotency-Key` | header | `string` | No | Caller-generated key ensuring product app retries replay the original payment instead of recording duplicates; required for app credentials. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Optional map of workspace-defined custom field keys to values validated against active payment field definitions. |\n| `customerId` | `string` | Yes | Opaque identifier of the active customer who remitted the payment. |\n| `paymentModeId` | `string` | Yes | Opaque identifier of the active payment mode through which funds were collected. |\n| `depositAccountId` | `string` | No | Opaque identifier of the workspace bank or cash account receiving the deposited funds. When omitted, the payment mode default deposit account is used if it is active, otherwise Undeposited Funds. |\n| `amount` | `integer \\| string` | Yes | Positive gross payment total received in smallest currency units (integer or digit string); must exceed bankCharges. |\n| `bankCharges` | `integer \\| string` | No | Optional non-negative bank or gateway fee deducted from the deposit in smallest currency units; defaults to 0. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code of the payment; normalized to uppercase. |\n| `paymentDate` | `integer` | Yes | Unix epoch timestamp in seconds indicating when the customer payment was received. |\n| `exchangeRateOverride` | `string` | No | Optional positive decimal exchange rate overriding the automatic workspace conversion rate for foreign-currency receipts. |\n| `referenceNumber` | `string \\| null` | No | Optional cheque number, wire trace ID, or external settlement reference up to 160 characters. |\n| `notes` | `string \\| null` | No | Optional internal or remittance notes saved on the payment receipt up to 2,000 characters. |\n| `allocations` | `PaymentAllocationInput[]` | No | Optional list of up to 100 distinct invoice allocations whose sum cannot exceed the payment amount; unallocated remainder stays as customer credit. |\n| `sourceExternalReference` | `string \\| null` | No | Optional originating product-application identifier linking this payment back to the calling app. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Payment replayed |\n| 201 | `object` | Payment created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Send an Idempotency-Key header: a retry with the same key and body returns the first result instead of repeating the change."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_payments"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

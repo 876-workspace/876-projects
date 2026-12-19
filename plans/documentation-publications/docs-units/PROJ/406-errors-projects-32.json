@@ -1,0 +1,451 @@
+{
+  "batchId": "docs-proj-errors-projects-32",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/goal-has-issues",
+      "kind": "error",
+      "title": "Goal has issues",
+      "summary": "This Goal still has {issueCount} live Issues. Clear their Goal first, or pass clearIssues: true to clear them and delete the Goal.",
+      "fields": {
+        "code": "projects/goal-has-issues",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/goals/:id"
+        ],
+        "status": 409,
+        "meaning": "This Goal still has {issueCount} live Issues. Clear their Goal first, or pass clearIssues: true to clear them and delete the Goal.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-has-issues` · HTTP 409\n\nThis Goal still has {issueCount} live Issues. Clear their Goal first, or pass clearIssues: true to clear them and delete the Goal."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/goals/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-has-issues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-key-taken",
+      "kind": "error",
+      "title": "Goal key taken",
+      "summary": "Another goal in this project already uses that key.",
+      "fields": {
+        "code": "projects/goal-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/goals",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/goals",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "Another goal in this project already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/goals.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/goals.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-key-taken` · HTTP 409\n\nAnother goal in this project already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/goals`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/goals`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-not-found",
+      "kind": "error",
+      "title": "Goal not found",
+      "summary": "The goal could not be found.",
+      "fields": {
+        "code": "projects/goal-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "GET /v1/integration/goals/:goalId",
+          "PATCH /v1/integration/goals/:goalId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/cycles/:id/issues",
+          "DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update",
+          "POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "GET /v1/organizations/:organizationId/delivery/usage/summary",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "DELETE /v1/organizations/:organizationId/followers",
+          "GET /v1/organizations/:organizationId/followers",
+          "POST /v1/organizations/:organizationId/followers",
+          "DELETE /v1/organizations/:organizationId/followers/subscription",
+          "GET /v1/organizations/:organizationId/followers/subscription",
+          "PUT /v1/organizations/:organizationId/followers/subscription",
+          "DELETE /v1/organizations/:organizationId/goals/:id",
+          "GET /v1/organizations/:organizationId/goals/:id",
+          "PATCH /v1/organizations/:organizationId/goals/:id",
+          "PATCH /v1/organizations/:organizationId/goals/:id/client-visibility",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "GET /v1/organizations/:organizationId/goals/:id/comments"
+        ],
+        "status": 404,
+        "meaning": "The goal could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /v1/integration/goals/:goalId.",
+          "Returned by PATCH /v1/integration/goals/:goalId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/cycles/:id/issues.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/usage/summary.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by DELETE /v1/organizations/:organizationId/followers.",
+          "Returned by GET /v1/organizations/:organizationId/followers.",
+          "Returned by POST /v1/organizations/:organizationId/followers.",
+          "Returned by DELETE /v1/organizations/:organizationId/followers/subscription.",
+          "Returned by GET /v1/organizations/:organizationId/followers/subscription.",
+          "Returned by PUT /v1/organizations/:organizationId/followers/subscription.",
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id.",
+          "Returned by GET /v1/organizations/:organizationId/goals/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/client-visibility.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by GET /v1/organizations/:organizationId/goals/:id/comments."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-not-found` · HTTP 404\n\nThe goal could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "92 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `GET /v1/integration/goals/:goalId`\n- `PATCH /v1/integration/goals/:goalId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/cycles/:id/issues`\n- `DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update`\n- `POST /v1/organizations/:organizationId/delivery/issue-claims/claim-or-create`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `GET /v1/organizations/:organizationId/delivery/usage/summary`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `DELETE /v1/organizations/:organizationId/followers`\n- `GET /v1/organizations/:organizationId/followers`\n- `POST /v1/organizations/:organizationId/followers`\n- `DELETE /v1/organizations/:organizationId/followers/subscription`\n- `GET /v1/organizations/:organizationId/followers/subscription`\n- `PUT /v1/organizations/:organizationId/followers/subscription`\n- `DELETE /v1/organizations/:organizationId/goals/:id`\n- `GET /v1/organizations/:organizationId/goals/:id`\n- `PATCH /v1/organizations/:organizationId/goals/:id`\n- `PATCH /v1/organizations/:organizationId/goals/:id/client-visibility`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `GET /v1/organizations/:organizationId/goals/:id/comments`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-section-key-taken",
+      "kind": "error",
+      "title": "Goal section key taken",
+      "summary": "This Goal already has a section with that key.",
+      "fields": {
+        "code": "projects/goal-section-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/goals/:id/sections"
+        ],
+        "status": 409,
+        "meaning": "This Goal already has a section with that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/sections."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-section-key-taken` · HTTP 409\n\nThis Goal already has a section with that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/goals/:id/sections`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-section-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-section-not-found",
+      "kind": "error",
+      "title": "Goal section not found",
+      "summary": "The Goal section could not be found.",
+      "fields": {
+        "code": "projects/goal-section-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId",
+          "PATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId"
+        ],
+        "status": 404,
+        "meaning": "The Goal section could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-section-not-found` · HTTP 404\n\nThe Goal section could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/goals/:id/sections/:sectionId`\n- `PATCH /v1/organizations/:organizationId/goals/:id/sections/:sectionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-section-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/guidance-core-protected",
+      "kind": "error",
+      "title": "Guidance core protected",
+      "summary": "The protected Core must remain mandatory with universal applicability.",
+      "fields": {
+        "code": "projects/guidance-core-protected",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability"
+        ],
+        "status": 422,
+        "meaning": "The protected Core must remain mandatory with universal applicability.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-core-protected` · HTTP 422\n\nThe protected Core must remain mandatory with universal applicability."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-core-protected"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/guidance-mirrored-not-publishable",
+      "kind": "error",
+      "title": "Guidance mirrored not publishable",
+      "summary": "Mirrored repository instructions are archived, not delivered; the repository files are the source.",
+      "fields": {
+        "code": "projects/guidance-mirrored-not-publishable",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals"
+        ],
+        "status": 409,
+        "meaning": "Mirrored repository instructions are archived, not delivered; the repository files are the source.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-mirrored-not-publishable` · HTTP 409\n\nMirrored repository instructions are archived, not delivered; the repository files are the source."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-mirrored-not-publishable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/guidance-not-found",
+      "kind": "error",
+      "title": "Guidance not found",
+      "summary": "Published guidance or revision was not found.",
+      "fields": {
+        "code": "projects/guidance-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "GET /v1/organizations/:organizationId/guidance-admin/:slug",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "GET /v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId",
+          "GET /v1/organizations/:organizationId/guidance-admin/revisions/:revisionId",
+          "PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability",
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/promote",
+          "POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals",
+          "GET /v1/organizations/:organizationId/guidance/:slug"
+        ],
+        "status": 404,
+        "meaning": "Published guidance or revision was not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by GET /v1/organizations/:organizationId/guidance-admin/:slug.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by GET /v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId.",
+          "Returned by GET /v1/organizations/:organizationId/guidance-admin/revisions/:revisionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals.",
+          "Returned by GET /v1/organizations/:organizationId/guidance/:slug."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/guidance-not-found` · HTTP 404\n\nPublished guidance or revision was not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `GET /v1/organizations/:organizationId/guidance-admin/:slug`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `GET /v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId`\n- `GET /v1/organizations/:organizationId/guidance-admin/revisions/:revisionId`\n- `PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability`\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/promote`\n- `POST /v1/organizations/:organizationId/guidance/:guidanceId/proposals`\n- `GET /v1/organizations/:organizationId/guidance/:slug`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/guidance-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

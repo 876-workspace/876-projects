@@ -1,0 +1,371 @@
+{
+  "batchId": "docs-proj-sdk-followers",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/followers",
+      "kind": "sdk-resource",
+      "title": "Followers",
+      "summary": "The followers resource of the 876 Projects SDK, with 6 methods.",
+      "fields": {
+        "name": "followers",
+        "package": "@876/projects",
+        "methods": [
+          "followers.list",
+          "followers.follow",
+          "followers.subscription",
+          "followers.subscribe",
+          "followers.unsubscribe",
+          "followers.unfollow"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`followers` is a resource of `@876/projects`. Call its methods on the client as `client.followers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `followers.list`\n- `followers.follow`\n- `followers.subscription`\n- `followers.subscribe`\n- `followers.unsubscribe`\n- `followers.unfollow`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "followers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.list",
+      "kind": "sdk-method",
+      "title": "List followers",
+      "summary": "List followers with followers.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListFollowersQuery & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "followers.list(organizationId: string, query: ListFollowersQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.list(organizationId: string, query: ListFollowersQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListFollowersQuery & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.follow",
+      "kind": "sdk-method",
+      "title": "Follow followers",
+      "summary": "Follow followers with followers.follow in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.follow",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "FollowInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "followers.follow(organizationId: string, input: FollowInput, options?: RequestOptions): Promise<Result<{ object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.follow(organizationId: string, input: FollowInput, options?: RequestOptions): Promise<Result<{ object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `FollowInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.follower\"; id: string; tenantId: string; subjectType: string; subjectId: string; userId: string; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "follow"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.subscription",
+      "kind": "sdk-method",
+      "title": "Subscription followers",
+      "summary": "Subscription followers with followers.subscription in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.subscription",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subject",
+            "type": "SubscriptionSubject",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "followers.subscription(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.subscription(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `subject` | `SubscriptionSubject` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "subscription"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.subscribe",
+      "kind": "sdk-method",
+      "title": "Subscribe followers",
+      "summary": "Subscribe followers with followers.subscribe in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.subscribe",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subject",
+            "type": "SubscriptionSubject",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "followers.subscribe(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.subscribe(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `subject` | `SubscriptionSubject` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "subscribe"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.unsubscribe",
+      "kind": "sdk-method",
+      "title": "Unsubscribe followers",
+      "summary": "Unsubscribe followers with followers.unsubscribe in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.unsubscribe",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "subject",
+            "type": "SubscriptionSubject",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "followers.unsubscribe(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.unsubscribe(organizationId: string, subject: SubscriptionSubject, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `subject` | `SubscriptionSubject` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.subscription\"; subjectType: \"project\" | \"work-item\"; subjectId: string; userId: string; subscribed: boolean; optedOut: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "unsubscribe"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/followers.unfollow",
+      "kind": "sdk-method",
+      "title": "Unfollow followers",
+      "summary": "Unfollow followers with followers.unfollow in the 876 Projects SDK.",
+      "fields": {
+        "resource": "followers",
+        "qualifiedName": "followers.unfollow",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UnfollowInput & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "followers.unfollow(organizationId: string, input: UnfollowInput & RequestOptions): Promise<Result<{ unfollowed: boolean; }>>",
+        "returns": {
+          "type": "Result<{ unfollowed: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfollowers.unfollow(organizationId: string, input: UnfollowInput & RequestOptions): Promise<Result<{ unfollowed: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `UnfollowInput & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ unfollowed: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/followers.ts",
+          "symbol": "unfollow"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

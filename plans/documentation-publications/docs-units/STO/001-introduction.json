@@ -1,0 +1,94 @@
+{
+  "batchId": "docs-sto-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/storage-api/how-the-storage-api-works",
+      "kind": "concept",
+      "title": "How the Storage API works",
+      "summary": "What every Storage API request shares: the service token, the error envelope, list objects and request IDs.",
+      "fields": {
+        "definition": "The Storage API is a FastAPI service that owns upload sessions, object verification, file metadata, read URLs and deletion.",
+        "invariants": [
+          "Routes under /v1 need a 876 service token."
+        ],
+        "relationships": [
+          "The @876/storage SDK calls this API."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The Storage API owns upload sessions, object verification, file metadata, read URLs and deletion. Its routes start with `/v1`."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nRoutes under `/v1` need a 876 service token in the `x-876-service-token` header. The token's scopes decide which routes it reaches; administration routes need the operator or job scopes.\n\n### Errors\n\nA failure returns the HTTP status registered for its code and this body:\n\n```json\n{ \"error\": { \"code\": \"storage/file-not-found\", \"message\": \"The file was not found.\" } }\n```\n\n### Pagination\n\nList routes return a list object: `object` is `\"list\"`, with `data`, `has_more`, `url` and `total_count`.\n\n### Request IDs\n\nSend `x-request-id` to name a request; the API makes one when it is missing and returns it in the same response header.\n\n### Versioning\n\nThe version is the `/v1` path prefix."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\nThe `@876/storage` TypeScript SDK wraps the API for server code: `createStorageClient({ credential })`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/openapi.py",
+          "symbol": "setup_openapi"
+        },
+        {
+          "path": "apps/storage-api/core/responses.py",
+          "symbol": "ErrorEnvelope"
+        },
+        {
+          "path": "apps/storage-api/core/middleware.py",
+          "symbol": "RequestLoggingMiddleware"
+        },
+        {
+          "path": "apps/storage-api/core/security.py",
+          "symbol": "require_platform_manage"
+        },
+        {
+          "path": "apps/storage-api/api/v1.py",
+          "symbol": "router"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "how-to:packages/storage/set-up-the-storage-sdk",
+      "kind": "how-to",
+      "title": "Set up the Storage SDK",
+      "summary": "Create a Storage API client with @876/storage and a 876 service credential from server code.",
+      "fields": {
+        "goal": "Call the Storage API from server code with the @876/storage SDK.",
+        "prerequisites": [
+          "A 876 service credential. It must never reach browser code."
+        ],
+        "steps": [
+          "Import createStorageClient from @876/storage.",
+          "Create the client with your credential and, if needed, baseUrl."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Before you begin",
+          "markdown": "You need a 876 service credential. It must never reach browser code."
+        },
+        {
+          "heading": "Steps",
+          "markdown": "```ts\nimport { createStorageClient } from '@876/storage'\n\nconst storage = createStorageClient({ credential: <YOUR_SERVICE_CREDENTIAL> })\nconst file = await storage.files.retrieve(fileId)\n```\n\n### Configuration\n\n`baseUrl` defaults to `STORAGE_API_URL`, then `http://localhost:4005`. `requestId` is forwarded as `x-request-id`, and `fetch` replaces the fetch implementation for tests or other runtimes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "createStorageClient"
+        },
+        {
+          "path": "packages/storage/src/types/common.ts",
+          "symbol": "StorageClientOptions"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

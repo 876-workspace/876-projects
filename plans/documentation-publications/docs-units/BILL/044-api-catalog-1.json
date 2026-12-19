@@ -1,0 +1,656 @@
+{
+  "batchId": "docs-bill-api-catalog-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /addons",
+      "kind": "endpoint",
+      "title": "List add-ons",
+      "summary": "Returns subscription add-ons configured in the active organization filtered optionally by product or active status.",
+      "fields": {
+        "method": "GET",
+        "path": "/addons",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search substring matching names, codes, or SKUs."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of matching catalog records returned in this response (1 to 100, default 100)."
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional parent product identifier restricting results to records belonging to that product."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /addons\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `q` | query | `string` | No | Optional case-insensitive search substring matching names, codes, or SKUs. |\n| `limit` | query | `integer` | No | Maximum number of matching catalog records returned in this response (1 to 100, default 100). Default 100. |\n| `productId` | query | `string` | No | Optional parent product identifier restricting results to records belonging to that product. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_addons"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /addons",
+      "kind": "endpoint",
+      "title": "Create add-ons",
+      "summary": "Creates a one-time or recurring subscription add-on with optional inline pricing and plan associations.",
+      "fields": {
+        "method": "POST",
+        "path": "/addons",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/AddonCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /addons\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `productId` | `string` | Yes | Opaque identifier of the parent catalog product that owns this add-on. |\n| `entitlementReferenceId` | `string \\| null` | No | Optional external entitlement identifier unlocked when a subscriber adds this add-on. |\n| `code` | `string` | Yes | Unique alphanumeric add-on code within the product using letters, digits, hyphens, or underscores. |\n| `name` | `string` | Yes | Customer-facing add-on display name shown in checkout, portals, and invoices. |\n| `description` | `string \\| null` | No | Optional summary describing what the add-on provides to subscribers. |\n| `imageUrl` | `string \\| null` | No | Optional HTTPS URL of a thumbnail representing this add-on. |\n| `type` | `\"GOOD\" \\| \"SERVICE\"` | No | Indicates whether the add-on is a physical good or a service; defaults to `SERVICE`. - `GOOD`: Physical merchandise. - `SERVICE`: Non-physical service. |\n| `priceType` | `\"ONE_TIME\" \\| \"RECURRING\"` | No | Whether the add-on is billed once or repeatedly; defaults to `RECURRING`. - `ONE_TIME`: Single charge. - `RECURRING`: Recurring charge. |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\" \\| null` | No | Recurring cadence unit required when `priceType` is `RECURRING` and disallowed for `ONE_TIME`. - `DAY`: Daily. - `WEEK`: Weekly. - `MONTH`: Monthly. - `YEAR`: Yearly. |\n| `intervalCount` | `integer \\| null` | No | Number of interval units between recurring add-on charges; required for `RECURRING` add-ons. |\n| `unitName` | `string \\| null` | No | Optional singular unit label displayed alongside add-on quantities. |\n| `taxCode` | `string \\| null` | No | Optional tax classification code applied to add-on charges. |\n| `isTaxable` | `boolean` | No | Whether charges for this add-on are subject to indirect tax. |\n| `showInCheckout` | `boolean` | No | Whether this add-on is selectable during hosted checkout flows. |\n| `allowPortalManagement` | `boolean` | No | Whether subscribers can add or remove this add-on themselves in the customer portal. |\n| `price` | `AddonPriceInput \\| null` | No | Optional initial price created inline with the add-on in the same transaction. |\n| `associations` | `AddonAssociationInput[]` | No | Initial plan associations linking this add-on to eligible subscription plans. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_addons"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /addons/{addonId}",
+      "kind": "endpoint",
+      "title": "Delete add-ons",
+      "summary": "Archives or deletes a subscription add-on so it can no longer be attached to new subscriptions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/addons/{addonId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "addonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription add-on."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /addons/{addonId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `addonId` | path | `string` | Yes | Opaque identifier of the target subscription add-on. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_addons_addonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /addons/{addonId}",
+      "kind": "endpoint",
+      "title": "Retrieve add-ons",
+      "summary": "Returns full details, pricing, and plan associations for a single subscription add-on.",
+      "fields": {
+        "method": "GET",
+        "path": "/addons/{addonId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "addonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription add-on."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /addons/{addonId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `addonId` | path | `string` | Yes | Opaque identifier of the target subscription add-on. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_addons_addonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /addons/{addonId}",
+      "kind": "endpoint",
+      "title": "Update add-ons",
+      "summary": "Updates display copy, checkout and portal visibility, taxability, or active status on an add-on.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/addons/{addonId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "addonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription add-on."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/AddonUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /addons/{addonId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `addonId` | path | `string` | Yes | Opaque identifier of the target subscription add-on. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated customer-facing display name for the add-on. |\n| `description` | `string \\| null` | No | Updated add-on description, or null to clear the existing description. |\n| `imageUrl` | `string \\| null` | No | Updated HTTPS thumbnail URL for the add-on, or null to clear. |\n| `unitName` | `string \\| null` | No | Updated singular unit label shown next to add-on quantities, or null to clear. |\n| `taxCode` | `string \\| null` | No | Updated tax classification code for the add-on, or null to clear. |\n| `isTaxable` | `boolean` | No | Whether charges for this add-on are taxable. |\n| `showInCheckout` | `boolean` | No | Whether this add-on appears in self-serve checkout. |\n| `allowPortalManagement` | `boolean` | No | Whether subscribers can toggle this add-on inside the self-serve portal. |\n| `isActive` | `boolean` | No | Whether this add-on remains active for new subscriptions and upgrades. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_addons_addonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /addons/{addonId}/associations",
+      "kind": "endpoint",
+      "title": "Save add-on plan associations",
+      "summary": "Upserts one plan association or a batch of unique plan associations linking this add-on to subscription plans.",
+      "fields": {
+        "method": "PUT",
+        "path": "/addons/{addonId}/associations",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "addonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription add-on."
+          }
+        ],
+        "requestBody": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/AddonAssociationUpsert"
+            },
+            {
+              "$ref": "#/components/schemas/AddonAssociationBatchUpsert"
+            }
+          ]
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AddonAssociationBatch"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /addons/{addonId}/associations\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `addonId` | path | `string` | Yes | Opaque identifier of the target subscription add-on. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Saved |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_addons_addonId_associations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /addons/{addonId}/clone",
+      "kind": "endpoint",
+      "title": "Clone an add-on",
+      "summary": "Duplicates an existing subscription add-on under a new unique code and display name.",
+      "fields": {
+        "method": "POST",
+        "path": "/addons/{addonId}/clone",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "addonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription add-on."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/AddonClone"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /addons/{addonId}/clone\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `addonId` | path | `string` | Yes | Opaque identifier of the target subscription add-on. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `code` | `string` | Yes | Unique alphanumeric code assigned to the cloned add-on within the product. |\n| `name` | `string` | Yes | Customer-facing display name assigned to the cloned add-on. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_addons_addonId_clone"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/addons/ensure",
+      "kind": "endpoint",
+      "title": "Ensure a mirrored add-on",
+      "summary": "Ensure a mirrored add-on through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/addons/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "productId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "entitlementReferenceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{2,100}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "intervalUnit": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH",
+                "YEAR"
+              ],
+              "description": "Recurring billing cadence unit.\n- `DAY`: Daily interval.\n- `WEEK`: Weekly interval.\n- `MONTH`: Monthly interval.\n- `YEAR`: Annual interval.",
+              "examples": [
+                "MONTH"
+              ],
+              "x-enum-descriptions": {
+                "DAY": "Bills every N calendar days.",
+                "WEEK": "Bills every N calendar weeks.",
+                "MONTH": "Bills every N calendar months.",
+                "YEAR": "Bills every N calendar years."
+              }
+            },
+            "intervalCount": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            },
+            "active": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "productId",
+            "entitlementReferenceId",
+            "code",
+            "name",
+            "intervalUnit"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogAddonResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/addons/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `productId` | `string` | Yes |  |\n| `entitlementReferenceId` | `string` | Yes |  |\n| `code` | `string` | Yes |  |\n| `name` | `string` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\"` | Yes | Recurring billing cadence unit. - `DAY`: Daily interval. - `WEEK`: Weekly interval. - `MONTH`: Monthly interval. - `YEAR`: Annual interval. |\n| `intervalCount` | `integer` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Add-on ensured |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_addons_ensure"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

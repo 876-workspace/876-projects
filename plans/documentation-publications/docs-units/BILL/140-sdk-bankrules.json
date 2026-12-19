@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-bill-sdk-bankrules",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankRules",
+      "kind": "sdk-resource",
+      "title": "Bank rules",
+      "summary": "The bankRules resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "bankRules",
+        "package": "@876/billing",
+        "methods": [
+          "bankRules.list",
+          "bankRules.create",
+          "bankRules.retrieve",
+          "bankRules.update",
+          "bankRules.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankRules` is a resource of `@876/billing`. Call its methods on the client as `client.bankRules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankRules.list`\n- `bankRules.create`\n- `bankRules.retrieve`\n- `bankRules.update`\n- `bankRules.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "bankRules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankRules.list",
+      "kind": "sdk-method",
+      "title": "List bank rules",
+      "summary": "List bank rules with bankRules.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankRules",
+        "qualifiedName": "bankRules.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankRules.list(options?: RequestOptions | undefined): Promise<Result<BankRuleList>>",
+        "returns": {
+          "type": "Result<BankRuleList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankRules.list(options?: RequestOptions | undefined): Promise<Result<BankRuleList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankRuleList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankRules.create",
+      "kind": "sdk-method",
+      "title": "Create a bank rule",
+      "summary": "Create a bank rule with bankRules.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankRules",
+        "qualifiedName": "bankRules.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BankRuleCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankRules.create(params: BankRuleCreateParams, options?: RequestOptions | undefined): Promise<Result<BankRule>>",
+        "returns": {
+          "type": "Result<BankRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankRules.create(params: BankRuleCreateParams, options?: RequestOptions | undefined): Promise<Result<BankRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BankRuleCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankRules.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank rule",
+      "summary": "Retrieve a bank rule with bankRules.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankRules",
+        "qualifiedName": "bankRules.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankRules.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankRule>>",
+        "returns": {
+          "type": "Result<BankRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankRules.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BankRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankRules.update",
+      "kind": "sdk-method",
+      "title": "Update a bank rule",
+      "summary": "Update a bank rule with bankRules.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankRules",
+        "qualifiedName": "bankRules.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankRuleUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankRules.update(id: string, params: BankRuleUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankRule>>",
+        "returns": {
+          "type": "Result<BankRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankRules.update(id: string, params: BankRuleUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `BankRuleUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankRules.delete",
+      "kind": "sdk-method",
+      "title": "Delete a bank rule",
+      "summary": "Delete a bank rule with bankRules.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankRules",
+        "qualifiedName": "bankRules.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankRules.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedBankRule>>",
+        "returns": {
+          "type": "Result<DeletedBankRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankRules.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedBankRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBankRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

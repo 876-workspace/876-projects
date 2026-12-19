@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-bill-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/billing-api/how-the-billing-api-works",
+      "kind": "concept",
+      "title": "How the Billing API works",
+      "summary": "What every Billing API request shares: the base path, credentials, the error envelope, cursor pages, idempotency keys and request IDs.",
+      "fields": {
+        "definition": "The Billing API owns Billing data, financial business rules, provider integrations and versioned HTTP contracts.",
+        "invariants": [
+          "A failed response has data set to null and an error object.",
+          "Paths are served under /api/v1."
+        ],
+        "relationships": [
+          "The @876/billing SDK calls this API."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Invariants",
+          "markdown": "### Base URL\n\nThe OpenAPI contract serves every path under `/api/v1` on the Billing API origin.\n\n### Authentication\n\nEach operation names the credentials it accepts:\n- A delegated 876 access token for an active Billing organization member (OAuth).\n- An app API key in `x-876-api-key`.\n- An internal service key in `x-internal-key`.\n- The scheduler key in `x-scheduler-key`.\nEach endpoint page names the permission and modules the operation needs.\n\n### Errors\n\nA failure returns `data` set to null and an error with a stable `code`, a client-safe `message`, and `details` when field validation fails:\n\n```json\n{ \"data\": null, \"error\": { \"code\": \"customer/not-found\", \"message\": \"Customer not found.\" } }\n```\n\n### Pagination\n\nList operations page with keyset cursors: `cursor` returns records after an identifier, `beforeCursor` before one, and `limit` sets the page size (default 50, at most 100 where the operation says so).\n\n### Idempotency\n\nCommands that must not repeat read an `Idempotency-Key` header of 1 to 255 characters; leaving it out returns `billing/idempotency-key-required`.\n\n### Request IDs\n\nResponses carry an `x-request-id` header for log correlation."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\nThe `@876/billing` TypeScript SDK wraps the API: `createBillingSessionClient()` for a signed-in member."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "servers"
+        },
+        {
+          "path": "apps/billing-api/src/http/envelope.ts",
+          "symbol": "errorEnvelopeSchema"
+        },
+        {
+          "path": "apps/billing-api/src/http/command-idempotency.ts",
+          "symbol": "commandIdempotency"
+        },
+        {
+          "path": "apps/billing-api/src/http/middleware/request-context.ts",
+          "symbol": "requestContext"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "how-to:packages/billing/set-up-the-billing-sdk",
+      "kind": "how-to",
+      "title": "Set up the Billing SDK",
+      "summary": "Create a Billing API client with @876/billing for a signed-in member, with a delegated access token and organization.",
+      "fields": {
+        "goal": "Call the Billing API with the @876/billing SDK.",
+        "prerequisites": [
+          "A short-lived delegated 876 access token when calling the standalone API."
+        ],
+        "steps": [
+          "Import createBillingSessionClient from @876/billing.",
+          "Pass accessToken or getAccessToken and organizationId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Before you begin",
+          "markdown": "Calling the standalone Billing API needs a short-lived delegated 876 access token for the member."
+        },
+        {
+          "heading": "Steps",
+          "markdown": "```ts\nimport { createBillingSessionClient } from '@876/billing'\n\nconst billing = createBillingSessionClient({\n  getAccessToken: () => session.accessToken,\n  organizationId,\n})\n```\n\n### Configuration\n\n`baseUrl` defaults to the same origin in a browser and port 4004 on the server. `getAccessToken` runs for each request and wins over `accessToken`. `organizationId` picks the Core organization's Billing workspace. `credentials` sets the fetch credentials mode for same-origin gateways, and `fetch` replaces the fetch implementation."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "createBillingSessionClient"
+        },
+        {
+          "path": "packages/billing/src/types/common.ts",
+          "symbol": "ClientOptions"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

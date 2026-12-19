@@ -1,0 +1,221 @@
+{
+  "batchId": "docs-proj-sdk-customfieldvalues",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/customFieldValues",
+      "kind": "sdk-resource",
+      "title": "Custom field values",
+      "summary": "The customFieldValues resource of the 876 Projects SDK, with 3 methods.",
+      "fields": {
+        "name": "customFieldValues",
+        "package": "@876/projects",
+        "methods": [
+          "customFieldValues.list",
+          "customFieldValues.set",
+          "customFieldValues.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFieldValues` is a resource of `@876/projects`. Call its methods on the client as `client.customFieldValues.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFieldValues.list`\n- `customFieldValues.set`\n- `customFieldValues.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "customFieldValues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFieldValues.list",
+      "kind": "sdk-method",
+      "title": "List custom field values",
+      "summary": "List custom field values with customFieldValues.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFieldValues.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-field-values.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFieldValues.set",
+      "kind": "sdk-method",
+      "title": "Set custom field values",
+      "summary": "Set custom field values with customFieldValues.set in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.set",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "SetCustomFieldValueInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFieldValues.set(organizationId: string, issueRef: string, input: SetCustomFieldValueInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; } | null>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; } | null>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.set(organizationId: string, issueRef: string, input: SetCustomFieldValueInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; } | null>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `SetCustomFieldValueInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; } | null>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-field-values.ts",
+          "symbol": "set"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFieldValues.delete",
+      "kind": "sdk-method",
+      "title": "Delete a custom field value",
+      "summary": "Delete a custom field value with customFieldValues.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "valueId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFieldValues.delete(organizationId: string, issueRef: string, valueId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.delete(organizationId: string, issueRef: string, valueId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `valueId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-field-values.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

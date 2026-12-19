@@ -1,0 +1,501 @@
+{
+  "batchId": "docs-proj-api-delivery-23",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/route-health",
+      "kind": "endpoint",
+      "title": "Run route health",
+      "summary": "Run route health through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/route-health",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/route-health\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/route-health"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/runs/:runId",
+      "kind": "endpoint",
+      "title": "Retrieve a run",
+      "summary": "Retrieve a run through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/run-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/runs/:runId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/run-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/runs/:runId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+      "kind": "endpoint",
+      "title": "Update a run",
+      "summary": "Update a run through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/completion-blocked",
+          "projects/cycle-not-found",
+          "projects/delivery-disabled",
+          "projects/delivery-workflow-state-missing",
+          "projects/execution-not-found",
+          "projects/execution-required",
+          "projects/execution-session-invalid",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/invalid-request",
+          "projects/invalid-run-transition",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/plan-not-found",
+          "projects/plan-revision-not-found",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/run-immutable",
+          "projects/run-not-found",
+          "projects/run-plan-revision-conflict",
+          "projects/run-step-not-found",
+          "projects/run-title-required",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/delivery/runs/:runId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/completion-blocked`\n- `projects/cycle-not-found`\n- `projects/delivery-disabled`\n- `projects/delivery-workflow-state-missing`\n- `projects/execution-not-found`\n- `projects/execution-required`\n- `projects/execution-session-invalid`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/invalid-request`\n- `projects/invalid-run-transition`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/plan-not-found`\n- `projects/plan-revision-not-found`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/run-immutable`\n- `projects/run-not-found`\n- `projects/run-plan-revision-conflict`\n- `projects/run-step-not-found`\n- `projects/run-title-required`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/delivery/runs/:runId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/runs/:runId/activity",
+      "kind": "endpoint",
+      "title": "List activity",
+      "summary": "List activity through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId/activity",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/run-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/runs/:runId/activity\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/run-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/runs/:runId/activity"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/runs/:runId/agent-artifacts/:kind/:artifactId/read-url",
+      "kind": "endpoint",
+      "title": "List read URL",
+      "summary": "List read URL through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId/agent-artifacts/:kind/:artifactId/read-url",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "artifactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/invalid-request",
+          "projects/run-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/runs/:runId/agent-artifacts/:kind/:artifactId/read-url\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |\n| `kind` | path | `string` | Yes |  |\n| `artifactId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/run-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/agent-capture/agent-capture.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/runs/:runId/agent-artifacts/:kind/:artifactId/read-url"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+      "kind": "endpoint",
+      "title": "List briefs",
+      "summary": "List briefs through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/run-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/delivery/runs/:runId/briefs\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/run-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/delivery/runs/:runId/briefs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+      "kind": "endpoint",
+      "title": "Create a brief",
+      "summary": "Create a brief through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/brief-key-conflict",
+          "projects/brief-parent-invalid",
+          "projects/brief-phase-has-brief",
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/invalid-request",
+          "projects/plan-phase-not-found",
+          "projects/planning-incomplete",
+          "projects/run-immutable",
+          "projects/run-not-found",
+          "projects/run-step-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/runs/:runId/briefs\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/brief-key-conflict`\n- `projects/brief-parent-invalid`\n- `projects/brief-phase-has-brief`\n- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/invalid-request`\n- `projects/plan-phase-not-found`\n- `projects/planning-incomplete`\n- `projects/run-immutable`\n- `projects/run-not-found`\n- `projects/run-step-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/delivery/runs/:runId/cleanup",
+      "kind": "endpoint",
+      "title": "Run cleanup",
+      "summary": "Run cleanup through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/delivery/runs/:runId/cleanup",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/run-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/delivery/runs/:runId/cleanup\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `runId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/run-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/delivery/delivery.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/delivery/runs/:runId/cleanup"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

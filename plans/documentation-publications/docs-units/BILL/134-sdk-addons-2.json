@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-bill-sdk-addons-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/addons.delete",
+      "kind": "sdk-method",
+      "title": "Delete an addon",
+      "summary": "Delete an addon with addons.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>",
+        "returns": {
+          "type": "Result<CatalogDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

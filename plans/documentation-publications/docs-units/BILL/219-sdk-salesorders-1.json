@@ -1,0 +1,406 @@
+{
+  "batchId": "docs-bill-sdk-salesorders-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/salesOrders",
+      "kind": "sdk-resource",
+      "title": "Sales orders",
+      "summary": "The salesOrders resource of the 876 Billing SDK, with 8 methods.",
+      "fields": {
+        "name": "salesOrders",
+        "package": "@876/billing",
+        "methods": [
+          "salesOrders.list",
+          "salesOrders.create",
+          "salesOrders.retrieve",
+          "salesOrders.update",
+          "salesOrders.confirm",
+          "salesOrders.cancel",
+          "salesOrders.complete",
+          "salesOrders.convertToInvoice"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`salesOrders` is a resource of `@876/billing`. Call its methods on the client as `client.salesOrders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `salesOrders.list`\n- `salesOrders.create`\n- `salesOrders.retrieve`\n- `salesOrders.update`\n- `salesOrders.confirm`\n- `salesOrders.cancel`\n- `salesOrders.complete`\n- `salesOrders.convertToInvoice`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "salesOrders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.list",
+      "kind": "sdk-method",
+      "title": "List sales orders",
+      "summary": "List sales orders with salesOrders.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalesOrderListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.list(params?: SalesOrderListParams, options?: RequestOptions | undefined): Promise<Result<SalesOrderList>>",
+        "returns": {
+          "type": "Result<SalesOrderList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.list(params?: SalesOrderListParams, options?: RequestOptions | undefined): Promise<Result<SalesOrderList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalesOrderListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrderList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.create",
+      "kind": "sdk-method",
+      "title": "Create a sales order",
+      "summary": "Create a sales order with salesOrders.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalesOrderCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.create(params: SalesOrderCreateParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.create(params: SalesOrderCreateParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalesOrderCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a sales order",
+      "summary": "Retrieve a sales order with salesOrders.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.retrieve",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.retrieve(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.retrieve(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.update",
+      "kind": "sdk-method",
+      "title": "Update a sales order",
+      "summary": "Update a sales order with salesOrders.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.update",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesOrderUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.update(salesOrderId: string, params: SalesOrderUpdateParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.update(salesOrderId: string, params: SalesOrderUpdateParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `params` | `SalesOrderUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.confirm",
+      "kind": "sdk-method",
+      "title": "Confirm sales orders",
+      "summary": "Confirm sales orders with salesOrders.confirm in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.confirm",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.confirm(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.confirm(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "confirm"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.cancel",
+      "kind": "sdk-method",
+      "title": "Cancel a sales order",
+      "summary": "Cancel a sales order with salesOrders.cancel in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.cancel",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.cancel(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.cancel(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "cancel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.complete",
+      "kind": "sdk-method",
+      "title": "Complete sales orders",
+      "summary": "Complete sales orders with salesOrders.complete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.complete",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.complete(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.complete(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "complete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

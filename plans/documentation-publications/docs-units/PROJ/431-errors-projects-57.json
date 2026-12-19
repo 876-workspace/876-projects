@@ -1,0 +1,440 @@
+{
+  "batchId": "docs-proj-errors-projects-57",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/saved-view-not-found",
+      "kind": "error",
+      "title": "Saved view not found",
+      "summary": "The view could not be found.",
+      "fields": {
+        "code": "projects/saved-view-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/views",
+          "DELETE /v1/organizations/:organizationId/views/:viewId",
+          "GET /v1/organizations/:organizationId/views/:viewId",
+          "PATCH /v1/organizations/:organizationId/views/:viewId"
+        ],
+        "status": 404,
+        "meaning": "The view could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/views.",
+          "Returned by DELETE /v1/organizations/:organizationId/views/:viewId.",
+          "Returned by GET /v1/organizations/:organizationId/views/:viewId.",
+          "Returned by PATCH /v1/organizations/:organizationId/views/:viewId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/saved-view-not-found` · HTTP 404\n\nThe view could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/views`\n- `DELETE /v1/organizations/:organizationId/views/:viewId`\n- `GET /v1/organizations/:organizationId/views/:viewId`\n- `PATCH /v1/organizations/:organizationId/views/:viewId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/saved-view-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/sign-in-unavailable",
+      "kind": "error",
+      "title": "Sign in unavailable",
+      "summary": "The identity provider could not be reached or rejected the request.",
+      "fields": {
+        "code": "projects/sign-in-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The identity provider could not be reached or rejected the request.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/sign-in-unavailable` · HTTP 502\n\nThe identity provider could not be reached or rejected the request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/sign-in-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-binding-invalid",
+      "kind": "error",
+      "title": "Software binding invalid",
+      "summary": "The source binding is invalid for this project.",
+      "fields": {
+        "code": "projects/software-binding-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/reconciliation/drain",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile"
+        ],
+        "status": 422,
+        "meaning": "The source binding is invalid for this project.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-binding-invalid` · HTTP 422\n\nThe source binding is invalid for this project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/reconciliation/drain`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-binding-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-disabled",
+      "kind": "error",
+      "title": "Software disabled",
+      "summary": "Software understanding is disabled for this organization.",
+      "fields": {
+        "code": "projects/software-disabled",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/init",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/overview",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed"
+        ],
+        "status": 403,
+        "meaning": "Software understanding is disabled for this organization.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/init.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/overview.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-disabled` · HTTP 403\n\nSoftware understanding is disabled for this organization."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/contracts`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/init`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/overview`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-entity-conflict",
+      "kind": "error",
+      "title": "Software entity conflict",
+      "summary": "The software entity changed. Refresh it before saving.",
+      "fields": {
+        "code": "projects/software-entity-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed"
+        ],
+        "status": 409,
+        "meaning": "The software entity changed. Refresh it before saving.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-entity-conflict` · HTTP 409\n\nThe software entity changed. Refresh it before saving."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/seed`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-entity-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-entity-not-found",
+      "kind": "error",
+      "title": "Software entity not found",
+      "summary": "The software entity could not be found.",
+      "fields": {
+        "code": "projects/software-entity-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/reconciliation/drain",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/resources",
+          "GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/changes",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/errors/by-code",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/gaps",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/why",
+          "GET /v1/organizations/:organizationId/projects/:projectId/examples",
+          "POST /v1/organizations/:organizationId/projects/:projectId/examples",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/lifecycles",
+          "POST /v1/organizations/:organizationId/projects/:projectId/resources",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/settings",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/understanding",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile",
+          "GET /v1/organizations/:organizationId/projects/:projectId/statements",
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements",
+          "POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize"
+        ],
+        "status": 404,
+        "meaning": "The software entity could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/resources.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/changes.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/errors/by-code.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/gaps.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/why.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/examples.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/examples.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/lifecycles.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/resources.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/settings.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/understanding.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-entity-not-found` · HTTP 404\n\nThe software entity could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/reconciliation/drain`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/resources`\n- `GET /v1/organizations/:organizationId/projects/:projectId/behaviour-changes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/changes`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/errors/by-code`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/gaps`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/why`\n- `GET /v1/organizations/:organizationId/projects/:projectId/examples`\n- `POST /v1/organizations/:organizationId/projects/:projectId/examples`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/lifecycles`\n- `POST /v1/organizations/:organizationId/projects/:projectId/resources`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/settings`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/bindings/:linkId/review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/detail`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/links`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/relations/:relationId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/understanding`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile`\n- `GET /v1/organizations/:organizationId/projects/:projectId/statements`\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`\n- `POST /v1/organizations/:organizationId/projects/:projectId/walkthroughs`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-entity-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-example-not-found",
+      "kind": "error",
+      "title": "Software example not found",
+      "summary": "The example could not be found.",
+      "fields": {
+        "code": "projects/software-example-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/examples/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id"
+        ],
+        "status": 404,
+        "meaning": "The example could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/examples/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-example-not-found` · HTTP 404\n\nThe example could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/examples/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-example-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/software-lifecycle-not-found",
+      "kind": "error",
+      "title": "Software lifecycle not found",
+      "summary": "The lifecycle could not be found.",
+      "fields": {
+        "code": "projects/software-lifecycle-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/lifecycles/:entityRef"
+        ],
+        "status": 404,
+        "meaning": "The lifecycle could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/lifecycles/:entityRef."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/software-lifecycle-not-found` · HTTP 404\n\nThe lifecycle could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/lifecycles/:entityRef`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/software-lifecycle-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

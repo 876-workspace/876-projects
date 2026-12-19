@@ -1,0 +1,571 @@
+{
+  "batchId": "docs-bill-api-catalog-16",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /prices",
+      "kind": "endpoint",
+      "title": "Create prices",
+      "summary": "Creates a currency-specific one-time or recurring price attached to exactly one item, plan, or add-on.",
+      "fields": {
+        "method": "POST",
+        "path": "/prices",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /prices\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `itemId` | `string \\| null` | No | Opaque identifier of the catalog item owning this price; provide exactly one catalog owner reference (item, plan, or add-on). |\n| `planId` | `string \\| null` | No | Identifier of the subscription plan owning this price; provide exactly one parent reference. |\n| `addonId` | `string \\| null` | No | Identifier of the subscription add-on owning this price; provide exactly one parent reference. |\n| `nickname` | `string \\| null` | No | Internal label distinguishing multiple prices on the same item, plan, or add-on. |\n| `entitlementReferenceId` | `string \\| null` | No | Optional external entitlement identifier granted when customers purchase this price. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code in which this price is denominated, normalized to uppercase. |\n| `unitAmount` | `integer \\| string \\| null` | No | Price amount in integer minor currency units; required for `FLAT`, `PER_UNIT`, and `PACKAGE` models. |\n| `pricingModel` | `\"FLAT\" \\| \"PER_UNIT\" \\| \"VOLUME\" \\| \"TIERED\" \\| \"PACKAGE\"` | No | Formula converting billed quantity into a monetary total; defaults to `FLAT`. - `FLAT`: Fixed charge. - `PER_UNIT`: Unit rate times quantity. - `VOLUME`: Whole-quantity bracket rate. - `TIERED`: Cumulative bracket rates. - `PACKAGE`: Bundled unit charge. |\n| `priceType` | `\"ONE_TIME\" \\| \"RECURRING\"` | No | Billing recurrence mode for this price; defaults to `ONE_TIME`. - `ONE_TIME`: Charged once. - `RECURRING`: Charged repeatedly per interval. |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\" \\| null` | No | Recurring cadence unit required when `priceType` is `RECURRING`, and forbidden for `ONE_TIME`. - `DAY`: Daily. - `WEEK`: Weekly. - `MONTH`: Monthly. - `YEAR`: Yearly. |\n| `intervalCount` | `integer \\| null` | No | Number of interval units between recurring bills; required for `RECURRING` prices. |\n| `unitName` | `string \\| null` | No | Optional singular unit label displayed alongside priced quantities. |\n| `packageSize` | `integer \\| null` | No | Number of units bundled into each billable package; required when `pricingModel` is `PACKAGE`. |\n| `isTaxable` | `boolean` | No | Whether charges generated from this price are taxable by default. |\n| `tiers` | `PriceTierCreate[]` | No | Ordered quantity brackets required when `pricingModel` is `VOLUME` or `TIERED`. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_prices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /prices/{priceId}",
+      "kind": "endpoint",
+      "title": "Delete prices",
+      "summary": "Archives or deletes a catalog price so it cannot be chosen for new subscriptions or invoices.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/prices/{priceId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "priceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog price."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /prices/{priceId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceId` | path | `string` | Yes | Opaque identifier of the target catalog price. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_prices_priceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /prices/{priceId}",
+      "kind": "endpoint",
+      "title": "Retrieve prices",
+      "summary": "Returns the currency, pricing model, billing cadence, and tier schedule for a single catalog price.",
+      "fields": {
+        "method": "GET",
+        "path": "/prices/{priceId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "priceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog price."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /prices/{priceId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceId` | path | `string` | Yes | Opaque identifier of the target catalog price. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_prices_priceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /prices/{priceId}",
+      "kind": "endpoint",
+      "title": "Update prices",
+      "summary": "Updates the internal nickname or active availability of an immutable catalog price.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/prices/{priceId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "priceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog price."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /prices/{priceId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceId` | path | `string` | Yes | Opaque identifier of the target catalog price. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `nickname` | `string \\| null` | No | Updated internal nickname for identifying this price, or null to clear. |\n| `isActive` | `boolean` | No | Whether this price remains active and selectable for new purchases. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_prices_priceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /products",
+      "kind": "endpoint",
+      "title": "List products",
+      "summary": "Returns catalog subscription products in the active organization filtered optionally by active state or search text.",
+      "fields": {
+        "method": "GET",
+        "path": "/products",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search substring matching names, codes, or SKUs."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of matching catalog records returned in this response (1 to 100, default 100)."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /products\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `q` | query | `string` | No | Optional case-insensitive search substring matching names, codes, or SKUs. |\n| `limit` | query | `integer` | No | Maximum number of matching catalog records returned in this response (1 to 100, default 100). Default 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_products"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /products",
+      "kind": "endpoint",
+      "title": "Create products",
+      "summary": "Creates a subscription catalog product that groups recurring plans, prices, and add-ons.",
+      "fields": {
+        "method": "POST",
+        "path": "/products",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ProductCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /products\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `slug` | `string` | Yes | Lowercase URL-safe slug uniquely identifying the product within the organization. |\n| `name` | `string` | Yes | Customer-facing product display name shown on plans, checkout pages, and invoices. |\n| `description` | `string \\| null` | No | Optional descriptive summary explaining what this product delivers to subscribers. |\n| `type` | `\"GOOD\" \\| \"SERVICE\"` | No | Classification indicating whether the product represents physical goods or a service; defaults to `SERVICE`. - `GOOD`: Physical merchandise. - `SERVICE`: Digital or non-physical service. |\n| `sourceAppId` | `string \\| null` | No | Optional identifier of the platform application that owns or provisions this product. |\n| `notificationRecipients` | `string \\| null` | No | Optional comma-separated email addresses notified about subscription lifecycle events for this product. |\n| `redirectUrl` | `string \\| null` | No | Optional post-checkout redirect URL where customers return after completing subscription signup. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_products"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /products/{productId}",
+      "kind": "endpoint",
+      "title": "Delete products",
+      "summary": "Archives or deletes a catalog product that no longer accepts new subscriptions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/products/{productId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "productId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog product."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /products/{productId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `productId` | path | `string` | Yes | Opaque identifier of the target catalog product. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_products_productId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /products/{productId}",
+      "kind": "endpoint",
+      "title": "Retrieve products",
+      "summary": "Returns full metadata and configuration for a single subscription catalog product.",
+      "fields": {
+        "method": "GET",
+        "path": "/products/{productId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "productId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog product."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /products/{productId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `productId` | path | `string` | Yes | Opaque identifier of the target catalog product. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_products_productId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

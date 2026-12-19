@@ -1,0 +1,273 @@
+{
+  "batchId": "docs-proj-sdk-approvals",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/approvals",
+      "kind": "sdk-resource",
+      "title": "Approvals",
+      "summary": "The approvals resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "approvals",
+        "package": "@876/projects",
+        "methods": [
+          "approvals.list",
+          "approvals.create",
+          "approvals.retrieve",
+          "approvals.decide"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`approvals` is a resource of `@876/projects`. Call its methods on the client as `client.approvals.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `approvals.list`\n- `approvals.create`\n- `approvals.retrieve`\n- `approvals.decide`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "approvals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/approvals.list",
+      "kind": "sdk-method",
+      "title": "List approvals",
+      "summary": "List approvals with approvals.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListApprovalsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "approvals.list(organizationId: string, query?: ListApprovalsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ApprovalDto>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<ApprovalDto>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.list(organizationId: string, query?: ListApprovalsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<ApprovalDto>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListApprovalsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<ApprovalDto>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/approvals.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/approvals.create",
+      "kind": "sdk-method",
+      "title": "Create an approval",
+      "summary": "Create an approval with approvals.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateApprovalInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "approvals.create(organizationId: string, input: CreateApprovalInput, options?: ActorRequestOptions): Promise<Result<ApprovalDto>>",
+        "returns": {
+          "type": "Result<ApprovalDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.create(organizationId: string, input: CreateApprovalInput, options?: ActorRequestOptions): Promise<Result<ApprovalDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateApprovalInput` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/approvals.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/approvals.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an approval",
+      "summary": "Retrieve an approval with approvals.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "approvalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "approvals.retrieve(organizationId: string, approvalId: string, options?: RequestOptions): Promise<Result<ApprovalDto>>",
+        "returns": {
+          "type": "Result<ApprovalDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.retrieve(organizationId: string, approvalId: string, options?: RequestOptions): Promise<Result<ApprovalDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `approvalId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/approvals.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/approvals.decide",
+      "kind": "sdk-method",
+      "title": "Decide approvals",
+      "summary": "Decide approvals with approvals.decide in the 876 Projects SDK.",
+      "fields": {
+        "resource": "approvals",
+        "qualifiedName": "approvals.decide",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "approvalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DecideApprovalInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "approvals.decide(organizationId: string, approvalId: string, input: DecideApprovalInput, options?: ActorRequestOptions): Promise<Result<ApprovalDto>>",
+        "returns": {
+          "type": "Result<ApprovalDto>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napprovals.decide(organizationId: string, approvalId: string, input: DecideApprovalInput, options?: ActorRequestOptions): Promise<Result<ApprovalDto>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `approvalId` | `string` | Yes |  |\n| `input` | `DecideApprovalInput` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ApprovalDto>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/approvals.ts",
+          "symbol": "decide"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

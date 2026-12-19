@@ -1,0 +1,527 @@
+{
+  "batchId": "docs-proj-api-custom-modules-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+      "kind": "endpoint",
+      "title": "Delete a field",
+      "summary": "Delete a field through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/custom-module-field-not-found",
+          "projects/custom-module-not-found",
+          "projects/forbidden",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `fieldId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-field-not-found`\n- `projects/custom-module-not-found`\n- `projects/forbidden`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+      "kind": "endpoint",
+      "title": "Update a field",
+      "summary": "Update a field through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/custom-module-field-not-found",
+          "projects/custom-module-not-found",
+          "projects/forbidden",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `fieldId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-field-not-found`\n- `projects/custom-module-not-found`\n- `projects/forbidden`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+      "kind": "endpoint",
+      "title": "List records",
+      "summary": "List records through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/forbidden",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/custom-modules/:moduleId/records\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/forbidden`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+      "kind": "endpoint",
+      "title": "Create a record",
+      "summary": "Create a record through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/custom-field-option-invalid",
+          "projects/custom-field-value-invalid",
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/custom-module-status-not-found",
+          "projects/default-custom-module-status-required",
+          "projects/forbidden",
+          "projects/internal-error",
+          "projects/invalid-request",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/project-not-found",
+          "projects/required-custom-field-missing",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/custom-modules/:moduleId/records\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-field-option-invalid`\n- `projects/custom-field-value-invalid`\n- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/custom-module-status-not-found`\n- `projects/default-custom-module-status-required`\n- `projects/forbidden`\n- `projects/internal-error`\n- `projects/invalid-request`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/project-not-found`\n- `projects/required-custom-field-missing`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+      "kind": "endpoint",
+      "title": "Delete a record",
+      "summary": "Delete a record through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/custom-module-record-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `recordId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/custom-module-record-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+      "kind": "endpoint",
+      "title": "Retrieve a record",
+      "summary": "Retrieve a record through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/custom-module-record-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `recordId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/custom-module-record-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+      "kind": "endpoint",
+      "title": "Update a record",
+      "summary": "Update a record through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/custom-field-option-invalid",
+          "projects/custom-field-value-invalid",
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/custom-module-record-not-found",
+          "projects/custom-module-status-not-found",
+          "projects/invalid-request",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/project-not-found",
+          "projects/required-custom-field-missing",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `recordId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-field-option-invalid`\n- `projects/custom-field-value-invalid`\n- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/custom-module-record-not-found`\n- `projects/custom-module-status-not-found`\n- `projects/invalid-request`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/project-not-found`\n- `projects/required-custom-field-missing`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+      "kind": "endpoint",
+      "title": "List automation buttons",
+      "summary": "List automation buttons through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "moduleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/custom-module-forbidden",
+          "projects/custom-module-not-found",
+          "projects/custom-module-record-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `moduleId` | path | `string` | Yes |  |\n| `recordId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-module-forbidden`\n- `projects/custom-module-not-found`\n- `projects/custom-module-record-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-modules/custom-modules.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

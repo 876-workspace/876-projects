@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-reports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/reports",
+      "kind": "sdk-resource",
+      "title": "Reports",
+      "summary": "The reports resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "reports",
+        "package": "@876/billing",
+        "methods": [
+          "reports.catalog",
+          "reports.run",
+          "reports.salesSummary"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reports` is a resource of `@876/billing`. Call its methods on the client as `client.reports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reports.catalog`\n- `reports.run`\n- `reports.salesSummary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "reports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reports.catalog",
+      "kind": "sdk-method",
+      "title": "Catalog reports",
+      "summary": "Catalog reports with reports.catalog in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reports",
+        "qualifiedName": "reports.catalog",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reports.catalog(options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreports.catalog(options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reports.ts",
+          "symbol": "catalog"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reports.run",
+      "kind": "sdk-method",
+      "title": "Run reports",
+      "summary": "Run reports with reports.run in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reports",
+        "qualifiedName": "reports.run",
+        "parameters": [
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ReportQuery",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reports.run(key: string, query: ReportQuery, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreports.run(key: string, query: ReportQuery, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `key` | `string` | Yes |  |\n| `query` | `ReportQuery` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reports.ts",
+          "symbol": "run"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reports.salesSummary",
+      "kind": "sdk-method",
+      "title": "Sales summary",
+      "summary": "Sales summary with reports.salesSummary in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reports",
+        "qualifiedName": "reports.salesSummary",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReportRangeParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reports.salesSummary(params: ReportRangeParams, options?: RequestOptions | undefined): Promise<Result<SalesSummary>>",
+        "returns": {
+          "type": "Result<SalesSummary>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreports.salesSummary(params: ReportRangeParams, options?: RequestOptions | undefined): Promise<Result<SalesSummary>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReportRangeParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesSummary>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reports.ts",
+          "symbol": "salesSummary"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

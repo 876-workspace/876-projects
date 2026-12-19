@@ -1,0 +1,68 @@
+{
+  "batchId": "docs-proj-sdk-deliverables-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/deliverables.completeEvidence",
+      "kind": "sdk-method",
+      "title": "Complete evidence",
+      "summary": "Complete evidence with deliverables.completeEvidence in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliverables",
+        "qualifiedName": "deliverables.completeEvidence",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ sessionId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliverables.completeEvidence(org: string, id: string, input: { sessionId: string; }, options?: ActorRequestOptions): Promise<Result<{ id: string; status: string; owner_type: string; owner_id: string; original_name: string; content_type: string; size_bytes: number; sha256?: string | null | undefined; object_identity?: string | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ id: string; status: string; owner_type: string; owner_id: string; original_name: string; content_type: string; size_bytes: number; sha256?: string | null | undefined; object_identity?: string | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliverables.completeEvidence(org: string, id: string, input: { sessionId: string; }, options?: ActorRequestOptions): Promise<Result<{ id: string; status: string; owner_type: string; owner_id: string; original_name: string; content_type: string; size_bytes: number; sha256?: string | null | undefined; object_identity?: string | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `{ sessionId: string; }` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; status: string; owner_type: string; owner_id: string; original_name: string; content_type: string; size_bytes: number; sha256?: string | null | undefined; object_identity?: string | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/deliverables.ts",
+          "symbol": "completeEvidence"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "batchId": "docs-proj-sdk-customers-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/customers.unlinkProject",
+      "kind": "sdk-method",
+      "title": "Unlink project",
+      "summary": "Unlink project with customers.unlinkProject in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.unlinkProject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customers.unlinkProject(organizationId: string, projectId: string, linkId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.customer-project-link\"; id: string; projectId: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.customer-project-link\"; id: string; projectId: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.unlinkProject(organizationId: string, projectId: string, linkId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.customer-project-link\"; id: string; projectId: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `linkId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.customer-project-link\"; id: string; projectId: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/customers.ts",
+          "symbol": "unlinkProject"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

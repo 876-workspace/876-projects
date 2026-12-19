@@ -1,0 +1,145 @@
+{
+  "batchId": "docs-bill-sdk-documentsnapshots",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentSnapshots",
+      "kind": "sdk-resource",
+      "title": "Document snapshots",
+      "summary": "The documentSnapshots resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "documentSnapshots",
+        "package": "@876/billing",
+        "methods": [
+          "documentSnapshots.list",
+          "documentSnapshots.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentSnapshots` is a resource of `@876/billing`. Call its methods on the client as `client.documentSnapshots.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentSnapshots.list`\n- `documentSnapshots.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentSnapshots"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentSnapshots.list",
+      "kind": "sdk-method",
+      "title": "List document snapshots",
+      "summary": "List document snapshots with documentSnapshots.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentSnapshots",
+        "qualifiedName": "documentSnapshots.list",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentSnapshots.list(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSnapshots.list(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentSnapshots.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a document snapshot",
+      "summary": "Retrieve a document snapshot with documentSnapshots.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentSnapshots",
+        "qualifiedName": "documentSnapshots.retrieve",
+        "parameters": [
+          {
+            "name": "snapshotId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentSnapshots.retrieve(snapshotId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSnapshots.retrieve(snapshotId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `snapshotId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

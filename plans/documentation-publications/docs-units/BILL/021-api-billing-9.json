@@ -1,0 +1,880 @@
+{
+  "batchId": "docs-bill-api-billing-9",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /custom-fields/{customFieldId}/restore",
+      "kind": "endpoint",
+      "title": "Restore a deleted custom field",
+      "summary": "Reactivates the original definition with its key and saved values intact.",
+      "fields": {
+        "method": "POST",
+        "path": "/custom-fields/{customFieldId}/restore",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the custom field definition in the authorized workspace."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomField"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /custom-fields/{customFieldId}/restore\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes | Opaque identifier of the custom field definition in the authorized workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom field restored |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_custom_fields_customFieldId_restore"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /custom-fields/deleted",
+      "kind": "endpoint",
+      "title": "List deleted custom fields of a resource",
+      "summary": "Lists the soft-deleted definitions for one resource in the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/custom-fields/deleted",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "resource",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Selects the kind of Billing record bearing these definitions. One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Identifies this payload as a collection.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CustomField"
+                    },
+                    "description": "Matching definitions in display order.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "hasMore": {
+                    "type": "boolean",
+                    "const": false,
+                    "description": "Always false because the response is not paginated.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of matching definitions returned in the collection.",
+                    "examples": [
+                      0
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "API path and resource query identifying the requested collection.",
+                    "examples": [
+                      "/api/v1/custom-fields/deleted?resource=invoice"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "totalCount",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /custom-fields/deleted\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource` | query | `string` | Yes | Selects the kind of Billing record bearing these definitions. One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted custom fields |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_custom_fields_deleted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /custom-fields/reorder",
+      "kind": "endpoint",
+      "title": "Reorder the custom fields of a resource",
+      "summary": "Reorder the custom fields of a resource through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/custom-fields/reorder",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomFieldReorderParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Identifies this payload as a collection.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CustomField"
+                    },
+                    "description": "Matching definitions in display order.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "hasMore": {
+                    "type": "boolean",
+                    "const": false,
+                    "description": "Always false because the response is not paginated.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of matching definitions returned in the collection.",
+                    "examples": [
+                      0
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "API path and resource query identifying the requested collection.",
+                    "examples": [
+                      "/api/v1/custom-fields/deleted?resource=invoice"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "totalCount",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /custom-fields/reorder\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `resource` | `string` | Yes | One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n| `ids` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom fields in their new order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_custom_fields_reorder"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/unbilled-expenses",
+      "kind": "endpoint",
+      "title": "List unbilled expenses for a customer",
+      "summary": "Returns all unbilled customer-billable expense lines belonging to a customer, enriched with parent expense number, date, vendor, and computed billable amount…",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/unbilled-expenses",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose unbilled billable expense lines are listed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/UnbilledExpenseLineList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/unbilled-expenses\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose unbilled billable expense lines are listed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_customers_customerId_unbilled-expenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /document-preferences",
+      "kind": "endpoint",
+      "title": "List document default notes and terms",
+      "summary": "Returns the default customer note and terms and conditions for quotes, invoices, sales receipts, and credit notes.",
+      "fields": {
+        "method": "GET",
+        "path": "/document-preferences",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "document-preference"
+                        },
+                        "documentType": {
+                          "type": "string",
+                          "enum": [
+                            "quote",
+                            "invoice",
+                            "recurring-invoice",
+                            "sales-receipt",
+                            "credit-note"
+                          ]
+                        },
+                        "customerNote": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "termsAndConditions": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "documentType",
+                        "customerNote",
+                        "termsAndConditions",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /document-preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_document_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /document-preferences/{documentType}",
+      "kind": "endpoint",
+      "title": "Update document default notes and terms",
+      "summary": "Sets the default customer note and terms for one document type.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/document-preferences/{documentType}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"quote\" | \"invoice\" | \"recurring-invoice\" | \"sales-receipt\" | \"credit-note\"",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "customerNote": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 5000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "termsAndConditions": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 5000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "document-preference"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "quote",
+                      "invoice",
+                      "recurring-invoice",
+                      "sales-receipt",
+                      "credit-note"
+                    ]
+                  },
+                  "customerNote": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "termsAndConditions": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "updatedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "documentType",
+                  "customerNote",
+                  "termsAndConditions",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /document-preferences/{documentType}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `\"quote\" \\| \"invoice\" \\| \"recurring-invoice\" \\| \"sales-receipt\" \\| \"credit-note\"` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerNote` | `string \\| null` | No |  |\n| `termsAndConditions` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_document_preferences_documentType"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /exchange-rates",
+      "kind": "endpoint",
+      "title": "Delete a manual exchange rate",
+      "summary": "Delete a manual exchange rate through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/exchange-rates",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [
+          {
+            "name": "baseCurrency",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "quoteCurrency",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "effectiveDate",
+            "in": "query",
+            "type": "integer",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /exchange-rates\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `baseCurrency` | query | `string` | Yes |  |\n| `quoteCurrency` | query | `string` | Yes |  |\n| `effectiveDate` | query | `integer` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_exchange_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /exchange-rates",
+      "kind": "endpoint",
+      "title": "List recent exchange rates",
+      "summary": "List recent exchange rates through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/exchange-rates",
+        "auth": "Requires a tenant OAuth token with the `currencies:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "baseCurrency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "quoteCurrency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "effectiveDate": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "baseCurrency",
+                    "quoteCurrency",
+                    "effectiveDate",
+                    "rate",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /exchange-rates\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_exchange_rates"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

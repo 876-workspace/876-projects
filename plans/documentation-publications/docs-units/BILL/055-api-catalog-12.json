@@ -1,0 +1,637 @@
+{
+  "batchId": "docs-bill-api-catalog-12",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/stock-adjustments",
+      "kind": "endpoint",
+      "title": "Adjust item stock",
+      "summary": "Sets an absolute stock quantity or applies a signed delta with an auditable movement reason for a single-SKU tracked item.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/stock-adjustments",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemStockAdjustment"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/stock-adjustments\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `quantity` | `string` | No | Target absolute on-hand stock count; provide either `quantity` or `delta`, never both. |\n| `delta` | `string` | No | Signed relative stock count change (positive or negative); requires `reason` and excludes `quantity`. |\n| `locationId` | `string` | No | Optional stock location identifier; defaults to the organization primary stock location. |\n| `reason` | `\"received\" \\| \"sale\" \\| \"return\" \\| \"damaged\" \\| \"correction\" \\| \"transfer\" \\| \"restock\" \\| \"loss\" \\| \"manual\"` | No | Auditable movement reason; required when supplying `delta`. - `received`: Supplier receipt. - `sale`: Customer sale. - `return`: Customer return. - `damaged`: Damaged write-off. - `correction`: Cycle count reconciliation. - `transfer`: Inter-location transfer. - `restock`: Internal replenishment. - `loss`: Shrinkage or loss. - `manual`: Ad-hoc adjustment. |\n| `note` | `string \\| null` | No | Optional free-text audit note explaining the inventory adjustment. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item stock adjusted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_stock_adjustments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}/variants",
+      "kind": "endpoint",
+      "title": "List item variants",
+      "summary": "Returns all option-generated child variants belonging to a single parent catalog item.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}/variants",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}/variants\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_itemId_variants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}/variants/{variantId}",
+      "kind": "endpoint",
+      "title": "Retrieve item variant",
+      "summary": "Returns SKU, pricing overrides, shipping attributes, stock balance, options, and media for a single item variant.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}/variants/{variantId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}/variants/{variantId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_itemId_variants_variantId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /items/{itemId}/variants/{variantId}",
+      "kind": "endpoint",
+      "title": "Update item variant",
+      "summary": "Updates SKU, selling or cost price overrides, physical attributes, inventory policy, or active state on an item variant.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/items/{itemId}/variants/{variantId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /items/{itemId}/variants/{variantId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sku` | `string \\| null` | No | Updated Stock Keeping Unit for this variant, or null to clear. |\n| `defaultSellingAmount` | `integer \\| string \\| null` | No | Updated variant selling price in integer minor units; must pair with `defaultSellingCurrency`. |\n| `defaultSellingCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the variant selling price. |\n| `defaultCostAmount` | `integer \\| string \\| null` | No | Updated variant cost price in integer minor units; must pair with `defaultCostCurrency`. |\n| `defaultCostCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the variant cost price. |\n| `compareAtAmount` | `integer \\| string \\| null` | No | Optional original reference or strikethrough price in integer minor currency units; must be at least the selling amount. |\n| `requiresShipping` | `boolean \\| null` | No | Updated variant shipping requirement override, or null to inherit from the parent item. |\n| `weightValue` | `string \\| null` | No | Positive decimal string representing unit weight used for shipping rates and customs. |\n| `weightUnit` | `\"g\" \\| \"kg\" \\| \"lb\" \\| \"oz\" \\| null` | No | Optional mass unit for `weightValue`. - `g`: Grams. - `kg`: Kilograms. - `lb`: Pounds. - `oz`: Ounces. |\n| `hsCode` | `string \\| null` | No | Optional Harmonized System tariff code declared on international customs documentation. |\n| `countryOfOrigin` | `string \\| null` | No | Optional two-letter uppercase ISO 3166-1 alpha-2 country code where the item was manufactured. |\n| `inventoryPolicy` | `\"deny\" \\| \"continue\" \\| null` | No | Updated out-of-stock policy override for this variant, or null to inherit. - `deny`: Block orders when out of stock. - `continue`: Allow backorders. |\n| `isTaxable` | `boolean \\| null` | No | Updated variant taxability override, or null to inherit from the parent item. |\n| `unitPriceQuantityValue` | `string \\| null` | No | Updated net quantity contained in one sold variant unit for unit-price display. |\n| `unitPriceQuantityUnit` | `string \\| null` | No | Updated unit of measure paired with `unitPriceQuantityValue`. |\n| `unitPriceReferenceValue` | `string \\| null` | No | Updated reference quantity divisor used for comparative unit pricing. |\n| `unitPriceReferenceUnit` | `string \\| null` | No | Updated unit of measure paired with `unitPriceReferenceValue`. |\n| `isActive` | `boolean` | No | Whether this variant remains active and selectable for sales. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_items_itemId_variants_variantId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}/variants/{variantId}/media",
+      "kind": "endpoint",
+      "title": "List item variant media",
+      "summary": "Returns the ordered gallery of 876 Storage media assets attached to a specific item variant.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}/variants/{variantId}/media",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}/variants/{variantId}/media\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant media list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_itemId_variants_variantId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/variants/{variantId}/media",
+      "kind": "endpoint",
+      "title": "Attach item variant media",
+      "summary": "Links an uploaded 876 Storage file to a specific item variant gallery with optional display metadata.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/variants/{variantId}/media",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemMediaAttach"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/variants/{variantId}/media\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes | Canonical 876 Storage file identifier (`file_*`) to attach to the item or variant gallery. |\n| `position` | `integer` | No | Optional zero-based display position within the media gallery; appends to the end when omitted. |\n| `altText` | `string \\| null` | No | Optional accessible alternative text describing the image or media asset. |\n| `mediaType` | `\"image\" \\| \"video\" \\| \"external-video\" \\| \"model-3d\"` | No | Media asset format classification. - `image`: Still image. - `video`: Hosted video file. - `external-video`: External video embed. - `model-3d`: 3D model asset. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant media attached |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_variants_variantId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /items/{itemId}/variants/{variantId}/media",
+      "kind": "endpoint",
+      "title": "Reorder item variant media",
+      "summary": "Updates the display sequence of media assets attached to a specific item variant.",
+      "fields": {
+        "method": "PUT",
+        "path": "/items/{itemId}/variants/{variantId}/media",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemMediaReorder"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /items/{itemId}/variants/{variantId}/media\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fileIds` | `string[]` | Yes | Ordered list of attached storage file identifiers specifying the desired gallery display sequence. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant media reordered |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_items_itemId_variants_variantId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /items/{itemId}/variants/{variantId}/media/{fileId}",
+      "kind": "endpoint",
+      "title": "Detach item variant media",
+      "summary": "Detaches an 876 Storage media asset reference from a specific item variant gallery.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/items/{itemId}/variants/{variantId}/media/{fileId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the parent catalog item."
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target child item variant."
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Canonical 876 Storage file identifier (`file_*`) attached to the variant gallery."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /items/{itemId}/variants/{variantId}/media/{fileId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the parent catalog item. |\n| `variantId` | path | `string` | Yes | Opaque identifier of the target child item variant. |\n| `fileId` | path | `string` | Yes | Canonical 876 Storage file identifier (`file_*`) attached to the variant gallery. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant media detached |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_items_itemId_variants_variantId_media_fileId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

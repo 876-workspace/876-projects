@@ -1,0 +1,419 @@
+{
+  "batchId": "docs-bill-sdk-items-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/items.adjustStock",
+      "kind": "sdk-method",
+      "title": "Adjust stock",
+      "summary": "Adjust stock with items.adjustStock in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.adjustStock",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemStockAdjustmentParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.adjustStock(itemId: string, params: BillingItemStockAdjustmentParams, options?: RequestOptions | undefined): Promise<Result<BillingItem>>",
+        "returns": {
+          "type": "Result<BillingItem>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.adjustStock(itemId: string, params: BillingItemStockAdjustmentParams, options?: RequestOptions | undefined): Promise<Result<BillingItem>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `BillingItemStockAdjustmentParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItem>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "adjustStock"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.getPreferences",
+      "kind": "sdk-method",
+      "title": "Get preferences",
+      "summary": "Get preferences with items.getPreferences in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.getPreferences",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.getPreferences(options?: RequestOptions | undefined): Promise<Result<BillingItemPreferences>>",
+        "returns": {
+          "type": "Result<BillingItemPreferences>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.getPreferences(options?: RequestOptions | undefined): Promise<Result<BillingItemPreferences>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemPreferences>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "getPreferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.listUnits",
+      "kind": "sdk-method",
+      "title": "List units",
+      "summary": "List units with items.listUnits in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listUnits",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.listUnits(options?: RequestOptions | undefined): Promise<Result<BillingItemUnitList>>",
+        "returns": {
+          "type": "Result<BillingItemUnitList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listUnits(options?: RequestOptions | undefined): Promise<Result<BillingItemUnitList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemUnitList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "listUnits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.createUnit",
+      "kind": "sdk-method",
+      "title": "Create unit",
+      "summary": "Create unit with items.createUnit in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.createUnit",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemUnitCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.createUnit(params: BillingItemUnitCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemUnit>>",
+        "returns": {
+          "type": "Result<BillingItemUnit>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.createUnit(params: BillingItemUnitCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemUnit>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemUnitCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemUnit>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "createUnit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.updateUnit",
+      "kind": "sdk-method",
+      "title": "Update unit",
+      "summary": "Update unit with items.updateUnit in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updateUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemUnitUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.updateUnit(unitId: string, params: BillingItemUnitUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemUnit>>",
+        "returns": {
+          "type": "Result<BillingItemUnit>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updateUnit(unitId: string, params: BillingItemUnitUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemUnit>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `unitId` | `string` | Yes |  |\n| `params` | `BillingItemUnitUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemUnit>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "updateUnit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.updatePreferences",
+      "kind": "sdk-method",
+      "title": "Update preferences",
+      "summary": "Update preferences with items.updatePreferences in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updatePreferences",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemPreferencesUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.updatePreferences(params: BillingItemPreferencesUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemPreferences>>",
+        "returns": {
+          "type": "Result<BillingItemPreferences>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updatePreferences(params: BillingItemPreferencesUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemPreferences>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemPreferencesUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemPreferences>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "updatePreferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.listVariants",
+      "kind": "sdk-method",
+      "title": "List variants",
+      "summary": "List variants with items.listVariants in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listVariants",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Pick<BillingItemVariantListParams, \"active\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.listVariants(itemId: string, params?: Pick<BillingItemVariantListParams, \"active\">, options?: RequestOptions | undefined): Promise<Result<BillingItemVariantList>>",
+        "returns": {
+          "type": "Result<BillingItemVariantList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listVariants(itemId: string, params?: Pick<BillingItemVariantListParams, \"active\">, options?: RequestOptions | undefined): Promise<Result<BillingItemVariantList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `Pick<BillingItemVariantListParams, \"active\">` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemVariantList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "listVariants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.searchVariants",
+      "kind": "sdk-method",
+      "title": "Search variants",
+      "summary": "Search variants with items.searchVariants in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.searchVariants",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemVariantListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.searchVariants(params?: BillingItemVariantListParams, options?: RequestOptions | undefined): Promise<Result<BillingItemVariantList>>",
+        "returns": {
+          "type": "Result<BillingItemVariantList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.searchVariants(params?: BillingItemVariantListParams, options?: RequestOptions | undefined): Promise<Result<BillingItemVariantList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemVariantListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemVariantList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "searchVariants"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

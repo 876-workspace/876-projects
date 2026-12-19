@@ -1,0 +1,215 @@
+{
+  "batchId": "docs-bill-sdk-documenttemplateselections",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentTemplateSelections",
+      "kind": "sdk-resource",
+      "title": "Document template selections",
+      "summary": "The documentTemplateSelections resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "documentTemplateSelections",
+        "package": "@876/billing",
+        "methods": [
+          "documentTemplateSelections.retrieve",
+          "documentTemplateSelections.update",
+          "documentTemplateSelections.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentTemplateSelections` is a resource of `@876/billing`. Call its methods on the client as `client.documentTemplateSelections.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentTemplateSelections.retrieve`\n- `documentTemplateSelections.update`\n- `documentTemplateSelections.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentTemplateSelections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplateSelections.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a document template selection",
+      "summary": "Retrieve a document template selection with documentTemplateSelections.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.retrieve",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.retrieve(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.retrieve(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplateSelections.update",
+      "kind": "sdk-method",
+      "title": "Update a document template selection",
+      "summary": "Update a document template selection with documentTemplateSelections.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.update",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.update(documentType: string, resourceId: string, templateId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.update(documentType: string, resourceId: string, templateId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplateSelections.delete",
+      "kind": "sdk-method",
+      "title": "Delete a document template selection",
+      "summary": "Delete a document template selection with documentTemplateSelections.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.delete",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.delete(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.delete(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "batchId": "docs-proj-sdk-changeentries",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/changeEntries",
+      "kind": "sdk-resource",
+      "title": "Change entries",
+      "summary": "The changeEntries resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "changeEntries",
+        "package": "@876/projects",
+        "methods": [
+          "changeEntries.create",
+          "changeEntries.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`changeEntries` is a resource of `@876/projects`. Call its methods on the client as `client.changeEntries.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `changeEntries.create`\n- `changeEntries.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "changeEntries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeEntries.create",
+      "kind": "sdk-method",
+      "title": "Create a change entry",
+      "summary": "Create a change entry with changeEntries.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeEntries",
+        "qualifiedName": "changeEntries.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateChangeEntryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeEntries.create(organizationId: string, projectId: string, unitId: string, input: CreateChangeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeEntries.create(organizationId: string, projectId: string, unitId: string, input: CreateChangeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `input` | `CreateChangeEntryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/changeEntries.list",
+      "kind": "sdk-method",
+      "title": "List change entries",
+      "summary": "List change entries with changeEntries.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "changeEntries",
+        "qualifiedName": "changeEntries.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ unreleased?: boolean | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "changeEntries.list(organizationId: string, projectId: string, unitId: string, query?: { unreleased?: boolean | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchangeEntries.list(organizationId: string, projectId: string, unitId: string, query?: { unreleased?: boolean | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unitId` | `string` | Yes |  |\n| `query` | `{ unreleased?: boolean \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.change_entry\"; id: string; releaseUnitId: string; releaseId: string | null; bump: \"minor\" | \"patch\"; category: \"added\" | \"removed\" | \"fixed\" | \"deprecated\" | \"security\" | \"changed\"; summary: string; userVisible: boolean; breaking: boolean; migration: string | null; source: string; commitSha: string | null; pullRequestUrl: string | null; issueId: string | null; executionId: string | null; createdByUserId: string | null; createdByExecutionId: string | null; createdAt: number; warnings?: { view: string; code: string; message: string; locale?: string | undefined; }[] | undefined; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

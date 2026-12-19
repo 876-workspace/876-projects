@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-14",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-deliverable-not-found",
+      "kind": "error",
+      "title": "Customers deliverable not found",
+      "summary": "The deliverable could not be found.",
+      "fields": {
+        "code": "projects/customers-deliverable-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The deliverable could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-deliverable-not-found` · HTTP 404\n\nThe deliverable could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-deliverable-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-deliverable-release-mismatch",
+      "kind": "error",
+      "title": "Customers deliverable release mismatch",
+      "summary": "The referenced release does not belong to the deliverable project.",
+      "fields": {
+        "code": "projects/customers-deliverable-release-mismatch",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The referenced release does not belong to the deliverable project.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-deliverable-release-mismatch` · HTTP 422\n\nThe referenced release does not belong to the deliverable project."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-deliverable-release-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-document-audience-forbidden",
+      "kind": "error",
+      "title": "Customers document audience forbidden",
+      "summary": "The requested storage caller is not permitted for this document audience.",
+      "fields": {
+        "code": "projects/customers-document-audience-forbidden",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The requested storage caller is not permitted for this document audience.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-document-audience-forbidden` · HTTP 403\n\nThe requested storage caller is not permitted for this document audience."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-document-audience-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-document-entry-invalid-reference",
+      "kind": "error",
+      "title": "Customers document entry invalid reference",
+      "summary": "The document register entry references a non-existent or invalid subject or document.",
+      "fields": {
+        "code": "projects/customers-document-entry-invalid-reference",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The document register entry references a non-existent or invalid subject or document.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-document-entry-invalid-reference` · HTTP 422\n\nThe document register entry references a non-existent or invalid subject or document."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-document-entry-invalid-reference"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-document-entry-not-found",
+      "kind": "error",
+      "title": "Customers document entry not found",
+      "summary": "The document register entry could not be found.",
+      "fields": {
+        "code": "projects/customers-document-entry-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The document register entry could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-document-entry-not-found` · HTTP 404\n\nThe document register entry could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-document-entry-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-documents-unavailable",
+      "kind": "error",
+      "title": "Customers documents unavailable",
+      "summary": "The Documents service is unavailable.",
+      "fields": {
+        "code": "projects/customers-documents-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The Documents service is unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-documents-unavailable` · HTTP 502\n\nThe Documents service is unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-documents-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-engagement-not-found",
+      "kind": "error",
+      "title": "Customers engagement not found",
+      "summary": "The engagement could not be found.",
+      "fields": {
+        "code": "projects/customers-engagement-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The engagement could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-engagement-not-found` · HTTP 404\n\nThe engagement could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-engagement-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-engagement-project-conflict",
+      "kind": "error",
+      "title": "Customers engagement project conflict",
+      "summary": "This project is already linked to the engagement.",
+      "fields": {
+        "code": "projects/customers-engagement-project-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This project is already linked to the engagement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-engagement-project-conflict` · HTTP 409\n\nThis project is already linked to the engagement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-engagement-project-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

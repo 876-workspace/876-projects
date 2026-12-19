@@ -1,0 +1,455 @@
+{
+  "batchId": "docs-proj-sdk-timeentries-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/timeEntries",
+      "kind": "sdk-resource",
+      "title": "Time entries",
+      "summary": "The timeEntries resource of the 876 Projects SDK, with 9 methods.",
+      "fields": {
+        "name": "timeEntries",
+        "package": "@876/projects",
+        "methods": [
+          "timeEntries.list",
+          "timeEntries.create",
+          "timeEntries.retrieve",
+          "timeEntries.update",
+          "timeEntries.delete",
+          "timeEntries.startTimer",
+          "timeEntries.stopTimer",
+          "timeEntries.currentTimer",
+          "timeEntries.summary"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timeEntries` is a resource of `@876/projects`. Call its methods on the client as `client.timeEntries.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timeEntries.list`\n- `timeEntries.create`\n- `timeEntries.retrieve`\n- `timeEntries.update`\n- `timeEntries.delete`\n- `timeEntries.startTimer`\n- `timeEntries.stopTimer`\n- `timeEntries.currentTimer`\n- `timeEntries.summary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "timeEntries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.list",
+      "kind": "sdk-method",
+      "title": "List time entries",
+      "summary": "List time entries with timeEntries.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListTimeEntriesQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.list(organizationId: string, query?: ListTimeEntriesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.list(organizationId: string, query?: ListTimeEntriesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListTimeEntriesQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.create",
+      "kind": "sdk-method",
+      "title": "Create a time entry",
+      "summary": "Create a time entry with timeEntries.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateTimeEntryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.create(organizationId: string, input: CreateTimeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.create(organizationId: string, input: CreateTimeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateTimeEntryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a time entry",
+      "summary": "Retrieve a time entry with timeEntries.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.retrieve(organizationId: string, timeEntryId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.retrieve(organizationId: string, timeEntryId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timeEntryId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.update",
+      "kind": "sdk-method",
+      "title": "Update a time entry",
+      "summary": "Update a time entry with timeEntries.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateTimeEntryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.update(organizationId: string, timeEntryId: string, userId: string, input: UpdateTimeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.update(organizationId: string, timeEntryId: string, userId: string, input: UpdateTimeEntryInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timeEntryId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `input` | `UpdateTimeEntryInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.delete",
+      "kind": "sdk-method",
+      "title": "Delete a time entry",
+      "summary": "Delete a time entry with timeEntries.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.delete(organizationId: string, timeEntryId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.delete(organizationId: string, timeEntryId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timeEntryId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.startTimer",
+      "kind": "sdk-method",
+      "title": "Start timer",
+      "summary": "Start timer with timeEntries.startTimer in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.startTimer",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "StartTimerInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.startTimer(organizationId: string, input: StartTimerInput, options?: RequestOptions): Promise<Result<{ stopped: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null; started: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }; }>>",
+        "returns": {
+          "type": "Result<{ stopped: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null; started: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.startTimer(organizationId: string, input: StartTimerInput, options?: RequestOptions): Promise<Result<{ stopped: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null; started: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `StartTimerInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ stopped: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null; started: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "startTimer"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.stopTimer",
+      "kind": "sdk-method",
+      "title": "Stop timer",
+      "summary": "Stop timer with timeEntries.stopTimer in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.stopTimer",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "StopTimerInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.stopTimer(organizationId: string, input: StopTimerInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.stopTimer(organizationId: string, input: StopTimerInput, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `StopTimerInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "stopTimer"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

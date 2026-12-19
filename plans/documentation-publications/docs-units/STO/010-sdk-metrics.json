@@ -1,0 +1,82 @@
+{
+  "batchId": "docs-sto-sdk-metrics",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/metrics",
+      "kind": "sdk-resource",
+      "title": "Metrics",
+      "summary": "The metrics resource of the 876 Storage SDK, with 1 method.",
+      "fields": {
+        "name": "metrics",
+        "package": "@876/storage",
+        "methods": [
+          "metrics.query"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`metrics` is a resource of `@876/storage`. Call its methods on the client as `client.metrics.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `metrics.query`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/operator.ts",
+          "symbol": "metrics"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/metrics.query",
+      "kind": "sdk-method",
+      "title": "Query metrics",
+      "summary": "Query metrics with metrics.query in the 876 Storage SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.query",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "{ metrics: MetricRequest[]; organizationId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "metrics.query(input: { metrics: MetricRequest[]; organizationId?: string | undefined; }): Promise<StorageResult<unknown>>",
+        "returns": {
+          "type": "StorageResult<unknown>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/admin/metrics/query",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.query(input: { metrics: MetricRequest[]; organizationId?: string | undefined; }): Promise<StorageResult<unknown>>\n```\n\nCalls the `metrics/query` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `{ metrics: MetricRequest[]; organizationId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/operations.ts",
+          "symbol": "query"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

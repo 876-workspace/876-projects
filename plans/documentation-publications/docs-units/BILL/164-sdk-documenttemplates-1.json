@@ -1,0 +1,414 @@
+{
+  "batchId": "docs-bill-sdk-documenttemplates-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documentTemplates",
+      "kind": "sdk-resource",
+      "title": "Document templates",
+      "summary": "The documentTemplates resource of the 876 Billing SDK, with 10 methods.",
+      "fields": {
+        "name": "documentTemplates",
+        "package": "@876/billing",
+        "methods": [
+          "documentTemplates.previewPdf",
+          "documentTemplates.list",
+          "documentTemplates.create",
+          "documentTemplates.retrieve",
+          "documentTemplates.update",
+          "documentTemplates.delete",
+          "documentTemplates.clone",
+          "documentTemplates.setStatus",
+          "documentTemplates.setDefault",
+          "documentTemplates.resolve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentTemplates` is a resource of `@876/billing`. Call its methods on the client as `client.documentTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentTemplates.previewPdf`\n- `documentTemplates.list`\n- `documentTemplates.create`\n- `documentTemplates.retrieve`\n- `documentTemplates.update`\n- `documentTemplates.delete`\n- `documentTemplates.clone`\n- `documentTemplates.setStatus`\n- `documentTemplates.setDefault`\n- `documentTemplates.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documentTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.previewPdf",
+      "kind": "sdk-method",
+      "title": "Preview PDF",
+      "summary": "Preview PDF with documentTemplates.previewPdf in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.previewPdf",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentTemplatePdfPreview",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.previewPdf(params: DocumentTemplatePdfPreview, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>",
+        "returns": {
+          "type": "Result<DownloadedFile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.previewPdf(params: DocumentTemplatePdfPreview, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentTemplatePdfPreview` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DownloadedFile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "previewPdf"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.list",
+      "kind": "sdk-method",
+      "title": "List document templates",
+      "summary": "List document templates with documentTemplates.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentTemplateListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.list(params?: DocumentTemplateListParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.list(params?: DocumentTemplateListParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentTemplateListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create a document template",
+      "summary": "Create a document template with documentTemplates.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentTemplateCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.create(params: DocumentTemplateCreateParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.create(params: DocumentTemplateCreateParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentTemplateCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a document template",
+      "summary": "Retrieve a document template with documentTemplates.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.retrieve",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.retrieve(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.retrieve(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update a document template",
+      "summary": "Update a document template with documentTemplates.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.update",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentTemplateUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.update(templateId: string, params: DocumentTemplateUpdateParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.update(templateId: string, params: DocumentTemplateUpdateParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `DocumentTemplateUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a document template",
+      "summary": "Delete a document template with documentTemplates.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.delete",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.delete(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.delete(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.clone",
+      "kind": "sdk-method",
+      "title": "Clone document templates",
+      "summary": "Clone document templates with documentTemplates.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.clone",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentTemplateCloneParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.clone(templateId: string, params?: DocumentTemplateCloneParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.clone(templateId: string, params?: DocumentTemplateCloneParams, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `DocumentTemplateCloneParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

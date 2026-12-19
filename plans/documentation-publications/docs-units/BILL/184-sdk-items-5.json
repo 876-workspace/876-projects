@@ -1,0 +1,359 @@
+{
+  "batchId": "docs-bill-sdk-items-5",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/items.listVariantMedia",
+      "kind": "sdk-method",
+      "title": "List variant media",
+      "summary": "List variant media with items.listVariantMedia in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.listVariantMedia(itemId: string, variantId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>",
+        "returns": {
+          "type": "Result<BillingItemMediaList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listVariantMedia(itemId: string, variantId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemMediaList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "listVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.attachVariantMedia",
+      "kind": "sdk-method",
+      "title": "Attach variant media",
+      "summary": "Attach variant media with items.attachVariantMedia in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.attachVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemMediaAttachParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.attachVariantMedia(itemId: string, variantId: string, params: BillingItemMediaAttachParams, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>",
+        "returns": {
+          "type": "Result<BillingItemMediaList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.attachVariantMedia(itemId: string, variantId: string, params: BillingItemMediaAttachParams, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `params` | `BillingItemMediaAttachParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemMediaList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "attachVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.reorderVariantMedia",
+      "kind": "sdk-method",
+      "title": "Reorder variant media",
+      "summary": "Reorder variant media with items.reorderVariantMedia in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.reorderVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemMediaReorderParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.reorderVariantMedia(itemId: string, variantId: string, params: BillingItemMediaReorderParams, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>",
+        "returns": {
+          "type": "Result<BillingItemMediaList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.reorderVariantMedia(itemId: string, variantId: string, params: BillingItemMediaReorderParams, options?: RequestOptions | undefined): Promise<Result<BillingItemMediaList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `params` | `BillingItemMediaReorderParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemMediaList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "reorderVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.removeVariantMedia",
+      "kind": "sdk-method",
+      "title": "Remove variant media",
+      "summary": "Remove variant media with items.removeVariantMedia in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.removeVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.removeVariantMedia(itemId: string, variantId: string, fileId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemMedia>>",
+        "returns": {
+          "type": "Result<DeletedBillingItemMedia>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.removeVariantMedia(itemId: string, variantId: string, fileId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemMedia>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingItemMedia>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "removeVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.delete",
+      "kind": "sdk-method",
+      "title": "Delete an item",
+      "summary": "Delete an item with items.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.delete",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.delete(itemId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItem>>",
+        "returns": {
+          "type": "Result<DeletedBillingItem>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.delete(itemId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItem>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingItem>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/items.salesSummary",
+      "kind": "sdk-method",
+      "title": "Sales summary",
+      "summary": "Sales summary with items.salesSummary in the 876 Billing SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.salesSummary",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemSalesSummaryParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.salesSummary(itemId: string, params?: ItemSalesSummaryParams, options?: RequestOptions | undefined): Promise<Result<ItemSalesSummary>>",
+        "returns": {
+          "type": "Result<ItemSalesSummary>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.salesSummary(itemId: string, params?: ItemSalesSummaryParams, options?: RequestOptions | undefined): Promise<Result<ItemSalesSummary>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `params` | `ItemSalesSummaryParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ItemSalesSummary>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/items.ts",
+          "symbol": "salesSummary"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

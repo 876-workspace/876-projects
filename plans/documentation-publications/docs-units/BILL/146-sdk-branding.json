@@ -1,0 +1,133 @@
+{
+  "batchId": "docs-bill-sdk-branding",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/branding",
+      "kind": "sdk-resource",
+      "title": "Branding",
+      "summary": "The branding resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "branding",
+        "package": "@876/billing",
+        "methods": [
+          "branding.retrieve",
+          "branding.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`branding` is a resource of `@876/billing`. Call its methods on the client as `client.branding.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `branding.retrieve`\n- `branding.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "branding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/branding.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a branding",
+      "summary": "Retrieve a branding with branding.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "branding",
+        "qualifiedName": "branding.retrieve",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "branding.retrieve(options?: RequestOptions | undefined): Promise<Result<any>>",
+        "returns": {
+          "type": "Result<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbranding.retrieve(options?: RequestOptions | undefined): Promise<Result<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/branding.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/branding.update",
+      "kind": "sdk-method",
+      "title": "Update a branding",
+      "summary": "Update a branding with branding.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "branding",
+        "qualifiedName": "branding.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BrandingUpdate",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "branding.update(params: BrandingUpdate, options?: RequestOptions | undefined): Promise<Result<any>>",
+        "returns": {
+          "type": "Result<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbranding.update(params: BrandingUpdate, options?: RequestOptions | undefined): Promise<Result<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BrandingUpdate` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/branding.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

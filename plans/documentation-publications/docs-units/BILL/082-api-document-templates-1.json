@@ -1,0 +1,1096 @@
+{
+  "batchId": "docs-bill-api-document-templates-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /branding",
+      "kind": "endpoint",
+      "title": "Retrieve branding",
+      "summary": "Retrieve branding through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/branding",
+        "auth": "Requires a tenant OAuth token with the `settings:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "branding"
+                  },
+                  "accentColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$",
+                    "description": "Primary six-digit lowercase hex brand accent color applied to documents and workspace chrome.",
+                    "examples": [
+                      "#2563eb"
+                    ]
+                  },
+                  "appearance": {
+                    "type": "string",
+                    "enum": [
+                      "system",
+                      "light",
+                      "dark"
+                    ],
+                    "description": "Default organization color-scheme preference.\n- `system`: Follow operating system setting.\n- `light`: Light appearance.\n- `dark`: Dark appearance.",
+                    "examples": [
+                      "system"
+                    ],
+                    "x-enum-descriptions": {
+                      "system": "Follow the member device operating-system appearance preference.",
+                      "light": "Default to the light color theme across finance apps.",
+                      "dark": "Default to the dark color theme across finance apps."
+                    }
+                  },
+                  "sidebarTone": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ],
+                    "description": "Visual tone of the primary navigation sidebar pane.\n- `light`: Light sidebar pane.\n- `dark`: High-contrast dark sidebar pane.",
+                    "examples": [
+                      "light"
+                    ],
+                    "x-enum-descriptions": {
+                      "light": "Render the workspace sidebar using the light surface palette.",
+                      "dark": "Render the workspace sidebar using the dark surface palette."
+                    }
+                  },
+                  "showPoweredBy": {
+                    "type": "boolean",
+                    "description": "When true, displays a subtle Powered by 876 attribution footer on rendered PDFs, emails, and shared pages.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "updatedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "accentColor",
+                  "appearance",
+                  "sidebarTone",
+                  "showPoweredBy",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /branding\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_branding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /branding",
+      "kind": "endpoint",
+      "title": "Update branding",
+      "summary": "Update branding through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/branding",
+        "auth": "Requires a tenant OAuth token with the `settings:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "accentColor": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$",
+              "description": "Primary six-digit lowercase hex brand accent color applied to documents and workspace chrome.",
+              "examples": [
+                "#2563eb"
+              ]
+            },
+            "appearance": {
+              "type": "string",
+              "enum": [
+                "system",
+                "light",
+                "dark"
+              ],
+              "description": "Default organization color-scheme preference.\n- `system`: Follow operating system setting.\n- `light`: Light appearance.\n- `dark`: Dark appearance.",
+              "examples": [
+                "system"
+              ],
+              "x-enum-descriptions": {
+                "system": "Follow the member device operating-system appearance preference.",
+                "light": "Default to the light color theme across finance apps.",
+                "dark": "Default to the dark color theme across finance apps."
+              }
+            },
+            "sidebarTone": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "description": "Visual tone of the primary navigation sidebar pane.\n- `light`: Light sidebar pane.\n- `dark`: High-contrast dark sidebar pane.",
+              "examples": [
+                "light"
+              ],
+              "x-enum-descriptions": {
+                "light": "Render the workspace sidebar using the light surface palette.",
+                "dark": "Render the workspace sidebar using the dark surface palette."
+              }
+            },
+            "showPoweredBy": {
+              "type": "boolean",
+              "description": "When true, displays a subtle Powered by 876 attribution footer on rendered PDFs, emails, and shared pages.",
+              "examples": [
+                false
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "branding"
+                  },
+                  "accentColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$",
+                    "description": "Primary six-digit lowercase hex brand accent color applied to documents and workspace chrome.",
+                    "examples": [
+                      "#2563eb"
+                    ]
+                  },
+                  "appearance": {
+                    "type": "string",
+                    "enum": [
+                      "system",
+                      "light",
+                      "dark"
+                    ],
+                    "description": "Default organization color-scheme preference.\n- `system`: Follow operating system setting.\n- `light`: Light appearance.\n- `dark`: Dark appearance.",
+                    "examples": [
+                      "system"
+                    ],
+                    "x-enum-descriptions": {
+                      "system": "Follow the member device operating-system appearance preference.",
+                      "light": "Default to the light color theme across finance apps.",
+                      "dark": "Default to the dark color theme across finance apps."
+                    }
+                  },
+                  "sidebarTone": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ],
+                    "description": "Visual tone of the primary navigation sidebar pane.\n- `light`: Light sidebar pane.\n- `dark`: High-contrast dark sidebar pane.",
+                    "examples": [
+                      "light"
+                    ],
+                    "x-enum-descriptions": {
+                      "light": "Render the workspace sidebar using the light surface palette.",
+                      "dark": "Render the workspace sidebar using the dark surface palette."
+                    }
+                  },
+                  "showPoweredBy": {
+                    "type": "boolean",
+                    "description": "When true, displays a subtle Powered by 876 attribution footer on rendered PDFs, emails, and shared pages.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "updatedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "accentColor",
+                  "appearance",
+                  "sidebarTone",
+                  "showPoweredBy",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /branding\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `accentColor` | `string` | No | Primary six-digit lowercase hex brand accent color applied to documents and workspace chrome. |\n| `appearance` | `\"system\" \\| \"light\" \\| \"dark\"` | No | Default organization color-scheme preference. - `system`: Follow operating system setting. - `light`: Light appearance. - `dark`: Dark appearance. |\n| `sidebarTone` | `\"light\" \\| \"dark\"` | No | Visual tone of the primary navigation sidebar pane. - `light`: Light sidebar pane. - `dark`: High-contrast dark sidebar pane. |\n| `showPoweredBy` | `boolean` | No | When true, displays a subtle Powered by 876 attribution footer on rendered PDFs, emails, and shared pages. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_branding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /customers/{customerId}/document-templates",
+      "kind": "endpoint",
+      "title": "List customer document templates",
+      "summary": "List customer document templates through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/customers/{customerId}/document-templates",
+        "auth": "Requires a tenant OAuth token with the `customers:read` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "customer-document-template"
+                        },
+                        "customerId": {
+                          "type": "string"
+                        },
+                        "documentType": {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "quote",
+                            "sales-receipt",
+                            "credit-note",
+                            "payment-receipt",
+                            "customer-statement",
+                            "delivery-note",
+                            "packing-slip",
+                            "expense"
+                          ],
+                          "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                          "examples": [
+                            "expense"
+                          ],
+                          "x-enum-descriptions": {
+                            "invoice": "Customer invoice document template.",
+                            "quote": "Customer quote or commercial estimate template.",
+                            "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                            "credit-note": "Customer credit note document template.",
+                            "payment-receipt": "Customer payment receipt acknowledgment template.",
+                            "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                            "delivery-note": "Warehouse or shipment delivery note template.",
+                            "packing-slip": "Order fulfillment packing slip template.",
+                            "expense": "Internal workspace expense voucher template."
+                          }
+                        },
+                        "templateId": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "customerId",
+                        "documentType",
+                        "templateId",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /customers/{customerId}/document-templates\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_customers_customerId_document_templates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /customers/{customerId}/document-templates/{documentType}",
+      "kind": "endpoint",
+      "title": "Clear customer document template",
+      "summary": "Clear customer document template through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/customers/{customerId}/document-templates/{documentType}",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\" | \"expense\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "customer-document-template"
+                  },
+                  "customerId": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "quote",
+                      "sales-receipt",
+                      "credit-note",
+                      "payment-receipt",
+                      "customer-statement",
+                      "delivery-note",
+                      "packing-slip",
+                      "expense"
+                    ],
+                    "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                    "examples": [
+                      "expense"
+                    ],
+                    "x-enum-descriptions": {
+                      "invoice": "Customer invoice document template.",
+                      "quote": "Customer quote or commercial estimate template.",
+                      "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                      "credit-note": "Customer credit note document template.",
+                      "payment-receipt": "Customer payment receipt acknowledgment template.",
+                      "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                      "delivery-note": "Warehouse or shipment delivery note template.",
+                      "packing-slip": "Order fulfillment packing slip template.",
+                      "expense": "Internal workspace expense voucher template."
+                    }
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "customerId",
+                  "documentType",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /customers/{customerId}/document-templates/{documentType}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\" \\| \"expense\"` | Yes | Financial document type rendered by this template. - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. - `expense`: Expense voucher. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_customers_customerId_document_templates_documentType"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /customers/{customerId}/document-templates/{documentType}",
+      "kind": "endpoint",
+      "title": "Set customer document template",
+      "summary": "Set customer document template through the Billing API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/customers/{customerId}/document-templates/{documentType}",
+        "auth": "Requires a tenant OAuth token with the `customers:write` permission.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\" | \"expense\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "templateId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "templateId"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "customer-document-template"
+                  },
+                  "customerId": {
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "quote",
+                      "sales-receipt",
+                      "credit-note",
+                      "payment-receipt",
+                      "customer-statement",
+                      "delivery-note",
+                      "packing-slip",
+                      "expense"
+                    ],
+                    "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                    "examples": [
+                      "expense"
+                    ],
+                    "x-enum-descriptions": {
+                      "invoice": "Customer invoice document template.",
+                      "quote": "Customer quote or commercial estimate template.",
+                      "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                      "credit-note": "Customer credit note document template.",
+                      "payment-receipt": "Customer payment receipt acknowledgment template.",
+                      "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                      "delivery-note": "Warehouse or shipment delivery note template.",
+                      "packing-slip": "Order fulfillment packing slip template.",
+                      "expense": "Internal workspace expense voucher template."
+                    }
+                  },
+                  "templateId": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "customerId",
+                  "documentType",
+                  "templateId",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /customers/{customerId}/document-templates/{documentType}\n```\n\nWho can call it: Requires a tenant OAuth token with the `customers:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\" \\| \"expense\"` | Yes | Financial document type rendered by this template. - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. - `expense`: Expense voucher. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_customers_customerId_document_templates_documentType"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /document-snapshots",
+      "kind": "endpoint",
+      "title": "List document snapshots",
+      "summary": "List document snapshots through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/document-snapshots",
+        "auth": "Requires a tenant OAuth token with the `settings:read` permission.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\" | \"expense\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher."
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DocumentSnapshotMetadata"
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /document-snapshots\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | query | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\" \\| \"expense\"` | Yes | Financial document type rendered by this template. - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. - `expense`: Expense voucher. |\n| `resourceId` | query | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_document_snapshots"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /document-snapshots/{snapshotId}",
+      "kind": "endpoint",
+      "title": "Retrieve document snapshot",
+      "summary": "Retrieve document snapshot through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/document-snapshots/{snapshotId}",
+        "auth": "Requires a tenant OAuth token with the `settings:read` permission.",
+        "params": [
+          {
+            "name": "snapshotId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentSnapshot"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /document-snapshots/{snapshotId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `snapshotId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_document_snapshots_snapshotId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /document-template-selections/{documentType}/{resourceId}",
+      "kind": "endpoint",
+      "title": "Clear document template selection",
+      "summary": "Clear document template selection through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/document-template-selections/{documentType}/{resourceId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\" | \"delivery-note\" | \"packing-slip\" | \"expense\"",
+            "required": true,
+            "default": null,
+            "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "document-template-selection"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "quote",
+                      "sales-receipt",
+                      "credit-note",
+                      "payment-receipt",
+                      "customer-statement",
+                      "delivery-note",
+                      "packing-slip",
+                      "expense"
+                    ],
+                    "description": "Financial document type rendered by this template.\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Payment receipt.\n- `customer-statement`: Customer statement.\n- `delivery-note`: Delivery note.\n- `packing-slip`: Packing slip.\n- `expense`: Expense voucher.",
+                    "examples": [
+                      "expense"
+                    ],
+                    "x-enum-descriptions": {
+                      "invoice": "Customer invoice document template.",
+                      "quote": "Customer quote or commercial estimate template.",
+                      "sales-receipt": "Immediately paid customer Sales Receipt template.",
+                      "credit-note": "Customer credit note document template.",
+                      "payment-receipt": "Customer payment receipt acknowledgment template.",
+                      "customer-statement": "Account ledger or unpaid balance customer statement template.",
+                      "delivery-note": "Warehouse or shipment delivery note template.",
+                      "packing-slip": "Order fulfillment packing slip template.",
+                      "expense": "Internal workspace expense voucher template."
+                    }
+                  },
+                  "resourceId": {
+                    "type": "string"
+                  },
+                  "templateId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "updatedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "documentType",
+                  "resourceId",
+                  "templateId",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /document-template-selections/{documentType}/{resourceId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\" \\| \"expense\"` | Yes | Financial document type rendered by this template. - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. - `expense`: Expense voucher. |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_document_template_selections_documentType_resourceId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

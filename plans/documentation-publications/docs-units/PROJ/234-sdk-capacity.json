@@ -1,0 +1,267 @@
+{
+  "batchId": "docs-proj-sdk-capacity",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/capacity",
+      "kind": "sdk-resource",
+      "title": "Capacity",
+      "summary": "The capacity resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "capacity",
+        "package": "@876/projects",
+        "methods": [
+          "capacity.list",
+          "capacity.create",
+          "capacity.update",
+          "capacity.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`capacity` is a resource of `@876/projects`. Call its methods on the client as `client.capacity.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `capacity.list`\n- `capacity.create`\n- `capacity.update`\n- `capacity.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "capacity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/capacity.list",
+      "kind": "sdk-method",
+      "title": "List capacity",
+      "summary": "List capacity with capacity.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "capacity",
+        "qualifiedName": "capacity.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListCapacitiesQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "capacity.list(organizationId: string, query?: ListCapacitiesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncapacity.list(organizationId: string, query?: ListCapacitiesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListCapacitiesQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/capacity.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/capacity.create",
+      "kind": "sdk-method",
+      "title": "Create a capacity",
+      "summary": "Create a capacity with capacity.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "capacity",
+        "qualifiedName": "capacity.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateCapacityInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "capacity.create(organizationId: string, input: CreateCapacityInput, options?: RequestOptions): Promise<Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncapacity.create(organizationId: string, input: CreateCapacityInput, options?: RequestOptions): Promise<Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateCapacityInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/capacity.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/capacity.update",
+      "kind": "sdk-method",
+      "title": "Update a capacity",
+      "summary": "Update a capacity with capacity.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "capacity",
+        "qualifiedName": "capacity.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capacityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateCapacityInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "capacity.update(organizationId: string, capacityId: string, input: UpdateCapacityInput, options?: RequestOptions): Promise<Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncapacity.update(organizationId: string, capacityId: string, input: UpdateCapacityInput, options?: RequestOptions): Promise<Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capacityId` | `string` | Yes |  |\n| `input` | `UpdateCapacityInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.member-capacity\"; id: string; tenantId: string; userId: string; minutesPerWeek: number; effectiveFrom: number; effectiveTo: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/capacity.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/capacity.delete",
+      "kind": "sdk-method",
+      "title": "Delete a capacity",
+      "summary": "Delete a capacity with capacity.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "capacity",
+        "qualifiedName": "capacity.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "capacityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "capacity.delete(organizationId: string, capacityId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncapacity.delete(organizationId: string, capacityId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `capacityId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/capacity.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

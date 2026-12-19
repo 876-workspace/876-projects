@@ -1,0 +1,113 @@
+{
+  "batchId": "docs-bill-sdk-pricelists-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/priceLists.update",
+      "kind": "sdk-method",
+      "title": "Update a price list",
+      "summary": "Update a price list with priceLists.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PriceListUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.update(id: string, params: PriceListUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.update(id: string, params: PriceListUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `PriceListUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/priceLists.delete",
+      "kind": "sdk-method",
+      "title": "Delete a price list",
+      "summary": "Delete a price list with priceLists.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>",
+        "returns": {
+          "type": "Result<CatalogDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

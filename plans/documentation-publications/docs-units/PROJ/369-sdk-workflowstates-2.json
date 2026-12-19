@@ -1,0 +1,320 @@
+{
+  "batchId": "docs-proj-sdk-workflowstates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/workflowStates.updateTeamState",
+      "kind": "sdk-method",
+      "title": "Update team state",
+      "summary": "Update team state with workflowStates.updateTeamState in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflowStates",
+        "qualifiedName": "workflowStates.updateTeamState",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "stateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateTeamWorkflowStateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowStates.updateTeamState(organizationId: string, teamId: string, stateId: string, input: UpdateTeamWorkflowStateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowStates.updateTeamState(organizationId: string, teamId: string, stateId: string, input: UpdateTeamWorkflowStateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `stateId` | `string` | Yes |  |\n| `input` | `UpdateTeamWorkflowStateInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflow-states.ts",
+          "symbol": "updateTeamState"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflowStates.reorderTeamStates",
+      "kind": "sdk-method",
+      "title": "Reorder team states",
+      "summary": "Reorder team states with workflowStates.reorderTeamStates in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflowStates",
+        "qualifiedName": "workflowStates.reorderTeamStates",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "stateIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowStates.reorderTeamStates(organizationId: string, teamId: string, stateIds: string[], options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowStates.reorderTeamStates(organizationId: string, teamId: string, stateIds: string[], options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `stateIds` | `string[]` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflow-states.ts",
+          "symbol": "reorderTeamStates"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflowStates.archiveTeamState",
+      "kind": "sdk-method",
+      "title": "Archive team state",
+      "summary": "Archive team state with workflowStates.archiveTeamState in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflowStates",
+        "qualifiedName": "workflowStates.archiveTeamState",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "stateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ArchiveTeamWorkflowStateInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowStates.archiveTeamState(organizationId: string, teamId: string, stateId: string, input?: ArchiveTeamWorkflowStateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.workflow-state\"; id: string; archived: true; movedIssueCount: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.workflow-state\"; id: string; archived: true; movedIssueCount: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowStates.archiveTeamState(organizationId: string, teamId: string, stateId: string, input?: ArchiveTeamWorkflowStateInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.workflow-state\"; id: string; archived: true; movedIssueCount: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `stateId` | `string` | Yes |  |\n| `input` | `ArchiveTeamWorkflowStateInput` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.workflow-state\"; id: string; archived: true; movedIssueCount: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflow-states.ts",
+          "symbol": "archiveTeamState"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflowStates.reorder",
+      "kind": "sdk-method",
+      "title": "Reorder workflow states",
+      "summary": "Reorder workflow states with workflowStates.reorder in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflowStates",
+        "qualifiedName": "workflowStates.reorder",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "stateIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowStates.reorder(organizationId: string, stateIds: string[], options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowStates.reorder(organizationId: string, stateIds: string[], options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `stateIds` | `string[]` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflow-states.ts",
+          "symbol": "reorder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/workflowStates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a workflow state",
+      "summary": "Delete a workflow state with workflowStates.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "workflowStates",
+        "qualifiedName": "workflowStates.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowStates.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowStates.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/workflow-states.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

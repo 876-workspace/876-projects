@@ -1,0 +1,295 @@
+{
+  "batchId": "docs-bill-sdk-paymentmodes",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/paymentModes",
+      "kind": "sdk-resource",
+      "title": "Payment modes",
+      "summary": "The paymentModes resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "paymentModes",
+        "package": "@876/billing",
+        "methods": [
+          "paymentModes.list",
+          "paymentModes.create",
+          "paymentModes.retrieve",
+          "paymentModes.update",
+          "paymentModes.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentModes` is a resource of `@876/billing`. Call its methods on the client as `client.paymentModes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentModes.list`\n- `paymentModes.create`\n- `paymentModes.retrieve`\n- `paymentModes.update`\n- `paymentModes.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "paymentModes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentModes.list",
+      "kind": "sdk-method",
+      "title": "List payment modes",
+      "summary": "List payment modes with paymentModes.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.list(options?: RequestOptions | undefined): Promise<Result<List<PaymentMode>>>",
+        "returns": {
+          "type": "Result<List<PaymentMode>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.list(options?: RequestOptions | undefined): Promise<Result<List<PaymentMode>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<PaymentMode>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-modes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentModes.create",
+      "kind": "sdk-method",
+      "title": "Create a payment mode",
+      "summary": "Create a payment mode with paymentModes.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentModeCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.create(params: PaymentModeCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>",
+        "returns": {
+          "type": "Result<PaymentMode>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.create(params: PaymentModeCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentModeCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMode>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-modes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentModes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment mode",
+      "summary": "Retrieve a payment mode with paymentModes.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.retrieve",
+        "parameters": [
+          {
+            "name": "modeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.retrieve(modeId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>",
+        "returns": {
+          "type": "Result<PaymentMode>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.retrieve(modeId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `modeId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMode>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-modes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentModes.update",
+      "kind": "sdk-method",
+      "title": "Update a payment mode",
+      "summary": "Update a payment mode with paymentModes.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.update",
+        "parameters": [
+          {
+            "name": "modeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentModeUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.update(modeId: string, params: PaymentModeUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>",
+        "returns": {
+          "type": "Result<PaymentMode>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.update(modeId: string, params: PaymentModeUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMode>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `modeId` | `string` | Yes |  |\n| `params` | `PaymentModeUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMode>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-modes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentModes.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment mode",
+      "summary": "Delete a payment mode with paymentModes.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentModes",
+        "qualifiedName": "paymentModes.delete",
+        "parameters": [
+          {
+            "name": "modeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentModes.delete(modeId: string, options?: RequestOptions | undefined): Promise<Result<PaymentModeDeleted>>",
+        "returns": {
+          "type": "Result<PaymentModeDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentModes.delete(modeId: string, options?: RequestOptions | undefined): Promise<Result<PaymentModeDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `modeId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentModeDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-modes.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

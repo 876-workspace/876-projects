@@ -1,0 +1,365 @@
+{
+  "batchId": "docs-bill-sdk-bankstatementimports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankStatementImports",
+      "kind": "sdk-resource",
+      "title": "Bank statement imports",
+      "summary": "The bankStatementImports resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "bankStatementImports",
+        "package": "@876/billing",
+        "methods": [
+          "bankStatementImports.list",
+          "bankStatementImports.previewFile",
+          "bankStatementImports.importFile",
+          "bankStatementImports.create",
+          "bankStatementImports.retrieve",
+          "bankStatementImports.undo"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankStatementImports` is a resource of `@876/billing`. Call its methods on the client as `client.bankStatementImports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankStatementImports.list`\n- `bankStatementImports.previewFile`\n- `bankStatementImports.importFile`\n- `bankStatementImports.create`\n- `bankStatementImports.retrieve`\n- `bankStatementImports.undo`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "bankStatementImports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.list",
+      "kind": "sdk-method",
+      "title": "List bank statement imports",
+      "summary": "List bank statement imports with bankStatementImports.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.list",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImportList>>",
+        "returns": {
+          "type": "Result<BankStatementImportList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImportList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementImportList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.previewFile",
+      "kind": "sdk-method",
+      "title": "Preview file",
+      "summary": "Preview file with bankStatementImports.previewFile in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.previewFile",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "StatementFilePreviewParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.previewFile(accountId: string, params: StatementFilePreviewParams, options?: RequestOptions | undefined): Promise<Result<BankStatementPreview>>",
+        "returns": {
+          "type": "Result<BankStatementPreview>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.previewFile(accountId: string, params: StatementFilePreviewParams, options?: RequestOptions | undefined): Promise<Result<BankStatementPreview>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `StatementFilePreviewParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementPreview>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "previewFile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.importFile",
+      "kind": "sdk-method",
+      "title": "Import file",
+      "summary": "Import file with bankStatementImports.importFile in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.importFile",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "StatementFileImportParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.importFile(accountId: string, params: StatementFileImportParams, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>",
+        "returns": {
+          "type": "Result<BankStatementImportWithLines>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.importFile(accountId: string, params: StatementFileImportParams, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `StatementFileImportParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementImportWithLines>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "importFile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.create",
+      "kind": "sdk-method",
+      "title": "Create a bank statement import",
+      "summary": "Create a bank statement import with bankStatementImports.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.create",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankStatementImportCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.create(accountId: string, params: BankStatementImportCreateParams, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>",
+        "returns": {
+          "type": "Result<BankStatementImportWithLines>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.create(accountId: string, params: BankStatementImportCreateParams, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `BankStatementImportCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementImportWithLines>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank statement import",
+      "summary": "Retrieve a bank statement import with bankStatementImports.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.retrieve",
+        "parameters": [
+          {
+            "name": "importId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.retrieve(importId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>",
+        "returns": {
+          "type": "Result<BankStatementImportWithLines>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.retrieve(importId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImportWithLines>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `importId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementImportWithLines>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementImports.undo",
+      "kind": "sdk-method",
+      "title": "Undo bank statement imports",
+      "summary": "Undo bank statement imports with bankStatementImports.undo in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementImports",
+        "qualifiedName": "bankStatementImports.undo",
+        "parameters": [
+          {
+            "name": "importId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementImports.undo(importId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImport>>",
+        "returns": {
+          "type": "Result<BankStatementImport>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementImports.undo(importId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementImport>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `importId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementImport>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "undo"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

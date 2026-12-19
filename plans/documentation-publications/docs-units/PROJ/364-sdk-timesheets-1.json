@@ -1,0 +1,460 @@
+{
+  "batchId": "docs-proj-sdk-timesheets-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/timesheets",
+      "kind": "sdk-resource",
+      "title": "Timesheets",
+      "summary": "The timesheets resource of the 876 Projects SDK, with 8 methods.",
+      "fields": {
+        "name": "timesheets",
+        "package": "@876/projects",
+        "methods": [
+          "timesheets.list",
+          "timesheets.create",
+          "timesheets.retrieve",
+          "timesheets.submit",
+          "timesheets.approve",
+          "timesheets.reject",
+          "timesheets.recall",
+          "timesheets.events"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timesheets` is a resource of `@876/projects`. Call its methods on the client as `client.timesheets.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timesheets.list`\n- `timesheets.create`\n- `timesheets.retrieve`\n- `timesheets.submit`\n- `timesheets.approve`\n- `timesheets.reject`\n- `timesheets.recall`\n- `timesheets.events`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "timesheets"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.list",
+      "kind": "sdk-method",
+      "title": "List timesheets",
+      "summary": "List timesheets with timesheets.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListTimesheetsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.list(organizationId: string, query?: ListTimesheetsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.list(organizationId: string, query?: ListTimesheetsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListTimesheetsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.create",
+      "kind": "sdk-method",
+      "title": "Create a timesheet",
+      "summary": "Create a timesheet with timesheets.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateTimesheetInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.create(organizationId: string, input: CreateTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.create(organizationId: string, input: CreateTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateTimesheetInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a timesheet",
+      "summary": "Retrieve a timesheet with timesheets.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.retrieve(organizationId: string, timesheetId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.retrieve(organizationId: string, timesheetId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.submit",
+      "kind": "sdk-method",
+      "title": "Submit timesheets",
+      "summary": "Submit timesheets with timesheets.submit in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.submit",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.submit(organizationId: string, timesheetId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.submit(organizationId: string, timesheetId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.approve",
+      "kind": "sdk-method",
+      "title": "Approve timesheets",
+      "summary": "Approve timesheets with timesheets.approve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.approve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ApproveTimesheetInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.approve(organizationId: string, timesheetId: string, input: ApproveTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.approve(organizationId: string, timesheetId: string, input: ApproveTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `input` | `ApproveTimesheetInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.reject",
+      "kind": "sdk-method",
+      "title": "Reject timesheets",
+      "summary": "Reject timesheets with timesheets.reject in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.reject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "RejectTimesheetInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.reject(organizationId: string, timesheetId: string, input: RejectTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.reject(organizationId: string, timesheetId: string, input: RejectTimesheetInput, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `input` | `RejectTimesheetInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timesheets.recall",
+      "kind": "sdk-method",
+      "title": "Recall timesheets",
+      "summary": "Recall timesheets with timesheets.recall in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.recall",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.recall(organizationId: string, timesheetId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.recall(organizationId: string, timesheetId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `timesheetId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.timesheet\"; id: string; tenantId: string; userId: string; periodStart: number; periodEnd: number; status: string; submittedAt: number | null; decidedAt: number | null; decidedBy: string | null; note: string | null; createdAt: number; updatedAt: number; entries: { object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/timesheets.ts",
+          "symbol": "recall"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

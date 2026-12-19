@@ -1,0 +1,326 @@
+{
+  "batchId": "docs-proj-errors-projects-31",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/github-user-link-required",
+      "kind": "error",
+      "title": "Github user link required",
+      "summary": "Your account is not linked to a GitHub account. Ask a workspace admin to link it before merging.",
+      "fields": {
+        "code": "projects/github-user-link-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge"
+        ],
+        "status": 403,
+        "meaning": "Your account is not linked to a GitHub account. Ask a workspace admin to link it before merging.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-user-link-required` · HTTP 403\n\nYour account is not linked to a GitHub account. Ask a workspace admin to link it before merging."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-user-link-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-validation-failed",
+      "kind": "error",
+      "title": "Github validation failed",
+      "summary": "GitHub rejected the requested issue metadata.",
+      "fields": {
+        "code": "projects/github-validation-failed",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh"
+        ],
+        "status": 422,
+        "meaning": "GitHub rejected the requested issue metadata.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-validation-failed` · HTTP 422\n\nGitHub rejected the requested issue metadata."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-webhook-too-large",
+      "kind": "error",
+      "title": "Github webhook too large",
+      "summary": "The webhook payload exceeds the size limit.",
+      "fields": {
+        "code": "projects/github-webhook-too-large",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 413,
+        "meaning": "The webhook payload exceeds the size limit.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-webhook-too-large` · HTTP 413\n\nThe webhook payload exceeds the size limit."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-webhook-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-write-permission-required",
+      "kind": "error",
+      "title": "Github write permission required",
+      "summary": "GitHub does not give your linked account write access to this repository.",
+      "fields": {
+        "code": "projects/github-write-permission-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge"
+        ],
+        "status": 403,
+        "meaning": "GitHub does not give your linked account write access to this repository.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-write-permission-required` · HTTP 403\n\nGitHub does not give your linked account write access to this repository."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-write-permission-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/glossary-term-not-found",
+      "kind": "error",
+      "title": "Glossary term not found",
+      "summary": "The term could not be found.",
+      "fields": {
+        "code": "projects/glossary-term-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/glossary-terms/:id",
+          "PATCH /v1/organizations/:organizationId/glossary-terms/:id"
+        ],
+        "status": 404,
+        "meaning": "The term could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/glossary-terms/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/glossary-terms/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/glossary-term-not-found` · HTTP 404\n\nThe term could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/glossary-terms/:id`\n- `PATCH /v1/organizations/:organizationId/glossary-terms/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/glossary-term-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-criterion-not-found",
+      "kind": "error",
+      "title": "Goal criterion not found",
+      "summary": "The Goal exit criterion could not be found.",
+      "fields": {
+        "code": "projects/goal-criterion-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId",
+          "PATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId"
+        ],
+        "status": 404,
+        "meaning": "The Goal exit criterion could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-criterion-not-found` · HTTP 404\n\nThe Goal exit criterion could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId`\n- `PATCH /v1/organizations/:organizationId/goals/:id/exit-criteria/:criterionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-criterion-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-dependency-exists",
+      "kind": "error",
+      "title": "Goal dependency exists",
+      "summary": "This Goal dependency already exists.",
+      "fields": {
+        "code": "projects/goal-dependency-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/goals/:id/dependencies"
+        ],
+        "status": 409,
+        "meaning": "This Goal dependency already exists.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/dependencies."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-dependency-exists` · HTTP 409\n\nThis Goal dependency already exists."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/goals/:id/dependencies`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-dependency-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/goal-dependency-not-found",
+      "kind": "error",
+      "title": "Goal dependency not found",
+      "summary": "The Goal dependency could not be found.",
+      "fields": {
+        "code": "projects/goal-dependency-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/goals/:id/dependencies/:dependencyId"
+        ],
+        "status": 404,
+        "meaning": "The Goal dependency could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/goals/:id/dependencies/:dependencyId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/goal-dependency-not-found` · HTTP 404\n\nThe Goal dependency could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/goals/:id/dependencies/:dependencyId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/goal-dependency-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

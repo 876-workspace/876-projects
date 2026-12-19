@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-bill-sdk-bankstatementlines-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.restore",
+      "kind": "sdk-method",
+      "title": "Restore a bank statement line",
+      "summary": "Restore a bank statement line with bankStatementLines.restore in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.restore",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.restore(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>",
+        "returns": {
+          "type": "Result<BankStatementLine>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.restore(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementLine>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

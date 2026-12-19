@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-customfields",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/customFields",
+      "kind": "sdk-resource",
+      "title": "Custom fields",
+      "summary": "The customFields resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "customFields",
+        "package": "@876/projects",
+        "methods": [
+          "customFields.list",
+          "customFields.create",
+          "customFields.retrieve",
+          "customFields.update",
+          "customFields.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFields` is a resource of `@876/projects`. Call its methods on the client as `client.customFields.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFields.list`\n- `customFields.create`\n- `customFields.retrieve`\n- `customFields.update`\n- `customFields.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "customFields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFields.list",
+      "kind": "sdk-method",
+      "title": "List custom fields",
+      "summary": "List custom fields with customFields.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFields.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-fields.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFields.create",
+      "kind": "sdk-method",
+      "title": "Create a custom field",
+      "summary": "Create a custom field with customFields.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateCustomFieldInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFields.create(organizationId: string, input: CreateCustomFieldInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.create(organizationId: string, input: CreateCustomFieldInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateCustomFieldInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-fields.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFields.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a custom field",
+      "summary": "Retrieve a custom field with customFields.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFields.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-fields.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFields.update",
+      "kind": "sdk-method",
+      "title": "Update a custom field",
+      "summary": "Update a custom field with customFields.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateCustomFieldInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFields.update(organizationId: string, id: string, input: UpdateCustomFieldInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.update(organizationId: string, id: string, input: UpdateCustomFieldInput, options?: RequestOptions): Promise<Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateCustomFieldInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.custom-field\"; id: string; tenantId: string; key: string; label: string; fieldType: string; options: unknown; required: boolean; description: string | null; position: number; typeIds: string[]; archivedAt: number | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-fields.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/customFields.delete",
+      "kind": "sdk-method",
+      "title": "Delete a custom field",
+      "summary": "Delete a custom field with customFields.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "customFields",
+        "qualifiedName": "customFields.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customFields.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFields.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/custom-fields.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

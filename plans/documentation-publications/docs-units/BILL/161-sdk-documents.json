@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-bill-sdk-documents",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/documents",
+      "kind": "sdk-resource",
+      "title": "Documents",
+      "summary": "The documents resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "documents",
+        "package": "@876/billing",
+        "methods": [
+          "documents.reissue"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documents` is a resource of `@876/billing`. Call its methods on the client as `client.documents.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documents.reissue`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "documents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documents.reissue",
+      "kind": "sdk-method",
+      "title": "Reissue documents",
+      "summary": "Reissue documents with documents.reissue in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.reissue",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documents.reissue(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.reissue(documentType: string, resourceId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "reissue"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

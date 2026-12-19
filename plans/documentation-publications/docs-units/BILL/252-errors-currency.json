@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-bill-errors-currency",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/currency/base-locked",
+      "kind": "error",
+      "title": "Base locked",
+      "summary": "The base currency cannot be changed after financial records have been created.",
+      "fields": {
+        "code": "currency/base-locked",
+        "namespace": "currency",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The base currency cannot be changed after financial records have been created.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`currency/base-locked` · HTTP 409\n\nThe base currency cannot be changed after financial records have been created."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "currency/base-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/currency/decimal-places-immutable",
+      "kind": "error",
+      "title": "Decimal places immutable",
+      "summary": "Decimal places are fixed by the currency definition and cannot be changed.",
+      "fields": {
+        "code": "currency/decimal-places-immutable",
+        "namespace": "currency",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Decimal places are fixed by the currency definition and cannot be changed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`currency/decimal-places-immutable` · HTTP 422\n\nDecimal places are fixed by the currency definition and cannot be changed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "currency/decimal-places-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/currency/exchange-rate-conflict",
+      "kind": "error",
+      "title": "Exchange rate conflict",
+      "summary": "The currency/exchange-rate-conflict error of the Billing API.",
+      "fields": {
+        "code": "currency/exchange-rate-conflict",
+        "namespace": "currency",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`currency/exchange-rate-conflict`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.service.ts",
+          "symbol": "currency/exchange-rate-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/currency/exchange-rate-not-found",
+      "kind": "error",
+      "title": "Exchange rate not found",
+      "summary": "The currency/exchange-rate-not-found error of the Billing API.",
+      "fields": {
+        "code": "currency/exchange-rate-not-found",
+        "namespace": "currency",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`currency/exchange-rate-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.service.ts",
+          "symbol": "currency/exchange-rate-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/currency/exchange-rate-unavailable",
+      "kind": "error",
+      "title": "Exchange rate unavailable",
+      "summary": "The currency/exchange-rate-unavailable error of the Billing API.",
+      "fields": {
+        "code": "currency/exchange-rate-unavailable",
+        "namespace": "currency",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`currency/exchange-rate-unavailable`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.service.ts",
+          "symbol": "currency/exchange-rate-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

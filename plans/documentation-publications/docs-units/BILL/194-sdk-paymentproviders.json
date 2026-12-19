@@ -1,0 +1,81 @@
+{
+  "batchId": "docs-bill-sdk-paymentproviders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/paymentProviders",
+      "kind": "sdk-resource",
+      "title": "Payment providers",
+      "summary": "The paymentProviders resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "paymentProviders",
+        "package": "@876/billing",
+        "methods": [
+          "paymentProviders.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentProviders` is a resource of `@876/billing`. Call its methods on the client as `client.paymentProviders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentProviders.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "paymentProviders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentProviders.list",
+      "kind": "sdk-method",
+      "title": "List payment providers",
+      "summary": "List payment providers with paymentProviders.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentProviders",
+        "qualifiedName": "paymentProviders.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentProviders.list(options?: RequestOptions | undefined): Promise<Result<List<PaymentProvider>>>",
+        "returns": {
+          "type": "Result<List<PaymentProvider>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentProviders.list(options?: RequestOptions | undefined): Promise<Result<List<PaymentProvider>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<PaymentProvider>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-providers.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,407 @@
+{
+  "batchId": "docs-proj-sdk-auth-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/auth.loginWithMicrosoft",
+      "kind": "sdk-method",
+      "title": "Login with microsoft",
+      "summary": "Login with microsoft with auth.loginWithMicrosoft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.loginWithMicrosoft",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.loginWithMicrosoft(params?: Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.loginWithMicrosoft(params?: Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<{ provider: string; screenHint?: \"sign-in\" \\| \"sign-up\" \\| undefined; loginHint?: string \\| undefined; }, \"provider\">` | No | `{}` |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "loginWithMicrosoft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.loginWithApple",
+      "kind": "sdk-method",
+      "title": "Login with apple",
+      "summary": "Login with apple with auth.loginWithApple in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.loginWithApple",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.loginWithApple(params?: Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.loginWithApple(params?: Omit<{ provider: string; screenHint?: \"sign-in\" | \"sign-up\" | undefined; loginHint?: string | undefined; }, \"provider\">, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<{ provider: string; screenHint?: \"sign-in\" \\| \"sign-up\" \\| undefined; loginHint?: string \\| undefined; }, \"provider\">` | No | `{}` |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { url: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "loginWithApple"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.verifyEmailCode",
+      "kind": "sdk-method",
+      "title": "Verify email code",
+      "summary": "Verify email code with auth.verifyEmailCode in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.verifyEmailCode",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ code: string; pendingAuthenticationToken: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.verifyEmailCode(params: { code: string; pendingAuthenticationToken: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; } | { user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<…",
+        "returns": {
+          "type": "{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; } | { user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, …"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.verifyEmailCode(params: { code: string; pendingAuthenticationToken: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; } | { user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ code: string; pendingAuthenticationToken: string; }` | Yes |  |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; } | { user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, …`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "verifyEmailCode"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.continueChallenge",
+      "kind": "sdk-method",
+      "title": "Continue challenge",
+      "summary": "Continue challenge with auth.continueChallenge in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.continueChallenge",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ type: \"email_verification\"; code: string; } | { type: \"mfa\"; code: string; } | { type: \"organization_selection\"; organizationId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.continueChallenge(params: { type: \"email_verification\"; code: string; } | { type: \"mfa\"; code: string; } | { type: \"organization_selection\"; organizationId: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<Result<{ object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.continueChallenge(params: { type: \"email_verification\"; code: string; } | { type: \"mfa\"; code: string; } | { type: \"organization_selection\"; organizationId: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<Result<{ object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ type: \"email_verification\"; code: string; } \\| { type: \"mfa\"; code: string; } \\| { type: \"organization_selection\"; organizationId: string; }` | Yes |  |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; } | { object: \"auth_challenge\"; challenge: { type: \"email_verification\"; email: string | null; } | { type: \"mfa_enrollment\"; qrCode: string; secret: string; } | { type: \"mfa_challenge\"; factor: { label: string; }; } | { type: \"organization_selection\"; organizations: { id: string; name: string; logoUrl?: string | null | undefined; }[]; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "continueChallenge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.recover",
+      "kind": "sdk-method",
+      "title": "Recover auth",
+      "summary": "Recover auth with auth.recover in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.recover",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ email: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.recover(params: { email: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.recover(params: { email: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ email: string; }` | Yes |  |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "recover"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.resetPassword",
+      "kind": "sdk-method",
+      "title": "Reset password",
+      "summary": "Reset password with auth.resetPassword in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.resetPassword",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ token: string; password: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.resetPassword(params: { token: string; password: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.resetPassword(params: { token: string; password: string; }, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ token: string; password: string; }` | Yes |  |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { email: string; }; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "resetPassword"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.logout",
+      "kind": "sdk-method",
+      "title": "Logout auth",
+      "summary": "Logout auth with auth.logout in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.logout",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Record<string, never>",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.logout(params?: Record<string, never>, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: Record<string, never>; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: Record<string, never>; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.logout(params?: Record<string, never>, requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: Record<string, never>; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Record<string, never>` | No | `{}` |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: Record<string, never>; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "logout"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/auth.getSession",
+      "kind": "sdk-method",
+      "title": "Get session",
+      "summary": "Get session with auth.getSession in the 876 Projects SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.getSession",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "{ signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.getSession(requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; }; error: null; } | { data: null; error: { code: string; message: string; }; }>",
+        "returns": {
+          "type": "{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; }; error: null; } | { data: null; error: { code: string; message: string; }; }"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.getSession(requestOptions?: { signal?: AbortSignal | undefined; requestId?: string | undefined; } | undefined): Promise<{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; }; error: null; } | { data: null; error: { code: string; message: string; }; }>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestOptions` | `{ signal?: AbortSignal \\| undefined; requestId?: string \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `{ data: { object: \"session\"; user: { object: \"user\"; id: string; email: string; emailVerified: boolean; firstName: string; lastName: string; status: string; createdAt: number; updatedAt: number; stripeCustomerId?: string | null | undefined; username?: string | null | undefined; accountType?: \"consumer\" | \"enterprise\" | undefined; realm?: \"consumer\" | \"enterprise\" | undefined; middleName?: string | null | undefined; avatar?: string | null | undefined; } | { object: \"user\"; id: string; email: string; emailVerified: boolean; avatar: string | null; firstName: string | null; lastName: string | null; lastSignInAt: string | null; locale: string | null; createdAt: string; updatedAt: string; externalId: string | null; metadata: Record<string, string>; username?: string | null | undefined; }; sessionMeta?: { object: \"session\"; userId: string; expiresAt?: number | null | undefined; } | undefined; expiresAt?: string | null | undefined; }; error: null; } | { data: null; error: { code: string; message: string; }; }`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/shared/account/resources/auth.ts",
+          "symbol": "getSession"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

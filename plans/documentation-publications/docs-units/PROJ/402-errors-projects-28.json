@@ -1,0 +1,280 @@
+{
+  "batchId": "docs-proj-errors-projects-28",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/github-invalid-response",
+      "kind": "error",
+      "title": "Github invalid response",
+      "summary": "GitHub returned an unexpected response.",
+      "fields": {
+        "code": "projects/github-invalid-response",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "GitHub returned an unexpected response.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-invalid-response` · HTTP 502\n\nGitHub returned an unexpected response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-issue-not-found",
+      "kind": "error",
+      "title": "Github issue not found",
+      "summary": "The GitHub issue is unavailable or does not exist.",
+      "fields": {
+        "code": "projects/github-issue-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The GitHub issue is unavailable or does not exist.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-issue-not-found` · HTTP 404\n\nThe GitHub issue is unavailable or does not exist."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-issue-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-merge-blocked",
+      "kind": "error",
+      "title": "Github merge blocked",
+      "summary": "This pull request is not ready to merge.",
+      "fields": {
+        "code": "projects/github-merge-blocked",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge"
+        ],
+        "status": 409,
+        "meaning": "This pull request is not ready to merge.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-merge-blocked` · HTTP 409\n\nThis pull request is not ready to merge."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-merge-blocked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-merge-disabled",
+      "kind": "error",
+      "title": "Github merge disabled",
+      "summary": "Merging from Projects is turned off for this repository. Enable it in the GitHub settings for the Project.",
+      "fields": {
+        "code": "projects/github-merge-disabled",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge"
+        ],
+        "status": 403,
+        "meaning": "Merging from Projects is turned off for this repository. Enable it in the GitHub settings for the Project.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-merge-disabled` · HTTP 403\n\nMerging from Projects is turned off for this repository. Enable it in the GitHub settings for the Project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-merge-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-merge-head-changed",
+      "kind": "error",
+      "title": "Github merge head changed",
+      "summary": "The pull request changed since you loaded it. Review the new commits and try again.",
+      "fields": {
+        "code": "projects/github-merge-head-changed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge"
+        ],
+        "status": 409,
+        "meaning": "The pull request changed since you loaded it. Review the new commits and try again.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-merge-head-changed` · HTTP 409\n\nThe pull request changed since you loaded it. Review the new commits and try again."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-merge-head-changed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-merge-method-not-allowed",
+      "kind": "error",
+      "title": "Github merge method not allowed",
+      "summary": "The repository does not allow that merge method.",
+      "fields": {
+        "code": "projects/github-merge-method-not-allowed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The repository does not allow that merge method.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-merge-method-not-allowed` · HTTP 422\n\nThe repository does not allow that merge method."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-merge-method-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-merge-not-allowed",
+      "kind": "error",
+      "title": "Github merge not allowed",
+      "summary": "GitHub refused the merge because the pull request is not mergeable. Open it on GitHub for details.",
+      "fields": {
+        "code": "projects/github-merge-not-allowed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "GitHub refused the merge because the pull request is not mergeable. Open it on GitHub for details.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-merge-not-allowed` · HTTP 409\n\nGitHub refused the merge because the pull request is not mergeable. Open it on GitHub for details."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-merge-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-not-configured",
+      "kind": "error",
+      "title": "Github not configured",
+      "summary": "GitHub App integration is not configured.",
+      "fields": {
+        "code": "projects/github-not-configured",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "GitHub App integration is not configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-not-configured` · HTTP 503\n\nGitHub App integration is not configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

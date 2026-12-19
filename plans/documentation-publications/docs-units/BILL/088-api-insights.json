@@ -1,0 +1,135 @@
+{
+  "batchId": "docs-bill-api-insights",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /insights/aggregate",
+      "kind": "endpoint",
+      "title": "Run a custom dashboard insight",
+      "summary": "Calculates a measure over one Billing source.",
+      "fields": {
+        "method": "POST",
+        "path": "/insights/aggregate",
+        "auth": "Requires an authenticated Billing tenant member with reports:read. Billing also checks the selected source’s read permission and module.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomInsightAggregateRequest"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomInsightResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /insights/aggregate\n```\n\nWho can call it: Requires an authenticated Billing tenant member with reports:read. Billing also checks the selected source’s read permission and module."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `query` | `object` | Yes | One measure over one source, with an optional grouping, Views filter, period and chart. |\n| `subject` | `object` | No | The customer or item the page is about. The source is limited to that record. |\n| `pagePeriod` | `object` | No | The period the page shows, used when the query period is `page`. Defaults to this month. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | The measure over the chosen period, split by currency and grouped as asked |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Service Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_insights_aggregate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /insights/sources",
+      "kind": "endpoint",
+      "title": "List the sources custom insights can read",
+      "summary": "Returns available Billing sources for the active tenant, with their numeric fields, groupings, and Views filter fields.",
+      "fields": {
+        "method": "GET",
+        "path": "/insights/sources",
+        "auth": "Requires an authenticated Billing tenant member with reports:read. Billing also checks the selected source’s read permission and module.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomInsightSources"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "5XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /insights/sources\n```\n\nWho can call it: Requires an authenticated Billing tenant member with reports:read. Billing also checks the selected source’s read permission and module."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sources the caller may read, with their measures, groupings and filter fields |\n| 4XX | `ErrorEnvelope` | Client Error |\n| 5XX | `ErrorEnvelope` | Service Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_insights_sources"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

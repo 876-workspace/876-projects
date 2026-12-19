@@ -1,0 +1,114 @@
+{
+  "batchId": "docs-proj-api-internal-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /internal/updates/reminders",
+      "kind": "endpoint",
+      "title": "Create a reminder",
+      "summary": "Create a reminder through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/internal/updates/reminders",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /internal/updates/reminders\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.internal-routes.ts",
+          "symbol": "POST /internal/updates/reminders"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/updates/weekly-digest",
+      "kind": "endpoint",
+      "title": "List weekly digest",
+      "summary": "List weekly digest through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/updates/weekly-digest",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/updates/weekly-digest\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.internal-routes.ts",
+          "symbol": "GET /internal/updates/weekly-digest"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /internal/webhook-deliveries/:deliveryId/replay",
+      "kind": "endpoint",
+      "title": "Run replay",
+      "summary": "Run replay through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/internal/webhook-deliveries/:deliveryId/replay",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/tenant-not-found",
+          "projects/webhook-delivery-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /internal/webhook-deliveries/:deliveryId/replay\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `deliveryId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/webhook-delivery-not-found`"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `webhookEndpoints.replay`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/webhooks/webhooks.routes.ts",
+          "symbol": "POST /internal/webhook-deliveries/:deliveryId/replay"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

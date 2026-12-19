@@ -1,0 +1,53 @@
+{
+  "batchId": "docs-sto-api-organizations",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/admin/organizations/{organization_id}/purge",
+      "kind": "endpoint",
+      "title": "Purge an organization's storage data",
+      "summary": "Called by the identity API when an organization is purged.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/admin/organizations/{organization_id}/purge",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/OrganizationPurgeResponse"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/admin/organizations/{organization_id}/purge\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `OrganizationPurgeResponse` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/organization_purge/router.py",
+          "symbol": "purge_organization_storage"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

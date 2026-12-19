@@ -1,0 +1,485 @@
+{
+  "batchId": "docs-proj-sdk-projects-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/projects.create",
+      "kind": "sdk-method",
+      "title": "Create a project",
+      "summary": "Create a project with projects.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateProjectInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "CreateProjectRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.create(organizationId: string, input: CreateProjectInput, options?: CreateProjectRequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.create(organizationId: string, input: CreateProjectInput, options?: CreateProjectRequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateProjectInput` | Yes |  |\n| `options` | `CreateProjectRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a project",
+      "summary": "Retrieve a project with projects.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.retrieve(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.retrieve(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.readLogo",
+      "kind": "sdk-method",
+      "title": "Read logo",
+      "summary": "Read logo with projects.readLogo in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.readLogo",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.readLogo(organizationId: string, projectId: string, fileId: string, options?: RequestOptions): Promise<Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; }>>",
+        "returns": {
+          "type": "Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.readLogo(organizationId: string, projectId: string, fileId: string, options?: RequestOptions): Promise<Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "readLogo"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.update",
+      "kind": "sdk-method",
+      "title": "Update a project",
+      "summary": "Update a project with projects.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateProjectInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.update(organizationId: string, projectId: string, input: UpdateProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.update(organizationId: string, projectId: string, input: UpdateProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `UpdateProjectInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project",
+      "summary": "Delete a project with projects.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.delete(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.delete(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.clone",
+      "kind": "sdk-method",
+      "title": "Clone projects",
+      "summary": "Clone projects with projects.clone in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.clone",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CloneProjectInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.clone(organizationId: string, projectId: string, input: CloneProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.clone(organizationId: string, projectId: string, input: CloneProjectInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CloneProjectInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.saveAsTemplate",
+      "kind": "sdk-method",
+      "title": "Save as template",
+      "summary": "Save as template with projects.saveAsTemplate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.saveAsTemplate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "SaveAsTemplateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.saveAsTemplate(organizationId: string, projectId: string, input: SaveAsTemplateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project-template\"; teamId: string | null; id: string; key: string; name: string; description: string | null; currentVersion: number; sourceProjectId: string | null; counts: { goals: number; taskLists: number; workItems: number; dependencies: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-template\"; teamId: string | null; id: string; key: string; name: string; description: string | null; currentVersion: number; sourceProjectId: string | null; counts: { goals: number; taskLists: number; workItems: number; dependencies: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.saveAsTemplate(organizationId: string, projectId: string, input: SaveAsTemplateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.project-template\"; teamId: string | null; id: string; key: string; name: string; description: string | null; currentVersion: number; sourceProjectId: string | null; counts: { goals: number; taskLists: number; workItems: number; dependencies: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `SaveAsTemplateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-template\"; teamId: string | null; id: string; key: string; name: string; description: string | null; currentVersion: number; sourceProjectId: string | null; counts: { goals: number; taskLists: number; workItems: number; dependencies: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "saveAsTemplate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.overview",
+      "kind": "sdk-method",
+      "title": "Overview projects",
+      "summary": "Overview projects with projects.overview in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.overview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.overview(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-overview\"; schemaVersion: 1; project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams:…",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-overview\"; schemaVersion: 1; project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamI…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.overview(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-overview\"; schemaVersion: 1; project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams:…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-overview\"; schemaVersion: 1; project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamI…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "overview"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

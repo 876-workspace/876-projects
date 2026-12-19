@@ -1,0 +1,399 @@
+{
+  "batchId": "docs-bill-sdk-reminders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/reminders",
+      "kind": "sdk-resource",
+      "title": "Reminders",
+      "summary": "The reminders resource of the 876 Billing SDK, with 7 methods.",
+      "fields": {
+        "name": "reminders",
+        "package": "@876/billing",
+        "methods": [
+          "reminders.retrievePolicy",
+          "reminders.updatePolicy",
+          "reminders.preview",
+          "reminders.forInvoice",
+          "reminders.stop",
+          "reminders.resume",
+          "reminders.pauseUntil"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reminders` is a resource of `@876/billing`. Call its methods on the client as `client.reminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reminders.retrievePolicy`\n- `reminders.updatePolicy`\n- `reminders.preview`\n- `reminders.forInvoice`\n- `reminders.stop`\n- `reminders.resume`\n- `reminders.pauseUntil`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "reminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.retrievePolicy",
+      "kind": "sdk-method",
+      "title": "Retrieve policy",
+      "summary": "Retrieve policy with reminders.retrievePolicy in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.retrievePolicy",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.retrievePolicy(options?: RequestOptions | undefined): Promise<Result<ReminderPolicy>>",
+        "returns": {
+          "type": "Result<ReminderPolicy>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.retrievePolicy(options?: RequestOptions | undefined): Promise<Result<ReminderPolicy>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ReminderPolicy>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "retrievePolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.updatePolicy",
+      "kind": "sdk-method",
+      "title": "Update policy",
+      "summary": "Update policy with reminders.updatePolicy in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.updatePolicy",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReminderPolicyUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.updatePolicy(params: ReminderPolicyUpdateParams, options?: RequestOptions | undefined): Promise<Result<ReminderPolicy>>",
+        "returns": {
+          "type": "Result<ReminderPolicy>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.updatePolicy(params: ReminderPolicyUpdateParams, options?: RequestOptions | undefined): Promise<Result<ReminderPolicy>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReminderPolicyUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ReminderPolicy>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "updatePolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.preview",
+      "kind": "sdk-method",
+      "title": "Preview reminders",
+      "summary": "Preview reminders with reminders.preview in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.preview",
+        "parameters": [
+          {
+            "name": "dueDate",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.preview(dueDate: string, options?: RequestOptions | undefined): Promise<Result<ReminderSchedulePreview>>",
+        "returns": {
+          "type": "Result<ReminderSchedulePreview>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.preview(dueDate: string, options?: RequestOptions | undefined): Promise<Result<ReminderSchedulePreview>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `dueDate` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ReminderSchedulePreview>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.forInvoice",
+      "kind": "sdk-method",
+      "title": "For invoice",
+      "summary": "For invoice with reminders.forInvoice in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.forInvoice",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.forInvoice(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>",
+        "returns": {
+          "type": "Result<InvoiceReminders>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.forInvoice(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceReminders>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "forInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.stop",
+      "kind": "sdk-method",
+      "title": "Stop reminders",
+      "summary": "Stop reminders with reminders.stop in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.stop",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.stop(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>",
+        "returns": {
+          "type": "Result<InvoiceReminders>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.stop(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceReminders>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "stop"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.resume",
+      "kind": "sdk-method",
+      "title": "Resume reminders",
+      "summary": "Resume reminders with reminders.resume in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.resume",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.resume(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>",
+        "returns": {
+          "type": "Result<InvoiceReminders>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.resume(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceReminders>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "resume"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/reminders.pauseUntil",
+      "kind": "sdk-method",
+      "title": "Pause until",
+      "summary": "Pause until with reminders.pauseUntil in the 876 Billing SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.pauseUntil",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "date",
+            "type": "string | null",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "reminders.pauseUntil(invoiceId: string, date: string | null, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>",
+        "returns": {
+          "type": "Result<InvoiceReminders>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.pauseUntil(invoiceId: string, date: string | null, options?: RequestOptions | undefined): Promise<Result<InvoiceReminders>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `date` | `string \\| null` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceReminders>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/reminders.ts",
+          "symbol": "pauseUntil"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,411 @@
+{
+  "batchId": "docs-proj-sdk-webhookendpoints",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/webhookEndpoints",
+      "kind": "sdk-resource",
+      "title": "Webhook endpoints",
+      "summary": "The webhookEndpoints resource of the 876 Projects SDK, with 7 methods.",
+      "fields": {
+        "name": "webhookEndpoints",
+        "package": "@876/projects",
+        "methods": [
+          "webhookEndpoints.list",
+          "webhookEndpoints.create",
+          "webhookEndpoints.retrieve",
+          "webhookEndpoints.update",
+          "webhookEndpoints.remove",
+          "webhookEndpoints.listDeliveries",
+          "webhookEndpoints.replay"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`webhookEndpoints` is a resource of `@876/projects`. Call its methods on the client as `client.webhookEndpoints.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `webhookEndpoints.list`\n- `webhookEndpoints.create`\n- `webhookEndpoints.retrieve`\n- `webhookEndpoints.update`\n- `webhookEndpoints.remove`\n- `webhookEndpoints.listDeliveries`\n- `webhookEndpoints.replay`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/operator.ts",
+          "symbol": "webhookEndpoints"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.list",
+      "kind": "sdk-method",
+      "title": "List webhook endpoints",
+      "summary": "List webhook endpoints with webhookEndpoints.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.list(options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.list(options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.create",
+      "kind": "sdk-method",
+      "title": "Create a webhook endpoint",
+      "summary": "Create a webhook endpoint with webhookEndpoints.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.create",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "CreateWebhookEndpointInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.create(input: CreateWebhookEndpointInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.create(input: CreateWebhookEndpointInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `CreateWebhookEndpointInput` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a webhook endpoint",
+      "summary": "Retrieve a webhook endpoint with webhookEndpoints.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.retrieve",
+        "parameters": [
+          {
+            "name": "endpointId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.retrieve(endpointId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.retrieve(endpointId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `endpointId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.update",
+      "kind": "sdk-method",
+      "title": "Update a webhook endpoint",
+      "summary": "Update a webhook endpoint with webhookEndpoints.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.update",
+        "parameters": [
+          {
+            "name": "endpointId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateWebhookEndpointInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.update(endpointId: string, input: UpdateWebhookEndpointInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.update(endpointId: string, input: UpdateWebhookEndpointInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `endpointId` | `string` | Yes |  |\n| `input` | `UpdateWebhookEndpointInput` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.webhook-endpoint\"; id: string; tenantId: string; url: string; eventTypes: string[]; enabled: boolean; consecutiveFailures: number; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.remove",
+      "kind": "sdk-method",
+      "title": "Remove webhook endpoints",
+      "summary": "Remove webhook endpoints with webhookEndpoints.remove in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.remove",
+        "parameters": [
+          {
+            "name": "endpointId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.remove(endpointId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.remove(endpointId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `endpointId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "remove"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.listDeliveries",
+      "kind": "sdk-method",
+      "title": "List deliveries",
+      "summary": "List deliveries with webhookEndpoints.listDeliveries in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.listDeliveries",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ListWebhookDeliveriesQuery & IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.listDeliveries(query?: ListWebhookDeliveriesQuery & IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.listDeliveries(query?: ListWebhookDeliveriesQuery & IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ListWebhookDeliveriesQuery & IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "listDeliveries"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/webhookEndpoints.replay",
+      "kind": "sdk-method",
+      "title": "Replay webhook endpoints",
+      "summary": "Replay webhook endpoints with webhookEndpoints.replay in the 876 Projects SDK.",
+      "fields": {
+        "resource": "webhookEndpoints",
+        "qualifiedName": "webhookEndpoints.replay",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ReplayWebhookDeliveryInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "webhookEndpoints.replay(deliveryId: string, input: ReplayWebhookDeliveryInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/POST /internal/webhook-deliveries/:deliveryId/replay",
+        "errors": [
+          {
+            "code": "projects/tenant-not-found"
+          },
+          {
+            "code": "projects/webhook-delivery-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nwebhookEndpoints.replay(deliveryId: string, input: ReplayWebhookDeliveryInput, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }>>\n```\n\nCalls the `POST /internal/webhook-deliveries/:deliveryId/replay` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `deliveryId` | `string` | Yes |  |\n| `input` | `ReplayWebhookDeliveryInput` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.webhook-delivery\"; id: string; tenantId: string; endpointId: string; eventId: string; attempt: number; status: string; responseCode: number | null; errorCode: string | null; nextAttemptAt: number | null; createdAt: number; updatedAt: number; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/webhook-delivery-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/webhook-endpoints.ts",
+          "symbol": "replay"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

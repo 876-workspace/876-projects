@@ -1,0 +1,419 @@
+{
+  "batchId": "docs-proj-errors-projects-53",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/release-unit-taken",
+      "kind": "error",
+      "title": "Release unit taken",
+      "summary": "Another release unit in this organization already uses that tag prefix or package name.",
+      "fields": {
+        "code": "projects/release-unit-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId"
+        ],
+        "status": 409,
+        "meaning": "Another release unit in this organization already uses that tag prefix or package name.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-unit-taken` · HTTP 409\n\nAnother release unit in this organization already uses that tag prefix or package name."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-unit-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-version-invalid",
+      "kind": "error",
+      "title": "Release version invalid",
+      "summary": "Version {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise.",
+      "fields": {
+        "code": "projects/release-version-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 400,
+        "meaning": "Version {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-version-invalid` · HTTP 400\n\nVersion {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-version-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/release-version-taken",
+      "kind": "error",
+      "title": "Release version taken",
+      "summary": "Version {version} of {unit} already exists. Released versions never change; prepare the next version instead.",
+      "fields": {
+        "code": "projects/release-version-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId"
+        ],
+        "status": 409,
+        "meaning": "Version {version} of {unit} already exists. Released versions never change; prepare the next version instead.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/release-version-taken` · HTTP 409\n\nVersion {version} of {unit} already exists. Released versions never change; prepare the next version instead."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/releases/prepare`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/release-version-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/reminder-forbidden",
+      "kind": "error",
+      "title": "Reminder forbidden",
+      "summary": "You can only view or change your own reminders.",
+      "fields": {
+        "code": "projects/reminder-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/reminders/:reminderId",
+          "PATCH /v1/organizations/:organizationId/reminders/:reminderId"
+        ],
+        "status": 403,
+        "meaning": "You can only view or change your own reminders.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/reminders/:reminderId.",
+          "Returned by PATCH /v1/organizations/:organizationId/reminders/:reminderId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/reminder-forbidden` · HTTP 403\n\nYou can only view or change your own reminders."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/reminders/:reminderId`\n- `PATCH /v1/organizations/:organizationId/reminders/:reminderId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/reminder-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/reminder-not-found",
+      "kind": "error",
+      "title": "Reminder not found",
+      "summary": "The reminder could not be found.",
+      "fields": {
+        "code": "projects/reminder-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/reminders/:reminderId",
+          "PATCH /v1/organizations/:organizationId/reminders/:reminderId"
+        ],
+        "status": 404,
+        "meaning": "The reminder could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/reminders/:reminderId.",
+          "Returned by PATCH /v1/organizations/:organizationId/reminders/:reminderId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/reminder-not-found` · HTTP 404\n\nThe reminder could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/reminders/:reminderId`\n- `PATCH /v1/organizations/:organizationId/reminders/:reminderId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/reminder-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/repository-not-found",
+      "kind": "error",
+      "title": "Repository not found",
+      "summary": "The repository could not be found.",
+      "fields": {
+        "code": "projects/repository-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions",
+          "DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId",
+          "GET /v1/organizations/:organizationId/delivery/repositories/:repositoryId",
+          "PATCH /v1/organizations/:organizationId/delivery/repositories/:repositoryId",
+          "POST /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/commits",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/development-links/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/development-links",
+          "PATCH /v1/organizations/:organizationId/knowledge-sources/:id",
+          "POST /v1/organizations/:organizationId/knowledge-sources/sync",
+          "PUT /v1/organizations/:organizationId/repositories/:repositoryId/github",
+          "POST /v1/organizations/:organizationId/repositories/:repositoryId/standards-checks",
+          "POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/harness-sessions",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId",
+          "GET /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId",
+          "POST /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/commits",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The repository could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions.",
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/repositories/:repositoryId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/repositories/:repositoryId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/commits.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/development-links/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/development-links.",
+          "Returned by PATCH /v1/organizations/:organizationId/knowledge-sources/:id.",
+          "Returned by POST /v1/organizations/:organizationId/knowledge-sources/sync.",
+          "Returned by PUT /v1/organizations/:organizationId/repositories/:repositoryId/github.",
+          "Returned by POST /v1/organizations/:organizationId/repositories/:repositoryId/standards-checks.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/harness-sessions.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/commits.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/repository-not-found` · HTTP 404\n\nThe repository could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions`\n- `DELETE /v1/organizations/:organizationId/delivery/repositories/:repositoryId`\n- `GET /v1/organizations/:organizationId/delivery/repositories/:repositoryId`\n- `PATCH /v1/organizations/:organizationId/delivery/repositories/:repositoryId`\n- `POST /v1/organizations/:organizationId/delivery/repositories/:repositoryId/projects`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/commits`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/development-links/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/development-links`\n- `PATCH /v1/organizations/:organizationId/knowledge-sources/:id`\n- `POST /v1/organizations/:organizationId/knowledge-sources/sync`\n- `PUT /v1/organizations/:organizationId/repositories/:repositoryId/github`\n- `POST /v1/organizations/:organizationId/repositories/:repositoryId/standards-checks`\n- `POST /v1/organizations/:organizationId/runs/delivery/agent-artifacts/sessions`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/harness-sessions`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId`\n- `GET /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId`\n- `POST /v1/organizations/:organizationId/runs/delivery/repositories/:repositoryId/projects`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/commits`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/repository-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/required-custom-field-missing",
+      "kind": "error",
+      "title": "Required custom field missing",
+      "summary": "Complete all required custom fields.",
+      "fields": {
+        "code": "projects/required-custom-field-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "PUT /v1/organizations/:organizationId/goals/:id/custom-field-values",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 400,
+        "meaning": "Complete all required custom fields.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by PUT /v1/organizations/:organizationId/goals/:id/custom-field-values.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/required-custom-field-missing` · HTTP 400\n\nComplete all required custom fields."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `PUT /v1/organizations/:organizationId/goals/:id/custom-field-values`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/required-custom-field-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/resource-pin-not-found",
+      "kind": "error",
+      "title": "Resource pin not found",
+      "summary": "The resource could not be found.",
+      "fields": {
+        "code": "projects/resource-pin-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId",
+          "PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId"
+        ],
+        "status": 404,
+        "meaning": "The resource could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/resource-pin-not-found` · HTTP 404\n\nThe resource could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId`\n- `PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/resource-pin-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,451 @@
+{
+  "batchId": "docs-proj-errors-projects-63",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/template-key-taken",
+      "kind": "error",
+      "title": "Template key taken",
+      "summary": "Another template already uses that key.",
+      "fields": {
+        "code": "projects/template-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/project-templates",
+          "POST /v1/organizations/:organizationId/projects/:projectId/save-as-template"
+        ],
+        "status": 409,
+        "meaning": "Another template already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/project-templates.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/save-as-template."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/template-key-taken` · HTTP 409\n\nAnother template already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/project-templates`\n- `POST /v1/organizations/:organizationId/projects/:projectId/save-as-template`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/template-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/template-missing-references",
+      "kind": "error",
+      "title": "Template missing references",
+      "summary": "Some types, states, or labels in the template are missing from this workspace.",
+      "fields": {
+        "code": "projects/template-missing-references",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone"
+        ],
+        "status": 422,
+        "meaning": "Some types, states, or labels in the template are missing from this workspace.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/template-missing-references` · HTTP 422\n\nSome types, states, or labels in the template are missing from this workspace."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/template-missing-references"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/template-not-found",
+      "kind": "error",
+      "title": "Template not found",
+      "summary": "The project template could not be found.",
+      "fields": {
+        "code": "projects/template-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/automation/drain",
+          "POST /internal/automation/drain",
+          "DELETE /v1/organizations/:organizationId/issue-templates/:templateId",
+          "GET /v1/organizations/:organizationId/issue-templates/:templateId",
+          "PATCH /v1/organizations/:organizationId/issue-templates/:templateId",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "GET /v1/organizations/:organizationId/issue-templates/:templateId/versions",
+          "DELETE /v1/organizations/:organizationId/project-templates/:templateId",
+          "GET /v1/organizations/:organizationId/project-templates/:templateId",
+          "PATCH /v1/organizations/:organizationId/project-templates/:templateId",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/preview",
+          "GET /v1/organizations/:organizationId/project-templates/:templateId/versions",
+          "PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults"
+        ],
+        "status": 404,
+        "meaning": "The project template could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/automation/drain.",
+          "Returned by POST /internal/automation/drain.",
+          "Returned by DELETE /v1/organizations/:organizationId/issue-templates/:templateId.",
+          "Returned by GET /v1/organizations/:organizationId/issue-templates/:templateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/issue-templates/:templateId.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by GET /v1/organizations/:organizationId/issue-templates/:templateId/versions.",
+          "Returned by DELETE /v1/organizations/:organizationId/project-templates/:templateId.",
+          "Returned by GET /v1/organizations/:organizationId/project-templates/:templateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/project-templates/:templateId.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/preview.",
+          "Returned by GET /v1/organizations/:organizationId/project-templates/:templateId/versions.",
+          "Returned by PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/template-not-found` · HTTP 404\n\nThe project template could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/automation/drain`\n- `POST /internal/automation/drain`\n- `DELETE /v1/organizations/:organizationId/issue-templates/:templateId`\n- `GET /v1/organizations/:organizationId/issue-templates/:templateId`\n- `PATCH /v1/organizations/:organizationId/issue-templates/:templateId`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `GET /v1/organizations/:organizationId/issue-templates/:templateId/versions`\n- `DELETE /v1/organizations/:organizationId/project-templates/:templateId`\n- `GET /v1/organizations/:organizationId/project-templates/:templateId`\n- `PATCH /v1/organizations/:organizationId/project-templates/:templateId`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/preview`\n- `GET /v1/organizations/:organizationId/project-templates/:templateId/versions`\n- `PUT /v1/organizations/:organizationId/teams/:teamId/issue-template-defaults`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/template-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/tenant-not-found",
+      "kind": "error",
+      "title": "Tenant not found",
+      "summary": "This organization does not have a 876 Projects workspace.",
+      "fields": {
+        "code": "projects/tenant-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/automation/drain",
+          "POST /internal/automation/drain",
+          "GET /internal/integration-clients",
+          "POST /internal/integration-clients",
+          "POST /internal/integration-clients/:clientId/revoke",
+          "GET /internal/reconciliation/drain",
+          "POST /internal/webhook-deliveries/:deliveryId/replay",
+          "GET /portal/organizations/:organizationId/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal",
+          "GET /v1/integration/exports/time-entries.csv",
+          "GET /v1/integration/exports/work-items.csv",
+          "GET /v1/integration/goals",
+          "POST /v1/integration/goals",
+          "GET /v1/integration/goals/:goalId"
+        ],
+        "status": 404,
+        "meaning": "This organization does not have a 876 Projects workspace.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/automation/drain.",
+          "Returned by POST /internal/automation/drain.",
+          "Returned by GET /internal/integration-clients.",
+          "Returned by POST /internal/integration-clients.",
+          "Returned by POST /internal/integration-clients/:clientId/revoke.",
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by POST /internal/webhook-deliveries/:deliveryId/replay.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal.",
+          "Returned by GET /v1/integration/exports/time-entries.csv.",
+          "Returned by GET /v1/integration/exports/work-items.csv.",
+          "Returned by GET /v1/integration/goals.",
+          "Returned by POST /v1/integration/goals.",
+          "Returned by GET /v1/integration/goals/:goalId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/tenant-not-found` · HTTP 404\n\nThis organization does not have a 876 Projects workspace."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "1019 endpoints return it, among them:\n- `GET /internal/automation/drain`\n- `POST /internal/automation/drain`\n- `GET /internal/integration-clients`\n- `POST /internal/integration-clients`\n- `POST /internal/integration-clients/:clientId/revoke`\n- `GET /internal/reconciliation/drain`\n- `POST /internal/webhook-deliveries/:deliveryId/replay`\n- `GET /portal/organizations/:organizationId/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal`\n- `GET /v1/integration/exports/time-entries.csv`\n- `GET /v1/integration/exports/work-items.csv`\n- `GET /v1/integration/goals`\n- `POST /v1/integration/goals`\n- `GET /v1/integration/goals/:goalId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/tenant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/time-entry-forbidden",
+      "kind": "error",
+      "title": "Time entry forbidden",
+      "summary": "You can only change your own time entries.",
+      "fields": {
+        "code": "projects/time-entry-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "POST /v1/organizations/:organizationId/timesheets"
+        ],
+        "status": 403,
+        "meaning": "You can only change your own time entries.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/time-entry-forbidden` · HTTP 403\n\nYou can only change your own time entries."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `POST /v1/organizations/:organizationId/timesheets`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/time-entry-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/time-entry-locked",
+      "kind": "error",
+      "title": "Time entry locked",
+      "summary": "This time entry is locked by its timesheet.",
+      "fields": {
+        "code": "projects/time-entry-locked",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "POST /v1/organizations/:organizationId/time-entries/timer/stop"
+        ],
+        "status": 409,
+        "meaning": "This time entry is locked by its timesheet.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by POST /v1/organizations/:organizationId/time-entries/timer/stop."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/time-entry-locked` · HTTP 409\n\nThis time entry is locked by its timesheet."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `POST /v1/organizations/:organizationId/time-entries/timer/stop`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/time-entry-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/time-entry-not-found",
+      "kind": "error",
+      "title": "Time entry not found",
+      "summary": "The time entry could not be found.",
+      "fields": {
+        "code": "projects/time-entry-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "GET /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "POST /v1/organizations/:organizationId/timesheets"
+        ],
+        "status": 404,
+        "meaning": "The time entry could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by GET /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by POST /v1/organizations/:organizationId/timesheets."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/time-entry-not-found` · HTTP 404\n\nThe time entry could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `GET /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `POST /v1/organizations/:organizationId/timesheets`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/time-entry-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/timer-conflict",
+      "kind": "error",
+      "title": "Timer conflict",
+      "summary": "Another timer operation is already in progress for this user.",
+      "fields": {
+        "code": "projects/timer-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId",
+          "POST /v1/organizations/:organizationId/time-entries/timer/start"
+        ],
+        "status": 409,
+        "meaning": "Another timer operation is already in progress for this user.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId.",
+          "Returned by POST /v1/organizations/:organizationId/time-entries/timer/start."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/timer-conflict` · HTTP 409\n\nAnother timer operation is already in progress for this user."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId`\n- `POST /v1/organizations/:organizationId/time-entries/timer/start`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/timer-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

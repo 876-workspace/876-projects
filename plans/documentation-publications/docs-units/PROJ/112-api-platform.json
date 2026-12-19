@@ -1,0 +1,228 @@
+{
+  "batchId": "docs-proj-api-platform",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/platform/ai-catalog/families/:key",
+      "kind": "endpoint",
+      "title": "Update a family",
+      "summary": "Update a family through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/platform/ai-catalog/families/:key",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/ai-catalog-entry-not-found",
+          "projects/ai-family-cycle",
+          "projects/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/platform/ai-catalog/families/:key\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`\n- `projects/ai-family-cycle`\n- `projects/invalid-request`"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `aiCatalogAdmin.updateFamily`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.platform-routes.ts",
+          "symbol": "PATCH /v1/platform/ai-catalog/families/:key"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/platform/ai-catalog/models/:key",
+      "kind": "endpoint",
+      "title": "Update a model",
+      "summary": "Update a model through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/platform/ai-catalog/models/:key",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/ai-catalog-entry-not-found",
+          "projects/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/platform/ai-catalog/models/:key\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`\n- `projects/invalid-request`"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `aiCatalogAdmin.updateModel`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.platform-routes.ts",
+          "symbol": "PATCH /v1/platform/ai-catalog/models/:key"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/platform/ai-catalog/sync",
+      "kind": "endpoint",
+      "title": "Run sync",
+      "summary": "Run sync through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/platform/ai-catalog/sync",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/platform/ai-catalog/sync\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `aiCatalogAdmin.sync`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.platform-routes.ts",
+          "symbol": "POST /v1/platform/ai-catalog/sync"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/platform/ai-catalog/sync-runs",
+      "kind": "endpoint",
+      "title": "List sync runs",
+      "summary": "List sync runs through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/platform/ai-catalog/sync-runs",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/platform/ai-catalog/sync-runs\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.platform-routes.ts",
+          "symbol": "GET /v1/platform/ai-catalog/sync-runs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/platform/metrics/definitions",
+      "kind": "endpoint",
+      "title": "List definitions",
+      "summary": "List definitions through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/platform/metrics/definitions",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/platform/metrics/definitions\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/statistics/platform-statistics.routes.ts",
+          "symbol": "GET /v1/platform/metrics/definitions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/platform/metrics/query",
+      "kind": "endpoint",
+      "title": "Run query",
+      "summary": "Run query through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/platform/metrics/query",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/platform/metrics/query\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/statistics/platform-statistics.routes.ts",
+          "symbol": "POST /v1/platform/metrics/query"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

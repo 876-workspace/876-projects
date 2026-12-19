@@ -1,0 +1,378 @@
+{
+  "batchId": "docs-proj-errors-projects-55",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/run-task-not-found",
+      "kind": "error",
+      "title": "Run task not found",
+      "summary": "The implementation task could not be found.",
+      "fields": {
+        "code": "projects/run-task-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/corrections",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "DELETE /v1/organizations/:organizationId/delivery/tasks/:taskId",
+          "GET /v1/organizations/:organizationId/delivery/tasks/:taskId",
+          "PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId",
+          "GET /v1/organizations/:organizationId/delivery/tasks/:taskId/attempts",
+          "GET /v1/organizations/:organizationId/reports/:reportId/work",
+          "PATCH /v1/organizations/:organizationId/review-findings/:id",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/tasks/:taskId",
+          "GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId",
+          "GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId/attempts"
+        ],
+        "status": 404,
+        "meaning": "The implementation task could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/tasks/:taskId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/tasks/:taskId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/tasks/:taskId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/reports/:reportId/work.",
+          "Returned by PATCH /v1/organizations/:organizationId/review-findings/:id.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/tasks/:taskId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId/attempts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/run-task-not-found` · HTTP 404\n\nThe implementation task could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/corrections`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `DELETE /v1/organizations/:organizationId/delivery/tasks/:taskId`\n- `GET /v1/organizations/:organizationId/delivery/tasks/:taskId`\n- `PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId`\n- `GET /v1/organizations/:organizationId/delivery/tasks/:taskId/attempts`\n- `GET /v1/organizations/:organizationId/reports/:reportId/work`\n- `PATCH /v1/organizations/:organizationId/review-findings/:id`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/context`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/tasks/:taskId`\n- `GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId`\n- `GET /v1/organizations/:organizationId/runs/delivery/tasks/:taskId/attempts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/run-task-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/run-title-required",
+      "kind": "error",
+      "title": "Run title required",
+      "summary": "Give the Run a title that says what it delivers.",
+      "fields": {
+        "code": "projects/run-title-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "Give the Run a title that says what it delivers.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/run-title-required` · HTTP 422\n\nGive the Run a title that says what it delivers."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/run-title-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-binding-invalid",
+      "kind": "error",
+      "title": "Runtime binding invalid",
+      "summary": "The runtime session binding is invalid for this event.",
+      "fields": {
+        "code": "projects/runtime-binding-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/events",
+          "POST /v1/organizations/:organizationId/runtime/observers",
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 422,
+        "meaning": "The runtime session binding is invalid for this event.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/events.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-binding-invalid` · HTTP 422\n\nThe runtime session binding is invalid for this event."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/events`\n- `POST /v1/organizations/:organizationId/runtime/observers`\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-binding-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-credential-expired",
+      "kind": "error",
+      "title": "Runtime credential expired",
+      "summary": "The runtime observer credential has expired.",
+      "fields": {
+        "code": "projects/runtime-credential-expired",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/events",
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 401,
+        "meaning": "The runtime observer credential has expired.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/events.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-credential-expired` · HTTP 401\n\nThe runtime observer credential has expired."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/events`\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-credential-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-credential-invalid",
+      "kind": "error",
+      "title": "Runtime credential invalid",
+      "summary": "The runtime observer credential is invalid or revoked.",
+      "fields": {
+        "code": "projects/runtime-credential-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/events",
+          "POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials",
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 401,
+        "meaning": "The runtime observer credential is invalid or revoked.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/events.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-credential-invalid` · HTTP 401\n\nThe runtime observer credential is invalid or revoked."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/events`\n- `POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials`\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-credential-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-cross-session-denied",
+      "kind": "error",
+      "title": "Runtime cross session denied",
+      "summary": "Runtime events cannot be written across sessions, executions, or projects.",
+      "fields": {
+        "code": "projects/runtime-cross-session-denied",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/events",
+          "POST /v1/organizations/:organizationId/runtime/observers",
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 403,
+        "meaning": "Runtime events cannot be written across sessions, executions, or projects.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/events.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/observers.",
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-cross-session-denied` · HTTP 403\n\nRuntime events cannot be written across sessions, executions, or projects."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/events`\n- `POST /v1/organizations/:organizationId/runtime/observers`\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-cross-session-denied"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-harness-unknown",
+      "kind": "error",
+      "title": "Runtime harness unknown",
+      "summary": "The harness identity is missing or unrecognized. Send X-876-Harness or a known service.name.",
+      "fields": {
+        "code": "projects/runtime-harness-unknown",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The harness identity is missing or unrecognized. Send X-876-Harness or a known service.name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-harness-unknown` · HTTP 422\n\nThe harness identity is missing or unrecognized. Send X-876-Harness or a known service.name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-harness-unknown"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/runtime-harness-version-unsupported",
+      "kind": "error",
+      "title": "Runtime harness version unsupported",
+      "summary": "This harness version has no verified mapper. Unmapped versions never ingest silently.",
+      "fields": {
+        "code": "projects/runtime-harness-version-unsupported",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/runtime/otlp"
+        ],
+        "status": 422,
+        "meaning": "This harness version has no verified mapper. Unmapped versions never ingest silently.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/runtime/otlp."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/runtime-harness-version-unsupported` · HTTP 422\n\nThis harness version has no verified mapper. Unmapped versions never ingest silently."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/runtime/otlp`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/runtime-harness-version-unsupported"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "batchId": "docs-proj-sdk-modules",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/modules",
+      "kind": "sdk-resource",
+      "title": "Modules",
+      "summary": "The modules resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "modules",
+        "package": "@876/projects",
+        "methods": [
+          "modules.list",
+          "modules.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`modules` is a resource of `@876/projects`. Call its methods on the client as `client.modules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `modules.list`\n- `modules.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "modules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/modules.list",
+      "kind": "sdk-method",
+      "title": "List modules",
+      "summary": "List modules with modules.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "modules",
+        "qualifiedName": "modules.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "modules.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmodules.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/modules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/modules.update",
+      "kind": "sdk-method",
+      "title": "Update a module",
+      "summary": "Update a module with modules.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "modules",
+        "qualifiedName": "modules.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "module",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ isEnabled: boolean; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { actorUserId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "modules.update(organizationId: string, module: string, input: { isEnabled: boolean; }, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmodules.update(organizationId: string, module: string, input: { isEnabled: boolean; }, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `module` | `string` | Yes |  |\n| `input` | `{ isEnabled: boolean; }` | Yes |  |\n| `options` | `RequestOptions & { actorUserId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"project-module-state\"; module: string; isEnabled: boolean; entitled: boolean; effective: boolean; optional: boolean; updatedBy: string | null; updatedAt: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/modules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

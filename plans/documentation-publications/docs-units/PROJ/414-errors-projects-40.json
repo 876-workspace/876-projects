@@ -1,0 +1,438 @@
+{
+  "batchId": "docs-proj-errors-projects-40",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/issue-parent-self",
+      "kind": "error",
+      "title": "Issue parent self",
+      "summary": "An issue cannot be its own parent.",
+      "fields": {
+        "code": "projects/issue-parent-self",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "An issue cannot be its own parent.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-parent-self` · HTTP 422\n\nAn issue cannot be its own parent."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-parent-self"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-parent-team-mismatch",
+      "kind": "error",
+      "title": "Issue parent team mismatch",
+      "summary": "The parent and child issues must belong to the same Team.",
+      "fields": {
+        "code": "projects/issue-parent-team-mismatch",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "The parent and child issues must belong to the same Team.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-parent-team-mismatch` · HTTP 422\n\nThe parent and child issues must belong to the same Team."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-parent-team-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-parent-type-invalid",
+      "kind": "error",
+      "title": "Issue parent type invalid",
+      "summary": "parentIssue must have a higher hierarchy level than the child issue.",
+      "fields": {
+        "code": "projects/issue-parent-type-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "parentIssue must have a higher hierarchy level than the child issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-parent-type-invalid` · HTTP 422\n\nparentIssue must have a higher hierarchy level than the child issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-parent-type-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-project-required",
+      "kind": "error",
+      "title": "Issue project required",
+      "summary": "Select a project for this issue before using this operation.",
+      "fields": {
+        "code": "projects/issue-project-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/corrections",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/plan",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/external-work-items",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/delivery-projection",
+          "GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan/history",
+          "GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks"
+        ],
+        "status": 422,
+        "meaning": "Select a project for this issue before using this operation.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/external-work-items.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/delivery-projection.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan/history.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-project-required` · HTTP 422\n\nSelect a project for this issue before using this operation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/corrections`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/plan`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/external-work-items`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/delivery-projection`\n- `GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan/history`\n- `GET /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-project-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-relation-exists",
+      "kind": "error",
+      "title": "Issue relation exists",
+      "summary": "These issues are already linked with that relation type.",
+      "fields": {
+        "code": "projects/issue-relation-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/relations",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate"
+        ],
+        "status": 409,
+        "meaning": "These issues are already linked with that relation type.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/relations.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-relation-exists` · HTTP 409\n\nThese issues are already linked with that relation type."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/relations`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-relation-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-relation-not-found",
+      "kind": "error",
+      "title": "Issue relation not found",
+      "summary": "The issue relation could not be found.",
+      "fields": {
+        "code": "projects/issue-relation-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id"
+        ],
+        "status": 404,
+        "meaning": "The issue relation could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-relation-not-found` · HTTP 404\n\nThe issue relation could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/relations/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-relation-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-reorder-invalid",
+      "kind": "error",
+      "title": "Issue reorder invalid",
+      "summary": "Choose a position between issues in the same list.",
+      "fields": {
+        "code": "projects/issue-reorder-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/reorder"
+        ],
+        "status": 422,
+        "meaning": "Choose a position between issues in the same list.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/reorder."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-reorder-invalid` · HTTP 422\n\nChoose a position between issues in the same list."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/reorder`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-reorder-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-retention-conflict",
+      "kind": "error",
+      "title": "Issue retention conflict",
+      "summary": "This Team’s retention policy changed. Reload it before saving.",
+      "fields": {
+        "code": "projects/issue-retention-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Team’s retention policy changed. Reload it before saving.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-retention-conflict` · HTTP 409\n\nThis Team’s retention policy changed. Reload it before saving."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-retention-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

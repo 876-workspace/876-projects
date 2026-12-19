@@ -1,0 +1,246 @@
+{
+  "batchId": "docs-bill-errors-billing-12",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/stock-reservation-not-found",
+      "kind": "error",
+      "title": "Stock reservation not found",
+      "summary": "The stock reservation was not found.",
+      "fields": {
+        "code": "billing/stock-reservation-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The stock reservation was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/stock-reservation-not-found` · HTTP 404\n\nThe stock reservation was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/stock-reservation-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/tenant-not-found",
+      "kind": "error",
+      "title": "Tenant not found",
+      "summary": "The billing/tenant-not-found error of the Billing API.",
+      "fields": {
+        "code": "billing/tenant-not-found",
+        "namespace": "billing",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/catalog/items-import.service.ts",
+          "symbol": "billing/tenant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-already-billed",
+      "kind": "error",
+      "title": "Time already billed",
+      "summary": "The time entry already has an invoice allocation.",
+      "fields": {
+        "code": "billing/time-already-billed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The time entry already has an invoice allocation.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-already-billed` · HTTP 409\n\nThe time entry already has an invoice allocation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-already-billed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-awaiting-customer-approval",
+      "kind": "error",
+      "title": "Time awaiting customer approval",
+      "summary": "The time entry is waiting for the customer's approval.",
+      "fields": {
+        "code": "billing/time-awaiting-customer-approval",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The time entry is waiting for the customer's approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-awaiting-customer-approval` · HTTP 422\n\nThe time entry is waiting for the customer's approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-awaiting-customer-approval"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-billing-not-found",
+      "kind": "error",
+      "title": "Time billing not found",
+      "summary": "One or more selected time entries were not found.",
+      "fields": {
+        "code": "billing/time-billing-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "One or more selected time entries were not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-billing-not-found` · HTTP 404\n\nOne or more selected time entries were not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-billing-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-not-approved",
+      "kind": "error",
+      "title": "Time not approved",
+      "summary": "The time entry is not approved for invoicing.",
+      "fields": {
+        "code": "billing/time-not-approved",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The time entry is not approved for invoicing.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-not-approved` · HTTP 422\n\nThe time entry is not approved for invoicing."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-not-approved"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-not-billable",
+      "kind": "error",
+      "title": "Time not billable",
+      "summary": "The selected time is marked non-billable.",
+      "fields": {
+        "code": "billing/time-not-billable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The selected time is marked non-billable.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-not-billable` · HTTP 409\n\nThe selected time is marked non-billable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-not-billable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/time-not-billable-charge-type",
+      "kind": "error",
+      "title": "Time not billable charge type",
+      "summary": "This time is on a fixed or non-billable task and cannot be billed as time.",
+      "fields": {
+        "code": "billing/time-not-billable-charge-type",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This time is on a fixed or non-billable task and cannot be billed as time.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/time-not-billable-charge-type` · HTTP 422\n\nThis time is on a fixed or non-billable task and cannot be billed as time."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/time-not-billable-charge-type"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

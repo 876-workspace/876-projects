@@ -1,0 +1,612 @@
+{
+  "batchId": "docs-bill-api-catalog-8",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/stock-locations/{locationId}",
+      "kind": "endpoint",
+      "title": "Update stock location",
+      "summary": "Updates display name, code, active state, or default location flag on an existing stock location.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/stock-locations/{locationId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "locationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target inventory stock location."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/StockLocationUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockLocationResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/stock-locations/{locationId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `locationId` | path | `string` | Yes | Opaque identifier of the target inventory stock location. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Display name of the warehouse, retail branch, or fulfillment stock location. |\n| `code` | `string \\| null` | No | Optional short operational location code used on stock lists and transfers. |\n| `isActive` | `boolean` | No | Whether this stock location is active for inventory adjustments and reservations. |\n| `isDefault` | `boolean` | No | Set to true to promote this stock location to be the organization default location. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock location updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_stock_locations_locationId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/stock-reservations",
+      "kind": "endpoint",
+      "title": "Create organization Billing stock reservation",
+      "summary": "Places an idempotent time-bounded inventory hold at a stock location to prevent overselling during checkout or order allocation.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/stock-reservations",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockReservationCreate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockReservation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/stock-reservations\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `locationId` | `string` | Yes | Opaque identifier of the stock location from which inventory will be reserved. |\n| `itemId` | `string` | Yes | Opaque identifier of the catalog item to reserve. |\n| `variantId` | `string \\| null` | No | Optional identifier of the specific variant to reserve; omit or pass null for single-SKU items. |\n| `quantity` | `string` | Yes | Positive quantity of units to hold under this reservation. |\n| `expiresAt` | `integer` | Yes | Unix epoch timestamp in seconds when this reservation expires if not committed. |\n| `referenceType` | `string` | Yes | Calling entity category owning this hold (for example, \"order\" or \"checkout\"). |\n| `referenceId` | `string` | Yes | External identifier of the order, cart, or document associated with this reservation. |\n| `idempotencyKey` | `string` | Yes | Caller-generated unique key ensuring repeated reservation requests return the existing hold. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock reservation created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_stock_reservations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/commit",
+      "kind": "endpoint",
+      "title": "Commit organization Billing stock reservation",
+      "summary": "Transitions an active stock reservation into committed state once an order is confirmed so it no longer expires automatically.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/commit",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "reservationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target stock reservation."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockReservationAction"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockReservation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/commit\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `reservationId` | path | `string` | Yes | Opaque identifier of the target stock reservation. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock reservation committed |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_commit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/fulfill",
+      "kind": "endpoint",
+      "title": "Fulfill organization Billing stock reservation",
+      "summary": "Marks a committed stock reservation as physically fulfilled and deducts the fulfilled units from on-hand inventory.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/fulfill",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "reservationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target stock reservation."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockReservationAction"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockReservation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/fulfill\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `reservationId` | path | `string` | Yes | Opaque identifier of the target stock reservation. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock reservation fulfilled |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_fulfill"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/release",
+      "kind": "endpoint",
+      "title": "Release organization Billing stock reservation",
+      "summary": "Releases an active or committed stock reservation and returns its held units to available-to-sell inventory.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/release",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "reservationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target stock reservation."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockReservationAction"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockReservation"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/stock-reservations/{reservationId}/release\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `reservationId` | path | `string` | Yes | Opaque identifier of the target stock reservation. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock reservation released |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_release"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /item-categories",
+      "kind": "endpoint",
+      "title": "List item categories",
+      "summary": "Returns the organization item categories with the number of items in each.",
+      "fields": {
+        "method": "GET",
+        "path": "/item-categories",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and archived categories.\n- `true`: Active categories only.\n- `false`: Archived categories only."
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to the children of one category; send `root` for top-level categories."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against names."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemCategoryList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /item-categories\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and archived categories. - `true`: Active categories only. - `false`: Archived categories only. |\n| `parentId` | query | `string` | No | Restricts the list to the children of one category; send `root` for top-level categories. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against names. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item category list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_item_categories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /item-categories",
+      "kind": "endpoint",
+      "title": "Create item category",
+      "summary": "Creates a top-level category, or a subcategory under an active top-level category.",
+      "fields": {
+        "method": "POST",
+        "path": "/item-categories",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemCategoryCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemCategoryResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /item-categories\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Category name, unique among the categories that share the same parent. |\n| `parentId` | `string \\| null` | No | Identifier of the parent category, or null for a top-level category. Categories nest two levels only. |\n| `position` | `integer` | No | Sort position among sibling categories; lower values list first. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Item category created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_item_categories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /item-categories/{categoryId}",
+      "kind": "endpoint",
+      "title": "Delete item category",
+      "summary": "Deletes a category that no item and no subcategory uses.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/item-categories/{categoryId}",
+        "auth": "Requires an authenticated tenant session with `catalog:delete` permission and the Items module enabled.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target item category."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemCategoryDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /item-categories/{categoryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:delete` permission and the Items module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes | Opaque identifier of the target item category. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item category deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_item_categories_categoryId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

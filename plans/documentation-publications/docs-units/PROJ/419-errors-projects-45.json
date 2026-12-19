@@ -1,0 +1,323 @@
+{
+  "batchId": "docs-proj-errors-projects-45",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/module-disabled",
+      "kind": "error",
+      "title": "Module disabled",
+      "summary": "This module is not enabled for the organization.",
+      "fields": {
+        "code": "projects/module-disabled",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This module is not enabled for the organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/module-disabled` · HTTP 403\n\nThis module is not enabled for the organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/module-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/module-required",
+      "kind": "error",
+      "title": "Module required",
+      "summary": "This foundational module cannot be disabled.",
+      "fields": {
+        "code": "projects/module-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/modules/:module"
+        ],
+        "status": 422,
+        "meaning": "This foundational module cannot be disabled.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/modules/:module."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/module-required` · HTTP 422\n\nThis foundational module cannot be disabled."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/modules/:module`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/module-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Not found.",
+      "fields": {
+        "code": "projects/not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/delivery/execution-requests/:key/cancel",
+          "POST /v1/organizations/:organizationId/delivery/execution-requests/:key/move",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/cancel",
+          "POST /v1/organizations/:organizationId/delivery/machines/:machineId/execution-requests",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/publications/:publicationRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/cancel",
+          "POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/move",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/cancel",
+          "POST /v1/organizations/:organizationId/runs/delivery/machines/:machineId/execution-requests",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "Not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/execution-requests/:key/cancel.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/execution-requests/:key/move.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/cancel.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/machines/:machineId/execution-requests.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/publications/:publicationRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/cancel.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/move.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/cancel.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/machines/:machineId/execution-requests.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/not-found` · HTTP 404\n\nNot found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/delivery/execution-requests/:key/cancel`\n- `POST /v1/organizations/:organizationId/delivery/execution-requests/:key/move`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/cancel`\n- `POST /v1/organizations/:organizationId/delivery/machines/:machineId/execution-requests`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/publications/:publicationRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/cancel`\n- `POST /v1/organizations/:organizationId/runs/delivery/execution-requests/:key/move`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/cancel`\n- `POST /v1/organizations/:organizationId/runs/delivery/machines/:machineId/execution-requests`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/nothing-to-invoice",
+      "kind": "error",
+      "title": "Nothing to invoice",
+      "summary": "There are no approved, unbilled, billable time entries in this period.",
+      "fields": {
+        "code": "projects/nothing-to-invoice",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts"
+        ],
+        "status": 422,
+        "meaning": "There are no approved, unbilled, billable time entries in this period.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/nothing-to-invoice` · HTTP 422\n\nThere are no approved, unbilled, billable time entries in this period."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/nothing-to-invoice"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/notification-not-found",
+      "kind": "error",
+      "title": "Notification not found",
+      "summary": "The notification could not be found.",
+      "fields": {
+        "code": "projects/notification-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/notifications/:id/read"
+        ],
+        "status": 404,
+        "meaning": "The notification could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/notifications/:id/read."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/notification-not-found` · HTTP 404\n\nThe notification could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/notifications/:id/read`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/notification-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/operation-lock-held",
+      "kind": "error",
+      "title": "Operation lock held",
+      "summary": "This operation scope is already locked.",
+      "fields": {
+        "code": "projects/operation-lock-held",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This operation scope is already locked.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/operation-lock-held` · HTTP 409\n\nThis operation scope is already locked."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/operation-lock-held"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/operation-lock-lost",
+      "kind": "error",
+      "title": "Operation lock lost",
+      "summary": "The operation lock has expired or changed owners.",
+      "fields": {
+        "code": "projects/operation-lock-lost",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The operation lock has expired or changed owners.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/operation-lock-lost` · HTTP 409\n\nThe operation lock has expired or changed owners."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/operation-lock-lost"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-feedback-not-found",
+      "kind": "error",
+      "title": "Plan feedback not found",
+      "summary": "The plan feedback could not be found.",
+      "fields": {
+        "code": "projects/plan-feedback-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The plan feedback could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-feedback-not-found` · HTTP 404\n\nThe plan feedback could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-feedback-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

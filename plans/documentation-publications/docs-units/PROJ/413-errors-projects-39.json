@@ -1,0 +1,501 @@
+{
+  "batchId": "docs-proj-errors-projects-39",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/issue-draft-not-found",
+      "kind": "error",
+      "title": "Issue draft not found",
+      "summary": "This private draft is not available.",
+      "fields": {
+        "code": "projects/issue-draft-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "This private draft is not available.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-draft-not-found` · HTTP 404\n\nThis private draft is not available."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-draft-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-duplicate-invalid",
+      "kind": "error",
+      "title": "Issue duplicate invalid",
+      "summary": "That issue is already a duplicate of another issue and cannot be the canonical issue.",
+      "fields": {
+        "code": "projects/issue-duplicate-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate"
+        ],
+        "status": 422,
+        "meaning": "That issue is already a duplicate of another issue and cannot be the canonical issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-duplicate-invalid` · HTTP 422\n\nThat issue is already a duplicate of another issue and cannot be the canonical issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/mark-duplicate`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/duplicate`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-duplicate-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-identifier-conflict",
+      "kind": "error",
+      "title": "Issue identifier conflict",
+      "summary": "The issue identifier is already in use.",
+      "fields": {
+        "code": "projects/issue-identifier-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "The issue identifier is already in use.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-identifier-conflict` · HTTP 409\n\nThe issue identifier is already in use."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-identifier-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-intake-form-not-found",
+      "kind": "error",
+      "title": "Issue intake form not found",
+      "summary": "Issue intake form not found or closed.",
+      "fields": {
+        "code": "projects/issue-intake-form-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/issue-intake/:formId",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/close",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit"
+        ],
+        "status": 404,
+        "meaning": "Issue intake form not found or closed.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/issue-intake/:formId.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/close.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-intake-form-not-found` · HTTP 404\n\nIssue intake form not found or closed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/issue-intake/:formId`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/close`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-intake-form-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-intake-request-conflict",
+      "kind": "error",
+      "title": "Issue intake request conflict",
+      "summary": "This submission ID has already been used for different answers.",
+      "fields": {
+        "code": "projects/issue-intake-request-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit"
+        ],
+        "status": 409,
+        "meaning": "This submission ID has already been used for different answers.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-intake-request-conflict` · HTTP 409\n\nThis submission ID has already been used for different answers."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-intake-request-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-not-found",
+      "kind": "error",
+      "title": "Issue not found",
+      "summary": "The issue could not be found.",
+      "fields": {
+        "code": "projects/issue-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "GET /internal/issues/close-stale",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "POST /v1/integration/work-items",
+          "GET /v1/integration/work-items/:issueRef",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/cycles/:id/issues",
+          "DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility",
+          "GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/context",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact"
+        ],
+        "status": 404,
+        "meaning": "The issue could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by GET /v1/integration/work-items/:issueRef.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/cycles/:id/issues.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/context.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-not-found` · HTTP 404\n\nThe issue could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "161 endpoints return it, among them:\n- `GET /internal/delivery/reconcile`\n- `GET /internal/issues/close-stale`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `POST /v1/integration/work-items`\n- `GET /v1/integration/work-items/:issueRef`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/cycles/:id/issues`\n- `DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/access-requests`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility`\n- `GET /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/authorization`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/acceptance-criteria`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/delivery-projection`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/context`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-parent-cycle",
+      "kind": "error",
+      "title": "Issue parent cycle",
+      "summary": "This parent would create an issue hierarchy cycle.",
+      "fields": {
+        "code": "projects/issue-parent-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "This parent would create an issue hierarchy cycle.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-parent-cycle` · HTTP 422\n\nThis parent would create an issue hierarchy cycle."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-parent-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-parent-not-found",
+      "kind": "error",
+      "title": "Issue parent not found",
+      "summary": "The parent issue could not be found or is archived.",
+      "fields": {
+        "code": "projects/issue-parent-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 422,
+        "meaning": "The parent issue could not be found or is archived.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-parent-not-found` · HTTP 422\n\nThe parent issue could not be found or is archived."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-parent-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

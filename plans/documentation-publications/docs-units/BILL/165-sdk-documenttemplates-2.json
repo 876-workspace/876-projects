@@ -1,0 +1,176 @@
+{
+  "batchId": "docs-bill-sdk-documenttemplates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.setStatus",
+      "kind": "sdk-method",
+      "title": "Set status",
+      "summary": "Set status with documentTemplates.setStatus in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.setStatus",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "status",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.setStatus(templateId: string, status: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.setStatus(templateId: string, status: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `status` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "setStatus"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with documentTemplates.setDefault in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.setDefault",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.setDefault(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.setDefault(templateId: string, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentTemplates.resolve",
+      "kind": "sdk-method",
+      "title": "Resolve document templates",
+      "summary": "Resolve document templates with documentTemplates.resolve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentTemplates",
+        "qualifiedName": "documentTemplates.resolve",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "target",
+            "type": "Pick<ResolvedDocumentTemplateParams, \"resourceId\" | \"customerId\"> | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplates.resolve(documentType: z.infer<any>, templateId?: string | undefined, options?: RequestOptions | undefined, target?: Pick<ResolvedDocumentTemplateParams, \"resourceId\" | \"customerId\"> | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplates.resolve(documentType: z.infer<any>, templateId?: string | undefined, options?: RequestOptions | undefined, target?: Pick<ResolvedDocumentTemplateParams, \"resourceId\" | \"customerId\"> | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `z.infer<any>` | Yes |  |\n| `templateId` | `string \\| undefined` | No |  |\n| `options` | `RequestOptions \\| undefined` | No |  |\n| `target` | `Pick<ResolvedDocumentTemplateParams, \"resourceId\" \\| \"customerId\"> \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-templates.ts",
+          "symbol": "resolve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
