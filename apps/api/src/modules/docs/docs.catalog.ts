@@ -470,7 +470,7 @@ export function apiOperation(
     case 'POST':
       return item ? null : 'create'
     case 'GET':
-      return item ? 'retrieve' : 'list'
+      return item ? 'retrieve' : /\/search$/i.test(path) ? 'search' : 'list'
     case 'PATCH':
     case 'PUT':
       return 'update'
@@ -499,6 +499,8 @@ function sdkOperationFrom(value: string | null): DocsMenuOperation | null {
       return 'list'
     case 'delete':
       return 'delete'
+    case 'search':
+      return 'search'
     default:
       return null
   }
@@ -517,8 +519,9 @@ const OPERATION_RANK: Record<DocsMenuOperation, number> = {
   create: 1,
   retrieve: 2,
   update: 3,
-  list: 4,
-  delete: 5,
+  delete: 4,
+  list: 5,
+  search: 6,
 }
 
 type MenuItem = DocsSetMenu['groups'][number]['items'][number]
@@ -844,7 +847,7 @@ export function buildSetMenu(input: {
     return index < 0 ? Number.MAX_SAFE_INTEGER : index
   }
   const operationRank = (entry: MenuItem) =>
-    entry.operation === null ? 6 : OPERATION_RANK[entry.operation]
+    entry.operation === null ? 7 : OPERATION_RANK[entry.operation]
   const compareDraft = (a: Draft, b: Draft) => {
     if (set.reference)
       return (

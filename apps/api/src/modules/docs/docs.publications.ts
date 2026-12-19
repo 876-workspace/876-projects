@@ -17,6 +17,10 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import { resolveDocsPolicy } from './docs.policy.js'
+import {
+  apiIntroductionEvidence,
+  introductionWithPages,
+} from './docs.reference-contracts.js'
 import * as repository from './docs.publications.repository.js'
 
 async function scope(organizationId: string, projectRef: string) {
@@ -164,10 +168,27 @@ export async function retrievePublication(
     projectId,
     publication.id
   )
+  const introduction =
+    publication.kind === 'api-reference'
+      ? introductionWithPages(
+          await apiIntroductionEvidence(
+            tenantId,
+            projectId,
+            (
+              await prisma.project.findFirst({
+                where: { tenantId, id: projectId },
+                select: { name: true },
+              })
+            )?.name ?? 'project'
+          ),
+          pages
+        )
+      : undefined
   return {
     data: docsPublicationDetailSchema.parse({
       ...serializePublication(publication, pages.length),
       pages: buildPageTree(pages),
+      ...(introduction ? { introduction } : {}),
     }),
     error: null,
   }

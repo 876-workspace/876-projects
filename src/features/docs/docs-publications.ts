@@ -1,5 +1,6 @@
 import {
   DOCS_SETS,
+  apiOperationRank,
   type DocsMissingPublication,
   type DocsPublication,
   type DocsPublicationDetail,
@@ -139,6 +140,25 @@ export function publicationCards(
  * shows it unchanged: top-level pages without children first, then one group
  * per top-level page that has children.
  */
+const OBJECT_TITLE = /^the .+ object$/i
+
+/**
+ * Reference order on a resource (D04): the object first, then Create,
+ * Retrieve, Update, Delete, List and Search, then the rest in stored order.
+ */
+export function referenceOrder(
+  nodes: readonly DocsPublicationPageNode[]
+): DocsPublicationPageNode[] {
+  return nodes
+    .map((node, index) => ({
+      node: { ...node, children: referenceOrder(node.children) },
+      index,
+      rank: apiOperationRank(node.title, OBJECT_TITLE.test(node.title.trim())),
+    }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.node)
+}
+
 export function publicationMenu(detail: DocsPublicationDetail): DocsSetMenu {
   type Item = DocsSetMenu['groups'][number]['items'][number]
   const item = (node: DocsPublicationPageNode, depth: number): Item => ({
@@ -155,8 +175,11 @@ export function publicationMenu(detail: DocsPublicationDetail): DocsSetMenu {
     item(node, depth),
     ...node.children.flatMap((child) => flatten(child, depth + 1)),
   ]
-  const leaves = detail.pages.filter((node) => node.children.length === 0)
-  const parents = detail.pages.filter((node) => node.children.length > 0)
+  const roots = isReferenceKind(detail.kind)
+    ? referenceOrder(detail.pages)
+    : detail.pages
+  const leaves = roots.filter((node) => node.children.length === 0)
+  const parents = roots.filter((node) => node.children.length > 0)
   return {
     object: 'projects.docs-set',
     product: null,

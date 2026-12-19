@@ -15,6 +15,7 @@ import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
 import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsFollowingCodePanel } from './docs-code-panel.js'
 import { DocsProjectBlock } from './docs-project-block.js'
+import { endpointSdkExamples } from '../docs-endpoint-contract.js'
 import { docsGeneratedCodeExamples } from './docs-reference.js'
 import { DocsTocNav } from './docs-toc.js'
 import { Callout } from '@/design-system/data/callout'
@@ -95,11 +96,12 @@ export function docsPagePanelExamples(
   detail: DocsPageDetail,
   unit: DocsUnitMeta | null | undefined
 ): DocsPanelExample[] {
+  const sdk = endpointSdkExamples(detail.contract)
   const authored = buildDocsPageView(detail, unit).examples
-  if (authored.length > 0) return authored
+  if (authored.length > 0) return [...authored, ...sdk]
   const markdocAside = extractPageMarkdocAsideExamples(detail)
-  if (markdocAside.length > 0) return markdocAside
-  return docsGeneratedCodeExamples(detail)
+  if (markdocAside.length > 0) return [...markdocAside, ...sdk]
+  return [...docsGeneratedCodeExamples(detail), ...sdk]
 }
 
 export function DocsPageAside({

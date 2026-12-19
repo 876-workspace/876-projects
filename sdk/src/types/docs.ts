@@ -557,6 +557,29 @@ export const docsNavPageSchema = z.strictObject({
 })
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
+/**
+ * The discovered contract behind an endpoint page (D04): the error codes it
+ * raises and the SDK methods that call it, from the software graph.
+ */
+export const docsEndpointContractSchema = z.strictObject({
+  entityKey: z.string(),
+  raises: z.array(
+    z.strictObject({
+      code: z.string(),
+      status: z.number().int().nullable(),
+      message: z.string().nullable(),
+    })
+  ),
+  sdkMethods: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string(),
+      signature: z.string().nullable(),
+    })
+  ),
+})
+export type DocsEndpointContract = z.infer<typeof docsEndpointContractSchema>
+
 export const docsPageDetailSchema = z.strictObject({
   approval: z.strictObject({
     awaiting: z.boolean(),
@@ -578,6 +601,7 @@ export const docsPageDetailSchema = z.strictObject({
   page: docsPageSchema,
   sections: z.array(docsSectionSchema),
   parents: z.array(docsNavPageSchema),
+  contract: docsEndpointContractSchema.nullable().optional(),
 })
 export type DocsPageDetail = z.infer<typeof docsPageDetailSchema>
 

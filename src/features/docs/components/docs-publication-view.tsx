@@ -11,6 +11,7 @@ import { DocsReaderHeader } from './docs-reader-header.js'
 import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
 import { PageTitle } from '@/design-system/layout/page'
+import { DocsApiIntroduction } from './docs-api-introduction.js'
 
 /**
  * One publication in reader mode (D02): the reader header with the
@@ -59,6 +60,12 @@ export function DocsPublicationView({
           <p className="text-fg-muted text-body mt-2 max-w-[76ch]">
             {publication.description}
           </p>
+        ) : null}
+        {publication.introduction?.length ? (
+          <DocsApiIntroduction
+            sections={publication.introduction}
+            pagesBase={pagesBase}
+          />
         ) : null}
         {menu.groups.length === 0 ? (
           <p className="text-fg-muted text-small mt-3">No pages yet.</p>
