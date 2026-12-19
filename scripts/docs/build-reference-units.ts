@@ -17,11 +17,11 @@ import {
 
 import { introUnits } from './reference-intro-units.js'
 
-type Json = Record<string, unknown>
-type Unit = DocsWriteUnitsInput['units'][number]
-type Source = { path: string; symbol?: string }
+export type Json = Record<string, unknown>
+export type Unit = DocsWriteUnitsInput['units'][number]
+export type Source = { path: string; symbol?: string }
 
-type Entity = {
+export type Entity = {
   key: string
   kind: string
   name: string
@@ -32,7 +32,7 @@ type Entity = {
   details: Json
 }
 
-type ErrorRecord = {
+export type ErrorRecord = {
   code: string
   domain: string
   status: number | null
@@ -41,9 +41,9 @@ type ErrorRecord = {
   source: Source
 }
 
-type ServiceConfig = {
-  id: 'projects' | 'storage' | 'billing'
-  folder: 'PROJ' | 'STO' | 'BILL'
+export type ServiceConfig = {
+  id: string
+  folder: string
   name: string
   apiName: string
   sdkPackage: string
@@ -118,30 +118,30 @@ const PROJECTS_AUTH: [string, string][] = [
   ],
 ]
 
-const counts = new Map<string, number>()
-const gaps = new Map<string, number>()
-function count(key: string, by = 1) {
+export const counts = new Map<string, number>()
+export const gaps = new Map<string, number>()
+export function count(key: string, by = 1) {
   counts.set(key, (counts.get(key) ?? 0) + by)
 }
-function gap(field: string) {
+export function gap(field: string) {
   gaps.set(field, (gaps.get(field) ?? 0) + 1)
 }
 
-function clip(text: string, max: number): string {
+export function clip(text: string, max: number): string {
   const flat = text.replace(/\s+/g, ' ').trim()
   if (flat.length <= max) return flat
   const cut = flat.slice(0, max - 1)
   return `${cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : cut.length).replace(/[,;:]$/, '')}…`
 }
 
-function firstSentence(text: string | undefined | null): string | null {
+export function firstSentence(text: string | undefined | null): string | null {
   if (!text) return null
   const flat = text.replace(/\s+/g, ' ').trim()
   const match = flat.match(/^(.+?[.!?])(\s|$)/)
   return (match ? match[1] : flat) || null
 }
 
-function words(identifier: string): string[] {
+export function words(identifier: string): string[] {
   return identifier
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[-_]/g, ' ')
@@ -168,29 +168,29 @@ const ACRONYMS = new Map(
     'json',
   ].map((word) => [word, word === 'oauth' ? 'OAuth' : word.toUpperCase()])
 )
-function display(list: string[]): string {
+export function display(list: string[]): string {
   return list.map((word) => ACRONYMS.get(word) ?? word).join(' ')
 }
 
-function singular(word: string): string {
+export function singular(word: string): string {
   if (/ies$/.test(word)) return `${word.slice(0, -3)}y`
   if (/(ses|xes|zes|ches|shes)$/.test(word)) return word.slice(0, -2)
   if (/s$/.test(word) && !/ss$/.test(word)) return word.slice(0, -1)
   return word
 }
 
-function article(noun: string): string {
+export function article(noun: string): string {
   return /^[aeiou]/i.test(noun) && !/^(?:u[a-z]i|one)/i.test(noun)
     ? `an ${noun}`
     : `a ${noun}`
 }
 
-function capitalize(text: string): string {
+export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** "Retrieve a docs page" from a method and a path, when no summary exists. */
-function endpointTitle(method: string, path: string): string {
+export function endpointTitle(method: string, path: string): string {
   const segments = path.split('/').filter(Boolean)
   const statics = segments.filter(
     (segment) =>
@@ -229,7 +229,7 @@ function endpointTitle(method: string, path: string): string {
 }
 
 /** "Create a resource link" from `resourceLinks.create`. */
-function methodTitle(qualified: string): string {
+export function methodTitle(qualified: string): string {
   const [resource = '', method = ''] = [
     qualified.split('.').slice(0, -1).join('.'),
     qualified.split('.').at(-1) ?? '',
@@ -261,17 +261,17 @@ function methodTitle(qualified: string): string {
   return capitalize(display(verb))
 }
 
-function pathParams(path: string): string[] {
+export function pathParams(path: string): string[] {
   return [...path.matchAll(/[:{]([A-Za-z_][\w]*)\}?/g)].map(
     (match) => match[1]!
   )
 }
 
-function fence(language: string, body: string): string {
+export function fence(language: string, body: string): string {
   return `\`\`\`${language}\n${body}\n\`\`\``
 }
 
-function table(headers: string[], rows: string[][]): string {
+export function table(headers: string[], rows: string[][]): string {
   const cell = (value: string) =>
     value.replace(/\|/g, '\\|').replace(/\n/g, ' ')
   return [
@@ -281,11 +281,11 @@ function table(headers: string[], rows: string[][]): string {
   ].join('\n')
 }
 
-function code(text: string): string {
+export function code(text: string): string {
   return `\`${text.replace(/`/g, "'")}\``
 }
 
-function schemaType(schema: Json | undefined, components: Json): string {
+export function schemaType(schema: Json | undefined, components: Json): string {
   if (!schema) return 'unknown'
   if (typeof schema.$ref === 'string') return schema.$ref.split('/').at(-1)!
   if (Array.isArray(schema.enum))
@@ -306,7 +306,7 @@ function schemaType(schema: Json | undefined, components: Json): string {
 }
 
 /** One level of an object schema as rows, refs resolved once. */
-function schemaFields(schema: Json | undefined, components: Json) {
+export function schemaFields(schema: Json | undefined, components: Json) {
   let target = schema
   if (target && typeof target.$ref === 'string') {
     const name = target.$ref.split('/').at(-1)!
@@ -324,14 +324,14 @@ function schemaFields(schema: Json | undefined, components: Json) {
   }))
 }
 
-function batches<T>(items: T[], size = 8): T[][] {
+export function batches<T>(items: T[], size = 8): T[][] {
   const out: T[][] = []
   for (let index = 0; index < items.length; index += size)
     out.push(items.slice(index, index + size))
   return out
 }
 
-function slug(text: string): string {
+export function slug(text: string): string {
   return (
     text
       .toLowerCase()
@@ -343,7 +343,7 @@ function slug(text: string): string {
 
 // ---------------------------------------------------------------- endpoints
 
-type EndpointInput = {
+export type EndpointInput = {
   key: string
   method: string
   path: string
@@ -365,13 +365,18 @@ type EndpointInput = {
   responseRows: string[][]
   errors: string[]
   idempotency: string | null
+  /** Scopes or permissions the route requires, when the source states them. */
+  permissions?: string[]
   sdkMethods: string[]
   sources: Source[]
   group: string
   notes: string[]
 }
 
-function endpointUnit(service: ServiceConfig, input: EndpointInput): Unit {
+export function endpointUnit(
+  service: ServiceConfig,
+  input: EndpointInput
+): Unit {
   const fields: Json = { method: input.method, path: input.path }
   if (input.auth) fields.auth = input.auth
   else gap('endpoint.auth')
@@ -385,13 +390,16 @@ function endpointUnit(service: ServiceConfig, input: EndpointInput): Unit {
   fields.errors = input.errors
   if (!input.errors.length) gap('endpoint.errors')
   if (input.idempotency) fields.idempotency = input.idempotency
-  gap('endpoint.permissions')
+  if (input.permissions?.length) fields.permissions = input.permissions
+  else gap('endpoint.permissions')
   gap('endpoint.dataScope')
   gap('endpoint.sideEffects')
   gap('endpoint.example')
 
   const request = [fence('http', `${input.method} ${input.path}`)]
   if (input.auth) request.push(`Who can call it: ${input.auth}`)
+  if (input.permissions?.length)
+    request.push(`Permissions: ${input.permissions.map(code).join(', ')}.`)
   request.push(...input.notes)
   const sections: Unit['sections'] = [
     { heading: 'Request', markdown: request.join('\n\n') },
@@ -405,7 +413,7 @@ function endpointUnit(service: ServiceConfig, input: EndpointInput): Unit {
         input.params.map((param) => [
           code(param.name),
           param.in,
-          code(param.type),
+          param.type ? code(param.type) : '',
           param.required ? 'Yes' : 'No',
           [param.description, param.default ? `Default ${param.default}.` : '']
             .filter(Boolean)
@@ -468,7 +476,7 @@ function endpointUnit(service: ServiceConfig, input: EndpointInput): Unit {
 
 // ---------------------------------------------------------------- SDK
 
-function sdkMethodUnit(
+export function sdkMethodUnit(
   service: ServiceConfig,
   entity: Entity,
   key: string,
@@ -529,7 +537,7 @@ function sdkMethodUnit(
         ['Name', 'Type', 'Required', 'Default'],
         parameters.map((param) => [
           code(param.name),
-          code(param.type),
+          param.type ? code(param.type) : '',
           param.required ? 'Yes' : 'No',
           param.default ? code(param.default) : '',
         ])
@@ -577,7 +585,7 @@ function sdkMethodUnit(
   }
 }
 
-function sdkResourceUnit(
+export function sdkResourceUnit(
   service: ServiceConfig,
   entity: Entity,
   key: string,
@@ -621,7 +629,7 @@ function sdkResourceUnit(
 // ---------------------------------------------------------------- errors
 
 /** "File not found" from `storage/file-not-found`; the code stays in fields. */
-function errorTitle(codeName: string): string {
+export function errorTitle(codeName: string): string {
   const [domain = '', ...rest] = codeName.split('/')
   const tail = words(rest.join(' ') || domain)
   const title = capitalize(display(tail))
@@ -633,7 +641,7 @@ function errorTitle(codeName: string): string {
 /** The most endpoints an error page lists by name. */
 const THROWN_BY_LIMIT = 40
 
-function errorUnit(
+export function errorUnit(
   service: ServiceConfig,
   record: ErrorRecord,
   allThrownBy: string[]
@@ -698,15 +706,15 @@ function errorUnit(
 
 // ---------------------------------------------------------------- loaders
 
-async function json(path: string): Promise<Json> {
+export async function json(path: string): Promise<Json> {
   return JSON.parse(await readFile(path, 'utf8')) as Json
 }
 
-function entitiesOf(discovery: Json): Entity[] {
+export function entitiesOf(discovery: Json): Entity[] {
   return discovery.entities as Entity[]
 }
 
-function rekey(key: string, container: string): string {
+export function rekey(key: string, container: string): string {
   // `kind:./name` from a package-rooted run becomes `kind:<container>/name`.
   return key.replace(/^([\w-]+):\.\//, `$1:${container}/`)
 }
@@ -801,7 +809,7 @@ async function billingErrors(
 
 // ---------------------------------------------------------------- services
 
-function openApiEndpoints(
+export function openApiEndpoints(
   service: ServiceConfig,
   openapi: Json,
   sourcePath: string,
@@ -921,7 +929,7 @@ function openApiEndpoints(
   return out
 }
 
-function projectsEndpoints(
+export function projectsEndpoints(
   entities: Entity[],
   methodsByEndpoint: Map<string, string[]>
 ): EndpointInput[] {
@@ -1125,7 +1133,7 @@ async function main() {
     }
   }
 
-  const extra = introUnits(id)
+  const extra = introUnits(id as 'projects' | 'storage' | 'billing')
   await emit('introduction', extra.intro)
   count('introduction', extra.intro.length)
   if (extra.features.length) {
@@ -1257,9 +1265,13 @@ async function main() {
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(
-    `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
-  )
-  process.exitCode = 1
-})
+if (
+  process.argv[1] &&
+  /build-reference-units\.[cm]?[jt]s$/.test(process.argv[1])
+)
+  main().catch((error: unknown) => {
+    process.stderr.write(
+      `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
+    )
+    process.exitCode = 1
+  })
