@@ -32,6 +32,7 @@ import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
+import * as publicationsService from './docs.publications.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
@@ -58,6 +59,7 @@ import {
   revisionsQuerySchema,
   searchQuerySchema,
   setMenuParamsSchema,
+  publicationParamsSchema,
   setMenuQuerySchema,
 } from './docs.schemas.js'
 import {
@@ -348,6 +350,29 @@ export async function catalog(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.readCatalog(params.organizationId, params.projectId, { actor })
+  )
+}
+
+export async function listPublications(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.listPublications(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function retrievePublication(req: Request, res: Response) {
+  const params = publicationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.retrievePublication(
+      params.organizationId,
+      params.projectId,
+      params.publicationRef
+    )
   )
 }
 

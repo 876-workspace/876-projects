@@ -61,6 +61,7 @@ model Project {
   docsSections              DocsSection[]
   docsRevisions             DocsRevision[]
   docsAlias                 DocsAlias[]
+  docsPageReleases          DocsPageRelease[]
   docsPublications          DocsPublication[]
   docsGeneratedSources      DocsGeneratedSource[]
   docsSearchDocuments       DocsSearchDocument[]

@@ -168,6 +168,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'Project profile',
   },
   'docs_gap.list': read('documentation.read'),
+  'docs_publication.list': read('documentation.read'),
+  'docs_publication.get': read('documentation.read'),
   'docs.write': {
     access: 'write',
     capability: 'documentation.manage',

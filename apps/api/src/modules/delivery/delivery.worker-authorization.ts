@@ -1197,6 +1197,8 @@ async function authorizeGrantedWorkerRequest(
       'GET /projects/:projectId/docs/pages/by-key',
       'GET /projects/:projectId/docs/pages/:pageRef',
       'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/publications',
+      'GET /projects/:projectId/docs/publications/:publicationRef',
       'GET /projects/:projectId/docs/search',
     ].includes(route)
   )

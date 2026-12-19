@@ -42,7 +42,13 @@ export const DOCS_LAYER_DEFINITIONS: readonly DocsLayerMeta[] = [
   {
     key: 'reference',
     label: 'Reference',
-    setKeys: ['api-reference', 'sdk-reference', 'cli-reference', 'mcp-tools'],
+    setKeys: [
+      'api-reference',
+      'sdk-reference',
+      'error-reference',
+      'cli-reference',
+      'mcp-tools',
+    ],
     visibleInUsingMode: true,
   },
   {
