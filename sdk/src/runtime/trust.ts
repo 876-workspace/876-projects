@@ -14,6 +14,7 @@ export const runtimeOnlyProvenanceSchema = z.enum([
   'plugin',
   'process',
   't3',
+  'rex',
 ])
 export type RuntimeOnlyProvenance = z.infer<typeof runtimeOnlyProvenanceSchema>
 

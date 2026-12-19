@@ -56,11 +56,16 @@ describe('titleCandidates', () => {
       brief: { id: 'b', title: RUN },
     })
     expect(titleCandidates(worker, [root])[0]).toBe(RUN)
-    expect(titleCandidates(row({
-      sessionTitle: 'Self-reported title',
-      nativeRef: 'claude-code:session#agent',
-      brief: { id: 'b', title: RUN },
-    }), [root])[0]).toBe(RUN)
+    expect(
+      titleCandidates(
+        row({
+          sessionTitle: 'Self-reported title',
+          nativeRef: 'claude-code:session#agent',
+          brief: { id: 'b', title: RUN },
+        }),
+        [root]
+      )[0]
+    ).toBe(RUN)
   })
   it('keeps the Run title for the root', () => {
     expect(titleCandidates(root)[0]).toBe(RUN)
@@ -363,6 +368,35 @@ describe('mapSession runtimeSummary', () => {
     expect(t3.runtimeSummary?.lastActivityAt).toBe(
       new Date(250 * 1000).toISOString()
     )
+  })
+
+  it('maps a rex binding to runtime source rex and keeps its authority', () => {
+    const rex = mapSession(
+      row({
+        id: 'rex-exec',
+        parentExecutionId: null,
+        delegationDepth: 0,
+        runtimeBinding: {
+          provider: 'rex',
+          authority: 'projects',
+          harness: null,
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          runtimeStatus: 'running',
+          heartbeatAt: 250n,
+          runtimeUpdatedAt: 240n,
+          metadata: null,
+        },
+      }),
+      'rex-exec',
+      300_000
+    )
+    expect(rex.runtimeSummary?.source).toBe('rex')
+    expect(rex.runtime).toMatchObject({
+      provider: 'rex',
+      authority: 'projects',
+    })
   })
 
   it('fills runtimeSummary from projection, newest open tool, distinct recent files, tokens, and latest activity', () => {

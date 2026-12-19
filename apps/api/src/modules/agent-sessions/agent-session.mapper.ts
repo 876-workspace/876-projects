@@ -133,6 +133,7 @@ const TAP_SOURCES = new Set<AgentSessionRuntime['source']>([
   'transcript',
   'hook',
   'process',
+  'rex',
 ])
 
 const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
@@ -141,6 +142,7 @@ const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
   'native-log': 'transcript',
   otlp: 'stream',
   plugin: 'stream',
+  rex: 'rex',
 }
 
 const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
@@ -217,7 +219,8 @@ function resolveRuntimeSource(
     const mapped = EVENT_SOURCE_MAP[newest.source]
     if (mapped) return mapped
   }
-  return isT3Binding(row) ? 't3' : 'none'
+  if (isT3Binding(row)) return 't3'
+  return row.runtimeBinding?.provider === 'rex' ? 'rex' : 'none'
 }
 
 function resolveObserverHealth(
@@ -600,7 +603,9 @@ export function mapSession(
   const runSteps =
     row.parentExecutionId === null
       ? row.run.steps
-      : row.run.steps.filter((step) => briefId !== null && step.id === row.stepId)
+      : row.run.steps.filter(
+          (step) => briefId !== null && step.id === row.stepId
+        )
   const sources = (row.identitySources ?? {}) as Record<
     string,
     AgentIdentitySource

@@ -173,7 +173,7 @@ export interface AgentSession {
 
 /** Live runtime observation summary exposed on an AgentSession. */
 export interface AgentSessionRuntime {
-  source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'none'
+  source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'rex' | 'none'
   observerHealth: ObserverHealth | null
   openTurnStartedAt: string | null
   currentTool: {
