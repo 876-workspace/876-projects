@@ -39,7 +39,10 @@ import {
 } from './delivery.report-service.js'
 import { retrieveAccessRequest } from './delivery.access-service.js'
 import { retrieveDaemonCommand } from './delivery.commands-service.js'
-import type { DelegationTokenClaims } from '@876/projects/contracts'
+import {
+  normalizeRepositoryPath,
+  type DelegationTokenClaims,
+} from '@876/projects/contracts'
 
 type WorkerRequest = {
   organizationId: string
@@ -1145,16 +1148,30 @@ async function authorizeGrantedWorkerRequest(
       input.body.executionId ??= grant.executionId
       return true
     }
-    if (
-      grant.briefKind !== 'documentation' ||
-      !(allowed('documentation.propose') || allowed('documentation.manage'))
-    )
+    // Any worker holding propose or manage writes docs for its project,
+    // whatever its Brief kind (D09). Propose-only writes stay Run drafts.
+    if (!(allowed('documentation.propose') || allowed('documentation.manage')))
       return false
     const units = input.body.units
     if (!Array.isArray(units) || units.length === 0) return false
-    const scopeSpec = {
-      scopePaths: grant.briefScopePaths ?? [],
-      forbiddenPaths: grant.briefForbiddenPaths ?? [],
+    const scopePaths = grant.briefScopePaths ?? []
+    const forbiddenPaths = grant.briefForbiddenPaths ?? []
+    const sourceAllowed = (sourcePath: string) => {
+      if (scopePaths.length > 0)
+        return isPathWithinBriefScope(sourcePath, {
+          scopePaths,
+          forbiddenPaths,
+        })
+      // A Brief without scopePaths accepts any repository-relative path.
+      try {
+        normalizeRepositoryPath(sourcePath)
+      } catch {
+        return false
+      }
+      return isPathWithinBriefScope(sourcePath, {
+        scopePaths: ['**'],
+        forbiddenPaths,
+      })
     }
     for (const unit of units) {
       if (typeof unit !== 'object' || unit === null) return false
@@ -1165,10 +1182,7 @@ async function authorizeGrantedWorkerRequest(
           typeof source === 'object' && source !== null
             ? (source as { path?: unknown }).path
             : undefined
-        if (
-          typeof sourcePath !== 'string' ||
-          !isPathWithinBriefScope(sourcePath, scopeSpec)
-        )
+        if (typeof sourcePath !== 'string' || !sourceAllowed(sourcePath))
           return false
       }
     }

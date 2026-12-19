@@ -1,3 +1,4 @@
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
 import { applyPatch } from './docs.apply.js'
 import {
@@ -544,6 +545,29 @@ export async function checkUnits(req: Request, res: Response) {
   )
 }
 
+/**
+ * Whether a docs write must stay a Run draft, decided from the verified
+ * caller and never from the request body (D09): a delegated worker whose
+ * grant lacks `documentation.manage` writes drafts that post-merge
+ * reconcile promotes.
+ */
+export function docsWriteIsDraftOnly(res: Response): boolean {
+  const delegation = res.locals.projectsDelegation as
+    | {
+        claims?: {
+          scopeRole?: string | null
+          capabilities?: readonly string[] | null
+        }
+      }
+    | undefined
+  if (!delegation) return false
+  const role = delegation.claims?.scopeRole ?? 'worker'
+  if (role === 'orchestrator') return false
+  const capabilities =
+    delegation.claims?.capabilities ?? ROLE_CAPABILITIES.worker
+  return !capabilities.includes('documentation.manage')
+}
+
 export async function writeUnits(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -551,7 +575,8 @@ export async function writeUnits(req: Request, res: Response) {
     await unitsService.writeUnits(
       params.organizationId,
       params.projectId,
-      docsWriteUnitsInputSchema.parse(req.body)
+      docsWriteUnitsInputSchema.parse(req.body),
+      { draftOnly: docsWriteIsDraftOnly(res) }
     )
   )
 }
