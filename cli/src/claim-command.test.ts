@@ -163,7 +163,7 @@ describe('eight76 wait --issue', () => {
     const { out, lines } = logs()
     const call = vi.fn(async () => ({ released: true, line: 'PROJ-9 is no longer claimed.' }))
     expect(await commandWaitIssue(env, out, ['--issue', 'PROJ-9'], { call })).toBe(0)
-    expect(lines).toEqual(['PROJ-9 is no longer claimed.'])
+    expect(lines[0]).toContain('PROJ-9 is no longer claimed.\nFleet context')
     expect(call).toHaveBeenCalledTimes(1)
   })
   it('exits 2 when the claim outlives the timeout and 1 when the daemon is down', async () => {

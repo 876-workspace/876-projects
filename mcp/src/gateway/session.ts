@@ -1,3 +1,4 @@
+import { buildFleetContext, formatFleetContext } from '@876/agent-runtime'
 import type {
   CallToolResult,
   McpServer,
@@ -170,6 +171,11 @@ export async function handleSession(
     reportedRole = args.role
   if (!result.isError && affectsBoundSession && args.action === 'end')
     reportedRole = undefined
+  if (!result.isError && args.action !== 'update') {
+    const fleetContext = await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
+    result.structuredContent = { ...(result.structuredContent as Record<string, unknown> | undefined), fleetContext }
+    result.content = [...(result.content ?? []), { type: 'text', text: formatFleetContext(fleetContext) }]
+  }
   return withFirstLine(result, first(sessionTitleOf(result, args)))
 }
 

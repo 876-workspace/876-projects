@@ -1,3 +1,4 @@
+import { activeQuotaRefusals } from '../fleet-context.js'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -136,7 +137,7 @@ function quotaOf(row: LedgerRow, now: number): Quota {
   if (row.resetsAt !== null && row.resetsAt <= now) return 'unknown'
   if (row.state === 'exhausted' && row.resetsAt !== null) return 'exhausted'
   if (usageWindowStatus(row, now).status === 'unreadable') return 'unknown'
-  return freshness(row.observedAt, now) === 'stale' ? 'unknown' : row.state
+  return freshness(row.observedAt, now) !== 'fresh' ? 'unknown' : row.state
 }
 
 function accountQuota(rows: readonly LedgerRow[], now: number): Quota {
@@ -300,23 +301,34 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
             verifiedEmptyAt = startedAt
           next = reconcileUsage(previous, result, startedAt)
           marked = unreadableRows(previous, next, state.lastError)
-          readings.push(...next)
-          marks.push(...marked)
+          // A classified execution failure is evidence that the route cannot run
+          // until its known reset. Do not let a collector publish an optimistic
+          // reading that clears that suspension on the server.
+          const learned = activeQuotaRefusals(routeRecords, resolved.accountRef, startedAt)
+            .filter((record) => record.harnessKey === route.harness && record.observedByExecutionId && record.resetAt !== null)
+          readings.push(...next.filter((row) => !learned.some((record) =>
+            (!record.bucket || record.bucket === row.bucket) && (row.state === 'available' || row.cleared))))
+          marks.push(...marked.filter((row) => !learned.some((record) =>
+            (!record.bucket || record.bucket === row.bucket) && row.observedAt >= record.observedAt)))
         }
       }
       const observedAt = now()
       if (state && state.retryAt > observedAt && Number.isFinite(state.retryAt)) wakeTimes.push(state.retryAt)
       const merged = mergeRows(previous, next, marked).filter((row) => row.provenance !== 'probed')
       const rows = currentUsageReadings(merged).filter((row) => row.windowKind !== 'successful_turn')
+      const quotaRefusals = activeQuotaRefusals(routeRecords, resolved.accountRef, observedAt).filter((record) => record.harnessKey === route.harness)
       const windows = rows.map((row) => {
+        const refusal = quotaRefusals.find((record) => !record.bucket || record.bucket === row.bucket)
         const needsVerification = row.resetsAt !== null && row.resetsAt <= observedAt
         if (!disabled && row.resetsAt !== null && row.resetsAt > observedAt)
           wakeTimes.push(row.resetsAt + RESET_READ_DELAY_SECONDS)
         return {
           ...row, ...usageReadingAge(row.observedAt, observedAt),
-          freshness: freshness(row.observedAt, observedAt), quota: quotaOf(row, observedAt),
+          freshness: freshness(row.observedAt, observedAt), quota: refusal ? 'exhausted' as const : quotaOf(row, observedAt),
           ...usageWindowStatus(row, observedAt),
-          state: needsVerification ? 'needs-verification' as const : row.state,
+          state: refusal ? 'exhausted' as const : needsVerification ? 'needs-verification' as const : row.state,
+          usedPercent: refusal ? 100 : row.usedPercent,
+          resetsAt: refusal?.resetAt ?? row.resetsAt,
         }
       })
       const latest = rows.reduce<number | null>((time, row) =>
@@ -327,7 +339,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         ? { reason: unreadable.unreadableReason, at: unreadable.unreadableAt ?? unreadable.observedAt }
         : null)
       const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef)
-      const health: CollectorHealth = paused ? 'paused' : state?.health ?? 'paused'
+      const health: CollectorHealth = state?.health === 'failing' || unreadable ? 'failing' : paused ? 'paused' : state?.health ?? 'paused'
       accounts.push({
         account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,
         installs: entry.installs, status, configRequired, observedAt: latest,
@@ -336,10 +348,11 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         lastSuccessAt: lastError ? state?.lastSuccessAt ?? latest : null,
         nextRetryAt: state?.lastError && Number.isFinite(state.retryAt) && state.retryAt > 0 ? state.retryAt : null,
         refusal: refusal ? (refusal.detail ?? 'authentication refusal') : null,
-        collectorHealth: health, freshness: freshness(latest, observedAt), quota: accountQuota(rows, observedAt),
+        collectorHealth: health, freshness: freshness(latest, observedAt), quota: quotaRefusals.length ? 'exhausted' as const : accountQuota(rows, observedAt),
         ageSeconds: latest === null ? null : usageReadingAge(latest, observedAt).ageSeconds,
         stale: latest === null ? null : usageReadingAge(latest, observedAt).stale,
         windows,
+        quotaRefusals: quotaRefusals.map((record) => ({ bucket: record.bucket, harness: record.harnessKey, resetsAt: record.resetAt, error: record.detail, observedAt: record.observedAt })),
       })
     }
     if (locked && options.record && !options.signal?.aborted) {
@@ -386,7 +399,7 @@ export function formatUsageSnapshot(snapshot: Awaited<ReturnType<typeof collectU
       ...account.windows.map((window) => {
         const reading = window.state === 'needs-verification'
           ? account.refusal ? `refused: ${account.refusal}` : 'needs verification'
-          : `${formatLimitQuantity(window)} · ${window.quota}`
+          : window.quota === 'unknown' ? 'unknown' : `${formatLimitQuantity(window)} · ${window.quota}`
         return `  ${window.bucket}/${window.windowKind}: ${reading} · ${new Date(window.observedAt * 1000).toISOString()} (${formatResetDuration(window.ageSeconds)} ago, ${formatUsageWindowStatus(window, window.observedAt + window.ageSeconds)})`
       }),
     ]),

@@ -1,3 +1,5 @@
+import { readFleetContext, formatFleetContext } from '../fleet-context.js'
+import { resolveDelegationApi } from './delegations.js'
 import { existsSync, realpathSync } from 'node:fs'
 import { createPollBackoff } from './poll-backoff.js'
 import { rm } from 'node:fs/promises'
@@ -685,7 +687,11 @@ export async function commandWait(
     deps.admission?.decision === 'queued'
       ? formatAdmissionHold(deps.admission)
       : null
+  const fleetContextForResult = async () => readFleetContext(
+    await resolveDelegationApi(env.homeDir).catch(() => null), Math.floor(now() / 1000)
+  )
   const print = async (event: DaemonEvent) => {
+    const fleetContext = await fleetContextForResult()
     const waitReason = waitReasonFor(event)
     const normalized: DaemonEvent =
       waitReason && !event.waitReason ? { ...event, waitReason } : event
@@ -700,6 +706,7 @@ export async function commandWait(
       out.log(
         JSON.stringify({
           ...normalized,
+          fleetContext,
           reason: normalized.waitReason ?? normalized.endReason ?? null,
           ...(ended ? { workerEndReason: ended } : {}),
           ...(latestAdmission ? { admission: latestAdmission } : {}),
@@ -708,7 +715,7 @@ export async function commandWait(
         })
       )
     } else {
-      out.log(formatWaitLine(normalized))
+      out.log(`${formatWaitLine(normalized)}\n${formatFleetContext(fleetContext)}`)
       if (ended === 'quota' && quota) out.log(quota.text)
       else if (quota) out.log(quota.text)
     }
@@ -719,11 +726,13 @@ export async function commandWait(
         ? 1
         : 0
   }
-  const printTimeout = (waitedMs: number, running: number) => {
+  const printTimeout = async (waitedMs: number, running: number) => {
+    const fleetContext = await fleetContextForResult()
     if (json) {
       out.log(
         JSON.stringify({
           timedOut: true,
+          fleetContext,
           reason: 'timeout',
           waitedMs,
           running,
@@ -739,7 +748,7 @@ export async function commandWait(
         latestAdmission?.decision === 'queued'
           ? ` (${formatAdmissionHold(latestAdmission)})`
           : ''
-      out.log(`${formatWaitTimeout(waitedMs, running)}${hold}`)
+      out.log(`${formatWaitTimeout(waitedMs, running)}${hold}\n${formatFleetContext(fleetContext)}`)
     }
   }
 
@@ -785,7 +794,7 @@ export async function commandWait(
         }))
         .catch(() => ({ ok: false as const, live: false }))
       if (daemonCheck.ok && !daemonCheck.live) {
-        printTimeout(now() - started, 0)
+        await printTimeout(now() - started, 0)
         return 2
       }
     }
@@ -1237,7 +1246,7 @@ export async function commandWait(
     : (await childrenOf(client, api, parentId!)).filter(
         (child) => !TERMINAL.has(child.status)
       ).length
-  printTimeout(now() - started, running)
+  await printTimeout(now() - started, running)
   return 2
 }
 

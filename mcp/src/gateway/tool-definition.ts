@@ -1,3 +1,4 @@
+import type { FleetContext } from '@876/agent-runtime'
 import type {
   CallToolResult,
   McpServer,
@@ -23,6 +24,7 @@ export type GatewayDeps = {
   config: Config
   getFeatures: () => AgentFeatures
   touchActivity?: (sessionId: string) => Promise<boolean>
+  readFleetContext?: () => Promise<FleetContext>
   readQuota?: () => Promise<QuotaCheckIn>
   /** The fleet digest for the caller; null when the server cannot be read. */
   readFleetDigest?: (caller: FleetDigestCaller) => Promise<FleetDigest | null>

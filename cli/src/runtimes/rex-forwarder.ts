@@ -1,3 +1,4 @@
+import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
@@ -196,6 +197,7 @@ export class RexForwarder {
     if (entry.terminal) return
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
+    if (exit) await learnRexQuotaFailure(entry.executionId, this.options.machineId, exit, Math.floor(now / 1000)).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
       runtimeStatus: exit ? 'exited' : 'lost',

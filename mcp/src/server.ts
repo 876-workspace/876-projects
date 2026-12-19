@@ -243,7 +243,8 @@ export function buildProjectsMcpServerWithRegistry(
     () => features,
     touchActivity,
     () => fleetReader.quota(),
-    (caller) => fleetReader.digest(caller)
+    (caller) => fleetReader.digest(caller),
+    () => fleetReader.context()
   )
 
   return { server, registry }

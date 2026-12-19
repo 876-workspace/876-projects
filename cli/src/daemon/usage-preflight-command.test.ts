@@ -33,6 +33,12 @@ describe('usage commands', () => {
     await rm(home, { recursive: true, force: true })
   })
 
+  it('returns the fleet context with the default usage snapshot', async () => {
+    const fleet: FleetStatus = { object: 'fleet', accounts: [], machines: [], suspendedRoutes: [], protectedRules: [] }
+    expect(await commandUsage(deps.host, out, ['snapshot', '--json'], { readFleet: async () => fleet, now: 1000 })).toBe(0)
+    expect(JSON.parse(out.log.mock.lastCall![0])).toMatchObject({ fleetContext: { generatedAt: '1970-01-01T00:16:40.000Z', accounts: [], machines: [] } })
+  })
+
   it('publishes recovery from an explicit refresh after an authenticated local read', async () => {
     await writeInstalls(deps.host, {
       profiles: { agy: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } },

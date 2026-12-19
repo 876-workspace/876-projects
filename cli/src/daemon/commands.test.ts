@@ -129,7 +129,7 @@ describe('daemon commands', () => {
       await commandWait(host(), out, ['agex_w', '--timeout', '5000'])
     ).toBe(1)
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^agex_w startup_failed reason=\S+ report=none$/)
+    expect(lines[0]).toMatch(/^agex_w startup_failed reason=\S+ report=none\nFleet context/)
   })
 
   it('waits for any child of the parent session', async () => {
@@ -151,7 +151,7 @@ describe('daemon commands', () => {
     expect(
       await commandWait(host(), out, ['agex_slow', '--timeout', '300'])
     ).toBe(2)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 1$/)
+    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 1\nFleet context/)
     await commandCancel(host(), out, ['agex_slow'])
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
   })
@@ -175,7 +175,7 @@ describe('daemon commands', () => {
     })
 
     expect(code).toBe(2)
-    expect(lines).toEqual(['timeout after 0s; children still running: 1'])
+    expect(lines).toEqual([expect.stringContaining('timeout after 0s; children still running: 1\nFleet context')])
     await commandCancel(host(), out, [executionId])
   })
 
@@ -402,7 +402,7 @@ describe('daemon commands', () => {
       { api: mockApi, pollMs: 50 }
     )
     expect(code).toBe(0)
-    expect(lines).toEqual(['agex_still_running exited reason=none report=rep_new'])
+    expect(lines).toEqual([expect.stringContaining('agex_still_running exited reason=none report=rep_new\nFleet context')])
   })
 
   it('exits immediately on --any when all API children are already terminal and daemon has none live', async () => {
@@ -440,7 +440,7 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(2)
     expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
+    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0\nFleet context/)
   })
 
   it('exits immediately on --any when the parent has no children at all', async () => {
@@ -467,7 +467,7 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(2)
     expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
+    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0\nFleet context/)
   })
 
   it('does not abort --any early on a transient initial API outage when a remote child finishes next', async () => {
@@ -509,7 +509,7 @@ describe('daemon commands', () => {
     expect(code).toBe(0)
     expect(calls).toBeGreaterThanOrEqual(2)
     expect(lines).toEqual([
-      'agex_remote_child exited reason=none report=rep_remote_child',
+      expect.stringContaining('agex_remote_child exited reason=none report=rep_remote_child\nFleet context'),
     ])
   })
 
@@ -557,7 +557,7 @@ describe('daemon commands', () => {
       { client: downClient as never, api: mockApi, pollMs: 50 }
     )
     expect(code).toBe(0)
-    expect(lines).toEqual(['agex_reappeared exited reason=none report=none'])
+    expect(lines).toEqual([expect.stringContaining('agex_reappeared exited reason=none report=none\nFleet context')])
   })
 
   it('asks the server for the parent session on a backoff while nothing changes', async () => {
@@ -650,7 +650,7 @@ describe('daemon commands', () => {
     )
     expect(code).toBe(0)
     expect(Date.now() - started).toBeLessThan(1000)
-    expect(lines).toEqual(['agex_remote_done exited reason=none report=rep_remote'])
+    expect(lines).toEqual([expect.stringContaining('agex_remote_done exited reason=none report=rep_remote\nFleet context')])
   })
 
   it('does not lose an event when an earlier events.next client disconnects mid-wait', async () => {
@@ -986,8 +986,8 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       { api: quotaApi, pollMs: 50 }
     )
     expect(textCode).toBe(3)
-    expect(lines[0]).toBe(
-      'agex_quota_connected stalled reason=quota-exhausted report=none\nIndividual quota reached'
+    expect(lines[0]).toContain(
+      'agex_quota_connected stalled reason=quota-exhausted report=none\nIndividual quota reached\nFleet context'
     )
   })
 

@@ -304,6 +304,7 @@ describe('projects_session', () => {
       ],
     })
     expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
+    expect(result.structuredContent).toMatchObject({ fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
   })
 
   it('maps update and end fields', async () => {
@@ -401,7 +402,7 @@ describe('projects_session', () => {
         .join('\n')
     expect(viaGateway.isError).toBe(direct.isError)
     expect(body(viaGateway)).toBe(textOf(direct))
-    expect(viaGateway.structuredContent).toEqual(direct.structuredContent)
+    expect(viaGateway.structuredContent).toMatchObject({ ...(direct.structuredContent as Record<string, unknown>), fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
   })
 
   it('passes tasks with workerExecutionIds cleanly through session.update and surfaces API 4xx param and description errors', async () => {

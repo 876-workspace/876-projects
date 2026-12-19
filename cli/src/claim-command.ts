@@ -1,3 +1,4 @@
+import { readFleetContext, formatFleetContext } from './fleet-context.js'
 import type { ClaimOrCreateInput } from '@876/projects'
 import { fingerprintFromText } from '@876/projects/defect-fingerprint'
 import {
@@ -181,6 +182,10 @@ export async function commandWaitIssue(
     deps.call ??
     ((key: string, slice: number) =>
       client.call('claims.wait', { issue: key, timeoutMs: slice }, slice + 2000))
+  const printResult = async (line: string, released: boolean) => {
+    const fleetContext = await readFleetContext(await resolveDelegationApi(env.homeDir).catch(() => null))
+    out.log(args.includes('--json') ? JSON.stringify({ released, line, fleetContext }) : `${line}\n${formatFleetContext(fleetContext)}`)
+  }
   const started = Date.now()
   for (;;) {
     const slice = Math.min(
@@ -195,11 +200,11 @@ export async function commandWaitIssue(
       return 1
     }
     if (result.released) {
-      out.log(result.line)
+      await printResult(result.line, true)
       return 0
     }
     if (Date.now() - started >= timeoutMs) {
-      out.log(`${issue} is still claimed after ${Math.round((Date.now() - started) / 1000)}s.`)
+      await printResult(`${issue} is still claimed after ${Math.round((Date.now() - started) / 1000)}s.`, false)
       return 2
     }
   }
