@@ -369,6 +369,17 @@ export async function updateDelegationRuntime(
 
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   if (
+    input.exitedAt !== undefined &&
+    (input.runtimeStatus !== 'exited' || input.heartbeat)
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'exitedAt',
+        message: 'exitedAt is only valid on a process exit.',
+      }),
+    }
+  if (
     input.status !== undefined &&
     input.runtimeStatus === undefined &&
     input.parentExecutionId !== undefined
@@ -430,6 +441,9 @@ export async function updateDelegationRuntime(
       ? { runtimeStatus: input.runtimeStatus }
       : {}),
     ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
+    ...(input.exitedAt !== undefined
+      ? { exitedAt: toDbUnixSeconds(input.exitedAt) }
+      : {}),
     ...(terminationReason !== undefined ? { terminationReason } : {}),
     ...(input.pid !== undefined ? { pid: input.pid } : {}),
     ...(input.pidStartTime !== undefined
@@ -503,6 +517,12 @@ export async function updateDelegationRuntime(
         description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
+  if (result.kind === 'unchanged')
+    return { data: { updated: false }, error: null }
+  // A late observation is not a new execution end: don't re-run end
+  // checkpoints or notify a parent again using the caller's end classification.
+  if (result.kind === 'late-exit')
+    return { data: { updated: true }, error: null }
   if (
     (input.runtimeStatus === 'startup_failed' ||
       input.runtimeStatus === 'lost') &&

@@ -5,6 +5,7 @@ import {
   readFile,
   rm,
   writeFile,
+  utimes,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +44,7 @@ describe('offline eight76 launches', () => {
   let lines: string[]
   let errors: string[]
   let calls: Array<{ path: string; body: Record<string, unknown> }>
-  let apiState: 'quota' | 'offline' | 'bad-parent' | 'healthy'
+  let apiState: 'quota' | 'offline' | 'bad-parent' | 'healthy' | 'terminal'
 
   const cli = (...args: string[]) =>
     runCli(args, env, {
@@ -150,8 +151,20 @@ describe('offline eight76 launches', () => {
             error: null,
           })
         }
-        if (path.endsWith('/runtime-update'))
+        if (path.endsWith('/runtime-update')) {
+          if (apiState === 'terminal')
+            return Response.json(
+              {
+                data: null,
+                error: {
+                  code: 'projects/runtime-status-terminal',
+                  message: 'Execution already ended as lost.',
+                },
+              },
+              { status: 409 }
+            )
           return Response.json({ data: { updated: true }, error: null })
+        }
         if (path.endsWith('/projects'))
           return Response.json({
             data: { object: 'list', data: [], has_more: false, url: path },
@@ -192,7 +205,9 @@ describe('offline eight76 launches', () => {
       })
       if (content !== null) {
         await mkdir(join(state, 'runs'), { recursive: true })
-        await writeFile(join(state, 'runs', `${id}.exit`), content)
+        const path = join(state, 'runs', `${id}.exit`)
+        await writeFile(path, content)
+        await utimes(path, 1_765_000_010, 1_765_000_010)
       }
       apiState = 'healthy'
       expect(await cli('offline', 'sync')).toBe(0)
@@ -200,8 +215,43 @@ describe('offline eight76 launches', () => {
       expect(update?.body).toMatchObject({ runtimeStatus })
       expect(update?.body.exitCode).toBe(exitCode)
       expect(update?.body.signal).toBe(signal)
+      expect(update?.body.exitedAt).toBe(
+        runtimeStatus === 'exited' ? 1_765_000_010 : undefined
+      )
     }
   )
+
+  it('surfaces a terminal rejection and leaves the offline exit pending', async () => {
+    const id = newOfflineExecutionId()
+    const exit = { code: 3, signal: null, exitedAt: 1_765_000_010 }
+    await saveOfflineExecution(home, {
+      id,
+      organizationId: 'org_1',
+      request: { task: 'Work' },
+      parent: { executionId: 'agex_original' },
+      harness: 'codex',
+      model: 'gpt-5',
+      effort: null,
+      cwd: home,
+      startedAt: 1_765_000_000_000,
+      pid: 99999999,
+      pidStartTime: null,
+      exit,
+    })
+    apiState = 'terminal'
+    expect(await cli('offline', 'sync')).toBe(1)
+    expect(errors.join('\n')).toContain('Execution already ended as lost.')
+    expect(await readOfflineExecution(home, id)).toMatchObject({ exit })
+    expect(await readdir(join(state, 'offline-executions'))).not.toContain(
+      `${id}.synced`
+    )
+    apiState = 'healthy'
+    expect(await cli('offline', 'sync')).toBe(0)
+    expect(await readOfflineExecution(home, id)).toBeNull()
+    expect(
+      await readFile(join(state, 'offline-executions', `${id}.synced`), 'utf8')
+    ).toBe('agex_recovered')
+  })
 
   it('replays the effective local launch choice and stable account label', async () => {
     const id = newOfflineExecutionId()
@@ -393,7 +443,7 @@ describe('offline eight76 launches', () => {
       const { localExecutionId } = JSON.parse(lines[0]!)
       expect(
         (await readOfflineExecution(home, localExecutionId))?.exit
-      ).toEqual({ code: null, signal: 'SIGKILL' })
+      ).toEqual({ code: null, signal: 'SIGKILL', exitedAt: expect.any(Number) })
     }
   )
 

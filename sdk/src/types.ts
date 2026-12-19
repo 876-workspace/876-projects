@@ -6319,6 +6319,8 @@ export type DelegationRuntimeUpdateInput = {
   parentExecutionId?: string
   status?: 'running' | 'completed' | 'failed' | 'canceled'
   runtimeStatus?: import('./types/agent-sessions.js').RuntimeStatus
+  /** When the process exited, in Unix seconds (not when the server received it). */
+  exitedAt?: number
   exitCode?: number | null
   signal?: string | null
   endReason?: import('./agent-end-reason.js').AgentEndReason | null

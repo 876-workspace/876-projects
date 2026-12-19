@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { repository, service, attribute } = vi.hoisted(() => ({
+const { repository, service, attribute, checkpoint } = vi.hoisted(() => ({
   repository: {
     retrieveExecution: vi.fn(),
     bindExecutionRuntime: vi.fn(),
@@ -13,9 +13,11 @@ const { repository, service, attribute } = vi.hoisted(() => ({
   },
   service: { resolveEnabledTenant: vi.fn() },
   attribute: vi.fn(),
+  checkpoint: vi.fn(),
 }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
+vi.mock('../../plans/index.js', () => ({ recordEndCheckpointSafely: checkpoint }))
 vi.mock('../../ai-catalog/ai-catalog.attribution.js', () => ({
   attributeExecutionRuntime: attribute,
 }))
@@ -154,6 +156,42 @@ describe('runtime binding', () => {
         })
       ).error?.code
     ).toBe('projects/invalid-request')
+  })
+
+  it.each([
+    [{ kind: 'late-exit' }, true],
+    [{ kind: 'unchanged' }, false],
+  ])(
+    'passes the observed exit time through and skips terminal side effects on %j',
+    async (result, updated) => {
+      repository.updateProcessRuntime.mockResolvedValueOnce(result)
+      const reply = await updateDelegationRuntime('org', 'child', {
+        runtimeStatus: 'exited',
+        exitCode: 0,
+        exitedAt: 1_765_000_010,
+      })
+      expect(reply).toEqual({ data: { updated }, error: null })
+      expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runtimeStatus: 'exited',
+          exitCode: 0,
+          exitedAt: 1_765_000_010n,
+        })
+      )
+      expect(repository.retrieveLatestReport).not.toHaveBeenCalled()
+      expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+      expect(checkpoint).not.toHaveBeenCalled()
+    }
+  )
+
+  it('does not accept an exit timestamp on a heartbeat', async () => {
+    const reply = await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'running',
+      heartbeat: true,
+      exitedAt: 1_765_000_010,
+    })
+    expect(reply.error?.param).toBe('exitedAt')
+    expect(repository.updateProcessRuntime).not.toHaveBeenCalled()
   })
 
   it('enforces the runtimeStatus transition table and rejects transitions out of terminal states', async () => {
