@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797702215,
+  "project": "PROJ",
+  "planId": "wpg_01a28f66265176e4b0a5fe18e3cf400a",
+  "runId": "imprun_01a28f662cf876e983a157ffe8c7204f",
+  "issueId": "iss_01a28f625d7b7194a44662ffc0506a6b",
+  "issue": "PROJ-991",
+  "goal": "rex-execution-runtime",
+  "goalId": "ms_01a28f619eac7659b8a2c031ba9348b1",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a28f66265176e4b0a5fe18e3cf400a",
+      "action": "created",
+      "base": {
+        "title": "Rex as an execution runtime",
+        "body": "Base: `876-workspace/876-projects` `main` at `39e4415` (2026-12-18). Branch: `plan/rex-execution-runtime`.\nWritten 2026-12-19. Rex 1.0.1 (API revision 31) installed on powerhouse the same day; see `research/rex-on-powerhouse.md`.\n\n## Summary\n\nRex (Superlogical's terminal and process server) becomes a second external runtime in the eight76 daemon, beside T3. Rex starts the worker in its own terminal block and reports start and exit as events. The daemon keeps everything else: admission and queueing, quota and auth preflight, account installs, worktrees, delegation tokens, report handoff, exit classification, the journal and the outbox. Rex is optional and off by default. Installations without Rex, and sessions people start by hand (tracked by hooks), see no change.\n\nRex facts are runtime-only evidence. `sdk/src/runtime/trust.ts` already bars runtime telemetry from satisfying verification, acceptance, review, Task completion or Run completion. A Rex exit can end a process record. It never closes work.\n\n## Why\n\nThe launcher fails where it detects a start and an exit. hz-main's daemon journal, 2026-12-01 to 2026-12-19:\n\n- 2026-12-01: workers ended `startup_failed oom` (memory at startup).\n- 2026-12-03: six workers marked `startup_failed` by the server; their real exits arrived later and were dropped (PROJ-999).\n- 22 exit reports rejected because the server had already ended the execution (PROJ-999).\n- Earlier launch Issues: PROJ-104, PROJ-128, PROJ-283, PROJ-683 (foxy-boxy, canceled with the machine).\n\nRex reports a block's start (creation result) and its child's exit code as an event. Verified on powerhouse: `rex run --wait --shell=none -- sh -c \"exit 3\"` returned 3.\n\n## What this plan does not do\n\nThe two earlier proposals (an orchestrator plan and a 30-phase modernization brief) asked for more. These stay out of this Goal and need their own plans after Phase 6 proves Rex:\n\n| Proposed elsewhere | Where it belongs |\n| --- | --- |\n| Replace or slim the daemon to a \"connector\" | Not planned. The daemon's coordination is what prevents OOMs and duplicate launches. |\n| ExecutionProvider interface and registry for native, Rex and T3 | After two real adapters exist (T3 and Rex). Not this Goal. |\n| Terminal capture, send, interrupt and a browser terminal | Separate plan with its own security review. |\n| Execution workspaces and templates | Separate plan. |\n| Port and service discovery | Already exists: `cli/src/daemon/ports.ts`. |\n| Projects-run verification checks as evidence | Goal Heavy commands coordinated by the daemon, plus Decision D10. |\n| Program status \"blocked\" to an Inbox item | Goal Agent questions and replies from Projects, and My Work and Inbox. |\n| Execution intelligence metrics | Goal Projects AI observability (PR #427) once Rex data exists. |\n| Automations triggered by runtime events | Existing automation contracts, separate plan. |\n\n## Where it fits the roadmap\n\nThe roadmap is switching features off rather than adding surfaces (Product modules and simplified navigation: a new organization sees a focused project management app; Fleet, usage dashboards and agent routing are off by default, PROJ-824 done). This plan follows that:\n\n- Phases 1 to 6 add no screen, menu item or module. They are daemon, SDK and API changes, used only when a launch profile says `runtime: 'rex'`.\n- Phase 7 changes existing Live View and Fleet rows only. Both sit inside the Fleet module, so an organization with Fleet off sees nothing new.\n- Rex is not a `ProjectsProviders` entry (Goal Provider registry without hosted-specific code is unaffected). It is a per-machine runtime, like T3.\n- If a later decision removes Fleet or agent routing outright, Phases 1 to 6 still stand (they serve the CLI and the daemon); only Phase 7 would be dropped.\n\nOrder against work already in motion:\n\n| Work | Relation | Order |\n| --- | --- | --- |\n| PROJ-999 daemon exit reports rejected after the server ends an execution | Same failure class; Rex exits would be dropped the same way | Before Phase 4 |\n| PROJ-976 delegate admits a launch whose account is not logged in | Launch correctness, independent | Any time; before Phase 6 |\n| PROJ-109, PROJ-112 executions shown ended or connected wrongly after daemon death | Phase 5 must read both and not duplicate them | Before or with Phase 5 |\n| PROJ-256 Fleet misses agents started outside eight76 | Phase 3 covers Rex blocks only | Independent |\n| PR #427 metadata-only AI telemetry | Sets the privacy line for runtime data | Read before Phase 3 |\n| Branch `wip/launch-holds-partial` | Launch admission that Rex launches pass through | Check before Phase 4 |\n| Adaptive layer in 876 Projects (PROJ-902; PRs #431, #433, #434, #437, #440, #441; paused for Claude usage) | Phase 7 builds on its components | Phase 7 after it merges |\n| Product module registry PROJ-822, navigation PROJ-823 | Phase 7 rows live in the Fleet module | Phase 7 after PROJ-822 |\n| Documentation publications stack (PROJ-408; PRs #428 to #443, running on Duet) | Phase 8 publishes into it | Phase 8 after it merges |\n\nPhases 1 and 2 touch nothing the open PRs touch and can start now.\n\n## Phases\n\n| Phase | Issue | Brief | Starts after |\n| --- | --- | --- | --- |\n| Phase 1: Rex behaviour trial on powerhouse | PROJ-991 | `01-rex-behaviour-trial.md` | now |\n| Phase 2: Rex runtime source in the SDK and API | PROJ-992 | `02-rex-runtime-source.md` | now |\n| Phase 3: Read-only Rex observer in the daemon | PROJ-993 | `03-read-only-rex-observer.md` | Phases 1, 2 |\n| Phase 4: Workers launched in Rex terminal blocks | PROJ-994 | `04-workers-in-rex-blocks.md` | Phase 3, PROJ-999 |\n| Phase 5: Rex worker recovery | PROJ-995 | `05-rex-worker-recovery.md` | Phase 4 |\n| Phase 6: Rex on our fleet | PROJ-996 | `06-rex-on-our-fleet.md` | Phase 5 |\n| Phase 7: Process state and agent activity in Live View | PROJ-997 | `07-live-view-process-and-activity.md` | Phase 3, adaptive layer, PROJ-822 |\n| Phase 8: Rex runtime documentation | PROJ-998 | `08-rex-runtime-documentation.md` | Phase 6, docs publications |\n\nPhase 1 is a gate. If it shows Rex cannot report exits reliably, or leaks secrets, stop after Phase 3 and record why.\n\n## Decisions\n\n| Id | Decision | State |\n| --- | --- | --- |\n| D01 | Rex is a runtime adapter inside the daemon, not its replacement | agreed |\n| D02 | Rex facts are runtime-only evidence | agreed |\n| D03 | Session authority for Rex workers | agreed, confirm in Phase 3 |\n| D04 | Worker output path under Rex | recommended default, confirm in Phase 1 |\n| D05 | Secrets reach a Rex block only through an env file | agreed |\n| D06 | Memory caps for Rex workers | recommended default, confirm in Phase 1 |\n| D07 | OPEN: who restarts a harness after a Rex or host restart | open, decided in Phase 5 |\n| D08 | Rex appears as a machine runtime, not a harness install | agreed |\n| D09 | Rex blocks Projects did not launch never count as workers | agreed |\n| D10 | Projects-run checks are not part of this Goal | agreed |\n| D11 | Supported Rex versions are pinned | agreed |\n\n## Success measures\n\nCopied from the Goal:\n\n- On powerhouse and hz-main, Rex-launched workers show zero false running states and zero missed exits over two weeks of real delegated runs.\n- A daemon restart never ends a running Rex worker.\n- With Rex absent, the daemon behaves exactly as before.\n- Self-hosted installations without Rex see no change.\n\n## Verification\n\nEach phase runs the scoped tests for its files (`pnpm --filter @876/agent-runtime test <files>`, `pnpm --filter @876/projects test <files>` or the API equivalent) and `pnpm typecheck` once at the end of the delivery. Checks run on powerhouse, not hz-main.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a28f619eac7659b8a2c031ba9348b1",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a28f625d7b7194a44662ffc0506a6b",
+      "action": "updated"
+    },
+    "briefs/01-rex-behaviour-trial.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f6638ea75e6a34f499bd6b17ace",
+      "action": "created",
+      "base": {
+        "title": "Run the Rex behaviour trial on powerhouse",
+        "objective": "Record what Rex really does for each scenario below, with command output, so Phases 3 to 5 depend on observed behaviour only.",
+        "body": "Machine: powerhouse (`ssh powerhouse`). Rex 1.0.1 is installed at `/usr/local/bin/rex`; the per-user server runs from `rex.socket` (`systemctl --user status rex.socket`). Do not install anything on hz-main.\nRepository: none changed. Write only `plans/rex-execution-runtime/reports/01-rex-behaviour-trial.md` on branch `plan/rex-execution-runtime`.\nDecisions: D04, D05, D06, D11 (`plans/rex-execution-runtime/decisions/`).\nRead first: `research/rex-on-powerhouse.md`, then `rex --help`, `rex run --help`, `rex events --help`, `rex wait --help`, `rex block inspect --help`, `rex api --help`.\n\n## Objective\n\nRecord what Rex really does for each scenario below, with command output, so Phases 3 to 5 depend on observed behaviour only.\n\n## Setup\n\n- Work in a scratch directory `/root/rex-trial`. Create a session first: `rex new trial -- sleep 86400` (`rex run` fails with `no sessions` otherwise).\n- Use a fake worker script for most rows, `/root/rex-trial/worker.sh`, that prints its pid, sleeps N seconds, then exits with the code in `$1`.\n- Run `rex events --all --json > events.jsonl` in the background for the whole trial; keep the file in the report as an appendix (trimmed to relevant lines).\n- For the process-runtime comparison, run the same script through `eight76` with a throwaway local launch only if it needs no Brief; otherwise compare against the documented process behaviour in `cli/src/daemon/processes.ts` and say so.\n\n## Scenarios\n\n| # | Scenario | Record |\n| --- | --- | --- |\n| 1 | `rex run -s trial --shell=none --json --focus=false --label exec_test1 -- ./worker.sh 0` | Creation JSON. Is a pid present? Time to creation. |\n| 2 | Bad binary: `-- /nonexistent` | What Rex returns; does a block exist afterwards? |\n| 3 | Exit 0 | Event type and payload carrying the code; latency from exit to event. |\n| 4 | Exit 2 and exit 3 | Same; confirm codes Rex itself uses (2) are distinguishable with `--wait`. |\n| 5 | `kill -9` the worker pid | Event and code or signal reported. |\n| 6 | Shell-wrapped vs `--shell=none` | Does `child_exited` (or equivalent) fire for a program started through a shell? |\n| 7 | Program status: print OSC 7501 from the script (`printf '\\e]7501;...\\a'`, format from `rex` docs or `rex skill`) | Event payload for idle, working, blocked, done, error, clear. |\n| 8 | Restart the events consumer while a block exits | Is the missed exit replayed? Is there a sequence or cursor? |\n| 9 | `systemctl --user restart rex.service` with a block running | Does the worker survive? What does `rex ls` show after? |\n| 10 | Reboot is out of scope unless the owner approves; instead, stop `rex.service` and start it | Same as 9. |\n| 11 | Worker spawns a child that outlives it | Does the block end when the parent exits? Is the child left running? |\n| 12 | Env: pass a fake token `TRIAL_SECRET=abc123` once with `--env`, once through an env file sourced by a wrapper that deletes the file | Search `rex block inspect --json`, `events.jsonl`, `rex capture`, `ps -eo args`, `/proc/<pid>/environ` of the Rex server, and `~/.local/state`/`~/.config/rex` for `abc123`. |\n| 13 | `systemd-run --user --scope -p MemoryMax=200M -- ./alloc.sh` as the block's command (a script allocating 400 MB) | Does the scope start inside the block? Is the worker OOM-killed while the Rex server survives? Exit code reported? |\n| 14 | `rex block inspect --json <block>` on a live block | Fields present: pid, start time, cwd, label, foreground process. |\n| 15 | `rex api --help`, `rex api ls` (or equivalent) | Transport: unix socket path, any TCP listener (`ss -ltnp`), auth. |\n| 16 | Overhead | RSS and CPU of the Rex server idle and with 6 blocks running (`ps -o rss,pcpu`). |\n| 17 | Licence | Licence terms and redistribution: `rex version`, the installer header, superlogical.com terms. Quote them. |\n\n## Metrics table (in the report)\n\nStart latency, exit latency, missed exits, false running states, duplicate records, orphaned processes, server RSS and CPU.\n\n## Go or no-go\n\nEnd the report with one of:\n- **Go**: exits reported for rows 3 to 5 with codes, no secret found through the env-file path, memory scope works (row 13).\n- **Go with changes**: list which Decision needs changing (for example D04 or D06) and how.\n- **No-go**: which row failed and why; Phase 4 does not start.\n\n## Clean up\n\n`rex kill trial`, remove `/root/rex-trial`, stop any background `rex events`. Leave the Rex server installed.\n\n## Report\n\nWrite the report file above, then the 876 execution report with the go or no-go line in its summary.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-rex-runtime-source.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f663d5e7735bf98c00b14da0ce1",
+      "action": "created",
+      "base": {
+        "title": "Add rex as a runtime source in the SDK and API",
+        "objective": "Rex runtime facts can be recorded and displayed, and can never satisfy verification or close work.",
+        "body": "Repository: 876-projects, branch from `plan/rex-execution-runtime` (`feat/rex-runtime-source`). Do not commit; the orchestrator commits.\nDecisions: D02, D03 (`plans/rex-execution-runtime/decisions/`).\nRead `AGENTS.md`, `sdk/src/runtime/trust.ts` and its tests first.\n\n## Objective\n\nRex runtime facts can be recorded and displayed, and can never satisfy verification or close work.\n\n## Current code\n\n- `sdk/src/runtime/envelope.ts:42`: `runtimeEventSourceSchema = z.enum(['otlp','hook','native-log','plugin','process','mcp','t3','derived'])`.\n- `sdk/src/runtime/trust.ts:16`: `runtimeOnlyProvenanceSchema = z.enum(['otlp','hook','native-log','log','plugin','process','t3'])`; `semanticCapableProvenanceSchema = ['manual','mcp','derived','import']`.\n- `sdk/src/types/agent-sessions.ts:176`: `AgentSessionRuntime.source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'none'`. `RUNTIME_AUTHORITIES = ['projects','external','observed']`.\n- `sdk/src/resources/agent-sessions.ts:86`: provider handling for sessions.\n- `apps/api/src/modules/agent-sessions/agent-session.mapper.ts:201-202`: `provider === 't3' || provider === 't3-code'` decides T3-specific mapping; around line 220 the runtime source is chosen.\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts:948, 967`: provider checks.\n\n## Target shape\n\n1. Add `'rex'` to `runtimeEventSourceSchema` and `runtimeOnlyProvenanceSchema`. Do not add it to `semanticCapableProvenanceSchema`.\n2. Add `'rex'` to `AgentSessionRuntime.source`.\n3. Accept runtime binding provider `'rex'` wherever the API validates providers. Map it to source `'rex'` in the mapper. Rex sessions are not T3 sessions: do not add `'rex'` to the T3 checks.\n4. No database migration unless the provider column is an enum; if it is, add the value in an additive migration under `apps/api/prisma/` and say so in the report.\n\n## Tests\n\n- `sdk/src/runtime/trust.test.ts` (or the existing trust test file): a `rex`-provenance fact cannot satisfy acceptance criteria, verification pass or fail, review approval, Task completion or Run completion.\n- Mapper test: a binding with provider `rex` maps to runtime source `rex`, authority preserved.\n- Run: `pnpm --filter @876/projects test <changed test files>` and `pnpm --filter @876/projects-api test <changed test files>`.\n\n## Out of scope\n\nDaemon changes, UI, anything that reads Rex.\n\n## Report\n\nFiles changed, tests run with their output summary, and whether a migration was needed.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-read-only-rex-observer.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f6640b774289e661037e9ef592e",
+      "action": "created",
+      "base": {
+        "title": "Read-only Rex observer in the daemon",
+        "objective": "When a worker runs inside Rex in a block labelled with a known executionId, Live View shows its exit code and time. Nothing is launched through Rex in this phase.",
+        "body": "Repository: 876-projects, branch `feat/rex-observer` from the branch holding Phase 2. Do not commit.\nDecisions: D01, D02, D03, D08, D09, D11. Read the Phase 1 report `plans/rex-execution-runtime/reports/01-rex-behaviour-trial.md` first; where it contradicts this Brief, follow the report and say so.\nRead `cli/README.md`, `cli/src/daemon/runtimes/t3.ts`, `t3-probe.ts`, `cli/src/daemon/observer.ts` and PR #427's description (metadata-only telemetry line) first.\n\n## Objective\n\nWhen a worker runs inside Rex in a block labelled with a known executionId, Live View shows its exit code and time. Nothing is launched through Rex in this phase.\n\n## Current code\n\n- T3 adapter shape: `T3Session`, `T3Connector` in `runtimes/t3.ts`; version guard `createT3VersionGuard` in `t3-probe.ts`.\n- Runtime events go out through the observer (`observer.ts`); warnings through `observer.warning`.\n- Liveness: `isProcessAlive(pid, startTime)` in `watcher.ts`; heartbeats `queueHeartbeats` every `HEARTBEAT_MS = 60_000` in `heartbeat.ts`.\n- Machine facts: `sdk/src/machines.ts` (`machineFactsSchema`).\n\n## Target shape\n\nNew files:\n\n- `cli/src/daemon/runtimes/rex-config.ts`: Rex binary path (default `rex` on PATH, override `EIGHT76_REX_BIN`), supported API revisions (31 to 31), `detectRex(): Promise<{ installed, version, apiRevision, supported } >` using `rex version`.\n- `cli/src/daemon/runtimes/rex-client.ts`: a narrow client over the CLI with argument arrays (never a shell string), JSON parsing validated with zod, bounded output and a timeout per call:\n\n```ts\nexport type RexRef = { serverId: string; sessionId: string; blockId: string }\nexport type RexBlockState = { ref: RexRef; label: string | null; alive: boolean; pid: number | null; pidStartTime: string | null; exitCode: number | null; exitedAt: number | null }\nexport type RexEvent =\n  | { type: 'child_exited'; ref: RexRef; exitCode: number | null; at: number }\n  | { type: 'program_status'; ref: RexRef; status: 'idle' | 'working' | 'blocked' | 'done' | 'error'; message?: string; at: number }\n  | { type: 'block_closed' | 'session_destroyed'; ref: RexRef; at: number }\n  | { type: 'unknown'; raw: unknown; at: number }\nexport type RexSession = {\n  list(): Promise<RexBlockState[]>\n  inspect(ref: RexRef): Promise<RexBlockState | null>\n  events(signal: AbortSignal): AsyncIterable<RexEvent>\n  close(): Promise<void>\n}\n```\n  Unknown event types become `unknown` and are ignored, never thrown. Use the event and field names from the Phase 1 report.\n- `cli/src/daemon/runtimes/rex-observe.ts`: started by the daemon only when `detectRex()` says installed and supported. On start and on every reconnect: `list()` first, then events. For each block whose label is a known executionId: emit runtime events with source `rex` (exit code, exit time, program status as activity). Blocks with other labels produce nothing (D09). Every 60 s, `list()` again to catch missed events.\n- Machine facts gain `runtimes: [{ kind: 'rex', version, apiRevision, healthy }]` (D08), additive and optional in the SDK schema.\n\nRules:\n- Rex unreachable: stop confirming, write no exit, warn once per outage (not per poll).\n- A Rex exit never ends a session in this phase; it is a runtime event only. Process records the daemon owns are unchanged.\n- No terminal content leaves the machine. Only codes, times, statuses and labels.\n\n## Tests\n\n- Recorded fixtures under `cli/src/daemon/runtimes/__fixtures__/rex/` from the Phase 1 output (creation JSON, event lines, list output).\n- Parser: every fixture parses; an unknown event type yields `unknown`.\n- Observer: exit for a known label emits one runtime event; unknown label emits none; duplicate event emits once.\n- Reconnect: block exited while disconnected is found by `list()` and emitted once.\n- Absent Rex: daemon start and a normal process launch behave as before (no warnings, no events).\n- Run `pnpm --filter @876/agent-runtime test <changed files>`.\n\n## Out of scope\n\nLaunching through Rex, cancel, recovery, UI changes.\n\n## Report\n\nFiles, tests and output, and a manual check on powerhouse: run `rex run --label <a real executionId of a throwaway session> -- sh -c 'exit 4'` and show the event reaching the session's runtime summary.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-workers-in-rex-blocks.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f66444a73dc973c61ecfc43f969",
+      "action": "created",
+      "base": {
+        "title": "Workers launched in Rex terminal blocks",
+        "objective": "A launch profile can declare `runtime: 'rex'`. The daemon then starts the worker in its own Rex block through the normal queue and records its exit from Rex and from the exit file.",
+        "body": "Repository: 876-projects, branch `feat/rex-launch` from the branch holding Phase 3. Do not commit.\nDecisions: D01 to D06, D09, D11. Read the Phase 1 report first. Before starting, confirm PROJ-999 is merged and check whether branch `wip/launch-holds-partial` changed the admission path; report what you found.\nRead `cli/src/daemon/delegations.ts` (start path), `engine.ts` around `launch` (1738), `spawn` (2799), `cancel` (3190), `saveQueuedEnv` (1714), `finalizeEntry` (4001), and `processes.ts`.\n\n## Objective\n\nA launch profile can declare `runtime: 'rex'`. The daemon then starts the worker in its own Rex block through the normal queue and records its exit from Rex and from the exit file.\n\n## Current code\n\n- `LaunchRoute.runtime?: 'process' | 't3'` (`launch-target.ts:39`); `accounts.ts` (about line 1272) copies the install entry's runtime into the route.\n- `delegations.ts:885` branches on `route.runtime === 't3'` and refuses `--after` and grants, because T3 holds credentials. Rex must not copy that branch: a Rex worker is a harness CLI with the same environment, token and queueing as a process worker.\n- T3 skip-paths that Rex must NOT copy: `preflight.ts:1436,1437,1805`; `accounts.ts:1303,1435`; `delegation-access.ts:61`; `keepalive.ts:542`; `run-command.ts:461`; `usage-snapshot.ts:266,272`; `launch-target.ts:100`.\n- `spawnManaged` returns `Spawned { pid, startTime, exited: Promise<{code, signal}> }`; `managedCommandWithExitFile` writes `runExitPath(id)`; `scopedWorkerCommand` adds the systemd scope.\n- `Entry` in `state.ts` has `pid`, `startTime`, `t3Thread`, `exit: ExitRecord`.\n- Start and stop sites for runtimes: `index.ts:75,483,667,820,1052`; `commands.ts:1128` filters sessions by provider; API `apps/api/src/modules/delivery/delivery.machine-service.ts:207,512` (stop path).\n\n## Target shape\n\n1. `LaunchRoute.runtime?: 'process' | 't3' | 'rex'`. An install entry or launch profile may set `runtime: 'rex'`. Default stays `process`.\n2. `Entry.rexRef?: RexRef | null` (journal replay must restore it in `applyEvent`). No new journal event types: reuse `launch.spawned` and `process.exited`.\n3. `cli/src/daemon/runtimes/rex.ts`, extending the Phase 3 client with:\n   `run(input: { label: string; cwd: string; command: string[] }): Promise<{ ref: RexRef; pid: number | null; startTime: string | null }>` and `cancel(ref)`.\n   Uses `rex run -s eight76 --shell=none --focus=false --json --label <executionId> --cwd <cwd> -- <command...>`, creating the `eight76` session if it does not exist.\n4. In `Engine.spawn`, when `route.runtime === 'rex'`:\n   - Build the command exactly as for `spawnManaged`, including `scopedWorkerCommand` (D06) and `managedCommandWithExitFile`.\n   - Env by file only (D05): `saveQueuedEnv(id, env)`, then a wrapper `sh -c '. \"$1\"; rm -f \"$1\"; exec \"$@\"' -- <envfile> <command...>`. No `--env` flags.\n   - Output tee to `runLogPath(id)` (D04), keeping the harness exit code.\n   - Record `rexRef`, `pid`, `startTime`, journal `launch.spawned`.\n   - Exit: the first of the Rex `child_exited` event and the exit file sets `Entry.exit = { at, code, known: true, signal, cause: 'exit', detail: null }` and journals `process.exited` once. Then `finalizeEntry` runs unchanged.\n   - Rex unreachable at launch time: fail the launch as `startup_failed` with a clear message. Never fall back to the process runtime silently.\n5. `cancel` for a Rex entry: `rex` close or kill of the block, then confirm exit as today (`cause: 'cancelled'`). Leftover processes handled as today.\n6. `commands.ts:1128` and the start and stop sites in `index.ts`: treat `rex` deliberately (it behaves like `process` for listing; stop goes through `rex.cancel`).\n7. API: `delivery.machine-service.ts` stop path sends Rex sessions to the daemon like process sessions, not like T3.\n8. Admission unchanged: a Rex launch passes `previewAdmission` and counts toward slots and memory.\n\n## Tests\n\n- Unit: route with `runtime: 'rex'` keeps preflight, usage and keepalive (no T3 skip).\n- Unit: env file is passed by path; the command array contains no env values.\n- Unit: Rex event and exit file both arriving journal `process.exited` once.\n- Unit: Rex unreachable gives `startup_failed` with no process fallback.\n- Integration on powerhouse (manual, in the report): delegate a short real Brief with a Rex profile; show slot accounting on `eight76 fleet board`, the exit code in the session, cancel of a second run, `--after` queueing of a third, and a search for the delegation token in `rex block inspect --json`, `rex events` output, `rex capture` and `ps -eo args` returning nothing.\n- Run `pnpm --filter @876/agent-runtime test <changed files>` and the API test file you changed.\n\n## Out of scope\n\nRecovery after restarts (Phase 5), UI.\n\n## Report\n\nFiles, tests with output, the powerhouse run transcript summary (commands and results, no secrets).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-rex-worker-recovery.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f6654bb713595a04e3bfc496073",
+      "action": "created",
+      "base": {
+        "title": "Rex worker recovery after daemon, Rex and host restarts",
+        "objective": "Restarts never end a live Rex worker and never pretend a restarted worker kept running.",
+        "body": "Repository: 876-projects, branch `feat/rex-recovery` from the branch holding Phase 4. Do not commit.\nDecisions: D02, D03, D07. Read the Phase 1 report rows 8 to 11, and Issues PROJ-109 and PROJ-112 (both about workers and daemon death); do not redo what they deliver; say in the report which parts they already cover.\nRead `engine.ts` `reconcileOrphanedSessions` (1109; it skips `provider === 't3'` at about 1133), `ownedByOtherProcess` (1003), and `resume.ts`.\n\n## Objective\n\nRestarts never end a live Rex worker and never pretend a restarted worker kept running.\n\n## Target shape\n\n1. Daemon restart: `reconcileOrphanedSessions` gains a Rex branch. For each journal entry with a `rexRef` and phase `running`: `inspect(ref)`. Alive: re-attach (resume heartbeats, re-subscribe to its exit). Gone: read the exit file, then `isProcessAlive(pid, startTime)`. A result found: record it. None: end as `lost` with detail `rex block gone, no exit recorded`.\n2. Rex server restart while the daemon runs: on reconnect, the same procedure for every running Rex entry. A disconnected Rex never ends workers by itself.\n3. Host restart: entries come back from the journal with no live block; recorded as interrupted (`cause: 'lost'`, detail names the reboot when `/proc/stat` btime is newer than the entry start).\n4. Restarted work is a new attempt on the same Execution (existing attempt model; read `sdk/src/types/agent-sessions.ts` and the attempt fields there). Never mark it as an uninterrupted process.\n5. Restart owner (D07): decide from the Phase 1 report. Recommended: `resume.ts` owns restarts; the wrapper registers no OSC 7577 resume command. Update D07 to agreed (remove `OPEN:` from its title) with the evidence, or propose the alternative in the report and stop before implementing restarts.\n\n## Tests\n\n- Unit: each branch above with fixtures (alive, gone with exit file, gone with live pid, gone with nothing, reboot).\n- Unit: Rex disconnected for 10 minutes writes no exit.\n- Manual on powerhouse (report): kill the daemon mid-run and restart it; restart `rex.service` mid-run; show session state after each.\n\n## Report\n\nFiles, tests with output, the manual results, and the final text of D07.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-rex-on-our-fleet.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f6657ee74229ac84a18a749bc07",
+      "action": "created",
+      "base": {
+        "title": "Move our delegated workers onto Rex launch profiles",
+        "objective": "Run real delegated work through Rex on both machines and decide, from numbers, whether Rex becomes our default runtime.",
+        "body": "Machines: powerhouse and hz-main. Repository: only local launch profile config (`~/.876/`) and the plan's `reports/`. Code changes found necessary become new Issues, not edits here.\nDecisions: D08, D09, D11.\nPrerequisites: Phases 4 and 5 merged and eight76 rebuilt on both machines (`pnpm agent-tools:build`). PROJ-976 merged.\n\n## Objective\n\nRun real delegated work through Rex on both machines and decide, from numbers, whether Rex becomes our default runtime.\n\n## Steps\n\n1. hz-main: check `df -h /` and memory; install Rex the same way as powerhouse (`sh install.sh --tarball` after reading the script, then `rex server install`). Record the version; it must be in the supported range (D11).\n2. Both machines: `eight76 doctor` shows Rex detected and supported.\n3. Add Rex launch profiles next to the existing ones for the harnesses we use (Codex Sol, Claude Sonnet, Gemini Neon, opencode): same harness, model, account and effort; `runtime: 'rex'`. Keep the process profiles.\n4. For two weeks, orchestrators pick the Rex profile for every other launch. Note the profile in each Brief's runbook row.\n5. Collect, per runtime: launches, false `startup_failed`, missed exits, false running states, orphaned processes, time from exit to finalize, OOM kills. Sources: `eight76 fleet board`, session records, `~/.876/daemon/journal.jsonl` event counts. No transcript or run log reading.\n6. Report with the table and a recommendation. If the Goal's success measures hold, switch the default profiles to Rex on both machines and record that as a Decision update; otherwise keep process and file Issues for each failure class.\n\n## Report\n\nThe comparison table, the recommendation, and the list of new Issues filed.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/07-live-view-process-and-activity.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f665b6870fabef207f00760d3e0",
+      "action": "created",
+      "base": {
+        "title": "Process state and agent activity shown separately in Live View",
+        "objective": "Every agent row and session page shows two separate facts: what the process is doing and what the agent is doing.",
+        "body": "Repository: 876-projects, branch `feat/live-view-process-activity` from `main` after the adaptive layer (PROJ-902) and the product module registry (PROJ-822) merge. Do not commit.\nDecisions: D02, D09. Design: build only with the adaptive components (`PageHeader`, `ResourceList`, `RecordDetail.Header`, `useSizeClass()`); do not change visual design beyond what those components give. Design changes go to the owner.\nRead `sdk/src/runtime/display-state.ts` and `sdk/src/runtime/capabilities.ts` first.\n\n## Objective\n\nEvery agent row and session page shows two separate facts: what the process is doing and what the agent is doing.\n\n## Target shape\n\n| Fact | Values | Source |\n| --- | --- | --- |\n| Process | running, exited with code N, unreachable, unknown | daemon, Rex, T3 |\n| Activity | working, blocked, waiting for input, idle, unknown | harness hooks, Rex program status, T3 |\n\nRules:\n- An unreachable machine or Rex server shows \"unreachable\" with the last seen time; never \"ended\".\n- A harness that does not report activity shows \"unknown\", never \"idle\" (capability rule in `capabilities.ts`).\n- Exit code shows next to the process state for Rex and process runtimes; T3 shows its own state.\n- These facts never change work status (D02).\n- Rows live in Live View and Fleet only, both inside the Fleet module; nothing appears when the module is off.\n\nExtend `display-state.ts` with the two facts and their precedence; do not add a parallel table. Update the Live View row, the session detail header and the Fleet agent row to read them.\n\n## Tests\n\n- `display-state` unit tests for every combination above, including stale heartbeat versus newer exit (exit wins) and unreachable machine (no ended state).\n- Component tests for the row in phone and desktop size classes.\n- Run the changed test files only.\n\n## Report\n\nFiles, tests with output, phone and desktop screenshots of a running, an exited and an unreachable worker.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/08-rex-runtime-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28f669adb7261b9959c16582f55a1",
+      "action": "created",
+      "base": {
+        "title": "Write the Rex runtime setup and troubleshooting pages",
+        "objective": "A self-hoster or one of our orchestrators can turn Rex on, check it, and fix the common failures without reading code.",
+        "body": "Repository: none. Publish with the `docs.write` workflow to project PROJ, using documentation publications once PR #429 and #438 are merged.\nRead the merged code first: `cli/src/daemon/runtimes/rex*.ts`, the launch profile schema, `eight76 doctor` output, Decisions D01 to D11, and the Phase 1 and Phase 6 reports.\n\n## Objective\n\nA self-hoster or one of our orchestrators can turn Rex on, check it, and fix the common failures without reading code.\n\n## Pages\n\n1. Rex runtime overview: what Rex does for Projects and what stays with the daemon; optional and off by default; the trust rule (a Rex exit never completes work).\n2. Set up Rex on a machine: install from Superlogical (link only; Projects never bundles Rex), `rex server install`, supported versions, `eight76 doctor` output.\n3. Launch workers in Rex: launch profile `runtime: 'rex'`, how slots and memory caps apply, how cancel works.\n4. Troubleshooting: Rex not detected, unsupported version, Rex unreachable during a run, worker shown unreachable, launch refused because Rex is down, secrets and why `--env` is not used.\n\nStyle: Stripe-style, plain sentences, examples with real command output from the reports (no secrets, no machine IPs).\n\n## Report\n\nPage titles and links.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-rex-is-a-runtime-adapter-inside-the-daemon.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66b85e7775b5f8e30277d7336b",
+      "action": "created",
+      "base": {
+        "title": "Rex as a runtime adapter inside the daemon",
+        "body": "Two earlier proposals suggested replacing the daemon with Rex plus a thin connector. The daemon owns admission and queueing (`Engine.previewAdmission`, `admitQueued`), usage and quota preflight, account installs, worktrees, delegation tokens, report-file handoff, exit classification, the outbox and the journal. Rex covers spawning, supervision and observation. The failures we see (false `startup_failed`, dropped exits, memory kills) sit at the edge between spawning and the daemon, not in coordination.\n\nRex is a second external runtime adapter in `cli/src/daemon/runtimes/`, beside T3. A launch route may declare `runtime: 'rex'`. Everything before the spawn and after the exit stays in the daemon. No shared `ExecutionProvider` interface is extracted in this Goal; it is extracted after two real adapters exist.",
+        "consequences": "- No queue, admission or finalization code is duplicated.\n- The process runtime stays the default everywhere until Phase 6 proves Rex."
+      }
+    },
+    "decisions/D02-rex-facts-are-runtime-only-evidence.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66b9c97720aba45ec447ef397d",
+      "action": "created",
+      "base": {
+        "title": "Rex facts as runtime-only evidence",
+        "body": "`sdk/src/runtime/trust.ts` lists runtime-only provenance (`otlp`, `hook`, `native-log`, `log`, `plugin`, `process`, `t3`) that may support display state, activity, health, timing and coverage but never acceptance criteria, verification, review approval, Task completion or Run completion.\n\n`rex` joins `runtimeOnlyProvenanceSchema` and `runtimeEventSourceSchema`. A Rex exit event may set `Entry.exit` and end the process record. It never writes Execution, Run, Task or Issue completion. Program status from Rex (OSC 7501) is activity only and never counts as a heartbeat.",
+        "consequences": "Phase 2 adds a test that asserts it. The report-file handoff and Run completion stay the only ways work closes."
+      }
+    },
+    "decisions/D03-session-authority-for-rex-workers.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66bb11728c93ee74d2fcc3289d",
+      "action": "created",
+      "base": {
+        "title": "Session authority for Rex workers",
+        "body": "`RUNTIME_AUTHORITIES` is `projects`, `external`, `observed`. In `engine.ts`, `external` carries the T3 meaning: another runtime owns the work. `ownedByOtherProcess` (`engine.ts:1003`) compares the bound pid when authority is `projects`.\n\nWorkers the daemon launches through Rex bind with provider `rex` and authority `projects`: Projects decides cancel and finalize. Blocks only observed (Phase 3) bind with authority `observed`. `external` is not used for Rex.",
+        "consequences": "If Rex does not expose the harness pid (Phase 1 answers this), the wrapper writes the pid to the exit-file directory so `ownedByOtherProcess` keeps working."
+      }
+    },
+    "decisions/D04-worker-output-path-under-rex.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66bc1f730786f900eb2bb0eb53",
+      "action": "created",
+      "base": {
+        "title": "Worker output path under Rex",
+        "body": "`startupTail`, `parseHarnessEnd` (quota and auth detection) and the Runtime Observer taps read `runLogPath(id)`. A Rex block owns the terminal, so output no longer lands in the run log by default.\n\nRecommended default, confirmed in Phase 1: the managed wrapper tees the harness output to `runLogPath(id)` while the block keeps its terminal, preserving the harness exit code (`set -o pipefail` semantics or the exit file). Headless harness modes keep their current flags. If Phase 1 shows tee changes a harness's behaviour (for example, it stops detecting a TTY it needs), use `rex block stream` into the run log instead and record that here.",
+        "consequences": "Taps and log-tail classification work unchanged."
+      }
+    },
+    "decisions/D05-secrets-reach-a-rex-block-only-through-an-env-file.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66c4ed70939a89b1ac9e1580ec",
+      "action": "created",
+      "base": {
+        "title": "Secrets reach a Rex block only through an env file",
+        "body": "`rex run --env` is documented as \"saved with the terminal, not for secrets\". Delegation tokens and account env must not appear in Rex sessions, events, inspect output, labels, restoration records or the process table.\n\nThe daemon writes the environment with `saveQueuedEnv` (`engine.ts:1714`) and passes only the file path. The wrapper sources the file, deletes it, then execs the harness. No `--env` flags carry secrets. The block label is the executionId only.",
+        "consequences": "Phase 1 proves no leak on the raw path; Phase 4 repeats it on the real path."
+      }
+    },
+    "decisions/D06-memory-caps-for-rex-workers.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66c65e73a18838e01a66d2cefe",
+      "action": "created",
+      "base": {
+        "title": "Memory caps for Rex workers",
+        "body": "`scopedWorkerCommand` (`processes.ts:72`) runs a worker in its own systemd scope with `MemoryMax` and `OOMPolicy=continue`, so an OOM kills the worker, not the daemon or the host. A Rex block started under the Rex user service has none of that.\n\nRecommended default, confirmed in Phase 1: the command handed to `rex run` is the same `scopedWorkerCommand(...)` output, so the harness runs in its own scope inside the block. If `systemd-run --user --scope` cannot run from inside the Rex service, fall back to capping the `rex.service` unit and record the change here.",
+        "consequences": "Memory admission keeps meaning the same thing for both runtimes."
+      }
+    },
+    "decisions/D08-rex-appears-as-a-machine-runtime.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66c7ad7084928c488a25d83fa4",
+      "action": "created",
+      "base": {
+        "title": "Rex as a machine runtime, not a harness install",
+        "body": "`installed-tools.ts:27` lists T3 as a tool keyed by harness (`{ binary: 't3', harnessKey: 't3-code' }`). Rex is not a harness; any harness can run in it.\n\nRex is reported in machine facts as a runtime (`runtimes: [{ kind: 'rex', version, apiRevision, healthy }]`), detected with `rex version` and a server ping. It is not added to `installed-tools.ts`. Fleet shows it on the machine row.",
+        "consequences": "Launch profiles choose `runtime: 'rex'`; harness inventory is unchanged."
+      }
+    },
+    "decisions/D09-rex-blocks-projects-did-not-launch-never-count.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66c8a6731aae39a097280f0845",
+      "action": "created",
+      "base": {
+        "title": "Rex blocks Projects did not launch never count as workers",
+        "body": "Only blocks the daemon launched (label equals a known executionId and the entry holds a `rexRef`) count toward worker slots and reserved memory. Other blocks (shells, dev servers, a person's own agents) are not workers. They are already covered by machine memory readings.",
+        "consequences": "Admission is unchanged. Phase 3 emits nothing for unknown blocks."
+      }
+    },
+    "decisions/D10-projects-run-checks-are-not-part-of-this-goal.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66d47f7005862e819eaef8ae59",
+      "action": "created",
+      "base": {
+        "title": "Projects-run checks outside this Goal",
+        "body": "A proposal showed reports with typecheck, test and build results as runtime evidence that overrides an agent's claim. Under D02 a Rex exit code cannot count as verification.\n\nProjects launching its own checks and recording them with semantic-capable provenance belongs to the Goal Heavy commands coordinated by the daemon, with its own Decision on evidence. Rex may later be the runtime that executes those checks.",
+        "consequences": "This Goal stays about process lifecycle."
+      }
+    },
+    "decisions/D11-supported-rex-versions-are-pinned.md": {
+      "kind": "decision",
+      "id": "impdec_01a28f66d532720c97b031108bb4f291",
+      "action": "created",
+      "base": {
+        "title": "Pinned supported Rex versions",
+        "body": "Rex reports `api: revision 31 (supports 0 to 31)` in version 1.0.1 (2026-12-03). The API changes between releases.\n\n`runtimes/rex-config.ts` holds a supported API revision range, starting at 31 to 31. A version guard modelled on `createT3VersionGuard` (`t3-probe.ts`) refuses an unsupported server with a clear message and the process runtime keeps working. Rex is never bundled or installed by Projects; licence and redistribution terms are recorded in Phase 1.",
+        "consequences": ""
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a28f66d92f70119b131c5fb563d36d",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\nBranch: `plan/rex-execution-runtime` on 876-workspace/876-projects (base `39e4415`). Phase branches start from it and open pull requests into it; one pull request to `main` when Phase 5 is reviewed. Phase 6 and 8 change no code. Phase 7 branches from `main` after the adaptive layer merges.\nBefore each launch: `eight76 fleet board`, `eight76 fleet status`, `fleet-reap`. Checks run on powerhouse.\nWorkers: Codex Sol medium first; Gemini Neon next; Claude only as Sonnet when both are out. Claude Duet may take a whole phase from GitHub (git only, no Projects access): give it the Brief path and this branch.\n\n| Phase | Brief | Issue | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- | --- |\n| Phase 1 | 01-rex-behaviour-trial | PROJ-991 | Codex Sol medium on powerhouse, or Duet with ssh | now | ready; Rex 1.0.1 installed on powerhouse 2026-12-19 |\n| Phase 2 | 02-rex-runtime-source | PROJ-992 | Codex Sol medium, or Duet | now (parallel with Phase 1) | ready |\n| Phase 3 | 03-read-only-rex-observer | PROJ-993 | Codex Sol high | Phases 1 and 2 reviewed | waiting |\n| Phase 4 | 04-workers-in-rex-blocks | PROJ-994 | Codex Sol high | Phase 3 merged into the plan branch; PROJ-999 merged | waiting |\n| Phase 5 | 05-rex-worker-recovery | PROJ-995 | Codex Sol high | Phase 4 | waiting; D07 open |\n| Phase 6 | 06-rex-on-our-fleet | PROJ-996 | orchestrator | Phase 5 merged to main and deployed CLI rebuilt; PROJ-976 merged | waiting |\n| Phase 7 | 07-live-view-process-and-activity | PROJ-997 | Codex Sol medium (functional), owner for design | Phase 3; adaptive layer (PROJ-902) and PROJ-822 merged | waiting |\n| Phase 8 | 08-rex-runtime-documentation | PROJ-998 | Gemini Hydrogen or free model | Phase 6; docs publications merged | waiting |\n\n## Related Issues outside the plan\n\n| Issue | Relation |\n| --- | --- |\n| PROJ-999 | Must merge before Phase 4 |\n| PROJ-976 | Must merge before Phase 6 |\n| PROJ-109, PROJ-112 | Read by Phase 5; may be closed by it |\n| PROJ-1000, PROJ-1001 | Found while planning; independent |\n"
+      }
+    },
+    "research/rex-on-powerhouse.md": {
+      "kind": "research",
+      "id": "pdoc_01a28f66d8cb70688e308b64fa871184",
+      "action": "unchanged"
+    }
+  }
+}
