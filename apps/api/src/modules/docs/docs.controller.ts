@@ -47,6 +47,7 @@ import * as policyService from './docs.policy.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
+import * as referenceReads from './docs.reference-reads.js'
 import * as pageReads from './docs.page-reads.js'
 import { resolveDocsReadScope } from './docs.reads.scope.js'
 import * as revisions from './docs.revisions.js'
@@ -610,6 +611,56 @@ export async function search(req: Request, res: Response) {
       params.projectId,
       query.q,
       actorFromRequest(req, res)
+    )
+  )
+}
+
+const entityKeyQuerySchema = z.strictObject({
+  key: z.string().trim().min(1).max(500),
+})
+const errorCodeQuerySchema = z.strictObject({
+  code: z.string().trim().min(1).max(200),
+})
+
+/** One contract by entity key with its bound page (Phase 13). */
+export async function retrieveEntityReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = entityKeyQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await referenceReads.retrieveEntityReference(
+      params.organizationId,
+      params.projectId,
+      query.key,
+      {
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
+        scope: () => resolveDocsReadScope(req, res, params.organizationId),
+      }
+    )
+  )
+}
+
+export async function listErrorReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await referenceReads.listErrorReference(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function retrieveErrorReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = errorCodeQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await referenceReads.retrieveErrorReference(
+      params.organizationId,
+      params.projectId,
+      query.code
     )
   )
 }

@@ -21,6 +21,11 @@ import {
   docsPublicationListSchema,
 } from '../types/docs-publications.js'
 import {
+  docsEntityReferenceSchema,
+  docsErrorReferenceDetailSchema,
+  docsErrorReferenceListSchema,
+} from '../types/docs-references.js'
+import {
   docsEffectivePolicySchema,
   docsPolicyRecordSchema,
 } from '../types/docs-policy.js'
@@ -529,6 +534,60 @@ describe('docs publications resource', () => {
         signal: undefined,
       },
       docsPublicationDetailSchema
+    )
+  })
+})
+
+describe('docs reference reads', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('retrieves one contract by an encoded entity key', async () => {
+    const signal = new AbortController().signal
+    await resource.entities.retrieve(
+      'org_1',
+      'BILLING',
+      'sdk-method:sdk/src/index.ts#subscriptions.create',
+      { signal }
+    )
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/BILLING/docs/entities/by-key?key=sdk-method%3Asdk%2Fsrc%2Findex.ts%23subscriptions.create',
+        signal,
+      },
+      docsEntityReferenceSchema
+    )
+  })
+  it('lists error codes and retrieves one by a code that holds a slash', async () => {
+    await resource.errors.list('org_1', 'STORAGE')
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/STORAGE/docs/errors',
+        signal: undefined,
+      },
+      docsErrorReferenceListSchema
+    )
+    await resource.errors.retrieve(
+      'org_1',
+      'STORAGE',
+      'storage/object-not-found'
+    )
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/STORAGE/docs/errors/by-code?code=storage%2Fobject-not-found',
+        signal: undefined,
+      },
+      docsErrorReferenceDetailSchema
     )
   })
 })

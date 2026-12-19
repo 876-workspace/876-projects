@@ -39,11 +39,17 @@ export function createDocsRouter(): Router {
   router.post('/init', docsAccess, controller.initDocs)
   router.post('/contracts', docsAccess, controller.upsertContracts)
   const readDocs = docsAccess
+  // Phase 13: references are read across projects with the launcher's access.
+  const referenceRead = [
+    requireInternalKey,
+    requireModules('documentation'),
+    docsTeamAuthorization({ launcherReads: true }),
+  ]
   router.get('/gaps', readDocs, controller.gaps)
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
-  router.get('/coverage/contracts', readDocs, controller.contractCoverage)
+  router.get('/coverage/contracts', referenceRead, controller.contractCoverage)
   router.get('/why', readDocs, controller.why)
   router.get('/changes', readDocs, controller.changes)
   router.get('/undecided', readDocs, controller.undecided)
@@ -52,7 +58,7 @@ export function createDocsRouter(): Router {
     [...docsAccess, requireModules('delivery')],
     controller.proposeDecision
   )
-  router.get('/pages', readDocs, controller.listNav)
+  router.get('/pages', referenceRead, controller.listNav)
   router.get('/catalog', readDocs, controller.catalog)
   router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)
   // Documentation policy (D08): reads with Docs read access; writes need
@@ -91,15 +97,15 @@ export function createDocsRouter(): Router {
     ],
     controller.recordRunDocsException
   )
-  router.get('/publications', readDocs, controller.listPublications)
+  router.get('/publications', referenceRead, controller.listPublications)
   router.get(
     '/publications/:publicationRef',
-    readDocs,
+    referenceRead,
     controller.retrievePublication
   )
   const pageDetailAccess = [
     requireInternalKeyOrSession({ module: 'documentation' }),
-    docsTeamAuthorization(),
+    docsTeamAuthorization({ launcherReads: true }),
   ]
   const pageReadAccess = [
     requireInternalKeyOrSession({
@@ -129,7 +135,19 @@ export function createDocsRouter(): Router {
   router.get('/pages/:pageRef', pageDetailAccess, controller.retrieve)
   router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)
   router.get('/pages/:pageRef/review', readDocs, controller.reviewDraft)
-  router.get('/search', readDocs, controller.search)
+  router.get('/search', referenceRead, controller.search)
+  // Phase 13: bounded reference reads, one contract or error code at a time.
+  router.get(
+    '/entities/by-key',
+    referenceRead,
+    controller.retrieveEntityReference
+  )
+  router.get('/errors', referenceRead, controller.listErrorReference)
+  router.get(
+    '/errors/by-code',
+    referenceRead,
+    controller.retrieveErrorReference
+  )
   router.post('/merge-reconcile', docsAccess, controller.merge)
 
   return router

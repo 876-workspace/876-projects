@@ -13,7 +13,9 @@ import {
   getAccessibleProjectScope,
   PROJECT_ACCESS_SCOPE,
   READABLE_DOCS_PROJECT_IDS,
+  RESOLVED_PROJECT_ACTOR,
   resolveProjectActor,
+  type KnowledgeActor,
 } from '../software/project-access.js'
 import { TeamOperationError } from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
@@ -29,6 +31,29 @@ function param(value: string | string[] | undefined) {
 }
 
 /**
+ * The actor a reference read is judged as: a Run-bound agent reading another
+ * project reads with its launcher's access, never beyond it. An agent with no
+ * launcher, a denied launcher or a write stays bound to its Run project.
+ */
+export function launcherReader(
+  actor: KnowledgeActor,
+  projectId: string,
+  access: 'read' | 'write'
+): KnowledgeActor {
+  if (
+    access !== 'read' ||
+    actor.kind !== 'agent' ||
+    !actor.delegatedProjectId ||
+    actor.delegatedProjectId === projectId ||
+    actor.reachesLauncherProjects ||
+    !actor.launcher ||
+    actor.launcher.denied
+  )
+    return actor
+  return { ...actor, reachesLauncherProjects: true }
+}
+
+/**
  * Project Docs and project-scoped knowledge routes: delegates to the one
  * project access function (project visibility, unified roster, Team grants,
  * admin/member/guest rules, and agent/Run limits). Always enforced (no flag).
@@ -37,6 +62,12 @@ export function docsTeamAuthorization(
   options: {
     access?: 'read' | 'write'
     notFoundCode?: ProjectsErrorCode
+    /**
+     * Reference reads (Phase 13): a Run-bound worker reads another project's
+     * references with its launching person's read access. Writes and every
+     * other route keep the worker on its Run project.
+     */
+    launcherReads?: boolean
   } = {}
 ): RequestHandler {
   const notFoundCode: ProjectsErrorCode =
@@ -101,7 +132,12 @@ export function docsTeamAuthorization(
       const access =
         options.access ??
         (req.method === 'GET' || req.method === 'HEAD' ? 'read' : 'write')
-      const decision = await evaluateProjectAccess(row, actor, access, {
+      const reader = options.launcherReads
+        ? launcherReader(actor, row.id, access)
+        : actor
+      if (reader !== actor)
+        (res.locals as Record<string, unknown>)[RESOLVED_PROJECT_ACTOR] = reader
+      const decision = await evaluateProjectAccess(row, reader, access, {
         notFoundCode,
       })
       if (!decision.allowed) {

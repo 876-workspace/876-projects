@@ -984,6 +984,8 @@ export * from './types/docs.js'
 export * from './types/docs-catalog.js'
 export * from './types/docs-publications.js'
 export * from './types/docs-contract-coverage.js'
+export * from './types/docs-references.js'
+export * from './docs-reference-format.js'
 export * from './types/docs-policy.js'
 export * from './types/docs-contracts.js'
 

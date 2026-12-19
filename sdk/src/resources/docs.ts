@@ -45,6 +45,11 @@ import {
   docsPublicationListSchema,
 } from '../types/docs-publications.js'
 import {
+  docsEntityReferenceSchema,
+  docsErrorReferenceDetailSchema,
+  docsErrorReferenceListSchema,
+} from '../types/docs-references.js'
+import {
   docsEffectivePolicySchema,
   docsOrganizationPolicyInputSchema,
   docsPolicyRecordSchema,
@@ -591,6 +596,61 @@ export function createDocsResource(runtime: Runtime) {
             signal: options.signal,
           },
           docsPublicationDetailSchema
+        )
+      },
+    },
+    /** One contract by entity key, with its bound page (Phase 13). */
+    entities: {
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        entityKey: string,
+        options: RequestOptions = {}
+      ) {
+        const params = new URLSearchParams({ key: entityKey })
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/entities/by-key?${params.toString()}`,
+            signal: options.signal,
+          },
+          docsEntityReferenceSchema
+        )
+      },
+    },
+    /** The error reference of a project: every code, or one by code (D11). */
+    errors: {
+      list(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/errors`,
+            signal: options.signal,
+          },
+          docsErrorReferenceListSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        code: string,
+        options: RequestOptions = {}
+      ) {
+        const params = new URLSearchParams({ code })
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/errors/by-code?${params.toString()}`,
+            signal: options.signal,
+          },
+          docsErrorReferenceDetailSchema
         )
       },
     },
