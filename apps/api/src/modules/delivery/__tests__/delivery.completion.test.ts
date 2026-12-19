@@ -361,6 +361,34 @@ describe('tracking v2 non-blocking completion', () => {
       },
     ])
   })
+  it('holds completion under required for a changed contract with no docs draft, and not once an exception clears it (D10)', () => {
+    const debt = (ids: string[]) => ({
+      blocked: ids.length,
+      oldestBlockedAt: null,
+      contract: ids.length,
+      tier1Unresolved: ids,
+      behaviourUnresolved: [],
+      gate: 'contracts' as const,
+    })
+    const held = state({
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: debt(['sdk-method:packages/sdk/issues.create']),
+      },
+    })
+    expect(resolveHardCompletionBlockers(held)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['sdk-method:packages/sdk/issues.create'],
+      },
+    ])
+    // docsDebtForRun empties the list when an exception is recorded.
+    const released = state({
+      run: { id: 'run', strategy: 'direct', docsDebt: debt([]) },
+    })
+    expect(resolveHardCompletionBlockers(released)).toEqual([])
+  })
   it('leaves completion unblocked when the resolved policy gate is off (advisory) or Docs is off', () => {
     const run = {
       id: 'run',
