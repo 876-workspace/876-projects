@@ -1,6 +1,6 @@
 # Documentation duties in implementation and Issue completion
 
-Issue: PROJ-975 · Plan: Developer documentation publications and source discovery, Phase 12 · Worker: Gemini Neon high
+Issue: PROJ-975 · Plan: Developer documentation publications and source discovery, Phase 12 · Worker: Claude Duet (Opus 5.5)
 Decisions: D08, D10
 
 ## Objective
@@ -9,7 +9,7 @@ Documentation becomes part of implementation: the canonical charter rule is repl
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-duties` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `sdk/src/guidance/charter.ts`, `sdk/src/guidance/seed.ts` (docs guidance cards), the delegation and planning guidance sources in `sdk/src/guidance/`, `apps/api/src/modules/delivery/delivery.completion.ts`, the execution report schema for docs receipts, and tests. After merge the orchestrator runs `eight76 guidance sync`.
+Repository `raheemja/876-projects`. Create branch `feat/docs-duties` from `origin/feat/docs-entity-check` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-duties` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `sdk/src/guidance/charter.ts`, `sdk/src/guidance/seed.ts` (docs guidance cards), the delegation and planning guidance sources in `sdk/src/guidance/`, `apps/api/src/modules/delivery/delivery.completion.ts`, the execution report schema for docs receipts, and tests. After merge the orchestrator publishes the guidance and runs `eight76 guidance sync`; you do not need 876 Projects access.
 
 ## Current code
 
@@ -26,7 +26,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-duties` from the integr
 
 ## Tests
 
-Completion hold under `required`, exception path, `advisory` never holds, report schema with receipts, retry of recovery files. Run `pnpm check:instructions` if the repository has it. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Completion hold under `required`, exception path, `advisory` never holds, report schema with receipts, retry of recovery files. Run `pnpm check:instructions` if the repository has it. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -34,4 +34,4 @@ CLI commands (Phase 13).
 
 ## Report
 
-Write `plans/documentation-publications/reports/12-documentation-duties-in-implementation.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/12-documentation-duties-in-implementation.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

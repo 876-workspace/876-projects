@@ -1,6 +1,6 @@
 # Stripe-style API reference reader
 
-Issue: PROJ-965 · Plan: Developer documentation publications and source discovery, Phase 8 · Worker: Gemini Neon high
+Issue: PROJ-965 · Plan: Developer documentation publications and source discovery, Phase 8 · Worker: Claude Duet (Opus 5.5)
 Decisions: D04
 
 ## Objective
@@ -9,7 +9,7 @@ An `api-reference` publication reads like Stripe's API reference: introduction p
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-api-reader` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `src/features/docs/components/docs-reference.tsx`, `docs-api-explorer.tsx`, `docs-code-panel.tsx`, new components beside them, `sdk/src/docs-templates.ts` (endpoint template and API introduction templates), `sdk/src/docs-page-shapes.ts`, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-api-reader` from `origin/feat/docs-landing` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-api-reader` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `src/features/docs/components/docs-reference.tsx`, `docs-api-explorer.tsx`, `docs-code-panel.tsx`, new components beside them, `sdk/src/docs-templates.ts` (endpoint template and API introduction templates), `sdk/src/docs-page-shapes.ts`, and tests.
 
 ## Current code
 
@@ -25,7 +25,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-api-reader` from the in
 
 ## Tests
 
-Rendering tests for an endpoint with all fields, one with missing fields (renders gaps, not filler), resource ordering, and the SDK cross-link. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Rendering tests for an endpoint with all fields, one with missing fields (renders gaps, not filler), resource ordering, and the SDK cross-link. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -33,4 +33,4 @@ SDK reader, error catalog page, coverage views.
 
 ## Report
 
-Write `plans/documentation-publications/reports/08-api-reference-reader.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/08-api-reference-reader.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

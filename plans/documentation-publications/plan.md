@@ -176,7 +176,7 @@ Keep the three existing capabilities. Any worker holding `documentation.propose`
 | 14 | Write the Projects, Storage and Billing references | PROJ-969 | 14 | 12, 13 |
 | 15 | Write the Core, Invoice, CRM and Work references | PROJ-970 | 15 | 14 |
 
-Phase 1 ships first, in its own pull request to `main`, so implementation workers can save drafts while the rest is built. Phases 2 to 15 use the integration branch `feat/documentation-publications`, with one branch and pull request per phase into it, and one pull request to `main` when the delivery is complete. Phases 2 and 4 can run beside Phase 1. Full Briefs are in `briefs/`; the sections below summarise each phase.
+Owner, 2026-12-19: Claude Duet implements every phase from git; the orchestrator reviews, merges, updates 876 Projects and deploys. Phase branches are stacked, each started from the previous phase's branch. Phase 1's pull request targets `main` so implementation workers can save drafts early; every other phase targets the integration branch `feature/documentation-publications`, which holds this plan, and the pull request to `main` opens when all phases are merged. Branches and working rules are in `runbook.md`. Phases 14 and 15 write `docs.write` unit files under `docs-units/`, because Duet has no 876 Projects access; the orchestrator publishes them. Full Briefs are in `briefs/`; the sections below summarise each phase.
 
 ### Phase 1: Implementation worker documentation drafts
 

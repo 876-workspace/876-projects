@@ -1,6 +1,6 @@
 # Documentation reference commands in the CLI and MCP
 
-Issue: PROJ-968 · Plan: Developer documentation publications and source discovery, Phase 13 · Worker: Codex Sol medium
+Issue: PROJ-968 · Plan: Developer documentation publications and source discovery, Phase 13 · Worker: Claude Duet (Opus 5.5)
 Decisions: D01
 
 ## Objective
@@ -9,7 +9,7 @@ An agent in any project reads another project's API endpoint, SDK method or erro
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-reference-commands` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `cli/src/` (docs commands), the Projects SDK docs resource, `mcp/src/docs-unit-tools.ts` or a new `mcp/src/docs-reference-tools.ts`, `mcp/src/tool-policy.ts`, `apps/api/src/modules/docs/` read routes as needed, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-reference-commands` from `origin/feat/docs-duties` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-reference-commands` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `cli/src/` (docs commands), the Projects SDK docs resource, `mcp/src/docs-unit-tools.ts` or a new `mcp/src/docs-reference-tools.ts`, `mcp/src/tool-policy.ts`, `apps/api/src/modules/docs/` read routes as needed, and tests.
 
 ## Current code
 
@@ -25,7 +25,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-reference-commands` fro
 
 ## Tests
 
-CLI output snapshots, SDK method tests, MCP bounds, a cross-project read allowed and one refused. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+CLI output snapshots, SDK method tests, MCP bounds, a cross-project read allowed and one refused. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -33,4 +33,4 @@ Writing references.
 
 ## Report
 
-Write `plans/documentation-publications/reports/13-reference-commands-cli-and-mcp.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/13-reference-commands-cli-and-mcp.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

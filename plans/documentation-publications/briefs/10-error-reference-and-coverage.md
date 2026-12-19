@@ -1,6 +1,6 @@
 # Error reference and documentation coverage views
 
-Issue: PROJ-967 · Plan: Developer documentation publications and source discovery, Phase 10 · Worker: Gemini Neon high
+Issue: PROJ-967 · Plan: Developer documentation publications and source discovery, Phase 10 · Worker: Claude Duet (Opus 5.5)
 Decisions: D05, D11
 
 ## Objective
@@ -9,7 +9,7 @@ An `error-reference` publication lists every error code with filters, and covera
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-error-coverage` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `src/features/docs/components/docs-error-catalog.tsx`, new coverage components, `apps/api/src/modules/docs/docs.coverage.ts` and `docs.gaps.ts` for per-publication counts, the docs saved views, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-error-coverage` from `origin/feat/docs-sdk-reader` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-error-coverage` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `src/features/docs/components/docs-error-catalog.tsx`, new coverage components, `apps/api/src/modules/docs/docs.coverage.ts` and `docs.gaps.ts` for per-publication counts, the docs saved views, and tests.
 
 ## Current code
 
@@ -25,7 +25,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-error-coverage` from th
 
 ## Tests
 
-Coverage counting with an overview page plus undocumented methods; error filters; a code shown in all four places. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Coverage counting with an overview page plus undocumented methods; error filters; a code shown in all four places. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -33,4 +33,4 @@ Discovery and docs check changes.
 
 ## Report
 
-Write `plans/documentation-publications/reports/10-error-reference-and-coverage.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/10-error-reference-and-coverage.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

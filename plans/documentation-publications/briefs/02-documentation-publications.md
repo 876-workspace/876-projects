@@ -1,6 +1,6 @@
 # Documentation publications
 
-Issue: PROJ-971 · Plan: Developer documentation publications and source discovery, Phase 2 · Worker: Codex Sol medium
+Issue: PROJ-971 · Plan: Developer documentation publications and source discovery, Phase 2 · Worker: Claude Duet (Opus 5.5)
 Decisions: D02, D03
 
 ## Objective
@@ -9,7 +9,7 @@ Add a publication record that groups pages into a typed book, migrate every exis
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-publications-model` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `apps/api/prisma/schema/docs.prisma`, a new migration under `apps/api/prisma/migrations/`, `apps/api/src/modules/docs/`, `apps/api/src/platform/ids.ts`, `sdk/src/types/docs*.ts`, `sdk/src/docs-templates.ts`, the SDK docs resource, the MCP docs tools that list sets, and their tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-publications-model` from `origin/fix/implementation-worker-docs-drafts` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-publications-model` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `apps/api/prisma/schema/docs.prisma`, a new migration under `apps/api/prisma/migrations/`, `apps/api/src/modules/docs/`, `apps/api/src/platform/ids.ts`, `sdk/src/types/docs*.ts`, `sdk/src/docs-templates.ts`, the SDK docs resource, the MCP docs tools that list sets, and their tests.
 
 ## Current code
 
@@ -29,7 +29,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-publications-model` fro
 
 ## Tests
 
-Migration test on a fixture database: every page gets one publication; two runs create no duplicates. Service tests for provisioning idempotency, two `sdk-reference` publications with different subjects, and the slug collision path. Route authorization tests mirror the existing docs read routes. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Migration test on a fixture database: every page gets one publication; two runs create no duplicates. Service tests for provisioning idempotency, two `sdk-reference` publications with different subjects, and the slug collision path. Route authorization tests mirror the existing docs read routes. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -37,4 +37,4 @@ The landing page (Phase 7), settings (Phase 3), discovery.
 
 ## Report
 
-Write `plans/documentation-publications/reports/02-documentation-publications.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/02-documentation-publications.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

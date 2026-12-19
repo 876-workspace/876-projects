@@ -1,6 +1,6 @@
 # Implementation worker documentation drafts
 
-Issue: PROJ-961 · Plan: Developer documentation publications and source discovery, Phase 1 · Worker: Claude Sonnet medium (Codex quota spent until 2026-12-19 04:30 UTC)
+Issue: PROJ-961 · Plan: Developer documentation publications and source discovery, Phase 1 · Worker: Claude Duet (Opus 5.5)
 Decisions: D09, D10
 
 ## Objective
@@ -9,7 +9,7 @@ Any delegated worker holding `documentation.propose` can save documentation for 
 
 ## Where you work
 
-The worktree the launcher creates for you, branch `fix/implementation-worker-docs-drafts` from `origin/main` of `raheemja/876-projects`. Edit only:
+Repository `raheemja/876-projects`. Create branch `fix/implementation-worker-docs-drafts` from `origin/feature/documentation-publications` (the integration branch, which holds this plan). Commit, push and open one pull request from `fix/implementation-worker-docs-drafts` into `main`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit only:
 
 - `mcp/src/authorization.ts`, `mcp/src/tool-authorization.ts` and their tests
 - `apps/api/src/modules/delivery/delivery.worker-authorization.ts`, `apps/api/src/modules/delivery/delivery.delegation-service.ts` and their tests
@@ -17,7 +17,7 @@ The worktree the launcher creates for you, branch `fix/implementation-worker-doc
 - `sdk/src/types/docs-units.ts` only to add the `draft` receipt status
 - the report file
 
-Do not commit. Do not add a migration. Do not touch `src/` (the web app) or `cli/`.
+Do not add a migration. Do not touch `src/` (the web app) or `cli/`.
 
 ## Current code
 
@@ -66,4 +66,4 @@ Publications, settings, discovery, guidance text, the web app, deploying.
 
 ## Report
 
-Write `plans/documentation-publications/reports/01-implementation-worker-documentation-drafts.md` with these sections: Summary, Changes, Changed files, Verification (commands and results), Deviations, Known limitations.
+Write `plans/documentation-publications/reports/01-implementation-worker-documentation-drafts.md` with these sections: Summary, Changes, Changed files, Verification (commands and results), Deviations, Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

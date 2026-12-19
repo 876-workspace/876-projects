@@ -1,6 +1,6 @@
 # Stripe-style SDK reference reader
 
-Issue: PROJ-966 · Plan: Developer documentation publications and source discovery, Phase 9 · Worker: Gemini Neon high
+Issue: PROJ-966 · Plan: Developer documentation publications and source discovery, Phase 9 · Worker: Claude Duet (Opus 5.5)
 Decisions: D04, D05
 
 ## Objective
@@ -9,7 +9,7 @@ An `sdk-reference` publication documents one SDK: set-up pages, then resources a
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-sdk-reader` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `src/features/docs/components/` (new SDK reference components beside `docs-reference.tsx`), `sdk/src/docs-templates.ts` (`sdk-resource`, `sdk-method` and a new `type` template), `sdk/src/docs-page-shapes.ts`, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-sdk-reader` from `origin/feat/docs-api-reader` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-sdk-reader` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `src/features/docs/components/` (new SDK reference components beside `docs-reference.tsx`), `sdk/src/docs-templates.ts` (`sdk-resource`, `sdk-method` and a new `type` template), `sdk/src/docs-page-shapes.ts`, and tests.
 
 ## Current code
 
@@ -25,7 +25,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-sdk-reader` from the in
 
 ## Tests
 
-Method page rendering with linked types, a discriminated union type page, the "No SDK method" list. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Method page rendering with linked types, a discriminated union type page, the "No SDK method" list. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -33,4 +33,4 @@ API reader, coverage views.
 
 ## Report
 
-Write `plans/documentation-publications/reports/09-sdk-reference-reader.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/09-sdk-reference-reader.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

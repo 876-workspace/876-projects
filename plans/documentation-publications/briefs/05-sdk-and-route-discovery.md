@@ -1,6 +1,6 @@
 # SDK and HTTP route discovery from source
 
-Issue: PROJ-963 · Plan: Developer documentation publications and source discovery, Phase 5 · Worker: Codex Sol high
+Issue: PROJ-963 · Plan: Developer documentation publications and source discovery, Phase 5 · Worker: Claude Duet (Opus 5.5)
 Decisions: D05, D06, D07
 
 ## Objective
@@ -9,7 +9,7 @@ Discovery adapters read SDK packages and HTTP APIs from source on the agent's ma
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-discovery` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `mcp/src/docs-collectors.ts` (or new files beside it under `mcp/src/discovery/`), `sdk/src/types/docs-collectors.ts`, `sdk/src/software-catalog.ts`, `apps/api/src/modules/docs/docs.collectors*.ts`, `apps/api/src/modules/software/` for the entity upsert call, MCP and CLI wiring for `docs.init` and `docs.check`, and tests with fixtures under `mcp/src/discovery/__fixtures__/`.
+Repository `raheemja/876-projects`. Create branch `feat/docs-discovery` from `origin/feat/docs-contract-entities` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-discovery` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `mcp/src/docs-collectors.ts` (or new files beside it under `mcp/src/discovery/`), `sdk/src/types/docs-collectors.ts`, `sdk/src/software-catalog.ts`, `apps/api/src/modules/docs/docs.collectors*.ts`, `apps/api/src/modules/software/` for the entity upsert call, MCP and CLI wiring for `docs.init` and `docs.check`, and tests with fixtures under `mcp/src/discovery/__fixtures__/`.
 
 ## Current code
 
@@ -27,11 +27,12 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-discovery` from the int
 4. **Next.js adapter** (`next-routes`): `app/**/route.ts` exported `GET`, `POST`, `PUT`, `PATCH`, `DELETE`; dynamic and catch-all segments; mark `app-proxy` when the handler forwards to another service.
 5. **OpenAPI** stays the `openapi` collector and now also emits `api-endpoint` entities. FastAPI services are read through an exported spec file (D07); support a `discovery.openapiFiles` list in policy.
 6. **Trigger.** `docs.init` runs every enabled adapter over the repository; `docs.check` runs them over the containers its changed paths touch; finalize runs them on the merge commit. Each run posts snapshots and then calls Phase 4's `upsertContractEntities`. No model calls.
-7. `implements` relations: an SDK method whose body calls a request helper with a literal method and path is linked to the matching endpoint. Unmatched methods and endpoints are listed in the result.
+7. **Local runner.** Add `pnpm docs:discover <repository-dir> [--adapters ts-sdk,express-routes,next-routes,openapi] [--openapi <file>…] --out <file>` (a script in `package.json` that runs the adapters through `tsx` without a server or credentials) and writes the entity batch, relations and unmatched lists as JSON. Phase 14 uses it to inventory repositories offline.
+8. `implements` relations: an SDK method whose body calls a request helper with a literal method and path is linked to the matching endpoint. Unmatched methods and endpoints are listed in the result.
 
 ## Tests
 
-Fixture packages: a small SDK with a client, two resources and exported types; a utility package (not an SDK); an Express app with nested routers and a mount prefix; a Next.js route tree with a dynamic segment; an OpenAPI file. Assert entities, full paths, signatures, classification and `implements` links. Run the adapters once against this repository's `sdk/` and `apps/api` and record counts in the report (not as a test). Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Fixture packages: a small SDK with a client, two resources and exported types; a utility package (not an SDK); an Express app with nested routers and a mount prefix; a Next.js route tree with a dynamic segment; an OpenAPI file. Assert entities, full paths, signatures, classification and `implements` links. Run `pnpm docs:discover` once against this repository and record counts per kind in the report (not as a test). Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -39,4 +40,4 @@ Error discovery (Phase 6), readers, a native Python analyzer.
 
 ## Report
 
-Write `plans/documentation-publications/reports/05-sdk-and-route-discovery.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/05-sdk-and-route-discovery.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

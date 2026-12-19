@@ -1,6 +1,6 @@
 # Docs check based on discovered entities
 
-Issue: PROJ-974 · Plan: Developer documentation publications and source discovery, Phase 11 · Worker: Codex Sol high
+Issue: PROJ-974 · Plan: Developer documentation publications and source discovery, Phase 11 · Worker: Claude Duet (Opus 5.5)
 Decisions: D05, D08, D09, D10
 
 ## Objective
@@ -9,7 +9,7 @@ Decisions: D05, D08, D09, D10
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-entity-check` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `apps/api/src/modules/docs/docs.requirements*.ts`, `docs.check` wiring, `sdk/src/docs-rules.ts`, `sdk/src/types/` for the result shape, `mcp/src/docs-unit-tools.ts`, `apps/api/src/modules/docs/docs.merge.ts`, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-entity-check` from `origin/feat/docs-error-coverage` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-entity-check` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `apps/api/src/modules/docs/docs.requirements*.ts`, `docs.check` wiring, `sdk/src/docs-rules.ts`, `sdk/src/types/` for the result shape, `mcp/src/docs-unit-tools.ts`, `apps/api/src/modules/docs/docs.merge.ts`, and tests.
 
 ## Current code
 
@@ -26,7 +26,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-entity-check` from the 
 
 ## Tests
 
-Changing one method in a fixture SDK yields that method, its new types and its endpoint, and nothing else; a missing SDK reference is reported for provisioning; unrelated gaps are listed but `completionBlocked` is false under `required` when the affected entities have drafts. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Changing one method in a fixture SDK yields that method, its new types and its endpoint, and nothing else; a missing SDK reference is reported for provisioning; unrelated gaps are listed but `completionBlocked` is false under `required` when the affected entities have drafts. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -34,4 +34,4 @@ Issue completion holds and guidance (Phase 12).
 
 ## Report
 
-Write `plans/documentation-publications/reports/11-entity-aware-docs-check.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/11-entity-aware-docs-check.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.

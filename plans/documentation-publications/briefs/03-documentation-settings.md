@@ -1,6 +1,6 @@
 # Organization and project documentation settings
 
-Issue: PROJ-962 · Plan: Developer documentation publications and source discovery, Phase 3 · Worker: Codex Sol medium
+Issue: PROJ-962 · Plan: Developer documentation publications and source discovery, Phase 3 · Worker: Claude Duet (Opus 5.5)
 Decisions: D04, D08
 
 ## Objective
@@ -9,7 +9,7 @@ Documentation requirements become settings: organization defaults and floors, pr
 
 ## Where you work
 
-Worktree `/root/wt/docs-publications`, branch `feat/docs-settings` from the integration branch `feat/documentation-publications`. Do not commit; the orchestrator commits after review and opens the PR into the integration branch. Edit `apps/api/prisma/schema/docs.prisma`, a migration, `apps/api/src/modules/docs/docs.project-config*.ts`, `apps/api/src/modules/delivery/delivery.completion.ts`, `apps/api/src/modules/docs/docs.reconcile.ts`, `apps/api/src/modules/preferences/` only if a preference key moves, `sdk/src/types/`, the settings pages under `src/app/(app)/settings/` and `src/app/(app)/projects/[projectId]/settings/`, and tests.
+Repository `raheemja/876-projects`. Create branch `feat/docs-settings` from `origin/feat/docs-publications-model` (the previous phase's branch, so you build on its code). Commit, push and open one pull request from `feat/docs-settings` into `feature/documentation-publications`. Follow the Duet working rules in `plans/documentation-publications/runbook.md`. Edit `apps/api/prisma/schema/docs.prisma`, a migration, `apps/api/src/modules/docs/docs.project-config*.ts`, `apps/api/src/modules/delivery/delivery.completion.ts`, `apps/api/src/modules/docs/docs.reconcile.ts`, `apps/api/src/modules/preferences/` only if a preference key moves, `sdk/src/types/`, the settings pages under `src/app/(app)/settings/` and `src/app/(app)/projects/[projectId]/settings/`, and tests.
 
 ## Current code
 
@@ -29,7 +29,7 @@ Worktree `/root/wt/docs-publications`, branch `feat/docs-settings` from the inte
 
 ## Tests
 
-Resolver table tests (organization only, project tightening, project weakening refused, `disabled` allowed or refused by floor). Completion tests that an unset policy resolves to the organization default, not `off`. Route authorization: settings writes need `documentation.manage` for agents and project admin for people. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery.
+Resolver table tests (organization only, project tightening, project weakening refused, `disabled` allowed or refused by floor). Completion tests that an unset policy resolves to the organization default, not `off`. Route authorization: settings writes need `documentation.manage` for agents and project admin for people. Run only the test files you changed or added (`pnpm vitest run <files>`). No full suite, no repository-wide `tsc`; the orchestrator runs one typecheck at the end of the delivery. A test that needs a database you do not have is reported as not run, with the reason.
 
 ## Out of scope
 
@@ -37,4 +37,4 @@ Discovery adapters themselves (Phase 5), Issue completion holds (Phase 12).
 
 ## Report
 
-Write `plans/documentation-publications/reports/03-documentation-settings.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.
+Write `plans/documentation-publications/reports/03-documentation-settings.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations. Commit the report on your branch with the code, in its own `docs(plans):` commit.
