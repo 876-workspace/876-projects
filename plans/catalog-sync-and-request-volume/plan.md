@@ -15,5 +15,6 @@ Cloudflare CPU is ~7,700 CPU-s/day; `876-projects-api` is 60% of it (56,617 requ
 
 | Phase 3 | briefs/03-stable-agent-order.md | PROJ-988 | claude3 Sonnet medium |
 | Phase 4 | briefs/04-launch-models-from-catalog.md | PROJ-989 | Codex Sol medium |
+| Phase 5 | briefs/05-database-load-per-request.md | PROJ-990 | Codex Sol medium |
 
-Phase 1 is small and lands first; Phase 2 starts after it (shared `apps/api/wrangler.jsonc`).
+Order: Phase 1, Phase 3 and Phase 5 run first; Phase 4 after Phase 1; Phase 2 after Phase 5.
