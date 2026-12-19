@@ -48,7 +48,9 @@ import {
   ListViewSwitcher,
   useListViewPreferenceContext,
 } from '@/design-system/data/list-view-switcher'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Checkbox } from '@/design-system/forms/checkbox'
 import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -85,7 +87,7 @@ type Props = {
   userId?: string
   allowUngrouped?: boolean
   canCreate?: boolean
-  /** When set, wraps the controls in Console's `ResourceToolbar` page header. */
+  /** When set, wraps the controls in the adaptive `PageHeader`. */
   title?: string
   titleView?: ReactNode
   description?: string
@@ -198,7 +200,16 @@ export function IssueFilterBar({
     else params.set('order', stored.order)
     const query = params.toString()
     router.replace(query ? `${action}?${query}` : action)
-  }, [hasSavedView, isGridView, action, display, orgId, router, searchParams, userId])
+  }, [
+    hasSavedView,
+    isGridView,
+    action,
+    display,
+    orgId,
+    router,
+    searchParams,
+    userId,
+  ])
 
   function updateDisplay(next: IssueDisplayState) {
     saveIssueDisplayPreference(orgId, userId, next)
@@ -776,29 +787,47 @@ export function IssueFilterBar({
 
   if (titleView) {
     return (
-      <ResourceToolbar
-        titleView={titleView}
-        description={description}
-        search={statusInHeading ? undefined : searchControl}
-        controls={controls}
-        primaryLabel={primaryLabel}
-        primaryHref={primaryHref}
-        filters={activeFilterChips}
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          {titleView}
+          <p className="sr-only">{description}</p>
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={
+            primaryLabel && primaryHref
+              ? [newAction('issues', primaryHref, primaryLabel)]
+              : []
+          }
+        />
+        <PageHeader.Controls>
+          {statusInHeading ? undefined : searchControl}
+          {controls}
+          {activeFilterChips}
+        </PageHeader.Controls>
+      </PageHeader.Root>
     )
   }
 
   if (title) {
     return (
-      <ResourceToolbar
-        title={title}
-        description={description}
-        search={statusInHeading ? undefined : searchControl}
-        controls={controls}
-        primaryLabel={primaryLabel}
-        primaryHref={primaryHref}
-        filters={activeFilterChips}
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{title}</PageTitle>
+          <p className="sr-only">{description}</p>
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={
+            primaryLabel && primaryHref
+              ? [newAction('issues', primaryHref, primaryLabel)]
+              : []
+          }
+        />
+        <PageHeader.Controls>
+          {statusInHeading ? undefined : searchControl}
+          {controls}
+          {activeFilterChips}
+        </PageHeader.Controls>
+      </PageHeader.Root>
     )
   }
 

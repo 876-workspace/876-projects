@@ -21,8 +21,8 @@ import {
 import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { NextIssuesTile } from '@/features/projects/components/next-issues-tile'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'My Work' }
 
@@ -41,10 +41,15 @@ export default async function MyWorkPage() {
 
   return (
     <Page>
-      <ResourceToolbar
-        title="My Work"
-        description="Everything assigned to you, being worked on by your agents, or waiting on a reminder."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>My Work</PageTitle>
+          <p className="sr-only">
+            Everything assigned to you, being worked on by your agents, or
+            waiting on a reminder.
+          </p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense fallback={<MyWorkSectionSkeleton />}>
         <MyWorkHeadline myWork={myWork} metrics={metrics} />
       </Suspense>

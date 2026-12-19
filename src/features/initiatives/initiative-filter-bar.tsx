@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { createElement, useState } from 'react'
+import { Plus } from '@/components/ui/icons'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ActiveFilterChips,
@@ -12,14 +13,16 @@ import {
 } from '@/components/patterns/list-filter-menu'
 import { buildParamsUrl } from '@/components/patterns/filter-href'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
 import {
   ViewHeading,
   type ViewHeadingSection,
 } from '@/design-system/data/view-heading'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import { Button } from '@/design-system/primitives/button'
 import type { ViewPreference } from '@/lib/personalization/views'
 import { request } from '@/lib/client/request'
@@ -32,8 +35,11 @@ export type FilterSpec = {
   options: readonly FilterOption[]
 }
 
+/** Created once at module scope so the descriptor stays plain data. */
+const SAVE_VIEW_ICON = createElement(Plus, { 'aria-hidden': true })
+
 /**
- * Single `ResourceToolbar` for Initiatives: view dropdown, one `Filter` menu
+ * Single `PageHeader` for Initiatives: view dropdown, one `Filter` menu
  * holding every filter facet, one `Display` menu holding grouping and sort,
  * and a left-aligned active filter chip row underneath.
  */
@@ -96,17 +102,26 @@ export function InitiativeFilterBar({
     })
   }
 
-  const dropdownActions: DropdownAction[] = canEdit
+  const actions: PageAction[] = canEdit
     ? [
+        newAction('initiatives', '/initiatives/new', 'New Initiative'),
         {
+          id: 'initiatives.view.save',
+          kind: 'command',
+          command: 'initiatives.view.save',
           label: 'Save view',
-          onClick: () => {
-            setSavingView(true)
-            setSaveError(null)
-          },
+          icon: SAVE_VIEW_ICON,
+          placement: 'overflow',
+          group: 'views',
         },
       ]
     : []
+  useActionCommands({
+    'initiatives.view.save': () => {
+      setSavingView(true)
+      setSaveError(null)
+    },
+  })
 
   const controls = (
     <>
@@ -174,8 +189,8 @@ export function InitiativeFilterBar({
 
   return (
     <>
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label="Initiatives"
@@ -185,14 +200,17 @@ export function InitiativeFilterBar({
             value={activeViewId}
             sections={sections}
           />
-        }
-        description="Strategic outcomes that group Projects, with progress and health rolled up."
-        controls={controls}
-        primaryLabel={canEdit ? 'New Initiative' : undefined}
-        primaryHref={canEdit ? '/initiatives/new' : undefined}
-        dropdownActions={dropdownActions}
-        filters={chipRow}
-      />
+          <p className="sr-only">
+            Strategic outcomes that group Projects, with progress and health
+            rolled up.
+          </p>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={actions} />
+        <PageHeader.Controls>
+          {controls}
+          {chipRow}
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       {savingView ? (
         <form

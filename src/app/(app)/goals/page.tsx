@@ -12,8 +12,9 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import type { GoalSearchParams } from '@/types/planning'
 
 export const metadata: Metadata = { title: 'Goals' }
@@ -44,11 +45,14 @@ export default async function GoalsPage({ searchParams }: Props) {
       <Suspense
         fallback={
           <>
-            <ResourceToolbar
-              title="Goals"
-              primaryLabel="New goal"
-              primaryHref="/goals/new"
-            />
+            <PageHeader.Root>
+              <PageHeader.Title>
+                <PageTitle>Goals</PageTitle>
+              </PageHeader.Title>
+              <PageHeader.Actions
+                actions={[newAction('goals', '/goals/new', 'New goal')]}
+              />
+            </PageHeader.Root>
             <DataTableSkeleton columns={GOAL_SKELETON_COLUMNS} />
           </>
         }

@@ -4,7 +4,7 @@ import { ListFilterMenu } from '@/components/patterns/list-filter-menu'
 import { buildParamsUrl } from '@/components/patterns/filter-href'
 import { PROJECT_STATUS_VIEWS } from '@/features/projects/status-options'
 import type { ViewPreference } from '@/lib/personalization/views'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -32,7 +32,16 @@ import {
   projectStatusTone,
 } from '@/features/projects/status-tones'
 import { useListDensity } from '@/components/patterns/density-control'
-import { CheckCircleIcon, Plus } from '@/components/ui/icons'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircleIcon,
+  Lock,
+  Pencil,
+  Plus,
+  Share2,
+  Trash,
+} from '@/components/ui/icons'
 import { Input } from '@/design-system/forms/input'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -49,12 +58,14 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
 import {
   ViewHeading,
   type ViewHeadingSection,
 } from '@/design-system/data/view-heading'
-import type { DropdownAction } from '@/design-system/layout/floating-actions'
 
 export type PortfolioColumnKey =
   | 'health'
@@ -115,6 +126,34 @@ export type ProjectsPortfolioViewProps = {
   initialGroupBy?: PortfolioGroupBy
   initialColumns?: PortfolioColumnKey[]
   canEdit: boolean
+}
+
+/** Created once at module scope so the descriptors stay plain data. */
+const VIEW_ICONS = {
+  save: createElement(Plus, { 'aria-hidden': true }),
+  rename: createElement(Pencil, { 'aria-hidden': true }),
+  left: createElement(ArrowLeft, { 'aria-hidden': true }),
+  right: createElement(ArrowRight, { 'aria-hidden': true }),
+  share: createElement(Share2, { 'aria-hidden': true }),
+  personal: createElement(Lock, { 'aria-hidden': true }),
+  delete: createElement(Trash, { 'aria-hidden': true }),
+}
+
+/** A saved-view command for the header's ⋯ menu. */
+function viewCommand(
+  command: string,
+  label: string,
+  icon: keyof typeof VIEW_ICONS
+): PageAction {
+  return {
+    id: command,
+    kind: 'command',
+    command,
+    label,
+    icon: VIEW_ICONS[icon],
+    placement: 'overflow',
+    group: 'views',
+  }
 }
 
 export function groupPortfolioItems(
@@ -402,54 +441,62 @@ export function ProjectsPortfolioView({
   const activeSavedView =
     activeSavedIdx >= 0 ? savedViews[activeSavedIdx] : undefined
 
-  const dropdownActions: DropdownAction[] = []
-  if (canEdit) {
-    dropdownActions.push({
-      label: 'Save view',
-      onClick: () => {
-        setIsCreatingView(true)
-        setNewViewName('')
-      },
-    })
-  }
+  // View actions in the header's ⋯ menu (and the phone top bar's).
+  const viewActions: PageAction[] = []
+  if (canEdit)
+    viewActions.push(viewCommand('projects.view.save', 'Save view', 'save'))
   if (activeSavedView) {
-    dropdownActions.push({
-      label: 'Rename view',
-      separator: dropdownActions.length > 0,
-      onClick: () => {
-        setRenamedTitle(activeSavedView.name)
-        setEditingViewId(activeSavedView.id)
-      },
-    })
-    if (activeSavedIdx > 0) {
-      dropdownActions.push({
-        label: 'Move left',
-        onClick: () =>
-          handleReorderView(activeSavedView.id, activeSavedIdx - 1),
-      })
-    }
-    if (activeSavedIdx < savedViews.length - 1) {
-      dropdownActions.push({
-        label: 'Move right',
-        onClick: () =>
-          handleReorderView(activeSavedView.id, activeSavedIdx + 2),
-      })
-    }
-    dropdownActions.push({
-      label:
-        activeSavedView.visibility === 'shared'
-          ? 'Make personal'
-          : 'Share with workspace',
-      onClick: () => handleToggleVisibility(activeSavedView),
-    })
-    dropdownActions.push({
-      label: 'Delete view',
-      icon: 'delete',
-      destructive: true,
-      separator: true,
-      onClick: () => handleDeleteView(activeSavedView.id),
+    viewActions.push(
+      viewCommand('projects.view.rename', 'Rename view', 'rename')
+    )
+    if (activeSavedIdx > 0)
+      viewActions.push(
+        viewCommand('projects.view.move-left', 'Move left', 'left')
+      )
+    if (activeSavedIdx < savedViews.length - 1)
+      viewActions.push(
+        viewCommand('projects.view.move-right', 'Move right', 'right')
+      )
+    viewActions.push(
+      activeSavedView.visibility === 'shared'
+        ? viewCommand('projects.view.visibility', 'Make personal', 'personal')
+        : viewCommand(
+            'projects.view.visibility',
+            'Share with workspace',
+            'share'
+          )
+    )
+    viewActions.push({
+      ...viewCommand('projects.view.delete', 'Delete view', 'delete'),
+      tone: 'destructive',
+      group: 'danger',
     })
   }
+  useActionCommands({
+    'projects.view.save': () => {
+      setIsCreatingView(true)
+      setNewViewName('')
+    },
+    'projects.view.rename': () => {
+      if (!activeSavedView) return
+      setRenamedTitle(activeSavedView.name)
+      setEditingViewId(activeSavedView.id)
+    },
+    'projects.view.move-left': () => {
+      if (activeSavedView)
+        handleReorderView(activeSavedView.id, activeSavedIdx - 1)
+    },
+    'projects.view.move-right': () => {
+      if (activeSavedView)
+        handleReorderView(activeSavedView.id, activeSavedIdx + 2)
+    },
+    'projects.view.visibility': () => {
+      if (activeSavedView) handleToggleVisibility(activeSavedView)
+    },
+    'projects.view.delete': () => {
+      if (activeSavedView) handleDeleteView(activeSavedView.id)
+    },
+  })
 
   const portfolioColumns = useMemo<ColumnDef<PortfolioProjectItem, unknown>[]>(
     () => [
@@ -548,8 +595,8 @@ export function ProjectsPortfolioView({
 
   return (
     <div className="flex flex-col" data-slot="projects-portfolio">
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label="Projects"
@@ -561,8 +608,14 @@ export function ProjectsPortfolioView({
             value={activeViewId}
             sections={sections}
           />
-        }
-        controls={
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={[
+            newAction('projects', '/projects/new', 'New project'),
+            ...viewActions,
+          ]}
+        />
+        <PageHeader.Controls>
           <ListFilterMenu>
             <InlineSearchInput
               id="portfolio-q"
@@ -573,11 +626,8 @@ export function ProjectsPortfolioView({
               className="w-full"
             />
           </ListFilterMenu>
-        }
-        primaryLabel="New project"
-        primaryHref="/projects/new"
-        dropdownActions={dropdownActions}
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       {editingViewId ? (
         <div className="border-line bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3">

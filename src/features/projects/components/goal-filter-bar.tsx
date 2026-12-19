@@ -12,7 +12,8 @@ import {
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
 import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 
@@ -48,14 +49,27 @@ export function GoalFilterBar({
       ],
     },
     {
-      kind: 'select', paramKey: 'teamId', label: 'Team', defaultValue: '',
-      options: [{ value: '', label: 'Any team' },
-        ...teams.map((team) => ({ value: team.id, label: team.name }))],
+      kind: 'select',
+      paramKey: 'teamId',
+      label: 'Team',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'Any team' },
+        ...teams.map((team) => ({ value: team.id, label: team.name })),
+      ],
     },
     {
-      kind: 'select', paramKey: 'ownerUserId', label: 'Owner', defaultValue: '',
-      options: [{ value: '', label: 'Any owner' },
-        ...Object.entries(owners).map(([id, name]) => ({ value: id, label: name }))],
+      kind: 'select',
+      paramKey: 'ownerUserId',
+      label: 'Owner',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'Any owner' },
+        ...Object.entries(owners).map(([id, name]) => ({
+          value: id,
+          label: name,
+        })),
+      ],
     },
   ]
   const { chips, clearHref } = buildActiveFilterChips(
@@ -65,8 +79,8 @@ export function GoalFilterBar({
     { project, teamId, ownerUserId }
   )
   return (
-    <ResourceToolbar
-      titleView={
+    <PageHeader.Root>
+      <PageHeader.Title>
         <ViewHeading
           titleDropdown
           label="Goals"
@@ -77,17 +91,22 @@ export function GoalFilterBar({
           value={status}
           views={GOAL_FILTER_OPTIONS}
         />
-      }
-      controls={
-        <UrlFilterMenu basePath="/goals" values={{ project, teamId, ownerUserId }} fields={fields} />
-      }
-      filters={
-        chips.length ? (
+      </PageHeader.Title>
+      <PageHeader.Actions
+        actions={[newAction('goals', '/goals/new', 'New goal')]}
+      />
+      <PageHeader.Controls>
+        {
+          <UrlFilterMenu
+            basePath="/goals"
+            values={{ project, teamId, ownerUserId }}
+            fields={fields}
+          />
+        }
+        {chips.length ? (
           <ActiveFilterChips chips={chips} clearHref={clearHref} />
-        ) : undefined
-      }
-      primaryLabel="New goal"
-      primaryHref="/goals/new"
-    />
+        ) : undefined}
+      </PageHeader.Controls>
+    </PageHeader.Root>
   )
 }
