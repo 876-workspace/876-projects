@@ -30,6 +30,15 @@ My Work has the four-view switcher (D01, D02) and a Today view built from the Ph
    The summary chips go on top.
 4. **Rendering rules**: section states are handled as in Phase 1, and every section has a content-shaped skeleton.
 
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Layout header**: `PageHeader` with a `ViewHeading` title (the phone's title dropdown) and `PageHeader.Controls` for the view tabs at medium and expanded; actions are `PageAction` descriptors.
+- **Top bar**: `/my-work` is a root list and its views are pushed lists in `shell/projects-top-bars.ts`; add `/my-work/inbox`, `/my-work/issues` and `/my-work/activity` there and to its test.
+- **Sections**: `ResourceList` rows with `PhoneRowDefinition`s; section states from `states/` (`EmptyState`, `ErrorState`); skeletons stay content-shaped as in Phase 1.
+- **Size decisions**: `useSizeClass()` (`environment/`), never `useIsMobile`.
+
 ## Tests
 
 Switcher preference, section order, hidden states, and the badge for each agentState.

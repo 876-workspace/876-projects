@@ -21,6 +21,14 @@ A person can add, remove, move and resize blocks on Today: My Work sections and 
 4. **Edit mode**: reuse the dashboard editor operations and catalog sheet. Add a "Sections" group to the sheet, and allow drag and drop on desktop if the editor supports it.
 5. **Example in the Brief's spirit**: a contractor removes "Completed today" and adds "Project completion" and "Issues due soon" insights.
 
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Edit mode**: Edit, Reset to default and Done are `PageAction` descriptors in `PageHeader.Actions`; Reset opens an `Overlay` with `intent="confirm"`.
+- **Catalog sheet**: `Overlay` with `intent="picker"` (a sheet on phones, a dialog on desktop), not a one-off bottom sheet.
+- **Size decisions**: whether drag and drop is offered follows `useSizeClass()` (`environment/`).
+
 ## Tests
 
 Validator, default fallback, reset, a dropped block, and the edit operations on section blocks.

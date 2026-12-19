@@ -28,6 +28,15 @@ Issue: PROJ-878 · Plan: My Work and Inbox overhaul, Phase 5 · Worker: Duet
 3. **Fill Today's "Needs you"** section with the top 5 needs-action items.
 4. **Delete** the old pages and their tests, and move every link and shortcut (D12).
 
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Rows**: `ResourceList` with a `PhoneRowDefinition`; swipe actions come from the vendored `components/ui/phone-list/` swipe row that `ResourceList` uses.
+- **Snooze and confirm**: `Overlay` (`overlay/`) with `intent="menu"` for Snooze's choices and `intent="confirm"` for "mark all done"; open them from `PageAction` descriptors (`kind: 'overlay'`).
+- **State dropdown**: `ViewHeading` in `PageHeader.Title`; "mark all done" is an overflow descriptor.
+- **States**: `EmptyState`, `NoResultsState` and `ErrorState` from `states/`.
+
 ## Tests
 
 Filters, grouping counts, done and undo, snooze, the captures row and its in-place list, the decisions group, and that no link to `/inbox` or `/notifications` remains (grep in the test or report).

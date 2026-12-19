@@ -21,10 +21,17 @@ This follows D08. There is no process control.
 
 ## Target
 
-1. **Agent sheet**: a bottom sheet on the phone, a side panel on desktop. It shows the state badge, the last report summary, links to the Run, Issue and report, and actions that depend on the state.
+1. **Agent sheet**: an inspector `Overlay`, which is a sheet on the phone and a side panel on desktop. It shows the state badge, the last report summary, links to the Run, Issue and report, and actions that depend on the state.
 2. **Request**: an Issue comment with `kind: 'agent-request'`, addressed to the Run. The MCP `projects_context` handoff section lists unread requests for the agent's Run. The UI says "Sent to the agent".
 3. **Approve or reject**: resolve the Decision through the existing endpoint. The matching Inbox item is done automatically.
 4. **Request changes** on ready-for-review: the person types what to change, and Projects reopens the Issue and starts a new Run through the existing delegate flow with that text as the task. If starting a Run needs an orchestrator or machine the web app can't reach, create the Run queued and report that.
+
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Agent sheet**: `Overlay` with `intent="inspector"` (`overlay/`), which is a sheet on phones and a docked side panel on desktop (`DockHost`); state-dependent actions are `OverlayHeaderAction`s or `PageAction` descriptors.
+- **Request, approve, reject and request changes**: `Overlay` with `intent="form"` or `intent="confirm"`; forms use `FormActions` and `useUnsavedChanges` (`form/`).
 
 ## Tests
 

@@ -17,6 +17,14 @@ The bottom-bar My Work icon and the desktop nav show the needs-action count. Nee
 1. **Badge**: the count from `/notifications/counts`, refreshed on focus and resume (PWA resume must refetch; the Live View resume bug must not repeat), and on every Inbox action.
 2. **Push**: Web Push subscription stored per user and device, with a settings toggle in `/settings/notifications` per reason group. Only `agent-needs-you`, `agent-failed`, `decision-waiting`, `review-requested` and `mention` can push. The opt-in is off by default. If the app has no push sending capability, build the subscription storage and settings, and file the sender as a known limitation.
 
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Badge**: the count shows on More's Inbox row and the dock through the phone shell (`components/shell/phone-shell.tsx`, `shell/phone-dock.tsx` and `shell/more-navigation.tsx`); there is no separate mobile dock.
+- **Resume refetch**: the adaptive PWA module (`pwa/`, Projects adaptive layer plan Phase 7) has no resume hook; refetch on `visibilitychange` and `pageshow` as the posts feed does (`useForegroundRefresh` in `src/features/collaboration/components/post-feed.tsx`), moved somewhere shared if a second caller needs it.
+- **Settings toggle**: the notifications settings form uses `FormActions` (`form/`).
+
 ## Tests
 
 Count refresh triggers, the push filter by reason, and the settings toggle.
