@@ -298,6 +298,65 @@ describe('upsertContractEntities', () => {
     ).toHaveLength(0)
   })
 
+  it('limits removal to the containers a partial run covered', async () => {
+    const fake = fakeDb()
+    const inContainer = (container: string) =>
+      batch().map((entity) => ({ ...entity, container }))
+    const sdk = inContainer('sdk').filter((e) => e.kind !== 'api-endpoint')
+    const api = inContainer('apps/api').filter((e) => e.kind === 'api-endpoint')
+    await run(fake.db, [...sdk, ...api])
+    const partial = await upsertContractEntities(
+      'ten_1',
+      'prj_1',
+      'repo_1',
+      'c2',
+      sdk.filter((entity) => entity.key !== typeKey),
+      { db: fake.db as never, now: 100, scopeContainers: ['sdk'] }
+    )
+    expect(partial.removed).toBe(1)
+    expect(
+      fake.entities.find((row) => row.key === endpointKey)!.lifecycle
+    ).toBe('active')
+    expect(fake.entities.find((row) => row.key === typeKey)!.lifecycle).toBe(
+      'removed'
+    )
+  })
+
+  it('stores an API Resource that groups endpoints and keeps reader details', async () => {
+    const fake = fakeDb()
+    const resourceKey = 'api-resource:apps/api/issues'
+    const result = await run(fake.db, [
+      {
+        key: resourceKey,
+        kind: 'api-resource',
+        name: 'issues',
+        adapter: 'express-routes',
+        container: 'apps/api',
+        symbol: { path: 'apps/api/src/issues.routes.ts', name: 'issues' },
+        fingerprint: 'fp1:resource',
+      },
+      {
+        ...batch()[0]!,
+        relations: [],
+        parentKey: resourceKey,
+        container: 'apps/api',
+        details: { method: 'GET', path: '/v1/issues', middleware: ['auth'] },
+      },
+    ])
+    expect(result).toMatchObject({ created: 2, rejected: [] })
+    const resource = fake.entities.find((row) => row.key === resourceKey)!
+    expect(resource).toMatchObject({
+      kind: 'api-resource',
+      profile: 'http-api',
+    })
+    const endpoint = fake.entities.find((row) => row.key === endpointKey)!
+    expect(endpoint.parentEntityId).toBe(resource.id)
+    expect(endpoint.attributes).toMatchObject({
+      contract: { container: 'apps/api' },
+      details: { middleware: ['auth'] },
+    })
+  })
+
   it('refuses relations whose kinds do not fit and keeps the rest of the batch', async () => {
     const fake = fakeDb()
     const result = await run(

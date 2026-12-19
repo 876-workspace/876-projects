@@ -1138,6 +1138,19 @@ async function authorizeGrantedWorkerRequest(
         projectAccess
       )
     )
+  // Discovered contracts (D05): a worker that may write docs posts what its
+  // adapters found in its project's repository.
+  if (route === 'POST /projects/:projectId/docs/contracts')
+    return (
+      (allowed('documentation.propose') || allowed('documentation.manage')) &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
   if (route === 'POST /projects/:projectId/docs/units') {
     if (
       !(await matchesGrantedProject(

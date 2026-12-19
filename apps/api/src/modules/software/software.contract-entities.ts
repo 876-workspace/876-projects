@@ -1,8 +1,7 @@
 import {
-  CONTRACT_ENTITY_KINDS,
-  isContractEntityKind,
+  DOCS_CONTRACT_BATCH_KINDS,
   relationKindsAllowed,
-  type ContractEntityKind,
+  type DocsContractBatchKind,
   type SoftwareProfile,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
@@ -16,8 +15,10 @@ export type ContractRelationType = 'implements' | 'raises' | 'uses-type'
 export interface ContractEntityInput {
   /** Canonical key from `contractEntityKey`; equal to the page unit key. */
   key: string
-  kind: ContractEntityKind
+  kind: DocsContractBatchKind
   name: string
+  /** The package or service directory the contract belongs to. */
+  container?: string
   /** The adapter that found it, such as `typescript-sdk` or `express-routes`. */
   adapter: string
   /** Where the contract is declared now. Its identity comes from `key`, not `path`. */
@@ -31,6 +32,8 @@ export interface ContractEntityInput {
   fingerprintType?: string | null
   parentKey?: string | null
   relations?: readonly { type: ContractRelationType; toKey: string }[]
+  /** What a reader shows, such as a signature or a method and path. */
+  details?: Record<string, unknown>
 }
 
 export interface ContractEntityRejection {
@@ -55,9 +58,11 @@ interface ContractAttributes {
   commit: string
   fingerprint: string
   path: string
+  container: string | null
 }
 
-const CONTRACT_PROFILE: Record<ContractEntityKind, SoftwareProfile> = {
+const CONTRACT_PROFILE: Record<DocsContractBatchKind, SoftwareProfile> = {
+  'api-resource': 'http-api',
   'api-endpoint': 'http-api',
   sdk: 'sdk-library',
   'sdk-resource': 'sdk-library',
@@ -74,6 +79,10 @@ type EntityRow = {
   lifecycle: string
   parentEntityId: string | null
   attributes: unknown
+}
+
+function isBatchKind(kind: string): kind is DocsContractBatchKind {
+  return (DOCS_CONTRACT_BATCH_KINDS as readonly string[]).includes(kind)
 }
 
 function contractOf(attributes: unknown): ContractAttributes | null {
@@ -119,7 +128,12 @@ export async function upsertContractEntities(
   repositoryId: string,
   commit: string,
   entities: readonly ContractEntityInput[],
-  options: { db?: Prisma.TransactionClient; now?: number } = {}
+  options: {
+    db?: Prisma.TransactionClient
+    now?: number
+    /** Only contracts in these containers can be marked removed (a partial run). */
+    scopeContainers?: readonly string[]
+  } = {}
 ): Promise<ContractEntitiesResult> {
   const run = (tx: Prisma.TransactionClient) =>
     upsertInTransaction(
@@ -131,6 +145,7 @@ export async function upsertContractEntities(
       entities,
       {
         now: options.now ?? Math.floor(Date.now() / 1000),
+        scopeContainers: options.scopeContainers,
       }
     )
   return options.db ? run(options.db) : prisma.$transaction(run)
@@ -143,7 +158,7 @@ async function upsertInTransaction(
   repositoryId: string,
   commit: string,
   input: readonly ContractEntityInput[],
-  options: { now: number }
+  options: { now: number; scopeContainers?: readonly string[] }
 ): Promise<ContractEntitiesResult> {
   const now = BigInt(options.now)
   const result: ContractEntitiesResult = {
@@ -157,7 +172,7 @@ async function upsertInTransaction(
   }
   const batch = new Map<string, ContractEntityInput>()
   for (const entity of input) {
-    if (!isContractEntityKind(entity.kind)) {
+    if (!isBatchKind(entity.kind)) {
       result.rejected.push({
         key: entity.key,
         reason: `Kind ${entity.kind} is not a contract kind.`,
@@ -189,7 +204,9 @@ async function upsertInTransaction(
       commit,
       fingerprint: entity.fingerprint,
       path: entity.symbol.path,
+      container: entity.container ?? null,
     }
+    const details = entity.details ?? null
     const row = byKey.get(entity.key)
     if (row && row.kind !== entity.kind) {
       result.rejected.push({
@@ -215,7 +232,10 @@ async function upsertInTransaction(
           evidenceSource: 'repository',
           confidence: 'high',
           verificationState: 'inferred',
-          attributes: { contract } as unknown as Prisma.InputJsonValue,
+          attributes: {
+            contract,
+            ...(details ? { details } : {}),
+          } as unknown as Prisma.InputJsonValue,
           createdAt: now,
           updatedAt: now,
         },
@@ -233,12 +253,19 @@ async function upsertInTransaction(
         previous.adapter !== contract.adapter ||
         previous.repositoryId !== contract.repositoryId ||
         previous.fingerprint !== contract.fingerprint ||
-        previous.path !== contract.path
+        previous.path !== contract.path ||
+        (previous.container ?? null) !== contract.container ||
+        JSON.stringify(
+          (row.attributes as { details?: unknown } | null)?.details ?? null
+        ) !== JSON.stringify(details)
       if (changed) {
-        const attributes =
-          row.attributes && typeof row.attributes === 'object'
-            ? { ...(row.attributes as Record<string, unknown>), contract }
-            : { contract }
+        const attributes = {
+          ...(row.attributes && typeof row.attributes === 'object'
+            ? (row.attributes as Record<string, unknown>)
+            : {}),
+          contract,
+          ...(details ? { details } : {}),
+        }
         await tx.softwareEntity.update({
           where: { id: row.id },
           data: {
@@ -343,7 +370,7 @@ async function upsertInTransaction(
       where: {
         tenantId,
         projectId,
-        kind: { in: [...CONTRACT_ENTITY_KINDS] },
+        kind: { in: [...DOCS_CONTRACT_BATCH_KINDS] },
         lifecycle: { not: 'removed' },
         archivedAt: null,
       },
@@ -354,7 +381,9 @@ async function upsertInTransaction(
       if (
         !contract ||
         contract.repositoryId !== repositoryId ||
-        !adapters.has(contract.adapter)
+        !adapters.has(contract.adapter) ||
+        (options.scopeContainers &&
+          !options.scopeContainers.includes(contract.container ?? '.'))
       )
         continue
       await tx.softwareEntity.update({

@@ -37,6 +37,7 @@ export function createDocsRouter(): Router {
   router.post('/check', docsAccess, controller.checkUnits)
   router.post('/units', docsAccess, controller.writeUnits)
   router.post('/init', docsAccess, controller.initDocs)
+  router.post('/contracts', docsAccess, controller.upsertContracts)
   const readDocs = docsAccess
   router.get('/gaps', readDocs, controller.gaps)
   router.get('/project-config', readDocs, controller.getProjectConfig)

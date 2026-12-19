@@ -31,6 +31,7 @@ import { lenientSchema } from './lenient.js'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
 import { docsRequirementLine } from './docs-requirement-line.js'
+import { discoverAndPostContracts } from './discovery/post.js'
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -486,8 +487,18 @@ export function registerDocsUnitTools(
       }
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
+      // Contracts are stored only by sessions that may write docs.
+      const contracts =
+        workerDocsWriteCapability(config) ||
+        !requireWriteCapability(config, 'documentation.manage', {
+          projectId: ref,
+        })
+          ? await discoverAndPostContracts(client, config, ref, directory, {
+              changedPaths: paths.map((entry) => entry.path),
+            })
+          : null
       return toolSuccess(
-        `${formatDocsCheck(data)}${await docsRequirementLine(client, config, runId)}`,
+        `${formatDocsCheck(data)}${contracts ? `\n${contracts}` : ''}${await docsRequirementLine(client, config, runId)}`,
         data
       )
     })

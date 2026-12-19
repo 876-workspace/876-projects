@@ -1,0 +1,19 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Reports", "version": "1.0.0" },
+  "paths": {
+    "/reports": {
+      "get": {
+        "operationId": "listReports",
+        "summary": "List reports",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/reports/{reportId}": {
+      "get": {
+        "operationId": "getReport",
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}
