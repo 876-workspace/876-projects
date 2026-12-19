@@ -42,10 +42,13 @@ docs files in a repository, with three exceptions owned in Git and synced one-wa
 through \`eight76 knowledge sync\`: \`.agents/adr/\` (short Decisions that pass the three
 tests: hard to reverse, surprising without context, real trade-off), \`GLOSSARY.md\`
 (root or package-level domain vocabulary), and \`GLOSSARY-MAP.md\` (monorepo glossary
-index). Before changing code, call \`projects_context\` with your paths and read the
-pages it lists. The last phase of every plan is documentation: a Gemini writer reads
-the merged code first, writes Stripe-style pages and publishes them with the
-\`docs.write\` workflow to the owning project.
+index). Documentation is part of implementation. Before changing code, call
+\`projects_context\` and the \`docs.check\` workflow with your paths. Draft docs for
+every contract you add or change (endpoint, SDK method, public type, error code,
+event, configuration) in the same Run with the \`docs.write\` workflow, following the
+template \`docs.check\` returns; \`docs.write\` provisions a missing publication.
+Derive everything from source, report unresolved gaps in your Execution Report, and
+let publishing happen after merge. Dedicated docs workers are only for backfills.
 
 **Finish.** When the PR is merged, run \`eight76 run finalize --run <id>\`: it imports
 the plan a final time, records decisions and links, runs the docs check, stops the

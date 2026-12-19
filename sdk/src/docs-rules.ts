@@ -435,7 +435,7 @@ export const DOCS_STATE_RULES = {
 /** Agent-facing messages, served verbatim. `{n}` is a count. */
 export const DOCS_MESSAGES = {
   contractBlocker:
-    'Public contract changed without documentation ({n}). Publish the required pages with the docs.write workflow. No-impact is not accepted for contracts.',
+    'Public contract changed without documentation ({n}). The code stays merged; Issue completion waits until each required page has a draft from the docs.write workflow, or until someone who maintains Docs records an exception. No-impact is not accepted for contracts.',
   behaviourBlocker:
     'Docs assessment open ({n}). Update the required pages with the docs.write workflow, or record a specific no-impact reason with the docs.check workflow.',
   gateAll:

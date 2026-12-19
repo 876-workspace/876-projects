@@ -41,6 +41,7 @@ import {
   type GhRunner,
 } from './run-finalize-merge.js'
 import { RUN_TEMP_KINDS } from './run-temp.js'
+import { retryDocsDrafts, type DocsDraftsWrite } from './run-docs-drafts.js'
 
 export type RunFinalizePlanFolder = {
   folder: string
@@ -108,6 +109,8 @@ export type RunFinalizeApi = {
       status: string
     }>
   >
+  /** D10: delivers docs drafts saved locally while the docs service was down. */
+  writeDocsUnits?: DocsDraftsWrite
 }
 
 export type RunFinalizeCommandDeps = {
@@ -1499,6 +1502,21 @@ export async function runFinalizeCommand(
     dryRun: parsed.dryRun,
   }
 
+  // D10: deliver docs drafts saved while the docs service was down before
+  // the server runs its docs check.
+  const docsDrafts =
+    !parsed.dryRun && deps.api.writeDocsUnits
+      ? await retryDocsDrafts({
+          root: cwd,
+          runId,
+          write: deps.api.writeDocsUnits,
+        })
+      : { delivered: [], remaining: [] }
+  for (const file of docsDrafts.delivered)
+    deps.print(`Delivered saved docs drafts: ${file}`)
+  for (const item of docsDrafts.remaining)
+    deps.print(`Docs drafts still saved: ${item.file} (${item.reason})`)
+
   const firstRes = await deps.api.finalize(
     deps.api.organizationId,
     runId,
@@ -1511,7 +1529,10 @@ export async function runFinalizeCommand(
 
   const initial = firstRes.data
   const clientSteps: CleanupReceiptStep[] = []
-  const remainingSet = new Set<string>(initial.remaining)
+  const remainingSet = new Set<string>([
+    ...initial.remaining,
+    ...docsDrafts.remaining.map((item) => `docs drafts ${item.file}`),
+  ])
   const addRemaining = (item: string) => {
     if (item) remainingSet.add(item)
   }
@@ -2209,6 +2230,14 @@ export async function commandRunFinalize(
           delegationApi.projects.delivery.executions.retrieve(
             organizationId,
             executionId
+          ),
+        writeDocsUnits: async (projectRef, input) =>
+          delegationApi.projects.docs.writeUnits(
+            delegationApi.organizationId,
+            projectRef,
+            input as Parameters<
+              typeof delegationApi.projects.docs.writeUnits
+            >[2]
           ),
       }
     : null

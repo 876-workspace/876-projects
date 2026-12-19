@@ -32,6 +32,10 @@ import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import { discoverAndPostContracts } from './discovery/post.js'
+import {
+  isDocsServiceOutage,
+  saveDocsDraftsForRecovery,
+} from './docs-drafts-recovery.js'
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -654,7 +658,29 @@ export function registerDocsUnitTools(
           units,
         }
       )
-      if (result.error) return toolError(result.error)
+      if (result.error) {
+        // D10: when the docs service is down, keep the drafts on disk so the
+        // Run can report them and `eight76 run finalize` can retry them.
+        const outageRunId = isDocsServiceOutage(result.error)
+          ? await resolveRunId(client, config, undefined).catch(() => null)
+          : null
+        if (outageRunId) {
+          const saved = await saveDocsDraftsForRecovery({
+            root: process.env.INIT_CWD ?? process.cwd(),
+            runId: outageRunId,
+            projectRef: targetProjectRef,
+            batchId: docsUnitsBatchId(units),
+            executionId: executionId ?? null,
+            error: result.error.message,
+            units: units as Record<string, unknown>[],
+          })
+          return toolError(
+            result.error.code,
+            `${result.error.message} The units were saved to ${saved}/. Name that path in your Execution Report (docs.recoveryPath); eight76 run finalize retries them.`
+          )
+        }
+        return toolError(result.error)
+      }
       const runId = await resolveRunId(client, config, undefined)
       return toolSuccess(
         `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,

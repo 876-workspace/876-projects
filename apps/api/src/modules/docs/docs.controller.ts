@@ -41,6 +41,7 @@ import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
+import * as dutiesService from './docs.duties.js'
 import * as publicationsService from './docs.publications.js'
 import * as policyService from './docs.policy.js'
 import * as projectConfigService from './docs.project-config.js'
@@ -215,6 +216,44 @@ export async function coverage(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await coverageService.getCoverage(params.organizationId, params.projectId)
+  )
+}
+
+export async function runDocsStatus(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ runId: z.string().trim().min(1).max(200) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dutiesService.runDocsCheckStatus(
+      params.organizationId,
+      params.projectId,
+      params.runId
+    )
+  )
+}
+
+export async function recordRunDocsException(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ runId: z.string().trim().min(1).max(200) })
+    .parse(req.params)
+  const body = z
+    .strictObject({ reason: z.string().trim().min(10).max(2000) })
+    .parse(req.body)
+  const delegation = (
+    res.locals as { projectsDelegation?: { executionId?: string } }
+  ).projectsDelegation
+  const recordedBy =
+    getSessionPrincipal(res)?.userId ??
+    (delegation?.executionId ? `execution:${delegation.executionId}` : null)
+  return sendProjectsResult(
+    res,
+    await dutiesService.recordDocsException(
+      params.organizationId,
+      params.projectId,
+      params.runId,
+      { reason: body.reason, recordedBy }
+    )
   )
 }
 
