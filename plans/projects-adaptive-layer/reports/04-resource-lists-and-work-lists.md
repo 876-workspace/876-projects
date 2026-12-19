@@ -35,7 +35,7 @@ Console's `ResourceList` is in Projects, and every route in this phase now has a
 
 ## Changed files so far
 
-- New: `src/design-system/adaptive/resource-list/*` (17 files, including `held-rows.ts` and test), `src/features/projects/components/cycle-list.tsx`, `list-phone-rows.test.tsx`, `src/app/dev/adaptive/_sections/lists-section.tsx`, `tests/ui/projects/adaptive/lists.spec.ts`
+- New: `src/design-system/adaptive/resource-list/*` (16 files, including `held-rows.ts` and test), `src/features/projects/components/cycle-list.tsx`, `list-phone-rows.test.tsx`, `src/app/dev/adaptive/_sections/lists-section.tsx`, `tests/ui/projects/adaptive/lists.spec.ts`
 - Changed: `src/app/(app)/{activity,calendar,cycles,goals,inbox,initiatives,labels,my-work,notifications,triage}/page.tsx`, `src/app/(app)/projects/(list)/page.tsx`, `src/app/(app)/teams/[teamId]/cycles/page.tsx`, `src/features/projects/components/{issue-filter-bar,goal-filter-bar,issues-grid-controls,cycle-list-data,labels-table}.tsx`, `src/features/initiatives/initiative-filter-bar.tsx`, `src/features/projects/portfolio/projects-portfolio-view.tsx`, `src/design-system/adaptive/actions/projects-common-actions.ts`, `src/design-system/adaptive/SOURCE.md`, `src/app/dev/adaptive/page.tsx`, `sections.ts`
 - Deleted: `src/design-system/data/use-phone-list-pages.ts`, `use-phone-list-pages.test.tsx`
 
