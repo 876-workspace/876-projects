@@ -1,3 +1,4 @@
+import { launchRecipeSchema, type LaunchRecipeInput } from '../delivery/launch-recipe.js'
 import type { RecordExternalExecutionInput } from '../external-execution.js'
 import {
   phaseNoteListSchema,
@@ -2060,6 +2061,23 @@ export function createDeliveryResource(
     decisions,
     executions,
     delegations: {
+      recipe(
+        organizationId: string,
+        parentExecutionId: string,
+        input: LaunchRecipeInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(parentExecutionId)}/launch-recipes`,
+            body: input,
+            signal: options.signal,
+          },
+          launchRecipeSchema
+        )
+      },
       create(
         organizationId: string,
         input: CreateDelegationInput,

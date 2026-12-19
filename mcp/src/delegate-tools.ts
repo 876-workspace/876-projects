@@ -3,18 +3,20 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import {
-  DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
   formatChildLines,
-  formatLaunchRoute,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
-import type { Brief, DelegationRole, DelegationStatus } from '@876/projects'
+import { launchRecipeSchema, type Brief, type DelegationRole, type DelegationStatus } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
-  buildNativeWorkerCommand,
+  buildLaunchRecipe,
+  LaunchRecipeError,
+  createLaunchProjectsClient,
   daemonEntryOf,
   hostEnvironmentFromProcess,
+  launchRexRecipe,
+  RexUnavailableError,
   type HostEnvironment,
 } from '@876/agent-runtime'
 
@@ -28,7 +30,8 @@ import { getRequestSession, isSessionEnded } from './agent-session-tools.js'
 import { nativeWorkSessionKey } from './work-session.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
-import { fleetCheckIn, readPlacement } from './fleet.js'
+import { fleetCheckIn } from './fleet.js'
+import { serviceCredential } from './service-credential.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -286,10 +289,11 @@ export async function waitForDelegationTerminal(options: {
   // blocked. Pause the wait only for a real, actionable request the API returned.
   const actionable = (items: DelegationStatus[]) =>
     finished(items) ??
-    items.find((item) =>
-      !TERMINAL_STATUSES.has(item.status) &&
-      item.hasPendingQuestion &&
-      Boolean(item.pendingQuestions?.length)
+    items.find(
+      (item) =>
+        !TERMINAL_STATUSES.has(item.status) &&
+        item.hasPendingQuestion &&
+        Boolean(item.pendingQuestions?.length)
     )
   const first = actionable(initial)
   if (first) return { ...first, waitTimedOut: false }
@@ -320,7 +324,9 @@ export async function waitForDelegationTerminal(options: {
           event?.runtimeStatus &&
           DAEMON_TERMINAL_RUNTIME.has(event.runtimeStatus)
         ) {
-          const result = actionable(await list({ taskId: event.executionId ?? taskId }))
+          const result = actionable(
+            await list({ taskId: event.executionId ?? taskId })
+          )
           if (result) return { ...result, waitTimedOut: false }
         }
       } catch {
@@ -359,7 +365,7 @@ export function registerDelegateTools(
     'delegate.start',
     {
       description:
-        'Hand work to another agent. 876 creates or reuses the Brief, checks the environment without calling a model, picks a healthy model route, launches the worker, watches its process and files a recovery report if the worker leaves none. Returns at once (mode async), or when the child finishes or needs an answer (mode wait).',
+        'Create a pending Execution, return its launch recipe, and start Rex workers when requested.',
       inputSchema: z.object({
         task: z
           .string()
@@ -433,7 +439,7 @@ export function registerDelegateTools(
           })
           .optional()
           .describe(
-            'Optional launch target: model, effort, harness and account, each optional. Omit to use the first healthy route for the role.'
+            'Optional launch target: model, effort, harness and account, each optional. Omit to use the configured route for the role.'
           ),
         cwd: z
           .string()
@@ -464,6 +470,9 @@ export function registerDelegateTools(
           .describe(
             "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
           ),
+        force: z.boolean().optional(),
+        runtime: z.enum(['rex', 't3', 'none']).optional(),
+        worktree: z.boolean().optional(),
         after: z
           .array(z.string().trim().min(1))
           .max(100)
@@ -475,7 +484,7 @@ export function registerDelegateTools(
           .enum(['async', 'wait'])
           .default('async')
           .describe(
-            'async (default) returns immediately; wait returns when the child finishes or timeoutMs passes.'
+            'Compatibility option. A recipe always returns immediately; use delegate.wait after starting a worker.'
           ),
         timeoutMs: z
           .number()
@@ -484,7 +493,7 @@ export function registerDelegateTools(
           .max(1800000)
           .default(600000)
           .describe(
-            'Wait limit for mode wait (default 600000, max 1800000). A timeout never cancels the child.'
+            'Compatibility option for existing callers. Recipe creation returns without waiting for a child.'
           ),
         maxRuntimeMs: z
           .number()
@@ -492,7 +501,7 @@ export function registerDelegateTools(
           .min(1)
           .optional()
           .describe(
-            "Hard limit on the worker's total runtime; 876 stops it when exceeded."
+            'Requested worker runtime limit, used to size its credential lifetime.'
           ),
         continuationNote: z
           .string()
@@ -522,7 +531,7 @@ export function registerDelegateTools(
           // TODO(guidance): Parameter description for allowOpenDecisions on delegate.start.
           .describe('Allow delegating onto a Brief blocked by open Decisions.'),
       }),
-      outputSchema: z.object({}).passthrough(),
+      outputSchema: launchRecipeSchema.passthrough(),
       annotations,
     },
     withToolErrorBoundary(async (input) => {
@@ -588,155 +597,95 @@ export function registerDelegateTools(
         if (briefRecord?.key) briefKey = briefRecord.key
       }
 
-      const daemonClient = await getDaemonClient()
-      if (!daemonClient) {
-        const nativeCommand = await buildNativeWorkerCommand({
-          env: host,
-          brief: {
-            id: created.briefId ?? '',
-            key: briefKey,
-            title: briefRecord?.title ?? briefKey,
-            objective: briefRecord?.objective ?? null,
-            scopePaths: briefRecord?.scopePaths ?? input.scopePaths ?? [],
-            forbiddenPaths:
-              briefRecord?.forbiddenPaths ?? input.forbiddenPaths ?? [],
+      try {
+        const recipe = await buildLaunchRecipe({
+          api: {
+            projects: client,
+            organizationId: config.organizationId,
+            baseUrl: config.apiUrl,
+            userId: config.defaultUserId,
+            launch: createLaunchProjectsClient(
+              { baseUrl: config.apiUrl, organizationId: config.organizationId },
+              { credential: serviceCredential(config) }
+            ),
           },
-          cwd: input.cwd ?? process.cwd(),
-          continuationNote: input.continuationNote,
-          parentExecutionId,
-          taskId: created.taskId,
-          target: input.target,
-          routed: created,
+          executionId: created.executionId,
+          host,
+          cwd: input.cwd,
+          force: input.force,
+          runtime: input.runtime,
+          worktree: input.worktree,
+          maxRuntimeMs: input.maxRuntimeMs,
         })
-        if (!nativeCommand) {
-          return toolError(
-            'projects/no-install',
-            'No install on this machine to build a worker command from. Detect installs with eight76 accounts detect.'
+        if (recipe.runtime === 'rex') {
+          const started = await launchRexRecipe({
+            projects: client,
+            organizationId: config.organizationId,
+            homeDir: host.homeDir,
+            executionId: recipe.executionId,
+            label: recipe.label,
+            cwd: recipe.cwd,
+            command: recipe.command,
+            envFile: recipe.envFile,
+            after: recipe.after,
+          })
+          const { machines, quota, fleetContext } = await fleetCheckIn(
+            client,
+            config.organizationId
           )
-        }
-        const summary = [
-          `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
-          nativeCommand,
-          `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
-        ].join('\n')
-
-        const resultStatus: DelegationStatus = {
-          ...created,
-          status: 'queued',
-          summary,
+          const summary = `Started ${recipe.route.harness}/${recipe.route.model} in Rex block ${started.blockRef} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes.`
+          return toolSuccess(
+            [
+              summary,
+              JSON.stringify(recipe, null, 2),
+              machines,
+              quota.text,
+              formatFleetContext(fleetContext),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            {
+              ...recipe,
+              state: 'running',
+              runtimeBinding: {
+                provider: 'rex',
+                authority: 'projects',
+                runtimeStatus: 'running',
+                threadRef: started.blockRef,
+                ...(started.pid ? { pid: started.pid } : {}),
+                ...(started.machineId ? { machineId: started.machineId } : {}),
+                metadata: { rexRef: started.blockRef },
+              },
+              fleetContext,
+            }
+          )
         }
         const { machines, quota, fleetContext } = await fleetCheckIn(
           client,
           config.organizationId
         )
-        return toolSuccess([summary, machines, quota.text, formatFleetContext(fleetContext)].join('\n'), {
-          ...resultStatus,
-          quota,
-          fleetContext,
-        })
-      }
-
-      let startResult
-      try {
-        startResult = await daemonClient.call(
-          'delegation.start',
-          {
-            executionId: created.executionId,
-            cwd: input.cwd,
-            install: input.install,
-            maxRuntimeMs: input.maxRuntimeMs,
-          },
-          DELEGATION_START_TIMEOUT_MS
+        return toolSuccess(
+          [
+            JSON.stringify(recipe, null, 2),
+            machines,
+            quota.text,
+            formatFleetContext(fleetContext),
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          { ...recipe, fleetContext }
         )
-      } catch (err) {
-        return toolError(
-          'projects/daemon-error',
-          `The local agent daemon failed: ${err instanceof Error ? err.message : String(err)}. The Brief and child task are recorded; check eight76 daemon status, then retry.`
-        )
-      }
-
-      if (!startResult.ok) {
-        const code = mapDaemonPreflightCode(startResult.code)
-        const { quota } = await fleetCheckIn(client, config.organizationId)
-        return toolError({
-          code,
-          message: startResult.error,
-          details: { quota },
-        })
-      }
-
-      const route = formatLaunchRoute({
-        harness:
-          startResult.harness ??
-          created.harness ??
-          input.target?.harness ??
-          startResult.route,
-        model: startResult.model ?? created.model ?? input.target?.model,
-        effort: startResult.effort ?? input.target?.effort,
-      })
-
-      const summary =
-        startResult.state === 'running'
-          ? `Started ${startResult.route} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
-          : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
-
-      let currentStatus: DelegationStatus = {
-        ...created,
-        status: startResult.state === 'running' ? 'starting' : 'queued',
-        workState: startResult.state === 'running' ? 'working' : 'none',
-        summary,
-      }
-
-      if (input.mode === 'wait') {
-        currentStatus =
-          (await waitForDelegationTerminal({
-            daemonClient,
-            client,
-            organizationId: config.organizationId,
-            parentExecutionId,
-            taskId: created.taskId,
-            timeoutMs: input.timeoutMs,
-          })) ?? currentStatus
-      }
-
-      const questionText =
-        input.mode === 'wait'
-          ? pendingQuestionLines(currentStatus).join('\n')
-          : ''
-      const { machines, quota, fleetContext } = await fleetCheckIn(
-        client,
-        config.organizationId
-      )
-      const placement = await readPlacement(
-        client,
-        config.organizationId,
-        created.executionId,
-        startResult.queuedReason
-      )
-      return toolSuccess(
-        [
-          currentStatus.summary ?? summary,
-          placement,
-          currentStatus.latestTerminalReason,
-          questionText,
-          startResult.chose,
-          ...(startResult.warnings ?? []),
-          machines,
-          quota.text,
-          formatFleetContext(fleetContext),
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        {
-          ...currentStatus,
-          quota,
-          fleetContext,
-          ...(placement ? { placement } : {}),
-          ...(startResult.warnings?.length
-            ? { warnings: startResult.warnings }
-            : {}),
+      } catch (error) {
+        if (error instanceof LaunchRecipeError)
+          return toolError(mapDaemonPreflightCode(error.code), error.message)
+        if (error instanceof RexUnavailableError || (error instanceof Error && /Rex (?:is )?unavailable/i.test(error.message))) {
+          const message = error.message.includes('--runtime none')
+            ? error.message
+            : `${error.message} Retry with --runtime none to run the worker without Rex.`
+          return toolError('projects/rex-unavailable', message)
         }
-      )
+        throw error
+      }
     })
   )
 
@@ -797,7 +746,9 @@ export function registerDelegateTools(
         any: z
           .boolean()
           .default(false)
-          .describe('Return when any of your children finishes or needs an answer.'),
+          .describe(
+            'Return when any of your children finishes or needs an answer.'
+          ),
         timeoutMs: z
           .number()
           .int()

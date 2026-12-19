@@ -511,7 +511,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -650,7 +650,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|none|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -1147,6 +1147,176 @@ export async function commandDelegate(
     return 1
   }
   return code
+}
+
+async function commandRecipe(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[],
+  launch = false
+): Promise<number> {
+  const force = args.includes('--force')
+  const runtimeIndex = args.indexOf('--runtime')
+  const runtime = runtimeIndex < 0 ? 'rex' : args[runtimeIndex + 1]
+  if (runtime !== 'rex' && runtime !== 'none' && runtime !== 't3')
+    return failDelegate(out, true, 'Invalid --runtime.', 2)
+  const parsed = parseDelegateArgs(
+    args.filter(
+      (arg, index) =>
+        arg !== '--force' &&
+        (runtimeIndex < 0 ||
+          (index !== runtimeIndex && index !== runtimeIndex + 1))
+    )
+  )
+  if (!parsed.ok) return failDelegate(out, true, parsed.error, parsed.code)
+  const options = parsed.value
+  if (options.help) {
+    out.log(
+      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--force] [--runtime rex|none]'
+    )
+    return 0
+  }
+  try {
+    if (options.access === 'standard')
+      throw new Error('Launch recipes require full worker access.')
+    if (options.dryRun)
+      throw new Error(
+        'Use eight76 delegate --dry-run for the admission preview.'
+      )
+    if (options.machine) {
+      const { machineConfig, machineId } = await import('./daemon/machine.js')
+      const [machine, id] = await Promise.all([
+        machineConfig(env.homeDir),
+        machineId(env.homeDir),
+      ])
+      if (options.machine !== machine.label && options.machine !== id)
+        throw new Error('Request the recipe on the target machine.')
+    }
+    const selectedProfile = options.profile
+      ? await readLegacyLaunchProfile(env, options.profile)
+      : undefined
+    if (selectedProfile && !selectedProfile.ok)
+      throw new Error(selectedProfile.error)
+    const preset = selectedProfile?.profile
+    const harness =
+      options.harness ??
+      (preset && (launchHarnessId(preset.harness) ?? preset.harness))
+    const requestedModel = options.model ?? preset?.model
+    const api = await resolveDelegationApi(env.homeDir)
+    if (!api)
+      throw new Error('Projects credentials unavailable. Run eight76 login.')
+    const { buildLaunchRecipe, resolveRecipeModel } =
+      await import('./daemon/launch-recipe.js')
+    const resolved = requestedModel
+      ? await resolveRecipeModel(api, env.homeDir, harness, requestedModel)
+      : undefined
+    const model = resolved?.id ?? requestedModel
+    const parentExecutionId =
+      options.parent ?? (await resolveCallingExecutionId(env.homeDir))
+    if (!parentExecutionId)
+      throw new Error('Start a Projects session before requesting a recipe.')
+    const authority = await resolveLaunchCapabilities(
+      api,
+      parentExecutionId,
+      options.role === 'orchestrator',
+      options.grants
+    )
+    if (authority.error) throw new Error(authority.error)
+    const created = await api.projects.delivery.delegations.create(
+      api.organizationId,
+      {
+        parentExecutionId: authority.parentExecutionId ?? parentExecutionId,
+        briefId: options.brief,
+        task: options.task,
+        role: options.role,
+        issue: options.issue,
+        target: {
+          harness:
+            harness ??
+            ((options.account ?? preset?.account)
+              ? undefined
+              : resolved?.harness),
+          model,
+          effort: options.effort ?? preset?.effort,
+          account: options.account ?? preset?.account,
+        },
+        after: options.after,
+        scopePaths: options.scopePaths,
+        forbiddenPaths: options.forbiddenPaths,
+        allowOpenDecisions: options.allowOpenDecisions,
+        ...(options.join ? { join: true } : {}),
+        ...(options.brief || options.issue
+          ? await claimContext(env.homeDir, options.cwd)
+          : {}),
+      }
+    )
+    if (created.error) throw new Error(created.error.message)
+    const recipe = await buildLaunchRecipe({
+      api,
+      executionId: created.data.executionId,
+      host: env,
+      cwd: options.cwd,
+      force,
+      runtime,
+      worktree: options.worktree,
+      worktreeSetup: options.worktreeSetup,
+      maxRuntimeMs: options.maxRuntimeMs,
+      grants: options.grants,
+      capabilities: authority.capabilities,
+    })
+    out.log(JSON.stringify(recipe, null, 2))
+    if (launch && recipe.runtime === 'rex') {
+      const { launchRexRecipe } = await import('./daemon/rex-recipe-launcher.js')
+      await launchRexRecipe({
+        projects: api.projects,
+        organizationId: api.organizationId,
+        homeDir: env.homeDir,
+        executionId: recipe.executionId,
+        label: recipe.label,
+        cwd: recipe.cwd,
+        command: recipe.command,
+        envFile: recipe.envFile,
+        after: recipe.after,
+      })
+    } else if (launch && recipe.runtime === 'none' && !recipe.after.length) {
+      const { readFile, unlink, open } = await import('node:fs/promises')
+      const childEnv = JSON.parse(await readFile(recipe.envFile, 'utf8'))
+      await unlink(recipe.envFile)
+      const { spawnHarnessProcess } = await import('./daemon/processes.js')
+      const log = await open(recipe.envFile + '.log', 'a', 0o600)
+      try {
+        const worker = spawnHarnessProcess(
+          recipe.command[0]!,
+          recipe.command.slice(1),
+          {
+            cwd: recipe.cwd,
+            env: childEnv,
+            stdio: ['ignore', log.fd, log.fd],
+            detached: true,
+          }
+        )
+        const exited = new Promise<number | null>((resolve) =>
+          worker.once('exit', resolve)
+        )
+        await new Promise<void>((resolve, reject) => {
+          worker.once('spawn', resolve)
+          worker.once('error', reject)
+        })
+        if (options.wait) return (await exited) ?? 1
+        worker.unref()
+      } finally {
+        await log.close()
+      }
+    }
+    return 0
+  } catch (error) {
+    return failDelegate(
+      out,
+      true,
+      error instanceof Error ? error.message : String(error),
+      1
+    )
+  }
 }
 
 async function commandDelegateInner(
@@ -2587,11 +2757,19 @@ export async function runCli(
       [command, ...rest].filter((v): v is string => typeof v === 'string')
     )
   }
-  if (group === 'delegate') {
+  if (group === 'delegate' && (command === '--dry-run' || rest.includes('--dry-run'))) {
     return commandDelegate(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'recipe' || group === 'delegate') {
+    return commandRecipe(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined),
+      group === 'delegate'
     )
   }
   if (group === 'guidance') {

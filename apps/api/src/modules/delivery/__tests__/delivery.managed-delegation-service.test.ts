@@ -26,6 +26,7 @@ const {
   },
   repository: {
     retrieveExecution: vi.fn(),
+    retrieveDelegationSnapshot: vi.fn(),
     findDelegationSnapshotBySourceRef: vi.fn(),
     retrieveBrief: vi.fn(),
     findImportedBriefByPath: vi.fn(),
@@ -101,6 +102,7 @@ vi.mock('../delivery.execution-policy-service.js', () => executionPolicy)
 
 const {
   createDelegation,
+  buildLaunchRecipe,
   listDelegations,
   defaultBriefTitleFromTask,
   deriveTaskBriefTitle,
@@ -109,6 +111,27 @@ const {
 } = await import('../delivery.managed-delegation-service.js')
 
 describe('delivery.managed-delegation-service', () => {
+  it('assembles a pending recipe with the canonical Execution label and dependencies', async () => {
+    repository.retrieveDelegationSnapshot.mockResolvedValueOnce({
+      id: 'exec_recipe', parentExecutionId: 'exec_parent',
+      runId: 'run_parent', briefId: 'brief_recipe', status: 'queued',
+      runtimeBinding: { runtimeStatus: 'pending', metadata: { after: ['exec_dependency'] } },
+      reports: [], pendingAccessRequests: [],
+    })
+    const result = await buildLaunchRecipe('org_1', 'exec_parent', {
+      executionId: 'exec_recipe', machine: 'fixture', runtime: 'rex', cwd: '/checkout',
+      command: ['codex', 'exec'], envFile: '/private/env.json',
+      route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
+      checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
+      advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      label: 'exec_recipe', after: ['exec_dependency'], checks: [{ name: 'quota', ok: false }],
+    })
+    expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     issues.advanceForDeliverySafely.mockResolvedValue([])

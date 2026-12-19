@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DaemonClient } from '@876/projects/agent-daemon'
-import type { DelegationStatus } from '@876/projects'
+import type { LaunchRecipe, DelegationStatus } from '@876/projects'
 
 import { config, createClient } from './handlers.test-fixtures.js'
 import {
@@ -22,6 +22,28 @@ import {
 } from './test-support/no-leaked-daemon.js'
 import { callOperation } from './test-support/operations.js'
 
+import {
+  buildLaunchRecipe,
+  LaunchRecipeError,
+  launchRexRecipe,
+  RexUnavailableError,
+} from '@876/agent-runtime'
+
+vi.mock('@876/agent-runtime', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  buildLaunchRecipe: vi.fn(),
+  launchRexRecipe: vi.fn(),
+}))
+
+const recipeFixture = (executionId: string): LaunchRecipe => ({
+  executionId, label: executionId, machine: 'fixture', runtime: 'rex',
+  cwd: '/checkout', command: ['claude', '--dangerously-skip-permissions'],
+  envFile: '/private/env.json', after: [],
+  route: { harness: 'claude', model: 'claude-sonnet-5-5', effort: 'high', account: 'claude2' },
+  checks: [],
+  advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+})
+
 describe('MCP delegate tools', () => {
   let mockDaemon: DaemonClient
   let daemonCallMock: ReturnType<typeof vi.fn>
@@ -30,6 +52,14 @@ describe('MCP delegate tools', () => {
   beforeEach(() => {
     daemonSnapshot = snapshotDaemonPids()
     vi.clearAllMocks()
+    vi.mocked(buildLaunchRecipe).mockReset()
+    vi.mocked(buildLaunchRecipe).mockImplementation(async ({ executionId }) => recipeFixture(executionId))
+    vi.mocked(launchRexRecipe).mockReset()
+    vi.mocked(launchRexRecipe).mockResolvedValue({
+      blockRef: 'block:01a2908d-0000-0000-0000-000000000001',
+      pid: 123,
+      machineId: 'fixture-machine',
+    })
     daemonCallMock = vi.fn()
     mockDaemon = {
       call: daemonCallMock as never,
@@ -43,7 +73,7 @@ describe('MCP delegate tools', () => {
     daemonSnapshot = undefined
   })
 
-  it('delegate happy path with mocked API and daemon starts the worker and returns status and summary', async () => {
+  it('delegate returns the recipe and starts a Rex worker', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -116,28 +146,94 @@ describe('MCP delegate tools', () => {
       expect(result.isError).toBeFalsy()
       const content = result.content[0] as { type: 'text'; text: string }
       expect(content.text).toContain(
-        'Started claude-sonnet (claude-sonnet) on Brief PRJ-B1 as task agex_child_456.'
+        'Started claude/claude-sonnet-5-5 in Rex block block:01a2908d-0000-0000-0000-000000000001'
       )
-      expect(content.text).toContain('You will get a notice when it finishes')
 
-      const structured = result.structuredContent as DelegationStatus
-      expect(structured.taskId).toBe('agex_child_456')
-      expect(structured.status).toBe('starting')
-      expect(structured.workState).toBe('working')
-      expect(result.structuredContent).toMatchObject({ fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) } })
-
-      expect(daemonCallMock).toHaveBeenCalledWith(
-        'delegation.start',
+      expect(launchRexRecipe).toHaveBeenCalledWith(
         expect.objectContaining({
           executionId: 'agex_child_456',
-        }),
-        expect.any(Number)
+          label: 'agex_child_456',
+          cwd: '/checkout',
+          command: ['claude', '--dangerously-skip-permissions'],
+          envFile: '/private/env.json',
+        })
       )
+      expect(result.structuredContent).toMatchObject({
+        ...recipeFixture('agex_child_456'),
+        state: 'running',
+        runtimeBinding: {
+          provider: 'rex',
+          authority: 'projects',
+          runtimeStatus: 'running',
+          threadRef: 'block:01a2908d-0000-0000-0000-000000000001',
+          pid: 123,
+          machineId: 'fixture-machine',
+        },
+        fleetContext: { accounts: expect.any(Array), machines: expect.any(Array) },
+      })
+      expect(daemonCallMock).not.toHaveBeenCalled()
     } finally {
     }
   })
 
-  it('sends a model with an effort and reports the route the daemon launched (PROJ-230)', async () => {
+  it('reports the --runtime none fallback when Rex is unavailable', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+      data: {
+        taskId: 'agex_child_rex',
+        executionId: 'agex_child_rex',
+        briefId: 'brief_789',
+        runId: 'run_123',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: { id: 'brief_789', key: 'PRJ-B1', title: 'Implement 05e' },
+      error: null,
+    } as never)
+    vi.mocked(launchRexRecipe).mockRejectedValueOnce(
+      new RexUnavailableError('Rex is unavailable: Rex server is not running.')
+    )
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => null }
+    )
+
+    const result = await callOperation(registry, 'delegate.start', {
+      task: 'Start with Rex.',
+      runtime: 'rex',
+    })
+
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('--runtime none'),
+    })
+  })
+
+  it('sends a model with an effort and reports the recipe route (PROJ-230)', async () => {
     const { client: operator } = createClient()
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
     const create = vi
@@ -204,11 +300,11 @@ describe('MCP delegate tools', () => {
     expect(create.mock.calls[0]![1]).toMatchObject({
       target: { model: 'claude-sonnet-5-5', effort: 'high' },
     })
-    const content = result.content[0] as { type: 'text'; text: string }
-    expect(content.text).toContain(
-      'Started claude2-sonnet (claude, claude-sonnet-5-5, high) on Brief PRJ-EFF'
-    )
-    expect(content.text).not.toContain('default')
+    expect((result.structuredContent as LaunchRecipe).route).toMatchObject({
+      harness: 'claude', model: 'claude-sonnet-5-5', effort: 'high',
+    })
+    expect(daemonCallMock).not.toHaveBeenCalled()
+
   })
 
   it('reports an effort the harness cannot take as a model error, not a silent drop (PROJ-230)', () => {
@@ -291,7 +387,7 @@ describe('MCP delegate tools', () => {
     )
   })
 
-  it('daemon-unreachable fallback returns queued status with a native command containing PROJECTS_BRIEF_ID and PROJECTS_PARENT_SESSION', async () => {
+  it('returns the same recipe when the daemon is unreachable', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -351,29 +447,17 @@ describe('MCP delegate tools', () => {
       })
 
       expect(result.isError).toBeFalsy()
-      const content = result.content[0] as { type: 'text'; text: string }
-      expect(content.text).toContain(
-        '876 could not reach its local agent daemon, so no worker was started.'
-      )
-      expect(content.text).toContain('Brief PRJ-B2')
-      expect(content.text).toContain('child task agex_child_unreachable')
-      expect(content.text).toContain('PROJECTS_BRIEF_ID=brief_unreachable')
-      expect(content.text).toContain('PROJECTS_PARENT_SESSION=agex_parent_123')
-      // A headless command with the worker preamble as its prompt, not a bare binary.
-      expect(content.text).toMatch(/ codex exec .*--model gpt-5 /)
-      expect(content.text).toContain('projects_context')
-      expect(content.text).toContain('brief_unreachable')
-
-      const structured = result.structuredContent as DelegationStatus
-      expect(structured.status).toBe('queued')
-      expect(structured.summary).toContain(
-        'PROJECTS_BRIEF_ID=brief_unreachable'
-      )
+      expect(result.structuredContent).toMatchObject({
+        ...recipeFixture('agex_child_unreachable'),
+        state: 'running',
+        runtimeBinding: { provider: 'rex' },
+      })
+      expect(daemonCallMock).not.toHaveBeenCalled()
     } finally {
     }
   })
 
-  it('maps daemon preflight error codes to projects/ codes with verbatim guidance text', async () => {
+  it('maps recipe preflight error codes to projects/ codes with verbatim guidance text', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -400,19 +484,9 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
 
-    daemonCallMock.mockImplementation(async (method: string) => {
-      if (method === 'ping') return { version: '0.1.0', pid: 1234 }
-      if (method === 'delegation.start') {
-        return {
-          ok: false,
-          executionId: 'agex_child_preflight',
-          code: 'workspace-not-installed',
-          error:
-            "/path/to/repo has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.",
-        }
-      }
-      throw new Error(`Unexpected daemon method: ${method}`)
-    })
+    vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
+      new LaunchRecipeError('workspace-not-installed', '/path/to/repo has a package.json but no node_modules.')
+    )
 
     vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
       data: { status: 'running' },
@@ -944,8 +1018,11 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('delegate reports a missing install when the daemon is down and no harness can be determined', async () => {
+  it('delegate reports a missing install when the recipe cannot resolve a harness', async () => {
     const { client: operator } = createClient()
+    vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
+      new LaunchRecipeError('no-install', 'No install on this machine.')
+    )
     const home = await mkdtemp(join(tmpdir(), '876-delegate-home-'))
     const previousHome = process.env.HOME
     process.env.HOME = home

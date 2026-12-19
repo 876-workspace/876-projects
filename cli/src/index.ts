@@ -104,3 +104,12 @@ export type {
   SoftwareSyncDeps,
 } from './software-sync.js'
 export { buildFleetContext, readFleetContext, formatFleetContext, type FleetContext } from './fleet-context.js'
+export { buildLaunchRecipe, LaunchRecipeError } from './daemon/launch-recipe.js'
+export {
+  launchRexRecipe,
+  RexUnavailableError,
+} from './daemon/rex-recipe-launcher.js'
+export type {
+  LaunchRexRecipeInput,
+  LaunchRexRecipeResult,
+} from './daemon/rex-recipe-launcher.js'

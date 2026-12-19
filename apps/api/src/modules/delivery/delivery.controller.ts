@@ -15,6 +15,7 @@ import {
   decisionTargetTypeSchema,
   decisionRelationSchema,
   executionPolicyEligibilityBodySchema,
+  launchRecipeInputSchema,
 } from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
@@ -1718,6 +1719,32 @@ export async function createDelegation(req: Request, res: Response) {
       await resolveRunCreatorUserId(req, res)
     ),
     201
+  )
+}
+
+export async function buildLaunchRecipe(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const body = launchRecipeInputSchema.parse(req.body)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  return sendProjectsResult(
+    res,
+    await managedDelegationService.buildLaunchRecipe(
+      params.organizationId,
+      params.executionId,
+      body,
+      principal?.executionId
+        ? {
+            executionId: principal.executionId,
+            runId: principal.claims?.runId ?? '',
+            role: principal.claims?.scopeRole ?? 'orchestrator',
+          }
+        : null
+    )
   )
 }
 

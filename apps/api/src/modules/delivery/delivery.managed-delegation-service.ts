@@ -1,5 +1,8 @@
 import {
   toDelegationStatus,
+  launchRecipeSchema,
+  type LaunchRecipe,
+  type LaunchRecipeInput,
   type DelegationStatus,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
@@ -1038,6 +1041,39 @@ export async function listDelegations(
   )
   return {
     data: rows.map(toStatusFromSnapshot),
+    error: null,
+  }
+}
+
+/** Assemble the target-machine fields with the canonical pending Execution. */
+export async function buildLaunchRecipe(
+  organizationId: string,
+  parentExecutionId: string,
+  input: LaunchRecipeInput,
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<LaunchRecipe>> {
+  if (callerPrincipal && callerPrincipal.executionId !== parentExecutionId)
+    return { data: null, error: getError('projects/forbidden') }
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const snapshot = await repository.retrieveDelegationSnapshot(
+    tenant.data.id,
+    input.executionId
+  )
+  if (!snapshot || snapshot.parentExecutionId !== parentExecutionId)
+    return { data: null, error: getError('projects/execution-not-found') }
+  if (snapshot.runtimeBinding?.runtimeStatus !== 'pending' || snapshot.status !== 'queued')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', { message: 'A launch recipe requires a pending Execution.' }),
+    }
+  return {
+    data: launchRecipeSchema.parse({
+      ...input,
+      executionId: snapshot.id,
+      label: snapshot.id,
+      after: toStatusFromSnapshot(snapshot).after ?? [],
+    }),
     error: null,
   }
 }
