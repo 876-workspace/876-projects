@@ -54,14 +54,20 @@ async function setup(label = 'agex_example') {
     process: vi.fn(async () => processInfo),
     close: vi.fn(async () => {}),
     events: vi.fn(async function* (
-      _signal: AbortSignal
-    ): AsyncGenerator<RexEvent> {}),
+      signal: AbortSignal
+    ): AsyncGenerator<RexEvent> {
+      if (!signal.aborted)
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+    }),
   }
   const options = {
     client,
     outbox,
     machineId: 'machine',
     now: () => 1_800_000_000_123,
+    bootTimeMs: vi.fn(async () => 1_799_999_000_000),
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
     retryMs: 10,
@@ -88,6 +94,12 @@ async function setup(label = 'agex_example') {
       processInfo = value
     },
   }
+}
+
+async function connect(forwarder: RexForwarder) {
+  void forwarder.start()
+  await vi.waitFor(() => expect(forwarder.facts?.healthy).toBe(true))
+  await forwarder.stop()
 }
 
 describe('Rex forwarder', () => {
@@ -170,20 +182,105 @@ describe('Rex forwarder', () => {
     expect(s.client.close).not.toHaveBeenCalled()
   })
 
+  it('re-adopts the same live child after a daemon restart without events', async () => {
+    const s = await setup()
+    await connect(s.forwarder)
+    await s.outbox.flush()
+    expect(s.sent).toHaveLength(1)
+    await connect(new RexForwarder(s.options))
+    expect(s.client.process).toHaveBeenCalledTimes(2)
+    expect(await s.queued()).toEqual([])
+  })
+
+  it('suppresses duplicate started events for the same block and child', async () => {
+    const s = await setup()
+    await s.forwarder.event({ type: 'created', ref })
+    await s.outbox.flush()
+    const restarted = new RexForwarder(s.options)
+    await restarted.event({ type: 'created', ref })
+    await restarted.event({ type: 'changed', ref })
+    expect(s.sent).toHaveLength(1)
+    expect(await s.queued()).toEqual([])
+  })
+
   it('remembers the original child across daemon restarts and marks a restored shell lost', async () => {
     const s = await setup('offline-forwarder-test')
-    await s.forwarder.reconcile()
+    await connect(s.forwarder)
+    await s.outbox.flush()
     s.setProcess({ child: { pid: 456 }, last_exit: null })
     const restarted = new RexForwarder(s.options)
-    await restarted.reconcile()
-    expect(await s.queued()).toContainEqual(
-      expect.objectContaining({
-        body: expect.objectContaining({
-          runtimeStatus: 'lost',
-          terminationReason: 'Rex child PID changed',
-        }),
+    await connect(restarted)
+    await restarted.event({ type: 'created', ref })
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      {
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason: 'Rex server restarted',
+        metadata: { rexRef: ref },
+      },
+    ])
+  })
+
+  it('marks every tracked worker lost when Rex restarted while the daemon was down', async () => {
+    const s = await setup()
+    s.setBlocks([
+      { block_id: ref, label: 'agex_example', creator_name: terminal },
+      { block_id: other, label: 'agex_other', creator_name: terminal },
+    ])
+    await connect(s.forwarder)
+    await s.outbox.flush()
+    s.client.server.mockResolvedValue({
+      rex_version: '1.0.1',
+      api_revision: 31,
+      instance_id: 'two',
+    })
+    s.setBlocks([
+      { block_id: ref, label: 'agex_example', creator_name: terminal },
+    ])
+    // Even a reused PID cannot prove continuity across server instances.
+    await connect(new RexForwarder(s.options))
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      {
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason: 'Rex server restarted',
+        metadata: { rexRef: other },
+      },
+      {
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason: 'Rex server restarted',
+        metadata: { rexRef: ref },
+      },
+    ])
+  })
+
+  it.each([
+    [1_800_000_001_000, 'Host restarted'],
+    [1_799_999_000_000, 'Rex block disappeared'],
+  ])('classifies a missing block against boot time %i', async (bootTime, detail) => {
+    const s = await setup()
+    await connect(s.forwarder)
+    await s.outbox.flush()
+    s.setBlocks([])
+    s.options.bootTimeMs.mockResolvedValue(bootTime)
+    if (detail === 'Host restarted') {
+      s.client.server.mockResolvedValue({
+        rex_version: '1.0.1',
+        api_revision: 31,
+        instance_id: 'two',
       })
-    )
+    }
+    await connect(new RexForwarder(s.options))
+    // Projects maps lost runtime status to interrupted Execution status.
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      {
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason: detail,
+        metadata: { rexRef: ref },
+      },
+    ])
   })
 
   it('marks tracked workers lost when the server goes away', async () => {

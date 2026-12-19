@@ -19,6 +19,7 @@ const trackedSchema = z.object({
   pid: z.number().int().positive().nullable(),
   label: z.string(),
   terminal: z.boolean(),
+  startedAt: z.number().optional(),
 })
 const stateSchema = z.object({
   instance: z.string().optional(),
@@ -45,8 +46,15 @@ type Options = {
   closeExited?: boolean
   log: (message: string) => void
   now?: () => number
+  bootTimeMs?: () => Promise<number | null>
   reconcileMs?: number
   retryMs?: number
+}
+
+async function hostBootTimeMs(): Promise<number | null> {
+  const stat = await readFile('/proc/stat', 'utf8').catch(() => '')
+  const match = /^btime\s+(\d+)$/m.exec(stat)
+  return match ? Number(match[1]) * 1000 : null
 }
 
 /** Observes Rex-owned processes. All Projects mutations are queued durably. */
@@ -157,7 +165,7 @@ export class RexForwarder {
               : {}),
           }
         : { terminationReason: detail }),
-      metadata: { rexRef: ref, rexExitedAt: occurredAt },
+      metadata: { rexRef: ref, ...(exit ? { rexExitedAt: occurredAt } : {}) },
     })
     entry.terminal = true
     await this.save()
@@ -186,7 +194,13 @@ export class RexForwarder {
     const process = await this.options.client.process(ref)
     const pid = process.child?.pid ?? null
     if (!entry) {
-      entry = { executionId: id, label, pid, terminal: false }
+      entry = {
+        executionId: id,
+        label,
+        pid,
+        terminal: false,
+        startedAt: this.options.now?.() ?? Date.now(),
+      }
       await this.send(ref, entry, 'started', {
         provider: 'rex',
         runtimeStatus: 'running',
@@ -199,7 +213,7 @@ export class RexForwarder {
       await this.save()
     }
     if (pid && entry.pid && pid !== entry.pid) {
-      await this.terminal(ref, entry, undefined, 'Rex child PID changed')
+      await this.terminal(ref, entry)
     } else if (observedExit || process.last_exit) {
       await this.terminal(ref, entry, observedExit ?? process.last_exit!)
     } else if (pid && !entry.pid) {
@@ -216,21 +230,40 @@ export class RexForwarder {
   }
 
   /** A successful complete list is evidence of missing blocks. Failed queries are not. */
-  async reconcile() {
+  async reconcile(heartbeat = true, instance?: string) {
     await this.load()
     for (const [ref, id] of (await this.options.registrations?.()) ?? []) {
       if (executionLabel.test(id)) this.registrations.set(ref, id)
     }
     const blocks = await this.options.client.list()
     const present = new Set(blocks.map((block) => block.block_id))
-    for (const block of blocks) await this.adopt(block, undefined, true)
+    const bootTime = await (this.options.bootTimeMs ?? hostBootTimeMs)()
+    const serverRestarted =
+      instance !== undefined &&
+      this.instance !== undefined &&
+      instance !== this.instance
     for (const [ref, entry] of this.tracked) {
       if (!present.has(ref)) {
-        await this.terminal(ref, entry, undefined, 'Rex block disappeared')
+        const hostRestarted =
+          entry.startedAt !== undefined &&
+          bootTime !== null &&
+          entry.startedAt < bootTime
+        // A lost runtime ends the Execution as interrupted in Projects.
+        let detail = serverRestarted
+          ? 'Rex server restarted'
+          : 'Rex block disappeared'
+        if (hostRestarted) detail = 'Host restarted'
+        await this.terminal(ref, entry, undefined, detail)
         this.tracked.delete(ref)
         this.registrations.delete(ref)
       }
     }
+    if (serverRestarted) await this.lostAll()
+    if (instance !== undefined) {
+      this.instance = instance
+      await this.save()
+    }
+    for (const block of blocks) await this.adopt(block, undefined, heartbeat)
     await this.save()
   }
 
@@ -347,13 +380,7 @@ export class RexForwarder {
           )
           return
         }
-        await this.queue(async () => {
-          if (this.instance && this.instance !== server.instance_id)
-            await this.lostAll()
-          this.instance = server.instance_id
-          await this.save()
-          await this.reconcile()
-        })
+        await this.queue(() => this.reconcile(false, server.instance_id))
         this.health(server, true)
         timer = setInterval(() => {
           if (reconciling) return
