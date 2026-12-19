@@ -125,30 +125,31 @@ async function CatalogModelsResults({
   }
 
   const items = searchResult.data.data
-  const priceEntries = await Promise.all(
-    items.map(async (item) => {
-      const res = await projects.delivery.catalog.modelPrices(
-        orgId,
-        item.model.key
-      )
-      if (res.error) return [item.model.key, null] as const
-      const directKey = `direct:${item.model.providerKey}`
-      const direct =
-        res.data.data.find(
-          (row) => row.routeKey === directKey && row.serviceTier === null
-        ) ??
-        res.data.data.find((row) => row.routeKey === directKey) ??
-        null
-      const summary: DirectPriceSummary | null = direct
-        ? {
-            inputPerMillion: direct.inputPerMillion,
-            outputPerMillion: direct.outputPerMillion,
-            currency: direct.currency,
-          }
-        : null
-      return [item.model.key, summary] as const
-    })
+  const pricesResult = await projects.delivery.catalog.modelPricesBatch(
+    orgId,
+    items.map((item) => item.model.key)
   )
+  const priceEntries = items.map((item) => {
+    const rows = pricesResult.error
+      ? undefined
+      : pricesResult.data.prices[item.model.key]
+    if (!rows) return [item.model.key, null] as const
+    const directKey = `direct:${item.model.providerKey}`
+    const direct =
+      rows.find(
+        (row) => row.routeKey === directKey && row.serviceTier === null
+      ) ??
+      rows.find((row) => row.routeKey === directKey) ??
+      null
+    const summary: DirectPriceSummary | null = direct
+      ? {
+          inputPerMillion: direct.inputPerMillion,
+          outputPerMillion: direct.outputPerMillion,
+          currency: direct.currency,
+        }
+      : null
+    return [item.model.key, summary] as const
+  })
   const pricesByModelKey = Object.fromEntries(priceEntries)
 
   return (

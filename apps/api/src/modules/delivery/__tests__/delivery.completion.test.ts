@@ -1145,7 +1145,7 @@ describe('withRunTransaction', () => {
     expect(repositoryMocks.prisma.$transaction).toHaveBeenCalledTimes(1)
     expect(repositoryMocks.prisma.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
-      { maxWait: 10_000, timeout: 20_000 }
+      { maxWait: 2_000, timeout: 20_000 }
     )
     expect(operation).toHaveBeenCalledWith(repositoryMocks.tx, lockedRun)
   })

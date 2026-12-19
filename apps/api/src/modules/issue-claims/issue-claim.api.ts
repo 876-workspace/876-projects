@@ -72,7 +72,7 @@ export type ClaimOrCreateResult =
 
 const now = () => BigInt(Math.floor(Date.now() / 1000))
 const transaction = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>) =>
-  prisma.$transaction(work, { maxWait: 10_000, timeout: 15_000 })
+  prisma.$transaction(work, { maxWait: 2_000, timeout: 15_000 })
 
 export async function claimOrCreate(
   organizationId: string,

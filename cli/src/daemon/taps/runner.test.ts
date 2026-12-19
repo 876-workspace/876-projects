@@ -183,7 +183,7 @@ describe('TapRunner', () => {
     await waitFor(() => ctx.getParsedCount() === 2)
     expect(ctx.batches).toHaveLength(0)
 
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(29_000)
     await waitFor(() => ctx.batches.length === 1)
 
     expect(ctx.ensureObserver).toHaveBeenCalledTimes(1)
@@ -281,7 +281,7 @@ describe('TapRunner', () => {
     expect(ctx.batches).toHaveLength(1)
     expect(ctx.batches[0]).toHaveLength(200)
 
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => ctx.batches.length === 2)
     expect(ctx.batches).toHaveLength(2)
     expect(ctx.batches[1]).toHaveLength(1)
@@ -365,7 +365,7 @@ describe('TapRunner', () => {
 
     currentNowMs += 24 * 60 * 60 * 1_000 + 1_000
     await appendFile(ctx.file, `${batch}\n`)
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(29_000)
     await waitFor(() => ctx.batches.flat().length === 6_000)
 
     const warnings = ctx.batches
@@ -457,7 +457,7 @@ describe('TapRunner', () => {
     expect(ctx.batches).toHaveLength(0)
 
     ctx.setObserverAvailable(true)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => ctx.batches.flat().length === 2_000)
 
     const delivered = ctx.batches.flat()
@@ -483,7 +483,7 @@ describe('TapRunner', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => vi.getTimerCount() === 2)
 
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => ctx.batches.length === 1)
     expect(ctx.handleHook).toHaveBeenCalledTimes(1)
     expect(ctx.batches[0]!.map((event) => event.kind)).toEqual(['turn.started'])
@@ -512,7 +512,7 @@ describe('TapRunner', () => {
     await writeFile(file, `${prior}${appended}`)
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => ctx.getParsedCount() === 1 && vi.getTimerCount() === 2)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => ctx.batches.length === 1)
 
     expect(ctx.batches[0]!.map((event) => event.kind)).toEqual(['turn.started'])

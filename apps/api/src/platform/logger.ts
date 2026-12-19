@@ -67,8 +67,20 @@ function redact(value: unknown, depth = 0): unknown {
   if (depth > 6 || value === null || typeof value !== 'object') return value
   if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1))
 
+  // Error diagnostics are non-enumerable and would otherwise be lost before
+  // Pino serializes the redacted object.
+  const fields =
+    value instanceof Error
+      ? {
+          ...value,
+          name: value.name,
+          message: value.message,
+          stack: value.stack,
+          cause: value.cause,
+        }
+      : value
   const output: Record<string, unknown> = {}
-  for (const [key, nested] of Object.entries(value as Record<string, unknown>))
+  for (const [key, nested] of Object.entries(fields))
     output[key] = SENSITIVE_FIELD_NAMES.has(key.toLowerCase())
       ? REDACTED
       : redact(nested, depth + 1)
@@ -119,6 +131,8 @@ export function configureLogging(options: {
     messageKey: 'event',
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: { level: (label) => ({ level: label }) },
+    // The redaction hook already serializes errors, including their causes.
+    serializers: { err: (value: unknown) => value },
     hooks: {
       logMethod(args, method) {
         const [first, ...rest] = args

@@ -10,6 +10,7 @@ import {
   catalogEntryParamsSchema,
   catalogFamiliesQuerySchema,
   catalogListQuerySchema,
+  catalogModelPricesQuerySchema,
   catalogParamsSchema,
   catalogSearchQuerySchema,
   harnessModelEntryParamsSchema,
@@ -153,6 +154,21 @@ export async function listModelPrices(req: Request, res: Response) {
       params.organizationId,
       `models/${encodeURIComponent(params.key)}/prices`
     )
+  )
+}
+
+export async function listModelPricesBatch(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  const query = catalogModelPricesQuerySchema.parse(req.query)
+  const result = await service.listModelPricesBatch(
+    params.organizationId,
+    query.models
+  )
+  return sendProjectsResult(
+    res,
+    result.error === null
+      ? { data: { prices: result.data }, error: null }
+      : result
   )
 }
 

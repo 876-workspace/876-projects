@@ -541,7 +541,7 @@ export function withRelaunchLock<T>(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`relaunch:${tenantId}:${executionId}`}, 0))`
       return work()
     },
-    { maxWait: 10_000, timeout: 60_000 }
+    { maxWait: 2_000, timeout: 60_000 }
   )
 }
 

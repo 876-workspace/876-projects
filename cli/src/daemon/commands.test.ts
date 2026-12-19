@@ -560,6 +560,59 @@ describe('daemon commands', () => {
     expect(lines).toEqual(['agex_reappeared exited reason=none report=none'])
   })
 
+  it('asks the server for the parent session on a backoff while nothing changes', async () => {
+    let sessionCalls = 0
+    const idleClient = {
+      call: async (method: string, _params: unknown, timeoutMs?: number) => {
+        if (method === 'events.next') {
+          await new Promise((r) => setTimeout(r, Math.min(timeoutMs ?? 0, 40)))
+          return { event: null }
+        }
+        return { processes: [], children: [] }
+      },
+    }
+    const mockApi: DaemonApi = {
+      session: async () => {
+        sessionCalls += 1
+        return {
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [
+            {
+              id: 'agex_busy',
+              parentId: 'agex_p',
+              state: 'active',
+              endedAt: null,
+              processStatus: 'connected',
+              lastActivityAt: new Date().toISOString(),
+              identity: {
+                harness: { value: 'codex' },
+                model: { value: 'gpt' },
+                reasoningEffort: { value: null },
+              },
+              report: null,
+            },
+          ],
+        } as never
+      },
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '1000'],
+      { client: idleClient as never, api: mockApi, pollMs: 40 }
+    )
+    // A fixed 40 ms poll would ask about 24 times in a second.
+    expect(sessionCalls).toBeLessThan(10)
+    expect(sessionCalls).toBeGreaterThan(1)
+  })
+
   it('checks the API immediately without sleeping when the daemon is unreachable and rejects invalid --timeout', async () => {
     expect(
       await commandWait(host(), out, ['agex_bad', '--timeout', 'abc'])
@@ -683,7 +736,7 @@ describe('daemon commands', () => {
     const client = createDaemonClient(
       daemonPaths(home, { PROJECTS_DAEMON_DIR: join(home, 'daemon') }).socket
     )
-    // Emit one Claude stream-json event and keep running so TapRunner attempts observer registration.
+    // Emit one Claude stream-json event and keep running so TapRunner attempts observer registration at its first 30 s flush.
     await client.call('launch', {
       executionId: 'agex_unobs',
       parentExecutionId: 'agex_p',
@@ -714,7 +767,7 @@ describe('daemon commands', () => {
           unobserved: true,
         })
       },
-      { timeout: 6000 }
+      { timeout: 40_000 }
     )
 
     lines = []
@@ -728,7 +781,7 @@ describe('daemon commands', () => {
 
     await commandCancel(host(), out, ['agex_unobs', '--reason', 'done'])
     await commandWait(host(), out, ['agex_unobs', '--timeout', '5000'])
-  }, 15_000)
+  }, 60_000)
 })
 
 describe('commandCancel for an execution no daemon owns', () => {

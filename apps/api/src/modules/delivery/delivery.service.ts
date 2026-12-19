@@ -1,3 +1,7 @@
+import {
+  invalidateRequestMemo,
+  memoizeRequest,
+} from '../../platform/request-memo.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
@@ -146,7 +150,9 @@ async function resolveTenant(
 export async function requireDeliveryEnabled(
   tenantId: string
 ): Promise<ProjectsError | null> {
-  const state = await repository.getModuleState(tenantId, DELIVERY_MODULE_KEY)
+  const state = await memoizeRequest(`delivery-module:${tenantId}`, () =>
+    repository.getModuleState(tenantId, DELIVERY_MODULE_KEY)
+  )
   if (state && !state.isEnabled) return getError('projects/delivery-disabled')
   return null
 }
@@ -236,6 +242,7 @@ export async function setModuleState(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const timestamp = now()
+  invalidateRequestMemo()
   const row = await repository.saveModuleState({
     id: generateId('organizationModule'),
     tenantId: resolved.data.id,

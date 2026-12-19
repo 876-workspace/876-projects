@@ -93,6 +93,25 @@ export async function readLegacyLaunchProfile(
   return { ok: true, profile: { harness: harness.trim(), model, effort, account } }
 }
 
+/** Every launch profile's harness and model, skipping entries that do not parse. */
+export async function listLaunchProfileModels(
+  env: HostEnvironment
+): Promise<{ name: string; harness: string; model: string }[]> {
+  try {
+    const index = profileIndexSchema.parse(
+      JSON.parse(await readFile(legacyProfilesPath(env), 'utf8'))
+    )
+    return Object.entries(index.profiles).flatMap(([name, value]) => {
+      const parsed = launchProfileSchema.safeParse(value)
+      return parsed.success
+        ? [{ name, harness: parsed.data.harness.trim(), model: parsed.data.model }]
+        : []
+    })
+  } catch {
+    return []
+  }
+}
+
 export async function importProfiles(
   env: HostEnvironment,
   dryRun = false

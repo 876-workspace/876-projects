@@ -232,7 +232,8 @@ async function replaceTasks(
   tx: Prisma.TransactionClient,
   row: SessionRow,
   tasks: NonNullable<UpdateAgentSessionInput['tasks']>,
-  timestamp: bigint
+  timestamp: bigint,
+  resolvedIssues?: ReadonlyMap<string, Awaited<ReturnType<typeof resolveIssue>>>
 ) {
   const remaining = [...row.assignedTasks]
   const workerIds = tasks.flatMap((task) => task.workerExecutionIds ?? [])
@@ -275,7 +276,9 @@ async function replaceTasks(
   for (const [position, inputTask] of tasks.entries()) {
     let task = inputTask
     if (task.issueId) {
-      const issue = await resolveIssue(row.tenantId, task.issueId)
+      const issue = resolvedIssues
+        ? resolvedIssues.get(task.issueId)
+        : await resolveIssue(row.tenantId, task.issueId)
       if (
         !issue ||
         issue.projectId !== row.run.projectId ||
@@ -1997,7 +2000,13 @@ export async function update(
     input.projectKey !== undefined ||
     input.goalId !== undefined
   let targetContext: StartContext | null = null
-  if (hasPlacement) {
+  const taskIssues = new Map<string, Awaited<ReturnType<typeof resolveIssue>>>()
+  const taskIssueRefs = [
+    ...new Set(
+      input.tasks?.flatMap((task) => (task.issueId ? [task.issueId] : [])) ?? []
+    ),
+  ]
+  if (hasPlacement || taskIssueRefs.length) {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error)
       return {
@@ -2005,18 +2014,47 @@ export async function update(
         error: withErrorField(tenant.error, 'organizationId'),
       }
     try {
-      targetContext = await startContext(tenant.data.id, {
-        title: input.title ?? 'Agent session',
-        issueKey: input.issueKey,
-        projectId: input.projectId,
-        projectKey: input.projectKey,
-        goalId: input.goalId,
-      })
+      if (hasPlacement) {
+        targetContext = await startContext(tenant.data.id, {
+          title: input.title ?? 'Agent session',
+          issueKey: input.issueKey,
+          projectId: input.projectId,
+          projectKey: input.projectKey,
+          goalId: input.goalId,
+        })
+      }
+      for (const ref of taskIssueRefs)
+        taskIssues.set(ref, await resolveIssue(tenant.data.id, ref))
     } catch (error) {
       if (error instanceof SessionError)
         return { data: null, error: getError(error.code, error.options) }
       throw error
     }
+  }
+  // Authorization may reach Core. Resolve every candidate before acquiring the
+  // session transaction; the locked row still determines which grant matters.
+  const candidateProjects = new Set([
+    ...(targetContext ? [targetContext.project.id] : []),
+    ...[...taskIssues.values()].flatMap((issue) =>
+      issue?.projectId ? [issue.projectId] : []
+    ),
+  ])
+  const grants = new Map<string, { allowed: boolean; error?: unknown }>()
+  if (options?.canWriteProject) {
+    for (const projectId of candidateProjects) {
+      try {
+        grants.set(projectId, {
+          allowed: await options.canWriteProject(projectId),
+        })
+      } catch (error) {
+        grants.set(projectId, { allowed: false, error })
+      }
+    }
+  }
+  const canWrite = (projectId: string): boolean => {
+    const grant = grants.get(projectId)
+    if (grant && 'error' in grant) throw grant.error
+    return grant?.allowed ?? false
   }
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
@@ -2048,7 +2086,7 @@ export async function update(
       if (
         options?.canWriteProject &&
         targetContext.project.id !== row.run.projectId &&
-        !(await options.canWriteProject(targetContext.project.id))
+        !canWrite(targetContext.project.id)
       ) {
         fail(
           input.issueKey
@@ -2124,7 +2162,7 @@ export async function update(
     ) {
       for (const task of input.tasks) {
         if (!task.issueId) continue
-        const taskIssue = await resolveIssue(tenantId, task.issueId)
+        const taskIssue = taskIssues.get(task.issueId)
         if (
           !taskIssue ||
           !taskIssue.projectId ||
@@ -2135,8 +2173,7 @@ export async function update(
           continue
         if (
           taskIssue.projectId !== row.run.projectId &&
-          (!options?.canWriteProject ||
-            !(await options.canWriteProject(taskIssue.projectId)))
+          (!options?.canWriteProject || !canWrite(taskIssue.projectId))
         )
           continue
         moved = await resolveRootRun(
@@ -2276,7 +2313,7 @@ export async function update(
             role: input.identity?.role ?? row.role,
           }
         : { ...row, role: input.identity?.role ?? row.role }
-      await replaceTasks(tx, taskRow, input.tasks, timestamp)
+      await replaceTasks(tx, taskRow, input.tasks, timestamp, taskIssues)
     }
     return mapped(tx, tenantId, id, moved?.runId ?? row.runId)
   })

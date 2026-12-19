@@ -46,6 +46,8 @@ export function workerAdmissionHold(input: {
 }
 
 export const ADMISSION_RECHECK_MS = 15_000
+/** Running leases last 600 s on the server; renew well inside that, not on every recheck. */
+export const BOARD_RENEW_MS = 120_000
 export const COMPLETED_STATUS_TTL_MS = 60_000
 export { HEAVY_SAMPLE_MS }
 

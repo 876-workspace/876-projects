@@ -44,6 +44,7 @@ import {
 
 import {
   ADMISSION_RECHECK_MS,
+  BOARD_RENEW_MS,
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   capacityWarnings,
@@ -583,6 +584,7 @@ export class Engine {
   /** Server reservations held by queued or just-started entries, by entry id. */
   private readonly serverLeases = new Map<string, string>()
   private renewingBoard = false
+  private lastBoardRenewAt = Number.NEGATIVE_INFINITY
   private admissionWaiters: {
     executionId: string
     resolve: (result: AdmissionWaitResult) => void
@@ -2332,10 +2334,12 @@ export class Engine {
         entry.managed && entry.executionId && this.isRunningWorker(entry)
     )
     if (!hasRunning) return
+    if (this.now() - this.lastBoardRenewAt < BOARD_RENEW_MS) return
     this.renewingBoard = true
     try {
       const { capacity, live } = await this.boardCapacityAndLive()
       if (live.length === 0 || this.stopped) return
+      this.lastBoardRenewAt = this.now()
       await admission.renew({ capacity, live })
     } finally {
       this.renewingBoard = false

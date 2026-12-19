@@ -55,6 +55,11 @@ vi.mock('../preferences/index.js', () => ({
   resolveForProject,
 }))
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
+// Built-in sourced guidance (customers, delivery library) is out of scope here.
+vi.mock('./guidance.sources.js', () => ({
+  guidanceSources: [],
+  sourcedGuidance: async () => [],
+}))
 
 const service = await import('./guidance.service.js')
 

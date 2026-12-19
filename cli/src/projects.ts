@@ -1,3 +1,4 @@
+import { createRetryAfterFetch } from './daemon/retry-after.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import { createProjectsClient } from '@876/projects'
@@ -180,7 +181,7 @@ export function createLaunchProjectsClient(
   config: LaunchProjectsConfig,
   options: { fetch?: typeof fetch; credential: ServiceCredential }
 ): LaunchProjectsClient {
-  const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis)
+  const fetchImpl = options.fetch ?? createRetryAfterFetch()
   const projects = createProjectsClient({
     baseUrl: config.baseUrl,
     credential: options.credential,

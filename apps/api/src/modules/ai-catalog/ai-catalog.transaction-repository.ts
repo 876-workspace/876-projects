@@ -16,6 +16,6 @@ export async function withCatalogTransaction<T>(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(789, 1)`
       return catalogueTransaction.run(tx, work)
     },
-    { maxWait: 60000, timeout: 120000 }
+    { maxWait: 2_000, timeout: 120000 }
   )
 }

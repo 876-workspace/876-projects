@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   repositoryFindMany: vi.fn(),
   executionFindFirst: vi.fn(),
   projectFindFirst: vi.fn(),
+  versionFindMany: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -30,6 +31,7 @@ vi.mock('../../db/index.js', () => ({
       findFirst: mocks.revisionFindFirst,
       create: mocks.revisionCreate,
     },
+    guidanceVersion: { findMany: mocks.versionFindMany },
     guidanceAudit: {
       findMany: mocks.auditFindMany,
       createMany: mocks.auditCreateMany,
@@ -321,5 +323,26 @@ describe('guidance repository 14a helpers', () => {
 
     mocks.projectFindFirst.mockResolvedValueOnce(null)
     expect(await repository.resolveProjectId('ten_a', 'NOPE')).toBeNull()
+  })
+})
+
+describe('published entries cache', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(mocks)) fn.mockReset()
+    repository.clearPublishedCache()
+    mocks.artifactFindMany.mockResolvedValue([])
+    mocks.revisionFindMany.mockResolvedValue([])
+  })
+
+  it('loads once per published version and reloads when the version advances', async () => {
+    mocks.versionFindMany.mockResolvedValue([{ version: 3 }])
+    await repository.published('stable', 'org_1')
+    await repository.published('stable', 'org_1')
+    expect(mocks.artifactFindMany).toHaveBeenCalledTimes(1)
+    mocks.versionFindMany.mockResolvedValue([{ version: 4 }])
+    await repository.published('stable', 'org_1')
+    expect(mocks.artifactFindMany).toHaveBeenCalledTimes(2)
+    await repository.published('canary', 'org_1')
+    expect(mocks.artifactFindMany).toHaveBeenCalledTimes(3)
   })
 })

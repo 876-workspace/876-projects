@@ -7,7 +7,7 @@ import type { ProjectModuleState } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { resolveModuleEntitlements } from '../../platform/module-entitlements.js'
-import { resolveTenant } from '../tenants/tenants.service.js'
+import { resolveTenant } from '../tenants/index.js'
 import * as repository from './module-state.repository.js'
 
 export async function listModuleStates(

@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { pool } from '../../db/index.js'
+import { getError } from '../../http/errors.js'
 import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { backfillCatalogExecutions } from './ai-catalog.execution-backfill.js'
 import {
@@ -126,6 +127,15 @@ export function createAiCatalogInternalRouter(deps?: {
 
       if (!outcome.acquired) {
         return res.status(200).json({ skipped: 'already-running' })
+      }
+
+      const { runs } = outcome.value
+      if (runs.every((run) => run.status === 'failed')) {
+        const error = getError('projects/internal-error')
+        return res.status(error.httpStatus).json({
+          error: { code: error.code, message: error.message },
+          failedSources: runs.map((run) => run.source),
+        })
       }
 
       return res.status(200).json({

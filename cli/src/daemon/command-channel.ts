@@ -12,7 +12,11 @@ import type { MachineCommand } from '@876/projects'
 import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
-import { REPORT_MIN_INTERVAL_MS, createPollBackoff } from './poll-backoff.js'
+import {
+  COMMAND_POLL_MIN_MS,
+  REPORT_MIN_INTERVAL_MS,
+  createPollBackoff,
+} from './poll-backoff.js'
 
 /**
  * Idle polls back off from 5 s to 60 s; any command or local activity resets
@@ -122,12 +126,12 @@ export function startCommandChannel(options: {
   intervalMs?: number
   /**
    * Changes whenever local work starts, ends or changes. A different value
-   * from the last poll resets the backoff to 5 s.
+   * from the last poll resets the backoff to 15 s.
    */
   activitySignature?: () => string
   now?: () => number
 }) {
-  const backoff = createPollBackoff()
+  const backoff = createPollBackoff({ minMs: COMMAND_POLL_MIN_MS })
   const nowMs = options.now ?? Date.now
   let lastActivity: string | undefined
   let capabilities: {
@@ -379,7 +383,7 @@ export function startCommandChannel(options: {
   return {
     tick,
     dropEndedCommands,
-    /** Local work changed outside the poll: poll at 5 s again. */
+    /** Local work changed outside the poll: poll at 15 s again. */
     markActivity() {
       backoff.reset()
       if (!running && options.intervalMs === undefined) schedule()

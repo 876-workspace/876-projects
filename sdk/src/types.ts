@@ -5008,6 +5008,10 @@ export const aiModelPriceSchema = z.object({
 export type AiModelPrice = z.infer<typeof aiModelPriceSchema>
 export const aiModelPriceListSchema = createListSchema(aiModelPriceSchema)
 export type AiModelPriceList = z.infer<typeof aiModelPriceListSchema>
+export const aiModelPricesByModelSchema = z.object({
+  prices: z.record(z.string(), z.array(aiModelPriceSchema)),
+})
+export type AiModelPricesByModel = z.infer<typeof aiModelPricesByModelSchema>
 
 export const AI_CATALOG_SEARCH_CAPABILITIES = [
   'tools',

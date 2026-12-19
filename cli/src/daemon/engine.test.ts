@@ -2282,7 +2282,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
           .find((p) => p.executionId === 'exe_1') as
           (ReturnType<Engine['summary']> & { unobserved?: boolean }) | undefined
         return summary?.unobserved ? summary : undefined
-      }, 6000)
+      }, 40_000)
 
       await outbox.flush()
       const summary = engine
@@ -2318,7 +2318,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     } finally {
       await writeFile(releaseFile, 'exit').catch(() => {})
     }
-  }, 15_000)
+  }, 60_000)
 
   it('stops leftover descendants after the grace period with SIGTERM, preserves leader exit status, and notes stopped processes', async () => {
     const logs: string[] = []

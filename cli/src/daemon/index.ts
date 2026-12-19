@@ -1,3 +1,4 @@
+import { createRetryAfterFetch } from './retry-after.js'
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { availableParallelism, hostname } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -204,9 +205,10 @@ export async function runDaemon(
   let stored: DaemonApi | null = null
   if (!options.api) {
     const credentials = await resolveDaemonCredentials(options.homeDir)
+    const fetcher = createRetryAfterFetch()
     stored = credentials
       ? createDaemonApi(
-          createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
+          createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: fetcher }),
           credentials.userId,
           {
             launch: createLaunchProjectsClient(
@@ -214,7 +216,7 @@ export async function runDaemon(
                 baseUrl: credentials.baseUrl,
                 organizationId: credentials.organizationId,
               },
-              { credential: credentials.credential }
+              { credential: credentials.credential, fetch: fetcher }
             ),
             tokens: observerTokens,
           }

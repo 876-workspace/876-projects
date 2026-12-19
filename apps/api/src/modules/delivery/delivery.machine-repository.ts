@@ -176,8 +176,13 @@ export function findMachineCredential(
   machineId: string,
   tokenHash: string
 ) {
-  return prisma.machineEnrollment.findFirst({
-    where: { tenantId, machineId, tokenHash, revokedAt: null },
+  return prisma.machine.findFirst({
+    where: {
+      tenantId,
+      id: machineId,
+      enrollments: { some: { tenantId, tokenHash, revokedAt: null } },
+    },
+    select: { osFingerprint: true },
   })
 }
 
@@ -236,6 +241,14 @@ export async function recordMachineHeartbeat(
     const where = { tenantId_id: { tenantId, id: machineId } }
     const machine = await tx.machine.findUnique({ where })
     if (!machine) return null
+    // Empty repeats never replace observations. The previous heartbeat remains
+    // fresh enough to cover the existing dispatch lease and cleanup interval.
+    if (
+      machine.lastHeartbeatAt != null &&
+      machine.lastHeartbeatAt > now - 10n &&
+      Object.values(body).every((value) => value === undefined)
+    )
+      return machine
     const newer =
       body.snapshot &&
       (!machine.sampledAt ||

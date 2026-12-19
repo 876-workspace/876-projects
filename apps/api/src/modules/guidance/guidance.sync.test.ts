@@ -25,10 +25,12 @@ const prismaMock = vi.hoisted(() => ({
     create: vi.fn(),
   },
   guidanceAudit: { create: vi.fn(), findMany: vi.fn() },
+  guidanceVersion: { findMany: vi.fn() },
   verification: { create: vi.fn() },
   $transaction: vi.fn(),
 }))
 
+let publishedVersionCounter = 0
 const authState = vi.hoisted(() => ({
   internalAuthorized: true,
   scopes: new Set<string>(['guidance.read', 'guidance.draft']),
@@ -176,6 +178,10 @@ describe('guidance sync API', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // Every test publishes different rows; a fresh version keeps the published cache cold.
+    prismaMock.guidanceVersion.findMany.mockImplementation(async () => [
+      { version: ++publishedVersionCounter },
+    ])
     authState.internalAuthorized = true
     authState.scopes = new Set(['guidance.read', 'guidance.draft'])
     prismaMock.$transaction.mockImplementation(

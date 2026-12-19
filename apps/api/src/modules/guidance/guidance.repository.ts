@@ -270,7 +270,38 @@ export async function wasPublished(guidanceId: string, revisionId: string) {
     })) > 0
   )
 }
+/**
+ * Parsed published entries per channel and organization, valid for one
+ * published-version signal. Building them parses every artifact and revision
+ * body and computes stats, which dominated guidance/resolve CPU.
+ */
+const publishedCache = new Map<
+  string,
+  { version: number; entries: GuidanceEntry[] }
+>()
+const PUBLISHED_CACHE_MAX = 200
+
 export async function published(
+  channel: 'stable' | 'canary',
+  organizationId: string
+): Promise<GuidanceEntry[]> {
+  const version = await publishedVersion(organizationId)
+  const cacheKey = `${channel}:${organizationId}`
+  const cached = publishedCache.get(cacheKey)
+  if (cached && cached.version === version) return cached.entries
+  const entries = await loadPublished(channel, organizationId)
+  if (publishedCache.size >= PUBLISHED_CACHE_MAX)
+    publishedCache.delete(publishedCache.keys().next().value as string)
+  publishedCache.set(cacheKey, { version, entries })
+  return entries
+}
+
+/** Drops cached published entries (tests). */
+export function clearPublishedCache() {
+  publishedCache.clear()
+}
+
+async function loadPublished(
   channel: 'stable' | 'canary',
   organizationId: string
 ) {

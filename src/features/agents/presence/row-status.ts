@@ -432,7 +432,7 @@ export type GroupedRows = {
   }
 }
 
-/** Live, queued, needs attention, done, quiet. Stable within a group. */
+/** Live, queued, needs attention, done, quiet. Live, queued and attention rows are ordered by start time. */
 export function groupRows(
   executions: PresenceExecution[],
   now: number
@@ -453,7 +453,22 @@ export function groupRows(
     grouped[group].push(execution)
     grouped.counts[group] += 1
   }
+  // The server returns rows by last activity, so a worker that just reported
+  // would jump to the top. Order by start instead: oldest first, ties by id.
+  for (const group of ['live', 'queued', 'attention'] as const)
+    grouped[group].sort(byStart)
   return grouped
+}
+
+function byStart(a: PresenceExecution, b: PresenceExecution) {
+  const left = Number.isFinite(a.startedAt) ? a.startedAt : null
+  const right = Number.isFinite(b.startedAt) ? b.startedAt : null
+  if (left !== right) {
+    if (left === null) return 1
+    if (right === null) return -1
+    if (left !== right) return left - right
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>

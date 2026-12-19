@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { resolveModuleEntitlements } from '../platform/module-entitlements.js'
-import { effectiveModules } from '../modules/module-state/module-state.service.js'
+import { effectiveModules } from '../modules/module-state/index.js'
 import { sendProjectsError } from './result.js'
 import { isOperatorRead } from './authority.js'
 

@@ -12,6 +12,8 @@ export interface SessionState {
   titled?: boolean
   role?: string
   parentNativeId?: string
+  /** When a hook last read this session's identity from the server (ms). */
+  inspectedAt?: number
   /** Child 876 sessions keyed by the harness subagent id. */
   children?: Record<string, string>
   /**
@@ -58,8 +60,6 @@ export interface SessionState {
   created?: string[]
   /** The in-progress task's present-tense text per agent key (`_root` for the main session). */
   forms?: Record<string, string>
-  /** Last activity kind sent per 876 session id; a kind change is always sent. */
-  kinds?: Record<string, string>
   /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
   sent?: Record<string, number>
   /** The fleet digest this session last saw: injected only when its revision moves. */

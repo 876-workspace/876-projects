@@ -146,9 +146,8 @@ function fakeLogoBackfillSummary(): BackfillCatalogLogosSummary {
 function fakeExecutionBackfillSummary() {
   return {
     examined: 0,
-    resolved: 0,
-    executionsUpdated: 0,
-    observationsUpdated: 0,
+    updated: 0,
+    unresolved: [],
   }
 }
 
@@ -350,6 +349,65 @@ describe('GET /internal/ai-catalog/sync', () => {
     expect(runLogoBackfill).toHaveBeenCalledOnce()
     expect(mockClient.release).toHaveBeenCalledOnce()
   })
+
+  it('returns a safe non-success response when both catalog sources fail', async () => {
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
+    const app = buildApp({
+      runModelsDevSync: async () => ({
+        ...fakeModelsDevSummary(),
+        status: 'failed',
+        error: 'private upstream error',
+      }),
+      runOpenRouterSync: async () => ({
+        ...fakeOpenRouterSummary(),
+        status: 'failed',
+        error: 'private database error',
+      }),
+    })
+
+    const res = await request(app)
+      .get('/internal/ai-catalog/sync')
+      .set('Authorization', `Bearer ${CRON_SECRET}`)
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({
+      error: {
+        code: 'projects/internal-error',
+        message: 'Something went wrong. Please try again.',
+      },
+      failedSources: ['models-dev', 'openrouter'],
+    })
+    expect(mockClient.release).toHaveBeenCalledOnce()
+  })
+
+  it.each(['models-dev', 'openrouter'] as const)(
+    'returns 200 with the failed %s run when the other source succeeds',
+    async (failedSource) => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [{ locked: true }] })
+        .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
+      const modelsDevSummary = fakeModelsDevSummary()
+      const openRouterSummary = fakeOpenRouterSummary()
+      const failedRun =
+        failedSource === 'models-dev' ? modelsDevSummary : openRouterSummary
+      failedRun.status = 'failed'
+      failedRun.error = 'Catalogue HTTP 503'
+      const app = buildApp({
+        runModelsDevSync: async () => modelsDevSummary,
+        runOpenRouterSync: async () => openRouterSummary,
+      })
+
+      const res = await request(app)
+        .get('/internal/ai-catalog/sync')
+        .set('Authorization', `Bearer ${CRON_SECRET}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.runs).toEqual([modelsDevSummary, openRouterSummary])
+      expect(mockClient.release).toHaveBeenCalledOnce()
+    }
+  )
 
   it('reports a failure in logo backfill without discarding sync results or shared plan summary', async () => {
     mockClient.query

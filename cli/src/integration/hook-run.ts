@@ -603,9 +603,10 @@ async function handleNotices(
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
-const TOUCH_INTERVAL_MS = 5000
-/** A kind change is sent at once, but never faster than this. */
-const KIND_CHANGE_FLOOR_MS = 1000
+/** Activity updates for one agent coalesce into at most one send per window. */
+const TOUCH_INTERVAL_MS = 30_000
+/** The Stop hook re-reads the session from the server at most this often. */
+const INSPECT_INTERVAL_MS = 10 * 60_000
 const LAUNCH_TTL_MS = 10 * 60_000
 const SCALAR_KEYS = [
   'organizationId',
@@ -617,6 +618,7 @@ const SCALAR_KEYS = [
   'titled',
   'role',
   'parentNativeId',
+  'inspectedAt',
 ] as const satisfies readonly (keyof SessionState)[]
 
 function parseObject(value: unknown): Record<string, unknown> {
@@ -798,7 +800,7 @@ async function handle(
     )
     return { t3Thread: isT3 }
   }
-  // At most one send per agent each 5s. The server throttles activity too;
+  // At most one send per agent each 30 s. The server throttles activity too;
   // this keeps tool hooks from queueing a request per tool call.
   type Live = {
     text: string
@@ -809,18 +811,12 @@ async function handle(
   const touch = async (target: string, activity?: Live, force = false) => {
     if (!api) return
     const elapsed = Date.now() - (state.sent?.[target] ?? 0)
-    const kindChanged = activity && state.kinds?.[target] !== activity.kind
-    if (
-      !force &&
-      elapsed < (kindChanged ? KIND_CHANGE_FLOOR_MS : TOUCH_INTERVAL_MS)
-    )
-      return
+    if (!force && elapsed < TOUCH_INTERVAL_MS) return
     await api.update(target, activity ? { activity } : {})
     await commit((latest) => {
       latest.sent = { ...latest.sent, [target]: Date.now() }
-      if (activity) latest.kinds = { ...latest.kinds, [target]: activity.kind }
-      for (const map of [latest.sent, latest.kinds])
-        for (const key of Object.keys(map ?? {}).slice(0, -50)) delete map![key]
+      for (const key of Object.keys(latest.sent).slice(0, -50))
+        delete latest.sent[key]
     })
   }
   const ensureSession = async (
@@ -1393,8 +1389,7 @@ async function handle(
             text: 'Working on a new prompt',
             kind: 'thinking',
             source: 'harness',
-          },
-          true
+          }
         )
       const notices = await noticeContext(harness, 'prompt', state, deps, () =>
         Promise.resolve(api)
@@ -1445,10 +1440,16 @@ async function handle(
         (event.effort !== undefined && event.effort !== state.effort) ||
         (event.version !== undefined && event.version !== state.version) ||
         (event.role !== undefined && event.role !== state.role)
+      const inspectDue =
+        Date.now() - (state.inspectedAt ?? 0) >= INSPECT_INTERVAL_MS
       const observed =
-        event.stop && api?.inspectIdentity && state.sessionId
+        event.stop && inspectDue && api?.inspectIdentity && state.sessionId
           ? await api.inspectIdentity(state.sessionId).catch(() => null)
           : null
+      if (observed) {
+        state.inspectedAt = Date.now()
+        await save()
+      }
       if (observed?.nativeRef && observed.nativeRef !== ownRef) return ''
       const serverDrift = Boolean(
         observed && ((model && (observed.model ?? '').toLowerCase() !== model.toLowerCase()) ||
@@ -1463,8 +1464,7 @@ async function handle(
               text: 'Waiting for the next prompt',
               kind: 'waiting',
               source: 'harness',
-            },
-            true
+            }
           )
         return stopNotices()
       }

@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs'
+import { createPollBackoff } from './poll-backoff.js'
 import { rm } from 'node:fs/promises'
 import { cpus, totalmem } from 'node:os'
 
@@ -798,6 +799,15 @@ export async function commandWait(
       ? Math.min(pollMs, Math.max(50, Math.floor(inactivityTimeoutMs / 2)))
       : pollMs
   let iteration = 0
+  // The local daemon answers every slice; the server is asked on a backoff
+  // (checkStep, doubling to 6x) that restarts when local processes change.
+  const remoteBackoff = createPollBackoff({
+    minMs: checkStep,
+    maxMs: checkStep * 6,
+  })
+  let remoteDueAt = 0
+  let remoteCache: AgentSession[] = []
+  let localSignature = ''
 
   do {
     const remaining = Math.max(0, timeoutMs - (now() - started))
@@ -831,16 +841,32 @@ export async function commandWait(
           .catch(() => null)
     const localByExec = indexLocalProcesses(daemonProcesses)
 
-    const remoteSessions: AgentSession[] = executionId
-      ? await (api
-          ? api
-              .session(executionId)
-              .then((s) => (s ? [s] : []))
-              .catch(() => [])
-          : Promise.resolve([]))
-      : ((await (api && parentId
-          ? api.session(parentId).catch(() => null)
-          : Promise.resolve(null)))?.children ?? [])
+    const signature = JSON.stringify(
+      (daemonProcesses ?? []).map((proc) => [
+        proc.executionId,
+        proc.phase,
+        proc.runtimeStatus,
+      ])
+    )
+    if (signature !== localSignature) {
+      localSignature = signature
+      remoteBackoff.reset()
+      remoteDueAt = 0
+    }
+    if (now() >= remoteDueAt) {
+      remoteCache = executionId
+        ? await (api
+            ? api
+                .session(executionId)
+                .then((s) => (s ? [s] : []))
+                .catch(() => [])
+            : Promise.resolve([]))
+        : ((await (api && parentId
+            ? api.session(parentId).catch(() => null)
+            : Promise.resolve(null)))?.children ?? [])
+      remoteDueAt = now() + remoteBackoff.next()
+    }
+    const remoteSessions: AgentSession[] = remoteCache
     const sessionById = new Map<string, AgentSession>()
     for (const session of remoteSessions) {
       if (!executionId && baselineApiTerminal.has(session.id)) continue

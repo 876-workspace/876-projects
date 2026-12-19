@@ -47,7 +47,10 @@ import {
   resolveCallingExecutionId,
 } from './daemon/commands.js'
 import { readAccountsConfig } from './daemon/accounts.js'
-import { readLegacyLaunchProfile } from './daemon/import-profiles.js'
+import {
+  listLaunchProfileModels,
+  readLegacyLaunchProfile,
+} from './daemon/import-profiles.js'
 import {
   createDaemonClient,
   daemonPaths,
@@ -104,6 +107,7 @@ import {
   resolveLaunchCapabilities,
 } from './daemon/delegations.js'
 import { launchOffline } from './daemon/offline-launch.js'
+import { resolveLaunchModel } from './model-catalog.js'
 import {
   newOfflineExecutionId,
   probeDelegationOutage,
@@ -251,6 +255,22 @@ async function commandStatus(
   return 0
 }
 
+/** Launch profiles whose model the AI catalog no longer lists for their harness. */
+async function findProfileModelProblems(
+  env: HostEnvironment
+): Promise<{ name: string; error: string }[]> {
+  const profiles = await listLaunchProfileModels(env)
+  if (!profiles.length) return []
+  const api = await resolveDelegationApi(env.homeDir).catch(() => null)
+  if (!api) return []
+  const problems: { name: string; error: string }[] = []
+  for (const profile of profiles) {
+    const result = await resolveLaunchModel(env.homeDir, api, profile)
+    if (!result.ok) problems.push({ name: profile.name, error: result.error })
+  }
+  return problems
+}
+
 async function commandDoctor(
   env: HostEnvironment,
   out: CliOutput,
@@ -291,8 +311,10 @@ async function commandDoctor(
     apiBaseUrl,
   })
   const staleServers = findStaleMcpServers()
+  const profileModelProblems = await findProfileModelProblems(env)
   const hasProblems =
     problems.length > 0 ||
+    profileModelProblems.length > 0 ||
     notLoaded.length > 0 ||
     buildCurrency.stale ||
     staleServers.length > 0
@@ -314,6 +336,7 @@ async function commandDoctor(
             ...(buildCurrency.stale ? ['mcp-build-stale'] : []),
             ...(staleServers.length > 0 ? ['mcp-servers-stale'] : []),
           ],
+          profileModelProblems,
           warning: buildCurrency.warning,
           recommendation:
             problems.length > 0
@@ -350,6 +373,10 @@ async function commandDoctor(
   }
   for (const line of formatStaleMcpServers(staleServers)) out.log(line)
   out.log(formatHeadroomLine(headroom))
+  for (const problem of profileModelProblems)
+    out.log(
+      `Launch profile ${problem.name}: ${problem.error} [ACTION] (edit ~/.876/profiles.json or use a family alias)`
+    )
   out.log('')
   out.log(
     `Canonical server: ${CANONICAL_PROJECTS_MCP.name} (${CANONICAL_PROJECTS_MCP.transport}: ${CANONICAL_PROJECTS_MCP.command} ${CANONICAL_PROJECTS_MCP.args.join(' ')})`
@@ -480,7 +507,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -1136,7 +1163,7 @@ async function commandDelegateInner(
     grants,
     harness = preset && (launchHarnessId(preset.harness) ?? preset.harness),
     account = preset?.account,
-    model = preset?.model,
+    model: requestedModel = preset?.model,
     effort = preset?.effort,
     cwd,
     worktree,
@@ -1172,6 +1199,13 @@ async function commandDelegateInner(
 
   // Warnings about the launch and where the parent came from; both reach the output.
   const launchNotes: string[] = []
+  const resolvedModel = await resolveLaunchModel(env.homeDir, api, {
+    harness,
+    model: requestedModel,
+  })
+  if (!resolvedModel.ok) return failDelegate(out, json, resolvedModel.error, 2)
+  const model = requestedModel ? resolvedModel.model : undefined
+  if (resolvedModel.note) launchNotes.push(resolvedModel.note)
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
   if (parent) {
@@ -2519,6 +2553,14 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'models') {
+    const { commandModels } = await import('./models-command.js')
+    return commandModels(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
     )
   }
   if (group === 'delegate') {

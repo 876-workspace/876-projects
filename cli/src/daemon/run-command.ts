@@ -70,6 +70,7 @@ import {
 } from './launch-target.js'
 import { resolveRunTitle } from './run-title.js'
 import { readLegacyLaunchProfile } from './import-profiles.js'
+import { resolveLaunchModel } from '../model-catalog.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import { prepareIsolatedWorktree } from './worktree.js'
 
@@ -1052,6 +1053,17 @@ export async function commandRun(
   if (!api) {
     out.log('No credentials: run eight76 login or connect first.')
     return 1
+  }
+  if (args.model) {
+    const resolved = await resolveLaunchModel(env.homeDir, api, {
+      harness: args.harness,
+      model: args.model,
+    })
+    if (!resolved.ok) {
+      logError(out, args.json, undefined, resolved.error)
+      return 2
+    }
+    args.model = resolved.model
   }
   let parentExecutionId =
     args.parent ??

@@ -4,6 +4,10 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { providers } from '../../providers/index.js'
+import {
+  invalidateRequestMemo,
+  memoizeRequest,
+} from '../../platform/request-memo.js'
 import { getLogger } from '../../platform/logger.js'
 import { getWorkStructurePreset } from '../work-structure/presets.js'
 import * as repository from './tenants.repository.js'
@@ -25,7 +29,9 @@ export type ServiceResult<T> =
 export async function resolveTenant(
   organizationId: string
 ): Promise<TenantRow | null> {
-  return repository.retrieveByOrganization(organizationId)
+  return memoizeRequest(`tenant:${organizationId}`, () =>
+    repository.retrieveByOrganization(organizationId)
+  )
 }
 
 export async function resolveTenantBySlug(
@@ -59,6 +65,7 @@ export async function resolveOrganizationId(
  */
 export async function ensureAccountRefSalt(tenantId: string): Promise<string> {
   const candidate = randomBytes(32).toString('base64url')
+  invalidateRequestMemo()
   return repository.ensureAccountRefSalt(
     tenantId,
     candidate,
@@ -70,6 +77,7 @@ export async function setPresetKey(
   tenantId: string,
   presetKey: string
 ): Promise<void> {
+  invalidateRequestMemo()
   await repository.updatePresetKey(
     tenantId,
     presetKey,
@@ -126,8 +134,12 @@ async function completeOnboarding(tenant: TenantRow): Promise<TenantRow> {
  */
 export async function ensure(
   organizationId: string,
-  options: { onboarding?: boolean; preferenceProfile?: PreferenceProfileKey } = {}
+  options: {
+    onboarding?: boolean
+    preferenceProfile?: PreferenceProfileKey
+  } = {}
 ): Promise<EnsureResult> {
+  invalidateRequestMemo()
   const existing = await repository.retrieveByOrganization(organizationId)
   if (existing) {
     let ready = existing
@@ -182,8 +194,8 @@ export async function ensure(
       await applyProfile(organizationId, profile)
     } catch (error) {
       getLogger('tenants').warn(
-        'Failed to apply preference profile for tenant',
-        { error, organizationId }
+        { error, organizationId },
+        'Failed to apply preference profile for tenant'
       )
     }
 

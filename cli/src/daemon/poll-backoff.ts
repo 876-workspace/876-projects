@@ -1,5 +1,7 @@
 /** First delay while the daemon is idle after activity. */
 export const POLL_MIN_MS = 5_000
+/** Idle command polls start no faster than this; queued work waits at most one poll. */
+export const COMMAND_POLL_MIN_MS = 15_000
 /** Longest delay between command polls while idle. */
 export const POLL_MAX_MS = 60_000
 /** Unchanged reports (capabilities, accounts) go out at most this often. */

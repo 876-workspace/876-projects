@@ -32,6 +32,10 @@ describe('agent session activity repository', () => {
         run: { executions: { some: { sessionTitle: { not: null } } } },
         finishedAt: null,
         status: 'running',
+        OR: [
+          { lastServerActivityAt: null },
+          { lastServerActivityAt: { lte: expect.any(BigInt) } },
+        ],
       },
       data: { lastServerActivityAt: expect.any(BigInt) },
     })
@@ -363,6 +367,10 @@ describe('agent session activity repository', () => {
         executionId: 'exec-live',
         authority: { not: 'projects' },
         runtimeStatus: { in: ['starting', 'connected', 'running'] },
+        OR: [
+          { heartbeatAt: null },
+          { heartbeatAt: { lte: expect.any(BigInt) } },
+        ],
       },
       data: {
         heartbeatAt: expect.any(BigInt),

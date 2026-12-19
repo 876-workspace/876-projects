@@ -56,7 +56,7 @@ import {
 
 export { harnessKey }
 
-export const MCP_ACTIVITY_INTERVAL_MS = 15_000
+export const MCP_ACTIVITY_INTERVAL_MS = 30_000
 const MAX_TRACKED_SESSIONS = 500
 
 const requestSession = new AsyncLocalStorage<string>()
