@@ -47,11 +47,10 @@ Copied unchanged from `packages/ui/src/` into `src/components/ui/`. They keep th
 
 | Projects path | Source | Since |
 | --- | --- | --- |
-| `components/ui/phone-list/` | `@876/ui/phone-list` | Phase 1 |
+| `components/ui/phone-list/` | `@876/ui/phone-list`, without `phone-list-switch.tsx` (deleted in Phase 6 with `useIsMobile`; nothing used it) | Phase 1 |
 | `components/ui/tab-bar/` | `@876/ui/tab-bar` | Phase 1 |
 | `components/ui/views/record-collection-navigation.tsx` | `@876/ui/views/record-collection-navigation` | Phase 1 |
 | `components/ui/components/use-long-press.ts` | imported by `phone-list/swipe-row.tsx` | Phase 1 |
-| `components/ui/hooks/use-hydrated.ts` | imported by `phone-list/phone-list-switch.tsx` | Phase 1 |
 | `components/ui/lib/collection-state.ts`, `collection-params.ts` | imported by `record-collection-navigation.tsx` | Phase 1 |
 
 Kept as Projects' own version instead of the Console copy:
@@ -92,6 +91,8 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `adaptive/shell/phone-dock.tsx`, `adaptive/shell/more-navigation.tsx`, `adaptive/states/list-states.tsx` | Product name strings read "Projects" instead of "Console": the dock's "Projects navigation" label, More's "Every other place in Projects", and the access state's default contact "a Projects administrator". | User-visible copy. Re-apply after each sync, or make the name a prop in Console. |
 | `app/dev/adaptive/_sections/shell-section.tsx`, `tests/ui/projects/adaptive/shell.spec.ts` | Fixture titles, dock tabs and More groups are Projects destinations (Issues, Home, Webhook endpoints, an issue record and form). | Console's fixtures name Console pages. |
 | `app/dev/adaptive/_sections/records-section.tsx`, `tests/ui/projects/adaptive/records.spec.ts` | Issue and project fixtures (Edit, Archive and Delete; Comment and Assign as quick actions) instead of users and organizations (Ban, Purge, Sessions); icons are created once at module scope; the signed-in block of the spec is left out. | Console's fixtures are Console records. Projects has no signed-in Playwright helper yet. |
+| `components/ui/components/sidebar.tsx` (Projects' own copy of `@876/ui/sidebar`) | Reads `useIsCompact()` instead of `useIsMobile()`. | Phase 6 deletes `useIsMobile` (plan scope item 2). |
+| `theme/phone.css` | Projects' file keeps its phone list row (`.ds-mrow`) and page-title button rules; the old tab bar, title bar, capsule and page-column rules are gone, as in Console. | Projects' `DataTable` still draws phone rows from those rules. |
 | `app/layout.tsx`, `app/(app)/layout.tsx` | `EnvironmentScript` in the root `<head>`; `EnvironmentProvider` around the signed-in `Shell`, seeded by `resolveInitialEnvironment()`. | Same placement as Console's root and `(app)` layouts (Console D03). |
 
 ## Tokens added to `theme/tokens.css` (D04)

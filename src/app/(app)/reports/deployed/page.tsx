@@ -47,7 +47,7 @@ async function DeployedReportData({
       <>
         <PageHeader.Root>
           <PageHeader.Title>
-            <PageTitle>What's deployed</PageTitle>
+            <PageTitle>{"What's deployed"}</PageTitle>
             <p className="sr-only">{DESCRIPTION}</p>
           </PageHeader.Title>
           <PageHeader.Controls>
@@ -112,7 +112,7 @@ export default async function DeployedReportPage({ searchParams }: Props) {
           <>
             <PageHeader.Root>
               <PageHeader.Title>
-                <PageTitle>What's deployed</PageTitle>
+                <PageTitle>{"What's deployed"}</PageTitle>
                 <p className="sr-only">{DESCRIPTION}</p>
               </PageHeader.Title>
               <PageHeader.Controls>
