@@ -1127,6 +1127,17 @@ async function authorizeGrantedWorkerRequest(
       ? scope.canReadIssue(input.params.issueRef)
       : scope.canWriteIssue(input.params.issueRef)
   }
+  if (route === 'PUT /projects/:projectId/docs/policy')
+    return (
+      allowed('documentation.manage') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
   if (route === 'POST /projects/:projectId/docs/units') {
     if (
       !(await matchesGrantedProject(
@@ -1197,6 +1208,8 @@ async function authorizeGrantedWorkerRequest(
       'GET /projects/:projectId/docs/pages/by-key',
       'GET /projects/:projectId/docs/pages/:pageRef',
       'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/policy',
+      'GET /projects/:projectId/docs/policy/effective',
       'GET /projects/:projectId/docs/publications',
       'GET /projects/:projectId/docs/publications/:publicationRef',
       'GET /projects/:projectId/docs/search',

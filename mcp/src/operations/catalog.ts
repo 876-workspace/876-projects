@@ -590,6 +590,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'docs_gaps',
   },
+  'docs_policy.get': {
+    route: 'read',
+    effect: 'read',
+  },
   'docs_publication.get': {
     route: 'read',
     effect: 'read',

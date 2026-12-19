@@ -556,3 +556,33 @@ model DocsBaselineEntry {
   @@index([tenantId, projectId])
   @@map("projects_docs_baseline_entries")
 }
+
+/// Documentation policy (D08): one organization default (projectId null) and
+/// optional project overrides that may only tighten the organization floor.
+/// A null field inherits from the organization row, then the built-in default.
+model DocsPolicy {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String? @map("project_id")
+  enforcement       String?
+  scope             String?
+  profile           String?
+  depth             String?
+  discovery         Json?
+  agentRights       Json?   @map("agent_rights")
+  publishing        Json?
+  defaultVisibility String? @map("default_visibility")
+  /// Organization row only: minimum enforcement and scope, and whether a
+  /// project may disable documentation.
+  floor             Json?
+  updatedBy         String? @map("updated_by")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  // NULLS NOT DISTINCT in the migration: one organization row per tenant.
+  @@unique([tenantId, projectId])
+  @@map("projects_docs_policies")
+}
