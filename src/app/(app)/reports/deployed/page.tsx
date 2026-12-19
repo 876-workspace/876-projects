@@ -12,9 +12,9 @@ import { projects } from '@/lib/clients/projects'
 import { resolvePeriod } from '@/lib/period'
 import type { ReportPeriod } from '@/types/reporting'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: "What's deployed" }
 
@@ -45,11 +45,15 @@ async function DeployedReportData({
   if (currentResult.error)
     return (
       <>
-        <ResourceToolbar
-          title="What's deployed"
-          description={DESCRIPTION}
-          controls={periodNav}
-        />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>What's deployed</PageTitle>
+            <p className="sr-only">{DESCRIPTION}</p>
+          </PageHeader.Title>
+          <PageHeader.Controls>
+            {periodNav}
+          </PageHeader.Controls>
+        </PageHeader.Root>
         <div className="flex flex-col gap-5">
           <Callout
             tone="negative"
@@ -106,11 +110,15 @@ export default async function DeployedReportPage({ searchParams }: Props) {
       <Suspense
         fallback={
           <>
-            <ResourceToolbar
-              title="What's deployed"
-              description={DESCRIPTION}
-              controls={periodNav}
-            />
+            <PageHeader.Root>
+              <PageHeader.Title>
+                <PageTitle>What's deployed</PageTitle>
+                <p className="sr-only">{DESCRIPTION}</p>
+              </PageHeader.Title>
+              <PageHeader.Controls>
+                {periodNav}
+              </PageHeader.Controls>
+            </PageHeader.Root>
             <div className="flex flex-col gap-5">
               <Skeleton className="h-64" />
             </div>

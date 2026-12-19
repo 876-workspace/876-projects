@@ -11,7 +11,8 @@ import {
 import { ExternalLink, Terminal, AlertCircle } from '@/components/ui/icons'
 import { SectionHeader } from '@/components/patterns/section'
 import { Card } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 export type ProjectRunsViewProps = {
   title?: string
@@ -32,7 +33,12 @@ export function ProjectRunsView({
 }: ProjectRunsViewProps) {
   return (
     <div className="flex flex-col">
-      <ResourceToolbar title={title} description={description} />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{title}</PageTitle>
+          <p className="sr-only">{description}</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
 
       <div className="flex flex-col gap-8">
         {data.truncated && (

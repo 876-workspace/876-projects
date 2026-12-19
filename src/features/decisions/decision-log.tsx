@@ -11,7 +11,7 @@ import {
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
 import { Card } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Badge } from '@/design-system/primitives/badge'
@@ -115,12 +115,16 @@ export function DecisionLog({
   return (
     <div className="flex flex-col">
       {titleView ? (
-        <ResourceToolbar
-          titleView={titleView}
-          description={description}
-          controls={filterControl}
-          filters={chipRow}
-        />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            {titleView}
+            <p className="sr-only">{description}</p>
+          </PageHeader.Title>
+          <PageHeader.Controls>
+            {filterControl}
+            {chipRow}
+          </PageHeader.Controls>
+        </PageHeader.Root>
       ) : (
         <div className="mb-4 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">

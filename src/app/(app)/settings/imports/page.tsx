@@ -13,7 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { buttonVariants } from '@/design-system/primitives/button'
 
 import { ProjectsImportJobList } from './_components/import-job-list.js'
@@ -30,10 +31,12 @@ export default async function ImportsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Imports"
-        description="Files must be 5 MB or smaller."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Imports</PageTitle>
+          <p className="sr-only">Files must be 5 MB or smaller.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-6">
         <div className="max-w-3xl">
           <Card>

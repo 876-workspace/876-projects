@@ -26,9 +26,9 @@ import {
 import { resolvePeriod } from '@/lib/period'
 import { Callout } from '@/design-system/data/callout'
 import { DashboardTileSkeleton } from '@/design-system/data/dashboard-tile'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'AI runs analytics' }
 
@@ -65,7 +65,11 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
     return (
       <Page>
         <ReportBreadcrumb current="AI runs" />
-        <ResourceToolbar title="AI runs" />
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>AI runs</PageTitle>
+          </PageHeader.Title>
+        </PageHeader.Root>
         <Callout tone="negative" role="alert" label="Invalid project filter">
           Choose a valid project.
         </Callout>
@@ -125,11 +129,15 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
       <ReportBreadcrumb current="AI runs" />
       <Suspense
         fallback={
-          <ResourceToolbar
-            title="AI runs"
-            description="Execution, orchestration, and result analytics for the selected period."
-            controls={periodNav}
-          />
+          <PageHeader.Root>
+            <PageHeader.Title>
+              <PageTitle>AI runs</PageTitle>
+              <p className="sr-only">Execution, orchestration, and result analytics for the selected period.</p>
+            </PageHeader.Title>
+            <PageHeader.Controls>
+              {periodNav}
+            </PageHeader.Controls>
+          </PageHeader.Root>
         }
       >
         <AiDeliveryFilters

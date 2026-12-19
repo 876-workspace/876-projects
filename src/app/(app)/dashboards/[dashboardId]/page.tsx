@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { DashboardData } from '@/features/insights/dashboard-data'
 import { loadDashboards } from '@/features/insights/load'
 import {
@@ -43,7 +43,11 @@ export default async function DashboardPage({
 
   return (
     <Page>
-      <ResourceToolbar title={dashboard.name} />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{dashboard.name}</PageTitle>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Link href="/dashboards" className="text-small underline">
         All dashboards
       </Link>

@@ -7,7 +7,8 @@ import type { ReportDefinition, ReportResult } from '@876/projects/reports'
 
 import { Callout } from '@/design-system/data/callout'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import {
   InsightGrid,
   InsightTile,
@@ -271,10 +272,13 @@ export function ReportViewer({
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <ResourceToolbar
-        title={report?.name ?? definition.name}
-        description={report?.description ?? definition.description}
-        controls={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{report?.name ?? definition.name}</PageTitle>
+          <p className="sr-only">{report?.description ?? definition.description}</p>
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          {
           saved && body.kind !== 'unavailable' ? (
             <SavedReportActions
               definition={definition}
@@ -287,7 +291,8 @@ export function ReportViewer({
             />
           ) : undefined
         }
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
       {report ? (
         <p className="text-fg-muted text-small">
           Saved {definition.name} report

@@ -39,7 +39,8 @@ import {
   ListMenuButton,
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { TracesToSection } from '@/features/projects/traces/traces-to-section'
 import { runLabel } from '@/features/delivery/lib/run-label'
@@ -125,10 +126,13 @@ export function ProjectVerificationView({
 
   return (
     <div className="flex flex-col">
-      <ResourceToolbar
-        title={title}
-        description={description}
-        controls={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{title}</PageTitle>
+          <p className="sr-only">{description}</p>
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          {
           <>
             <ListFilterMenu
               label="Filter"
@@ -165,7 +169,7 @@ export function ProjectVerificationView({
             ) : null}
           </>
         }
-        filters={
+          {
           activeChips.length > 0 ? (
             <ActiveFilterChips
               chips={activeChips}
@@ -173,7 +177,8 @@ export function ProjectVerificationView({
             />
           ) : undefined
         }
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       <div className="flex flex-col gap-4">
         {data.truncated && (

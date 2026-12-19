@@ -39,9 +39,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export async function generateMetadata({
   params,
@@ -118,29 +118,33 @@ export default async function DocsMaintainPage({
           canMaintain={canMaintain}
           mode="maintain"
         />
-        <ResourceToolbar
-          title="Maintain"
-          description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
-          search={
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>Maintain</PageTitle>
+            <p className="sr-only">Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader.</p>
+          </PageHeader.Title>
+          <PageHeader.Controls>
+            {
             <UrlSearchControl
               basePath={maintainBase}
               initialValue={query.q ?? ''}
               placeholder="Search software"
             />
           }
-          controls={
+            {
             <UrlFilterMenu
               basePath={maintainBase}
               fields={maintainFields}
               values={{ review_state: query.review_state ?? '' }}
             />
           }
-          filters={
+            {
             chips.length > 0 ? (
               <ActiveFilterChips chips={chips} clearHref={clearHref} />
             ) : undefined
           }
-        />
+          </PageHeader.Controls>
+        </PageHeader.Root>
         <Suspense fallback={<Skeleton className="h-48" />}>
           <DocsBulkData
             orgId={orgId}

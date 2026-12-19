@@ -1,15 +1,24 @@
 'use client'
 
 import { runsProjectLabel } from './runs-project-label'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 
 import { cn } from '@/lib/utils'
 import {
   CheckIcon,
   ChevronsUpDown,
+  DocumentTextIcon,
   EyeOff,
   RectangleGroup,
+  Sparkles,
 } from '@/components/ui/icons'
 import {
   ActiveFilterChips,
@@ -30,11 +39,12 @@ import {
   ListViewSwitcher,
   useStoredListView,
 } from '@/design-system/data/list-view-switcher'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { PageTitle } from '@/design-system/layout/page'
 import { Checkbox } from '@/design-system/forms/checkbox'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import {
   AgentSessionRow,
   agentSessionsQuery,
@@ -78,13 +88,29 @@ const RUNS_POLL_INTERVAL = () => 30_000
 const FLEET_POLL_INTERVAL = () => FLEET_REFRESH_MS
 const RUNS_VIEW_OPTIONS = ['list', 'grid'] as const
 
-const DEFAULT_HIDDEN_COLUMNS: readonly RunsGridColumnKey[] = RUNS_GRID_COLUMNS
-  .filter((column) => !column.defaultVisible)
-  .map((column) => column.key)
+const DEFAULT_HIDDEN_COLUMNS: readonly RunsGridColumnKey[] =
+  RUNS_GRID_COLUMNS.filter((column) => !column.defaultVisible).map(
+    (column) => column.key
+  )
 
-const RUNS_DROPDOWN_ACTIONS: DropdownAction[] = [
-  { label: 'AI catalogue', href: '/runs/ai-catalog' },
-  { label: 'Execution reports', href: '/reports/runs' },
+/** Built once at module scope: action icons travel through the phone registry. */
+const RUNS_ACTIONS: readonly PageAction[] = [
+  {
+    id: 'runs.ai-catalog',
+    kind: 'link',
+    href: '/runs/ai-catalog',
+    label: 'AI catalogue',
+    icon: createElement(Sparkles, { 'aria-hidden': true }),
+    placement: 'overflow',
+  },
+  {
+    id: 'runs.reports',
+    kind: 'link',
+    href: '/reports/runs',
+    label: 'Execution reports',
+    icon: createElement(DocumentTextIcon, { 'aria-hidden': true }),
+    placement: 'overflow',
+  },
 ]
 
 export type RunsProjectOption = {
@@ -128,7 +154,13 @@ function SelectedSessionDetails({
       ) : null}
       <AgentTrail
         tasks={session.tasks ?? []}
-        activity={session.parentId ? (session.activity?.text ?? session.runtimeSummary?.currentTool?.name ?? session.note) : null}
+        activity={
+          session.parentId
+            ? (session.activity?.text ??
+              session.runtimeSummary?.currentTool?.name ??
+              session.note)
+            : null
+        }
       />
       <AgentCrew session={session} now={now} />
       <SessionTimeline executionId={session.id} />
@@ -323,8 +355,9 @@ export function RunsWorkspace({
     })
   }
   if (filters.projectId.trim()) {
-    const projectLabel =
-      runsProjectLabel(projectNames[filters.projectId.trim()])
+    const projectLabel = runsProjectLabel(
+      projectNames[filters.projectId.trim()]
+    )
     activeChips.push({
       id: 'projectId',
       field: 'Project',
@@ -419,8 +452,7 @@ export function RunsWorkspace({
         activeCount={filterCount}
         onClear={
           filterCount > 0
-            ? () =>
-                setFilters({ state: 'live', harness: '', projectId: '' })
+            ? () => setFilters({ state: 'live', harness: '', projectId: '' })
             : undefined
         }
       >
@@ -619,13 +651,17 @@ export function RunsWorkspace({
 
   return (
     <FleetFactsProvider fleet={fleet.data}>
-      <ResourceToolbar
-        title="Runs"
-        description="Active orchestration work and run reports."
-        controls={controls}
-        dropdownActions={RUNS_DROPDOWN_ACTIONS}
-        filters={chipRow}
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Runs</PageTitle>
+          <p className="sr-only">Active orchestration work and run reports.</p>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={RUNS_ACTIONS} />
+        <PageHeader.Controls>
+          {controls}
+          {chipRow}
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       <div className="flex flex-col gap-6">
         {live.failed || live.authRequired ? (

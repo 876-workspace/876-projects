@@ -13,7 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 export const metadata = { title: 'Workflows' }
 
@@ -25,10 +26,12 @@ export default async function WorkflowsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Workflows"
-        description="Each work item type has a blueprint: the transitions its states allow. Until the first transition is added, every state change stays allowed."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Workflows</PageTitle>
+          <p className="sr-only">Each work item type has a blueprint: the transitions its states allow. Until the first transition is added, every state change stays allowed.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-4">
         {result.error ? (
           <Callout

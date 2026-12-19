@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ISSUE_DISPLAY_GROUP_LABELS,
@@ -14,11 +14,18 @@ import {
 
 import { cn } from '@/lib/utils'
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircleIcon,
   CheckIcon,
   ChevronsUpDown,
   EyeOff,
+  Lock,
+  Pencil,
+  Plus,
   RectangleGroup,
+  Share2,
+  Trash,
 } from '@/components/ui/icons'
 import {
   ActiveFilterChips,
@@ -31,12 +38,14 @@ import {
   ListViewSwitcher,
   useListViewPreferenceContext,
 } from '@/design-system/data/list-view-switcher'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { Checkbox } from '@/design-system/forms/checkbox'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import { Button } from '@/design-system/primitives/button'
 import {
   GROUP_OPTIONS,
@@ -77,6 +86,35 @@ export type ProjectWorkTabsProps = {
 const PROJECT_GROUP_OPTIONS = GROUP_OPTIONS.filter(
   (option) => option.value !== 'project'
 )
+
+/** Created once at module scope so the descriptors stay plain data. */
+const VIEW_ICONS = {
+  save: createElement(Plus, { 'aria-hidden': true }),
+  rename: createElement(Pencil, { 'aria-hidden': true }),
+  left: createElement(ArrowLeft, { 'aria-hidden': true }),
+  right: createElement(ArrowRight, { 'aria-hidden': true }),
+  share: createElement(Share2, { 'aria-hidden': true }),
+  personal: createElement(Lock, { 'aria-hidden': true }),
+  delete: createElement(Trash, { 'aria-hidden': true }),
+}
+
+/** A saved-view command for the header's overflow menu. */
+function viewCommand(
+  name: string,
+  label: string,
+  icon: keyof typeof VIEW_ICONS
+): PageAction {
+  const command = `project-issues.view.${name}`
+  return {
+    id: command,
+    kind: 'command',
+    command,
+    label,
+    icon: VIEW_ICONS[icon],
+    placement: 'overflow',
+    group: 'views',
+  }
+}
 
 export function ProjectWorkTabs({
   title = 'Issues',
@@ -131,7 +169,9 @@ export function ProjectWorkTabs({
     e.preventDefault()
     if (!newViewName.trim()) return
     if (currentFilters === null) {
-      setError('Adjust the filters before saving. A condition is invalid or the filter is too large.')
+      setError(
+        'Adjust the filters before saving. A condition is invalid or the filter is too large.'
+      )
       return
     }
     setBusy(true)
@@ -275,52 +315,50 @@ export function ProjectWorkTabs({
   const activeSavedView =
     activeSavedIndex >= 0 ? savedViews[activeSavedIndex] : undefined
 
-  const dropdownActions: DropdownAction[] = []
-  if (canEdit) {
-    dropdownActions.push({
-      label: 'Save view',
-      onClick: () => {
-        setIsCreating(true)
-        setNewViewName('')
-      },
-    })
-  }
+  const viewActions: PageAction[] = []
+  if (canEdit) viewActions.push(viewCommand('save', 'Save view', 'save'))
   if (activeSavedView) {
-    dropdownActions.push({
-      label: 'Rename view',
-      separator: dropdownActions.length > 0,
-      onClick: () => {
-        setRenamedTitle(activeSavedView.name)
-        setEditingViewId(activeSavedView.id)
-      },
-    })
-    if (activeSavedIndex > 0) {
-      dropdownActions.push({
-        label: 'Move left',
-        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex - 1),
-      })
-    }
-    if (activeSavedIndex < savedViews.length - 1) {
-      dropdownActions.push({
-        label: 'Move right',
-        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex + 1),
-      })
-    }
-    dropdownActions.push({
-      label:
-        activeSavedView.visibility === 'shared'
-          ? 'Make personal'
-          : 'Share with team',
-      onClick: () => handleToggleVisibility(activeSavedView),
-    })
-    dropdownActions.push({
-      label: 'Delete view',
-      icon: 'delete',
-      destructive: true,
-      separator: true,
-      onClick: () => handleDelete(activeSavedView.id),
-    })
+    viewActions.push(viewCommand('rename', 'Rename view', 'rename'))
+    if (activeSavedIndex > 0)
+      viewActions.push(viewCommand('move-left', 'Move left', 'left'))
+    if (activeSavedIndex < savedViews.length - 1)
+      viewActions.push(viewCommand('move-right', 'Move right', 'right'))
+    viewActions.push(
+      activeSavedView.visibility === 'shared'
+        ? viewCommand('visibility', 'Make personal', 'personal')
+        : viewCommand('visibility', 'Share with team', 'share'),
+      {
+        ...viewCommand('delete', 'Delete view', 'delete'),
+        tone: 'destructive',
+        group: 'danger',
+      }
+    )
   }
+  useActionCommands({
+    'project-issues.view.save': () => {
+      setIsCreating(true)
+      setNewViewName('')
+    },
+    'project-issues.view.rename': () => {
+      if (!activeSavedView) return
+      setRenamedTitle(activeSavedView.name)
+      setEditingViewId(activeSavedView.id)
+    },
+    'project-issues.view.move-left': () => {
+      if (activeSavedView)
+        handleReorder(activeSavedView.id, activeSavedIndex - 1)
+    },
+    'project-issues.view.move-right': () => {
+      if (activeSavedView)
+        handleReorder(activeSavedView.id, activeSavedIndex + 1)
+    },
+    'project-issues.view.visibility': () => {
+      if (activeSavedView) handleToggleVisibility(activeSavedView)
+    },
+    'project-issues.view.delete': () => {
+      if (activeSavedView) handleDelete(activeSavedView.id)
+    },
+  })
 
   const selectedTeam = selectedTeamId
     ? participatingTeams.find((team) => team.teamId === selectedTeamId)
@@ -607,8 +645,8 @@ export function ProjectWorkTabs({
 
   return (
     <>
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label={title}
@@ -620,17 +658,22 @@ export function ProjectWorkTabs({
             }
             sections={headingSections}
           />
-        }
-        controls={controls}
-        primaryLabel={newIssueHref ? 'New issue' : undefined}
-        primaryHref={newIssueHref}
-        dropdownActions={dropdownActions}
-        filters={
-          chips.length > 0 ? (
+        </PageHeader.Title>
+        <PageHeader.Actions
+          actions={[
+            ...(newIssueHref
+              ? [newAction('project-issues', newIssueHref, 'New issue')]
+              : []),
+            ...viewActions,
+          ]}
+        />
+        <PageHeader.Controls>
+          {controls}
+          {chips.length > 0 ? (
             <ActiveFilterChips chips={chips} onClearAll={clearAllFilters} />
-          ) : undefined
-        }
-      />
+          ) : null}
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       {editingViewId ? (
         <div className="border-line bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3">
@@ -712,7 +755,9 @@ export function ProjectWorkTabs({
             </Button>
           </div>
           {error ? (
-            <span role="alert" className="text-bad-fg text-xs">{error}</span>
+            <span role="alert" className="text-bad-fg text-xs">
+              {error}
+            </span>
           ) : null}
         </form>
       ) : null}

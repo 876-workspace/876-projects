@@ -12,7 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { CreateTeamspaceForm } from './_components/create-teamspace-form.js'
 
 export const metadata = { title: 'Docs Teamspaces' }
@@ -30,10 +31,12 @@ export default async function DocsTeamspacesSettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Docs Teamspaces"
-        description="Organize documentation navigation for people who can already access the underlying Projects."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Docs Teamspaces</PageTitle>
+          <p className="sr-only">Organize documentation navigation for people who can already access the underlying Projects.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-4">
         {!membershipId || result?.error ? (
           <Callout

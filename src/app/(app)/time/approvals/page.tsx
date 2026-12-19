@@ -11,8 +11,8 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Time approvals' }
 
@@ -33,10 +33,12 @@ export default async function TimeApprovalsPage() {
   return (
     <Page>
       <PageBack href="/time" label="Time" />
-      <ResourceToolbar
-        title="Approvals"
-        description="Submitted timesheets waiting for review."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Approvals</PageTitle>
+          <p className="sr-only">Submitted timesheets waiting for review.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense
         fallback={
           <DataTableSkeleton columns={APPROVALS_SKELETON_COLUMNS} rows={4} />
