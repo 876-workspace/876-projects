@@ -74,6 +74,16 @@ export function finalHarnessFailure(output: string | null): string | null {
   return result
 }
 
+/** Limit early streamed failures to diagnostics, leaving ordinary output local. */
+export function earlyHarnessError(output: string | null): string | null {
+  const terminal = finalHarnessFailure(output)
+  if (terminal) return lastErrorLines(terminal)
+  const errors = (output ?? '').split(/\r?\n/u).filter((line) =>
+    !line.trimStart().startsWith('{') && /\b(error|failed|failure|fatal)\b/i.test(line)
+  ).join('\n')
+  return lastErrorLines(redactSecrets(errors)) || null
+}
+
 const asDiagnosticBlock = (text: string) => text.split(/\r?\n/u).map((line) => `    ${line}`).join('\n')
 
 const refusedAsRoot = (input: RecoveryInput) =>
