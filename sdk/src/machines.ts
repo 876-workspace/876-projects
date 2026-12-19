@@ -163,6 +163,12 @@ export const machineFactsSchema = z
     diskTotalBytes: bytes.nullable(),
     diskFreeBytes: bytes.nullable(),
     osFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    runtimes: z.array(z.object({
+      kind: z.literal('rex'),
+      version: z.string().min(1).max(100),
+      apiRevision: z.number().int().nonnegative(),
+      healthy: z.boolean(),
+    }).strict()).max(10).optional(),
     t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
     t3Version: z.string().min(1).max(100).nullable().optional(),
     t3LinkedEnvironments: z

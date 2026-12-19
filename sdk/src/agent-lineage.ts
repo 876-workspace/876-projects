@@ -83,6 +83,7 @@ export type PidEntry = {
   executionId: string | null
   cwd: string
   registeredAt: number
+  rexBlock?: string
 }
 export const pidRegistryDir = (homeDir: string) => join(homeDir, '.876', 'pids')
 /** Injectable process I/O keeps ancestry tests independent of the host. */

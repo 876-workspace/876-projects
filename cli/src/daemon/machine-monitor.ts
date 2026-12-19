@@ -119,6 +119,7 @@ export class MachineMonitor {
   private enrolled = false
   private config: MachineConfig | null = null
   private facts: MachineFacts | null = null
+  rexFacts?: () => NonNullable<MachineFacts['runtimes']>[number] | undefined
   private inventories: MachineInventoryReport | null = null
   private inventory: MachineInventory | null = null
   private repositories: { id: string; url: string | null }[] = []
@@ -262,8 +263,10 @@ export class MachineMonitor {
       this.publishedToolsSignature === null
         ? hasTools
         : toolsSignature !== this.publishedToolsSignature
+    const rex = this.rexFacts?.()
     const facts: MachineFacts = {
       ...baseFacts,
+      ...(rex ? { runtimes: [rex] } : {}),
       ...(includeT3 ? t3Fields : {}),
       ...(includeTools ? {
         installedTools,

@@ -123,6 +123,23 @@ export async function readOfflineExecution(
   }
 }
 
+/** Resolve an offline label after its replay has registered a Projects execution. */
+export async function resolveOfflineExecutionId(
+  homeDir: string,
+  id: string,
+  env = process.env
+): Promise<string | null> {
+  if (!isOfflineId(id)) return null
+  const record = await readOfflineExecution(homeDir, id, env)
+  if (record?.executionId) return record.executionId
+  return readFile(join(stateDir(homeDir, env), `${id}.synced`), 'utf8')
+    .then((value) => value.trim() || null)
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+}
+
 export async function saveOfflineExecution(
   homeDir: string,
   record: OfflineExecution,

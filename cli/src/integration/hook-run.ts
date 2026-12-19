@@ -2047,6 +2047,7 @@ export async function runHook(
                   null,
                 cwd: deps.env.PWD ?? process.cwd(),
                 registeredAt: Date.now(),
+                ...(deps.env.REX_BLOCK ? { rexBlock: deps.env.REX_BLOCK } : {}),
               })
               await startDaemonForHook({
                 homeDir: deps.homeDir,

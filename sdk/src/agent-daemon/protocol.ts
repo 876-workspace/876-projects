@@ -48,6 +48,7 @@ export type WatchRegisterParams = {
   nativeRef: string
   cwd: string
   briefId?: string
+  rexBlock?: string
   t3Thread?: boolean
   threadRef?: string
 }

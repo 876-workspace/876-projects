@@ -51,6 +51,9 @@ import type { DetectedPlan } from './plan-label.js'
 import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
+import { RexClient } from '../runtimes/rex-client.js'
+import { RexForwarder } from '../runtimes/rex-forwarder.js'
+import { scanPidRegistry } from './watcher.js'
 import { LocalPathIndex } from './path-index.js'
 import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
@@ -93,7 +96,7 @@ import {
   startLocalToolsRefresh,
 } from './local-tools-refresh.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
-import { syncOfflineExecutions } from './offline-executions.js'
+import { resolveOfflineExecutionId, syncOfflineExecutions } from './offline-executions.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -527,12 +530,20 @@ export async function runDaemon(
   )
   outbox = new Outbox(
     paths.outbox,
-    async (op) =>
-      (await api())?.deliver(op) ?? {
+    async (op) => {
+      // Offline recipes retain their local label after Projects registers an
+      // execution. Resolve at delivery time so the original events survive.
+      if (op.key.startsWith('rex:') && op.executionId.startsWith('offline-')) {
+        const executionId = await resolveOfflineExecutionId(options.homeDir, op.executionId, options.env ?? {})
+        if (!executionId) return { ok: false, retry: true, message: 'Offline Rex execution has not synced.' }
+        op = { ...op, executionId }
+      }
+      return (await api())?.deliver(op) ?? {
         ok: false,
         retry: true,
         message: 'No Projects credentials.',
-      },
+      }
+    },
     {
       now: Date.now,
       warn: (message) => void log(`warning: ${message}`),
@@ -549,6 +560,14 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
+  const rex = new RexForwarder({
+    client: new RexClient(), outbox, machineId: id,
+    stateFile: join(paths.dir, 'rex-forwarder.json'),
+    registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
+      entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
+    log: (message) => void log(message),
+  })
+  machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
   const delegationContext = (api: DelegationApi) => ({
     api,
@@ -860,9 +879,11 @@ export async function runDaemon(
         cleanup.stop()
         await observer.stop()
         running.stop()
+        const rexStopped = rex.stop()
         await Promise.race([
           Promise.allSettled([
             commandChannel.settle(),
+            rexStopped,
             machine.settle(),
             heavy.stop(),
             offlineSync,
@@ -1008,7 +1029,9 @@ export async function runDaemon(
       headroom: await running.headroom(),
     }),
     'watch.register': async (params) => {
-      await running.register(params)
+      if (params.rexBlock) {
+        if (params.executionId) void rex.register(params.rexBlock, params.executionId).catch((error) => log(String(error)))
+      } else await running.register(params)
       return { watching: true }
     },
     launch: (params) => {
@@ -1145,6 +1168,7 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
+  void rex.start().catch((error) => log('Rex forwarder stopped: ' + String(error)))
   void commandChannel
     .dropEndedCommands()
     .catch((error) =>

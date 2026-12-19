@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
@@ -68,7 +68,8 @@ export type Delivery =
 
 /**
  * Durable queue of API mutations. Operations for one execution go out in
- * order; failed ones retry with exponential backoff and are dropped after 24 h.
+ * order; failed ones retry with exponential backoff. Rex records are retained
+ * until delivery or rejection; other records expire after 24 h.
  */
 export class Outbox {
   private ops: QueuedOp[] = []
@@ -170,7 +171,7 @@ export class Outbox {
     const blocked = new Set<string>()
     let changed = false
     for (const op of [...this.ops]) {
-      if (now - op.createdAt > OUTBOX_MAX_AGE_MS) {
+      if (now - op.createdAt > OUTBOX_MAX_AGE_MS && !op.key.startsWith('rex:')) {
         this.hooks.warn(`dropping outbox entry ${op.key} older than 24 h`)
         this.ops = this.ops.filter((queued) => queued !== op)
         changed = true
@@ -187,6 +188,9 @@ export class Outbox {
         this.hooks.onDelivered(op, result)
         this.ops = this.ops.filter((queued) => queued !== op)
       } else if (!result.retry) {
+        if (op.key.startsWith('rex:') && op.key.endsWith(':terminal') && /runtime-status-terminal/.test(result.message)) {
+          await appendFile(this.file + '.rejected.jsonl', JSON.stringify({ ...op, rejected: result.message }) + '\n', { mode: 0o600 })
+        }
         this.hooks.warn(`dropping outbox entry ${op.key}: ${result.message}`)
         this.hooks.onError(result.message)
         this.ops = this.ops.filter((queued) => queued !== op)
