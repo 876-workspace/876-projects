@@ -1091,12 +1091,22 @@ export const goalsListSchema = z
       .enum(['open', 'completed', 'canceled'])
       .optional()
       .describe('Goal status filter.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Maximum Goals to return (1-50).'),
+    after: trimmedString
+      .optional()
+      .describe('Goal ID cursor from a previous page.'),
   })
   .strict()
 
 export const goalGetSchema = z
   .object({
-    goal: trimmedString.describe('Goal ID.'),
+    goal: trimmedString.describe('Goal ID or key.'),
     membersStartingAfter: trimmedString
       .optional()
       .describe('Cursor for next page of member issues.'),
@@ -2022,6 +2032,7 @@ export const workflowStatesListOutputSchema = z.object({
 
 export const goalsListOutputSchema = z.object({
   goals: z.array(goalDetailSchema),
+  nextCursor: z.string().nullable(),
 })
 
 export const goalGetOutputSchema = z.object({

@@ -36,10 +36,14 @@ async function projectIdForGoal(
 ): Promise<string | null> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) return null
-  const goal = await workStructureRepository.retrieveGoal(
-    tenant.id,
-    String(req.params.id ?? '')
-  )
+  const id = String(req.params.id ?? '')
+  const goal = id.startsWith('ms_')
+    ? await workStructureRepository.retrieveGoal(tenant.id, id)
+    : await workStructureRepository.retrieveGoalByKey(
+        tenant.id,
+        null,
+        id.trim()
+      )
   return goal?.projectId ?? null
 }
 

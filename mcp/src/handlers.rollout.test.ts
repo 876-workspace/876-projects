@@ -251,6 +251,51 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Version 1')
   })
 
+  it('goal.list forwards its cursor and publishes the next cursor', async () => {
+    const second = { ...mockGoal, id: 'ms_v2', key: 'v2', name: 'Version 2' }
+    const spy = vi.spyOn(client.goals, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [mockGoal, second],
+        has_more: true,
+        total_count: 3,
+        next_cursor: mockGoal.id,
+        url: '/m',
+      },
+      error: null,
+    })
+    const result = await handleGoalsList(client, config, {
+      projectId: 'prj_console',
+      after: 'ms_goal_previous',
+      limit: 2,
+    })
+    expect(spy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
+      limit: 2,
+      after: 'ms_goal_previous',
+    })
+    expect(result.structuredContent).toMatchObject({ nextCursor: second.id })
+    expect(textOf(result)).toContain('More: call again with cursor "ms_v2".')
+
+    spy.mockResolvedValueOnce({
+      data: {
+        object: 'list',
+        data: [second],
+        has_more: false,
+        total_count: 3,
+        url: '/m',
+      },
+      error: null,
+    })
+    const page = await handleGoalsList(client, config, {
+      projectId: 'prj_console',
+      after: mockGoal.id,
+    })
+    expect(spy).toHaveBeenLastCalledWith('org_test_123', 'prj_console', {
+      after: mockGoal.id,
+    })
+    expect(page.structuredContent).toMatchObject({ nextCursor: null })
+  })
+
   it('goal.list falls back to organization listing without a project', async () => {
     const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
@@ -316,6 +361,43 @@ describe('rollout read handlers', () => {
     })
     expect(missing.isError).toBe(true)
     expect(textOf(missing)).toContain('projects/goal-not-found')
+  })
+
+  it('goal.get forwards a Goal key unchanged', async () => {
+    const spy = vi
+      .spyOn(client.goals, 'retrieve')
+      .mockResolvedValue({ data: mockGoal, error: null })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleGoalGet(client, config, {
+      goal: 'product-modules-and-navigation',
+    })
+
+    expect(result.isError).not.toBe(true)
+    expect(spy).toHaveBeenCalledWith(
+      'org_test_123',
+      'product-modules-and-navigation'
+    )
   })
 
   it('cycle.list forwards project and status filters', async () => {

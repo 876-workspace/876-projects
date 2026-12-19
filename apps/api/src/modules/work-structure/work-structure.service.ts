@@ -654,7 +654,13 @@ export async function retrieveGoal(
 ): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveGoal(resolved.tenant.id, id)
+  const row = id.startsWith('ms_')
+    ? await repository.retrieveGoal(resolved.tenant.id, id)
+    : await repository.retrieveGoalByKey(
+        resolved.tenant.id,
+        null,
+        id.trim()
+      )
   return row
     ? { data: serializeGoal(row), error: null }
     : { data: null, error: getError('projects/goal-not-found') }

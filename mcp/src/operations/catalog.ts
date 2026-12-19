@@ -817,6 +817,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'goal.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'goal',
     legacy: 'goal_get',
   },
   'goal.list': {

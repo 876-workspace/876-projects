@@ -13,7 +13,9 @@ export const goalDetailSchema = goalSchema.extend({
   ownerUserId: z.string().nullable(),
 })
 export type GoalDetail = z.infer<typeof goalDetailSchema>
-export const goalDetailListSchema = createListSchema(goalDetailSchema)
+export const goalDetailListSchema = createListSchema(goalDetailSchema).extend({
+  next_cursor: z.string().nullable().optional(),
+})
 
 export const goalSectionSchema = z.strictObject({
   object: z.literal('projects.goal-section'),

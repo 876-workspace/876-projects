@@ -12,6 +12,7 @@ import { listOrganizationGoals } from './goal-list.service.js'
 const querySchema = z.strictObject({
   status: goalStatusSchema.optional(),
   projectId: z.string().trim().min(1).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   after: z.string().trim().min(1).max(160).optional(),
   teamId: z.string().trim().min(1).optional(),

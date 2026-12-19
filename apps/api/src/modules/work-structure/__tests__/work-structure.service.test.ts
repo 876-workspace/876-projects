@@ -920,6 +920,20 @@ describe('goals', () => {
     expect(result.error?.code).toBe('projects/goal-not-found')
   })
 
+  it('retrieves a Goal by its normalized key like an Issue identifier', async () => {
+    repository.retrieveGoalByKey.mockResolvedValue(goalRow)
+
+    const result = await service.retrieveGoal('org_1', '  Product-Modules  ')
+
+    expect(repository.retrieveGoalByKey).toHaveBeenCalledWith(
+      tenant.id,
+      null,
+      'Product-Modules'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe(goalRow.id)
+  })
+
   it('deletes an existing goal', async () => {
     repository.retrieveGoal.mockResolvedValue(goalRow)
 

@@ -25,9 +25,15 @@ describe('rollout input schemas', () => {
   it('goal.list accepts empty filters and rejects unknown status', () => {
     expect(goalsListSchema.safeParse({}).success).toBe(true)
     expect(
-      goalsListSchema.safeParse({ projectId: 'prj_1', status: 'open' }).success
+      goalsListSchema.safeParse({
+        projectId: 'prj_1',
+        status: 'open',
+        limit: 25,
+        after: 'ms_goal_25',
+      }).success
     ).toBe(true)
     expect(goalsListSchema.safeParse({ status: 'bogus' }).success).toBe(false)
+    expect(goalsListSchema.safeParse({ after: '' }).success).toBe(false)
     expect(
       goalsListSchema.safeParse({ projectId: 'prj_1', extra: true }).success
     ).toBe(false)

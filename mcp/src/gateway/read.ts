@@ -84,16 +84,11 @@ export function pagingFor(op: Operation): {
   limit?: string
 } {
   const keys = Object.keys(op.inputSchema.shape)
+  const cursor = ['cursor', 'startingAfter', 'starting_after', 'after'].find(
+    (key) => keys.includes(key)
+  )
   return {
-    ...(['cursor', 'startingAfter', 'starting_after'].find((k) =>
-      keys.includes(k)
-    )
-      ? {
-          cursor: ['cursor', 'startingAfter', 'starting_after'].find((k) =>
-            keys.includes(k)
-          ),
-        }
-      : {}),
+    ...(cursor ? { cursor } : {}),
     ...(keys.includes('limit') ? { limit: 'limit' } : {}),
   }
 }

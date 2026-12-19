@@ -47,6 +47,20 @@ describe('registered error transport', () => {
       'generatedAt'
     )
   })
+  it('carries an explicit next cursor when a list reports more records', async () => {
+    const app = express()
+    app.get('/paged', (_req, res) =>
+      sendProjectsList(
+        res,
+        { data: { items: [], hasMore: true, nextCursor: 'goal_25' }, error: null },
+        '/paged'
+      )
+    )
+    expect((await request(app).get('/paged')).body.data).toMatchObject({
+      has_more: true,
+      next_cursor: 'goal_25',
+    })
+  })
   it('exposes all completion blockers without internal HTTP fields', async () => {
     const app = express()
     const blockers = [

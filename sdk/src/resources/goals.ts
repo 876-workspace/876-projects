@@ -54,6 +54,8 @@ function toQueryString(
   if (options.q) search.set('q', options.q)
   if (options.teamId) search.set('teamId', options.teamId)
   if (options.ownerUserId) search.set('ownerUserId', options.ownerUserId)
+  if (options.limit !== undefined) search.set('limit', String(options.limit))
+  if (options.after) search.set('after', options.after)
   return `?${search.toString()}`
 }
 

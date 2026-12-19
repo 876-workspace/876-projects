@@ -2537,6 +2537,8 @@ export interface GoalListParams {
   teamId?: string
   ownerUserId?: string
   q?: string
+  limit?: number
+  after?: string
 }
 
 export interface TaskListListParams {

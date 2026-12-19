@@ -361,11 +361,16 @@ export async function hasChildGoals(
 
 export async function retrieveGoalByKey(
   tenantId: string,
-  projectId: string,
+  projectId: string | null,
   key: string
 ) {
   return prisma.goal.findFirst({
-    where: { tenantId, projectId, key, deletedAt: null },
+    where: {
+      tenantId,
+      ...(projectId ? { projectId } : {}),
+      key,
+      deletedAt: null,
+    },
   })
 }
 

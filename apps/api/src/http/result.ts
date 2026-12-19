@@ -17,6 +17,7 @@ export type ListPayload<T> = {
   items: T[]
   hasMore: boolean
   totalCount?: number | null
+  nextCursor?: string | null
 }
 
 const GENERIC_INVALID_REQUEST_MESSAGE = getError(
@@ -303,6 +304,9 @@ export function sendProjectsList<T>(
           : {}),
         has_more: inner.hasMore,
         total_count: inner.totalCount ?? null,
+        ...(inner.nextCursor !== undefined
+          ? { next_cursor: inner.nextCursor }
+          : {}),
         url,
       },
       error: null,
@@ -339,6 +343,9 @@ export function sendProjectsList<T>(
         : {}),
       has_more: payload.hasMore,
       total_count: payload.totalCount ?? null,
+      ...(payload.nextCursor !== undefined
+        ? { next_cursor: payload.nextCursor }
+        : {}),
       url,
     },
     error: null,
