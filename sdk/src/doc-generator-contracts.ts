@@ -116,7 +116,10 @@ export const errorAnnotationInputSchema = z.strictObject({
 export type ErrorAnnotationInput = z.input<typeof errorAnnotationInputSchema>
 export const errorAnnotationResultSchema = z.object({
   object: z.literal('projects.error-annotation'),
-  status: z.enum(['updated', 'unchanged', 'needs-attention']),
+  /** `drafted`: stored as a draft for someone who maintains Docs to publish (D11). */
+  status: z.enum(['updated', 'unchanged', 'needs-attention', 'drafted']),
+  /** The error entity the code belongs to, when discovery stored one. */
+  entityId: z.string().nullable().optional(),
   annotation: z.object({
     code: z.string(),
     version: z.number(),

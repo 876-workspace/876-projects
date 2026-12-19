@@ -238,7 +238,7 @@ export async function issueDelegationToken(
         ? 'Documentation Briefs need source paths in scopePaths; for a task launch pass --scope <path>.'
         : !effectiveCapabilities.includes('documentation.propose') &&
             !effectiveCapabilities.includes('documentation.manage')
-          ? 'Documentation Briefs need documentation.propose; launch with --grant documentation.propose and an authorized launcher.'
+          ? 'This documentation Brief needs the capability documentation.propose (or documentation.manage), and the launch grants neither; launch with --grant documentation.propose and an authorized launcher.'
           : null
       if (message)
         return {

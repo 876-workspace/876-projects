@@ -10,6 +10,10 @@ import {
   docsInitResultSchema,
 } from '../types/docs-init.js'
 import {
+  docsContractsInputSchema,
+  docsContractsResultSchema,
+} from '../types/docs-contracts.js'
+import {
   errorAnnotationInputSchema,
   errorAnnotationResultSchema,
   type ErrorAnnotationInput,
@@ -31,6 +35,18 @@ import {
 
 import type { DocsSetKey } from '../docs-templates.js'
 import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
+import {
+  docsPublicationDetailSchema,
+  docsPublicationListSchema,
+} from '../types/docs-publications.js'
+import {
+  docsEffectivePolicySchema,
+  docsOrganizationPolicyInputSchema,
+  docsPolicyRecordSchema,
+  docsProjectPolicyInputSchema,
+  type DocsOrganizationPolicyInput,
+  type DocsProjectPolicyInput,
+} from '../types/docs-policy.js'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -215,6 +231,24 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsInitResultSchema
+      )
+    },
+    /** Store the contracts a discovery run found in a linked repository (D05). */
+    upsertContracts(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsContractsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/contracts`,
+          body: docsContractsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsContractsResultSchema
       )
     },
     checkUnits(
@@ -416,6 +450,122 @@ export function createDocsResource(runtime: Runtime) {
         },
         docsCatalogSchema
       )
+    },
+    /** Documentation policy (D08): organization defaults and floors, project overrides. */
+    policy: {
+      retrieveOrganization(
+        organizationId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `/v1/organizations/${encodeURIComponent(organizationId)}/docs/policy`,
+            signal: options.signal,
+          },
+          docsPolicyRecordSchema
+        )
+      },
+      updateOrganization(
+        organizationId: string,
+        input: DocsOrganizationPolicyInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `/v1/organizations/${encodeURIComponent(organizationId)}/docs/policy`,
+            body: docsOrganizationPolicyInputSchema.parse(input),
+            signal: options.signal,
+          },
+          docsPolicyRecordSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/policy`,
+            signal: options.signal,
+          },
+          docsPolicyRecordSchema
+        )
+      },
+      update(
+        organizationId: string,
+        projectId: string,
+        input: DocsProjectPolicyInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${root(organizationId, projectId)}/policy`,
+            body: docsProjectPolicyInputSchema.parse(input),
+            signal: options.signal,
+          },
+          docsPolicyRecordSchema
+        )
+      },
+      /** The policy in force for a project, with the source of each field. */
+      effective(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/policy/effective`,
+            signal: options.signal,
+          },
+          docsEffectivePolicySchema
+        )
+      },
+    },
+    /** Publications: the typed books of pages in a project (D02). */
+    publications: {
+      list(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/publications`,
+            signal: options.signal,
+          },
+          docsPublicationListSchema
+        )
+      },
+      /** One publication by id or slug, with its page tree. */
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        publicationRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId, projectId)}/publications/${encodeURIComponent(publicationRef)}`,
+            signal: options.signal,
+          },
+          docsPublicationDetailSchema
+        )
+      },
     },
     setMenu(
       organizationId: string,

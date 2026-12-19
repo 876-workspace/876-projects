@@ -5,7 +5,11 @@ import {
   DOCS_WRITE_CHECKLIST,
 } from './docs-page-shapes.js'
 import type { DocsPageMode } from './types/docs.js'
-import type { SoftwareEntityKind, SoftwareProfile } from './types/software.js'
+import type {
+  ContractEntityKind,
+  SoftwareEntityKind,
+  SoftwareProfile,
+} from './types/software.js'
 
 /** Documentation unit modes reuse the existing page vocabulary. */
 export type DocsMode = DocsPageMode
@@ -2166,7 +2170,37 @@ export function docsUnitKey(
   container: string,
   name: string
 ): string {
-  return `${kind}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+  return keyedIdentity(kind, container, name)
+}
+
+function keyedIdentity(prefix: string, container: string, name: string) {
+  return `${prefix}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+}
+
+/**
+ * The page unit kind whose key a contract entity shares, so an entity and
+ * its page have one key (D05). Kinds with no page kind of their own keep
+ * their entity kind as the key prefix.
+ */
+export const CONTRACT_ENTITY_UNIT_KIND: Record<
+  ContractEntityKind,
+  DocsUnitKind | null
+> = {
+  'api-endpoint': 'endpoint',
+  sdk: null,
+  'sdk-resource': 'sdk-resource',
+  'sdk-method': 'sdk-method',
+  type: null,
+  error: 'error',
+}
+
+/** Canonical key of a contract entity; equal to its page's unit key. */
+export function contractEntityKey(
+  kind: ContractEntityKind,
+  container: string,
+  name: string
+): string {
+  return keyedIdentity(CONTRACT_ENTITY_UNIT_KIND[kind] ?? kind, container, name)
 }
 
 /** The doc sets a reader sees, in reading order (D27). */
@@ -2177,6 +2211,7 @@ export const DOCS_SET_KEYS = [
   'knowledge-base',
   'api-reference',
   'sdk-reference',
+  'error-reference',
   'cli-reference',
   'mcp-tools',
   'configuration',
@@ -2259,8 +2294,8 @@ export const DOCS_SETS: readonly DocsSet[] = [
   {
     key: 'api-reference',
     label: 'API reference',
-    kinds: ['endpoint', 'event', 'data-model', 'error'],
-    generators: ['openapi', 'error-catalog', 'schema'],
+    kinds: ['endpoint', 'event', 'data-model'],
+    generators: ['openapi', 'schema'],
     grouping: 'api-resource',
     reference: true,
   },
@@ -2270,6 +2305,14 @@ export const DOCS_SETS: readonly DocsSet[] = [
     kinds: ['sdk-resource', 'sdk-method', 'symbol'],
     generators: ['typedoc'],
     grouping: 'sdk-resource',
+    reference: true,
+  },
+  {
+    key: 'error-reference',
+    label: 'Error reference',
+    kinds: ['error'],
+    generators: ['error-catalog'],
+    grouping: 'none',
     reference: true,
   },
   {

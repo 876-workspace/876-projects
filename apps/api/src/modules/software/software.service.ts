@@ -9,7 +9,9 @@ import type {
   SoftwareBindingReviewInput,
 } from '@876/projects/contracts'
 import {
+  CONTRACT_RELATION_KIND_PAIRS,
   normalizeRepositoryPath,
+  relationKindsAllowed,
   resolveSourceTarget,
 } from '@876/projects/contracts'
 
@@ -73,6 +75,18 @@ export function listEntities(
   limit: number
 ) {
   return repository.listAll(tenantId, projectId, limit)
+}
+
+export function findErrorEntityByCode(
+  tenantId: string,
+  projectId: string,
+  code: string
+) {
+  return repository.findErrorEntityByCode(tenantId, projectId, code)
+}
+
+export function countEntitiesByKind(tenantId: string, projectId: string) {
+  return repository.countByKind(tenantId, projectId)
 }
 
 export function setEntityDocDepth(
@@ -900,6 +914,23 @@ export async function relate(
   )
   if (!from || !to || from.id === to.id)
     return { data: null, error: getError('projects/software-entity-not-found') }
+  if (!relationKindsAllowed(input.type, from.kind, to.kind)) {
+    const pair =
+      CONTRACT_RELATION_KIND_PAIRS[
+        input.type as keyof typeof CONTRACT_RELATION_KIND_PAIRS
+      ]
+    return {
+      data: null,
+      error: getError('projects/software-relation-kinds-invalid', {
+        params: {
+          type: input.type,
+          fromKind: from.kind,
+          toKind: to.kind,
+          allowed: `${pair.from.join(' or ')} to ${pair.to.join(' or ')}`,
+        },
+      }),
+    }
+  }
   const relation = await repository.createRelation({
     id: generateId('softwareEntityRelation'),
     tenantId: scope.tenantId,

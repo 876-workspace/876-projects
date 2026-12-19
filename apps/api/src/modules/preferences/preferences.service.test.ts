@@ -125,8 +125,8 @@ describe('preferences service', () => {
   it('ships the catalog', () => {
     const keys = preferenceDefinitions.map((definition) => definition.key)
     expect(new Set(keys).size).toBe(keys.length)
-    expect(keys).toContain('docs.depth')
-    expect(keys.length).toBeGreaterThanOrEqual(28)
+    expect(keys).not.toContain('docs.depth')
+    expect(keys.length).toBeGreaterThanOrEqual(25)
     expect(preferenceDefinitions.filter((row) => row.group === 'module-setup').map((row) => row.key))
       .toEqual(PROJECTS_MODULE_CATALOG.map((module) => moduleSetupPreferenceKey(module.key)))
     const access = preferenceDefinitions.filter((item) => item.key.startsWith('delegation.access.'))

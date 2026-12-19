@@ -10,10 +10,8 @@ import {
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { DocsSearchForm } from '@/features/docs/components/docs-shell'
-import {
-  DocsHomeData,
-  DocsSearchResults,
-} from '@/features/docs/components/docs-data'
+import { DocsSearchResults } from '@/features/docs/components/docs-data'
+import { DocsPublicationsData } from '@/features/docs/components/docs-publications-data'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
@@ -57,11 +55,10 @@ export default async function DocsIndexPage({
           <DocsSearchForm base={base} query="" />
         </div>
         <Suspense fallback={<Skeleton className="h-64" />}>
-          <DocsHomeData
+          <DocsPublicationsData
             orgId={orgId}
             projectId={projectId}
             base={base}
-            canMaintain={canAccess(access, 'docs.maintain')}
           />
         </Suspense>
       </Page>

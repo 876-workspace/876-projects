@@ -44,6 +44,7 @@ const coverage: DocsCoverage = {
   entries: [],
   backfillQueue: [],
   truncated: false,
+  byKind: {},
   unboundPages: 0,
   conceptualAdvisories: [],
 }

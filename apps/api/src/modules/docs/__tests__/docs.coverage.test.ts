@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  software: { listEntities: vi.fn() },
+  software: { listEntities: vi.fn(), countEntitiesByKind: vi.fn() },
   context: {
     listPagesByEntityIds: vi.fn(),
     listCoveredPages: vi.fn(),
@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   },
   resolver: { listEntityFreshness: vi.fn() },
   gaps: { computeDocsGaps: vi.fn() },
+  policy: {
+    resolveDocsPolicy: vi.fn(async () => ({ depth: 'standard' })),
+  },
 }))
 
 vi.mock('../../software/index.js', () => mocks.software)
@@ -20,6 +23,7 @@ vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.reconcile.repository.js', () => mocks.reconcile)
 vi.mock('../docs.resolver.repository.js', () => mocks.resolver)
 vi.mock('../docs.gaps.js', () => mocks.gaps)
+vi.mock('../docs.policy.js', () => mocks.policy)
 
 const coverage = await import('../docs.coverage.js')
 
@@ -45,6 +49,7 @@ function page(overrides: Record<string, unknown> = {}) {
 
 function setup() {
   mocks.software.listEntities.mockResolvedValue([])
+  mocks.software.countEntitiesByKind.mockResolvedValue({})
   mocks.context.listPagesByEntityIds.mockResolvedValue([])
   mocks.context.listCoveredPages.mockResolvedValue([])
   mocks.context.countUnboundPages.mockResolvedValue(0)
@@ -95,6 +100,7 @@ describe('getProjectDocsCoverage', () => {
       entries: [],
       backfillQueue: [],
       truncated: false,
+      byKind: {},
     })
   })
 
@@ -222,5 +228,47 @@ describe('getProjectDocsCoverage', () => {
     expect(result.backfillQueue.length).toBeLessThanOrEqual(
       coverage.DOCS_BACKFILL_QUEUE_LIMIT
     )
+  })
+
+  it('counts entities by kind and shows which kinds were cut off', async () => {
+    const rows = [
+      ...Array.from(
+        { length: coverage.DOCS_COVERAGE_ENTITY_LIMIT - 1 },
+        (_, index) =>
+          entity({
+            id: `swent_m${index}`,
+            key: `endpoint:apps/api/GET /v1/${String(index).padStart(3, '0')}`,
+            kind: 'api-endpoint',
+          })
+      ),
+      entity({ id: 'swent_e', key: 'error:sdk/not-found', kind: 'error' }),
+      entity({ id: 'swent_x', key: 'error:sdk/zz', kind: 'error' }),
+    ]
+    mocks.software.listEntities.mockResolvedValue(rows)
+    mocks.software.countEntitiesByKind.mockResolvedValue({
+      'api-endpoint': 499,
+      error: 40,
+      'sdk-method': 120,
+    })
+    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
+    expect(result.truncated).toBe(true)
+    expect(result.byKind).toEqual({
+      'api-endpoint': { total: 499, listed: 499 },
+      error: { total: 40, listed: 1 },
+      'sdk-method': { total: 120, listed: 0 },
+    })
+  })
+
+  it('leaves removed contracts out of coverage', async () => {
+    mocks.software.listEntities.mockResolvedValue([
+      entity({ id: 'swent_live', kind: 'sdk-method', lifecycle: 'active' }),
+      entity({ id: 'swent_gone', kind: 'sdk-method', lifecycle: 'removed' }),
+    ])
+    mocks.software.countEntitiesByKind.mockResolvedValue({ 'sdk-method': 1 })
+    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
+    expect(result.entries.map((entry) => entry.entityId)).toEqual([
+      'swent_live',
+    ])
+    expect(result.byKind).toEqual({ 'sdk-method': { total: 1, listed: 1 } })
   })
 })

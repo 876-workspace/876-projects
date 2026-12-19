@@ -1,3 +1,8 @@
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import {
+  docsOrganizationPolicyInputSchema,
+  docsProjectPolicyInputSchema,
+} from '@876/projects/contracts'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
 import { applyPatch } from './docs.apply.js'
 import {
@@ -6,7 +11,11 @@ import {
 } from '@876/projects/contracts'
 import * as unitsService from './docs.units.js'
 import { initDocs as initDocsService } from './docs.init.js'
-import { docsInitInputSchema } from '@876/projects/contracts'
+import { upsertContracts as upsertContractsService } from './docs.contracts.js'
+import {
+  docsContractsInputSchema,
+  docsInitInputSchema,
+} from '@876/projects/contracts'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
@@ -31,6 +40,8 @@ import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
+import * as publicationsService from './docs.publications.js'
+import * as policyService from './docs.policy.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
@@ -57,6 +68,7 @@ import {
   revisionsQuerySchema,
   searchQuerySchema,
   setMenuParamsSchema,
+  publicationParamsSchema,
   setMenuQuerySchema,
 } from './docs.schemas.js'
 import {
@@ -186,7 +198,13 @@ export async function annotate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.code,
-      errorAnnotationInputSchema.parse(req.body)
+      errorAnnotationInputSchema.parse(req.body),
+      {
+        draftOnly: docsWriteIsDraftOnly(res),
+        executionId:
+          (res.locals as { projectsDelegation?: { executionId?: string } })
+            .projectsDelegation?.executionId ?? null,
+      }
     )
   )
 }
@@ -347,6 +365,29 @@ export async function catalog(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.readCatalog(params.organizationId, params.projectId, { actor })
+  )
+}
+
+export async function listPublications(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.listPublications(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function retrievePublication(req: Request, res: Response) {
+  const params = publicationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.retrievePublication(
+      params.organizationId,
+      params.projectId,
+      params.publicationRef
+    )
   )
 }
 
@@ -544,6 +585,29 @@ export async function checkUnits(req: Request, res: Response) {
   )
 }
 
+/**
+ * Whether a docs write must stay a Run draft, decided from the verified
+ * caller and never from the request body (D09): a delegated worker whose
+ * grant lacks `documentation.manage` writes drafts that post-merge
+ * reconcile promotes.
+ */
+export function docsWriteIsDraftOnly(res: Response): boolean {
+  const delegation = res.locals.projectsDelegation as
+    | {
+        claims?: {
+          scopeRole?: string | null
+          capabilities?: readonly string[] | null
+        }
+      }
+    | undefined
+  if (!delegation) return false
+  const role = delegation.claims?.scopeRole ?? 'worker'
+  if (role === 'orchestrator') return false
+  const capabilities =
+    delegation.claims?.capabilities ?? ROLE_CAPABILITIES.worker
+  return !capabilities.includes('documentation.manage')
+}
+
 export async function writeUnits(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -551,7 +615,8 @@ export async function writeUnits(req: Request, res: Response) {
     await unitsService.writeUnits(
       params.organizationId,
       params.projectId,
-      docsWriteUnitsInputSchema.parse(req.body)
+      docsWriteUnitsInputSchema.parse(req.body),
+      { draftOnly: docsWriteIsDraftOnly(res) }
     )
   )
 }
@@ -580,6 +645,18 @@ export async function initDocs(req: Request, res: Response) {
   )
 }
 
+export async function upsertContracts(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await upsertContractsService(
+      params.organizationId,
+      params.projectId,
+      docsContractsInputSchema.parse(req.body)
+    )
+  )
+}
+
 export async function systemMap(req: Request, res: Response) {
   const params = z
     .object({ organizationId: z.string().min(1) })
@@ -596,5 +673,80 @@ export async function systemMap(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await readSystemMap(params.organizationId, readableSet, actor)
+  )
+}
+
+function policyActor(res: Response): string | null {
+  const locals = res.locals as {
+    projectsAuth?: { userId?: string | null }
+    projectsDelegation?: { executionId?: string }
+  }
+  return (
+    locals.projectsAuth?.userId ??
+    locals.projectsDelegation?.executionId ??
+    null
+  )
+}
+
+const organizationParamsSchema = z.object({
+  organizationId: z.string().trim().min(1),
+})
+
+export async function getOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveOrganizationPolicy(params.organizationId)
+  )
+}
+
+export async function updateOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsOrganizationPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateOrganizationPolicy(
+      params.organizationId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveProjectPolicy(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function updateProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsProjectPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateProjectPolicy(
+      params.organizationId,
+      params.projectId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getEffectivePolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveEffectivePolicy(
+      params.organizationId,
+      params.projectId
+    )
   )
 }
