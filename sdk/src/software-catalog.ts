@@ -227,6 +227,8 @@ type ParsedPackageJson = {
   description: string | null
   hasExports: boolean
   hasBin: boolean
+  /** `"876": { "kind": "sdk" | "package" }` in package.json. */
+  declaredKind: 'sdk' | 'package' | null
   deps: Record<string, string>
   devDeps: Record<string, string>
   peerDeps: Record<string, string>
@@ -269,6 +271,10 @@ function parsePackageJson(path: string, content: string): ParsedPackageJson | nu
           typeof raw.bin === 'object' &&
           Object.keys(raw.bin as Record<string, unknown>).length > 0)
     )
+    const declared =
+      raw['876'] && typeof raw['876'] === 'object'
+        ? (raw['876'] as { kind?: unknown }).kind
+        : undefined
     return {
       dir,
       path,
@@ -276,6 +282,8 @@ function parsePackageJson(path: string, content: string): ParsedPackageJson | nu
       description,
       hasExports,
       hasBin,
+      declaredKind:
+        declared === 'sdk' || declared === 'package' ? declared : null,
       deps,
       devDeps,
       peerDeps,
@@ -294,6 +302,11 @@ function classifyPackageRoot(pkg: ParsedPackageJson): {
     ...Object.keys(pkg.deps),
     ...Object.keys(pkg.peerDeps),
   ])
+  // A package that declares `"876": { "kind": ... }` is taken at its word (D06).
+  if (pkg.declaredKind === 'sdk')
+    return { rootKind: 'sdk', kind: 'package', profile: 'sdk-library' }
+  if (pkg.declaredKind === 'package')
+    return { rootKind: 'package', kind: 'package', profile: 'sdk-library' }
   if (allDeps.has('next') || allDeps.has('react-native')) {
     return { rootKind: 'app', kind: 'application', profile: 'product-feature' }
   }

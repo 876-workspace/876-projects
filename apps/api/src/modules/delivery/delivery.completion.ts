@@ -5,6 +5,7 @@ import type {
   TrackingHealthResult,
   TrackingRequirementResult,
 } from '@876/projects/contracts'
+import { docsGateForPolicy, stricterDocsGate } from '@876/projects/contracts'
 import type {
   AcceptanceCriterionRow,
   ExecutionRow,
@@ -198,16 +199,26 @@ function extractDocsGate(raw: unknown): DocsGate | null {
   return null
 }
 
+/**
+ * The Run's documentation gate (D08). `docsDebt.gate` is the documentation
+ * policy's gate for the project, already combined with any stricter value
+ * the Run's snapshots pin; a gate pinned on the Run itself can only tighten
+ * it. With no resolved policy the built-in default applies (`required` with
+ * scope `contracts`), never `off` by default.
+ */
 export function resolveEffectiveDocsGate(state: RunCompletionState): DocsGate {
-  return (
-    extractDocsGate(state.run.trackingPolicySnapshot) ??
-    extractDocsGate(state.run) ??
-    extractDocsGate(state.docsGate) ??
-    extractDocsGate(state.preferences) ??
-    extractDocsGate(state.run.docsDebt?.gate) ??
-    extractDocsGate(state.policy) ??
-    'off'
+  if (state.docsEnabled === false) return 'off'
+  const pinned = stricterDocsGate(
+    stricterDocsGate(
+      extractDocsGate(state.run.trackingPolicySnapshot),
+      extractDocsGate(state.run)
+    ),
+    extractDocsGate(state.docsGate)
   )
+  const resolved =
+    extractDocsGate(state.run.docsDebt?.gate) ??
+    docsGateForPolicy({ enforcement: 'required', scope: 'contracts' })
+  return stricterDocsGate(pinned, resolved) ?? resolved
 }
 
 // Tracking v2: hard invariants protect record validity and may reject

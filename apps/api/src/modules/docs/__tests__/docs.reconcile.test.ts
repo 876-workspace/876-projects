@@ -24,8 +24,12 @@ vi.mock('../../../db/index.js', () => ({
     softwareEntity: { findMany: mocks.entities },
   },
 }))
-vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: mocks.resolveForProject,
+vi.mock('../docs.policy.js', () => ({
+  resolveDocsPolicy: mocks.resolveForProject,
+}))
+vi.mock('../../software/index.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  softwareModuleEnabled: vi.fn(async () => true),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveOrganizationId: vi.fn(async () => 'org_1'),
@@ -37,6 +41,7 @@ vi.mock('../docs.requirements.repository.js', () => ({
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
+import { effectiveDocsPolicy } from './docs.policy.fixture.js'
 import {
   docsDebtForRun,
   docsPublishedByExecution,
@@ -56,7 +61,7 @@ beforeEach(() => {
   mocks.resolutions.mockResolvedValue(new Map())
   mocks.feature.mockResolvedValue(false)
   mocks.runFindFirst.mockResolvedValue(null)
-  mocks.resolveForProject.mockResolvedValue([])
+  mocks.resolveForProject.mockResolvedValue(effectiveDocsPolicy())
 })
 it('reports changed paths without a documentation unit', async () => {
   expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({
@@ -183,7 +188,7 @@ it.each([
   }
 )
 
-it('uses the Run preference snapshot depth first, and falls back to the effective preference when the snapshot has none', async () => {
+it('uses the Run preference snapshot depth first, and falls back to the documentation policy when the snapshot has none', async () => {
   mocks.changes.mockResolvedValue([
     { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
   ])
@@ -199,9 +204,9 @@ it('uses the Run preference snapshot depth first, and falls back to the effectiv
     ],
     executions: [],
   })
-  mocks.resolveForProject.mockResolvedValue([
-    { key: 'docs.depth', value: 'extensive' },
-  ])
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ depth: 'extensive' })
+  )
   const fromSnapshot = await evaluateRunDocs('tenant', 'project', 'run')
   expect(fromSnapshot.requirements).toEqual([])
   expect(fromSnapshot.health).toBe('clean')
@@ -212,9 +217,9 @@ it('uses the Run preference snapshot depth first, and falls back to the effectiv
     briefs: [],
     executions: [],
   })
-  mocks.resolveForProject.mockResolvedValueOnce([
-    { key: 'docs.depth', value: 'basic' },
-  ])
+  mocks.resolveForProject.mockResolvedValueOnce(
+    effectiveDocsPolicy({ depth: 'basic' })
+  )
   const fromFallback = await evaluateRunDocs('tenant', 'project', 'run')
   expect(fromFallback.requirements).toEqual([])
   expect(fromFallback.health).toBe('clean')
@@ -337,4 +342,27 @@ it('excludes archived pages in evaluateRunDocs and docsPublishedByExecution', as
     })
   )
   expect(published.pages.map((p) => p.unitKey)).toEqual(['endpoint:api/live'])
+})
+
+it('never lets a snapshot weaken the policy gate and resolves an unset policy to the organization default', async () => {
+  mocks.runFindFirst.mockImplementation(async () => ({
+    trackingPolicySnapshot: null,
+    briefs: [
+      { snapshot: { preferences: [{ key: 'docs.gate', value: 'off' }] } },
+    ],
+    executions: [],
+  }))
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ enforcement: 'strict', scope: 'all' })
+  )
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe('all')
+  mocks.runFindFirst.mockImplementation(async () => null)
+  mocks.resolveForProject.mockResolvedValue(effectiveDocsPolicy())
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe(
+    'contracts'
+  )
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ enforcement: 'advisory' })
+  )
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe('off')
 })

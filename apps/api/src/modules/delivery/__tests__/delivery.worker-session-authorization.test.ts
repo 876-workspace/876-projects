@@ -1250,17 +1250,222 @@ describe('delegated hook session authority', () => {
       })
     ).toBe(true)
 
-    // Non-documentation worker is still denied docs.write.
+  })
+
+  it('allows an implementation worker with the default worker capabilities to call docs.write (D09)', async () => {
+    const implementationGrant: DelegationTokenClaims = {
+      ...grant,
+      scopeRole: 'worker',
+      briefKind: 'implementation',
+      capabilities: null,
+    }
+    verify.mockResolvedValue({ data: implementationGrant, error: null })
+    const writeInput = (path: string, batchId = 'impl-1') => ({
+      organizationId: 'org',
+      token: 'pjdt_impl',
+      method: 'POST',
+      route: '/projects/:projectId/docs/units',
+      params: { projectId: 'project' },
+      body: {
+        batchId,
+        units: [{ unitKey: 'endpoint:apps/api/users', sources: [{ path }] }],
+      } as Record<string, unknown>,
+    })
+
+    // No scopePaths: any repository-relative path is accepted.
+    const accepted = writeInput('apps/api/src/modules/users/users.routes.ts')
+    expect(await authorizeWorkerRequest(accepted)).toBe(true)
+    expect(accepted.body.executionId).toBe('worker')
+
+    // Paths normalizeRepositoryPath rejects are refused.
+    for (const path of ['/etc/passwd', '../outside.ts', 'a//b.ts'])
+      expect(await authorizeWorkerRequest(writeInput(path))).toBe(false)
+
+    // Spoofed executionId is refused.
+    const spoofed = writeInput('apps/api/src/index.ts')
+    spoofed.body.executionId = 'other-worker'
+    expect(await authorizeWorkerRequest(spoofed)).toBe(false)
+  })
+
+  it('lets a worker read documentation publications only in its granted project', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    for (const read of [
+      { route: '/projects/:projectId/docs/publications', params: {} },
+      {
+        route: '/projects/:projectId/docs/publications/:publicationRef',
+        params: { publicationRef: 'api-reference' },
+      },
+    ]) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'project', ...read.params },
+          body: {},
+        })
+      ).toBe(true)
+      vi.mocked(retrieveProject).mockResolvedValueOnce({
+        data: { id: 'other-project' },
+        error: null,
+      } as never)
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'other-project', ...read.params },
+          body: {},
+        })
+      ).toBe(false)
+    }
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_reader',
+        method: 'GET',
+        route: '/projects/:projectId/docs/publications',
+        params: { projectId: 'project' },
+        body: {},
+      })
+    ).toBe(false)
+  })
+
+  it('lets agents read the documentation policy but write it only with documentation.manage', async () => {
+    const call = (method: string, route: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method,
+        route,
+        params: { projectId: 'project' },
+        body: method === 'PUT' ? { enforcement: 'strict' } : {},
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('GET', '/projects/:projectId/docs/policy')).toBe(true)
+    expect(
+      await call('GET', '/projects/:projectId/docs/policy/effective')
+    ).toBe(true)
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(false)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+        capabilities: ['documentation.read', 'documentation.manage'],
+      },
+      error: null,
+    })
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(true)
+    // The organization default is never written by an agent credential.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method: 'PUT',
+        route: '/docs/policy',
+        params: {},
+        body: { enforcement: 'strict' },
+      })
+    ).toBe(false)
+  })
+
+  it('lets a worker that may write docs post discovered contracts for its project only', async () => {
+    const call = (projectId: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_contracts',
+        method: 'POST',
+        route: '/projects/:projectId/docs/contracts',
+        params: { projectId },
+        body: { commit: 'abc', entities: [] },
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('project')).toBe(true)
+    expect(await call('other-project')).toBe(false)
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(await call('project')).toBe(false)
+  })
+
+  it('enforces scopePaths for an implementation worker that has them', async () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
         scopeRole: 'worker',
         briefKind: 'implementation',
+        capabilities: null,
         briefScopePaths: ['apps/api/src/modules/docs/**'],
       },
       error: null,
     })
-    expect(await authorizeWorkerRequest(writeInput)).toBe(false)
+    const input = (path: string) => ({
+      organizationId: 'org',
+      token: 'pjdt_impl',
+      method: 'POST',
+      route: '/projects/:projectId/docs/units',
+      params: { projectId: 'project' },
+      body: {
+        batchId: 'impl-scope',
+        units: [{ unitKey: 'concept:apps/api/docs', sources: [{ path }] }],
+      },
+    })
+    expect(
+      await authorizeWorkerRequest(
+        input('apps/api/src/modules/docs/docs.units.ts')
+      )
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest(
+        input('apps/api/src/modules/billing/invoices.ts')
+      )
+    ).toBe(false)
+  })
+
+  it('refuses docs.write for a worker whose launcher removed documentation.propose', async () => {
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'worker',
+        briefKind: 'implementation',
+        capabilities: ['documentation.read', 'issue.read'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_impl',
+        method: 'POST',
+        route: '/projects/:projectId/docs/units',
+        params: { projectId: 'project' },
+        body: {
+          batchId: 'impl-stripped',
+          units: [
+            {
+              unitKey: 'concept:apps/api/docs',
+              sources: [{ path: 'apps/api/src/index.ts' }],
+            },
+          ],
+        },
+      })
+    ).toBe(false)
   })
 
   it('authorizes Phase 5 blocker resolution, phase-only Brief creation, and Brief executions for granted project only (Items 3 & 6)', async () => {

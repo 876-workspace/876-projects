@@ -10,6 +10,7 @@ import {
   type DocsInitInput,
 } from '@876/projects/contracts'
 import { collectOpenApi, readCollectorEntry } from './docs-collectors.js'
+import { discoverAndPostContracts } from './discovery/post.js'
 import { docsManifestFiles } from './docs-unit-tools.js'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { requireWriteCapability } from './authorization.js'
@@ -206,9 +207,13 @@ export function registerDocsInitTool(
       if (result.error) return toolError(result.error)
       const data = result.data
       const made = data.entities.filter((e) => e.created).length
+      const contracts = data.dryRun
+        ? null
+        : await discoverAndPostContracts(client, config, ref, directory)
       return toolSuccess(
         [
           `the docs.init workflow${data.dryRun ? ' (dry run)' : ''}: ${data.entities.length} entities (${made} new), ${data.stubs.filter((s) => s.created).length}/${data.stubs.length} stub pages new, ${data.skipped.length} skipped`,
+          ...(contracts ? [contracts] : []),
           ...data.entities
             .slice(0, 10)
             .map((e) => `${e.entityKey} ${e.kind}/${e.profile} ${e.container}`),
