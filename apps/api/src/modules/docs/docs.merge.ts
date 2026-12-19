@@ -15,6 +15,7 @@ import { evaluateRunDocs } from './docs.reconcile.js'
 import { refreshGeneratedSections } from './docs.generators.js'
 import * as revisions from './docs.revisions.repository.js'
 import * as resolverRepository from './docs.resolver.repository.js'
+import { outdatedDrafts } from './docs.requirements.entities.js'
 
 /**
  * M18 post-merge reconciliation. Runs without an active AI when code
@@ -171,8 +172,20 @@ export async function reconcilePostMerge(
   )
   const promotedRevisions: string[] = []
   const skippedDrafts: string[] = []
+  // D05: a draft written against a contract that changed before the merge
+  // is not promoted; its page is marked possibly stale for a rewrite.
+  const outdated = await outdatedDrafts(tenant.id, project.id, drafts)
+  const outdatedDraftIds: string[] = []
   for (const draft of drafts) {
     if (draft.awaitingApproval) continue
+    if (outdated.has(draft.id)) {
+      warnings.push(
+        `Draft ${draft.id} is outdated: its contract changed after it was written.`
+      )
+      outdatedDraftIds.push(draft.id)
+      await mergeRepository.markPageSectionsStale(tenant.id, draft.pageId)
+      continue
+    }
     // The repository validates and merges under the page lock. An earlier
     // version check here would reject mergeable drafts using stale state.
     const promoted = await revisions.publishRevision(
@@ -373,6 +386,7 @@ export async function reconcilePostMerge(
       object: 'projects.docs-merge',
       runId: run.id,
       promotedRevisions,
+      outdatedDrafts: outdatedDraftIds,
       skippedDrafts,
       refreshedSections,
       pendingGeneratedSections: [...new Set(pendingGeneratedSections)],

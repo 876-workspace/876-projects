@@ -67,6 +67,38 @@ export function formatDocsGaps(data: DocsGapsResponse): string {
 }
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
+/**
+ * The entity work of a check (D09): one line per required change with its
+ * publication, missing fields and reason; unrelated gaps as a count that
+ * never blocks (D10).
+ */
+export function requiredChangeLines(data: CheckData): string[] {
+  const changes = data.requiredChanges ?? []
+  const gaps = data.unrelatedGaps ?? { count: 0, items: [] }
+  const lines = changes.map((change) => {
+    const publication = change.publication.exists
+      ? change.publication.slug
+      : `${change.publication.slug} (not provisioned yet; docs.write provisions it)`
+    const fields = change.missingFields.length
+      ? `; missing ${change.missingFields.join(', ')}`
+      : ''
+    const done = change.satisfied ? ' [draft saved]' : ''
+    return `${change.action} ${change.entityKey} in ${publication}${fields}${done}\n  ${change.reason}`
+  })
+  if (changes.length)
+    lines.unshift(
+      `Required documentation: ${changes.length} change${changes.length === 1 ? '' : 's'}${data.completionBlocked ? '; completion is blocked until each has a draft' : ''}.`
+    )
+  if (gaps.count)
+    lines.push(
+      `Unrelated gaps (do not block this change): ${gaps.count}, for example ${gaps.items
+        .slice(0, 3)
+        .map((gap) => gap.entityKey)
+        .join(', ')}.`
+    )
+  return lines
+}
+
 export function formatDocsCheck(data: CheckData): string {
   const depth = data.depth ?? 'standard'
   const requirements = data.requirements ?? []
@@ -133,6 +165,7 @@ export function formatDocsCheck(data: CheckData): string {
           : ''
       return `[${r.tier}] ${r.label}${stateSuffix} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
     }),
+    ...requiredChangeLines(data),
     ...rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
     ...decisionLines,
@@ -460,6 +493,17 @@ export function registerDocsUnitTools(
         ...(executionId ? { executionId } : {}),
         ...(args.noImpact?.length ? { noImpact: args.noImpact } : {}),
       }
+      // D05: discovery runs first, so the check maps changed paths to the
+      // entities it just stored. Only sessions that may write docs store them.
+      const contracts =
+        workerDocsWriteCapability(config) ||
+        !requireWriteCapability(config, 'documentation.manage', {
+          projectId: ref,
+        })
+          ? await discoverAndPostContracts(client, config, ref, directory, {
+              changedPaths: paths.map((entry) => entry.path),
+            })
+          : null
       let result = await client.docs.checkUnits(config.organizationId, ref, {
         paths,
         ...extra,
@@ -487,16 +531,6 @@ export function registerDocsUnitTools(
       }
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
-      // Contracts are stored only by sessions that may write docs.
-      const contracts =
-        workerDocsWriteCapability(config) ||
-        !requireWriteCapability(config, 'documentation.manage', {
-          projectId: ref,
-        })
-          ? await discoverAndPostContracts(client, config, ref, directory, {
-              changedPaths: paths.map((entry) => entry.path),
-            })
-          : null
       return toolSuccess(
         `${formatDocsCheck(data)}${contracts ? `\n${contracts}` : ''}${await docsRequirementLine(client, config, runId)}`,
         data
