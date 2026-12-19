@@ -7,6 +7,7 @@ export const GALLERY_SECTIONS = [
   { id: 'lists', label: 'Lists' },
   { id: 'records', label: 'Records' },
   { id: 'states', label: 'States' },
+  { id: 'pwa', label: 'Install and offline' },
 ] as const
 
 export type GallerySectionId = (typeof GALLERY_SECTIONS)[number]['id']

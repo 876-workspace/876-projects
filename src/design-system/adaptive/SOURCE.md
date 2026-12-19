@@ -38,6 +38,9 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
 | `adaptive/resource-list/` | `adaptive/resource-list/` | Phase 4 |
 | `adaptive/record-detail/` | `adaptive/record-detail/` | Phase 5 |
+| `adaptive/pwa/` | `adaptive/pwa/` | Phase 7 |
+| `app/api/vitals/route.ts` (and its test) | `app/api/vitals/route.ts` | Phase 7 |
+| `components/ui/components/service-worker-registration.tsx` (and its test) | `packages/ui/src/components/service-worker-registration.tsx` | Phase 7 (adds `updateMode` and `onlineMode`; same `/sw.js` registration and development cleanup as before) |
 | `design-system/layout/app-shell.tsx` | `design-system/layout/app-shell.tsx` | Phase 3 (document scroll on compact, Console D07) |
 | `design-system/layout/page.tsx` | `design-system/layout/page.tsx` | Phase 3 (`PageBack` declares the top bar's back target; no fixed back button) |
 
@@ -71,7 +74,7 @@ These are the only edits allowed inside copied layer files (D05). Apply them aft
 | `@876/core/utils` | `@/lib/utils` |
 | `@876/ui/<path>` | `@/components/ui/<path>` |
 
-Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`, `record-detail/*`, `app/dev/adaptive/_sections/records-section.tsx`.
+Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`, `record-detail/*`, `app/dev/adaptive/_sections/records-section.tsx`, `pwa/*` (also `@876/ui/service-worker-registration` → `@/components/ui/components/service-worker-registration`, where Projects keeps that file).
 
 ## Intentional differences
 
@@ -93,6 +96,10 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `app/dev/adaptive/_sections/records-section.tsx`, `tests/ui/projects/adaptive/records.spec.ts` | Issue and project fixtures (Edit, Archive and Delete; Comment and Assign as quick actions) instead of users and organizations (Ban, Purge, Sessions); icons are created once at module scope; the signed-in block of the spec is left out. | Console's fixtures are Console records. Projects has no signed-in Playwright helper yet. |
 | `components/ui/components/sidebar.tsx` (Projects' own copy of `@876/ui/sidebar`) | Reads `useIsCompact()` instead of `useIsMobile()`. | Phase 6 deletes `useIsMobile` (plan scope item 2). |
 | `theme/phone.css` | Projects' file keeps its phone list row (`.ds-mrow`) and page-title button rules; the old tab bar, title bar, capsule and page-column rules are gone, as in Console. | Projects' `DataTable` still draws phone rows from those rules. |
+| `adaptive/pwa/install-hint.tsx` (and its test) | The card reads "Add Projects to your Home Screen" and "Open Projects from your Home Screen". | User-visible copy; re-apply after each sync. |
+| `app/api/vitals/route.ts` | Imports `apiError` and `apiSuccess` from `@876/projects/shared/core/api` instead of `@876/core/api`; the test's sample route is an issue page. | Projects' API helpers live there. |
+| `app/dev/adaptive/_sections/pwa-section.tsx`, `tests/ui/projects/adaptive/pwa.spec.ts` | No Reduce visual effects toggle; no manifest test; the theme-colour and worker tests open `/login`, the offline test `/issues`, and the dark theme colour is Projects' `#111214`. | Projects has no such toggle, and its manifest is out of this plan's scope. |
+| `components/shell/workspace-announcement-region.tsx` | Passes `watchUpdates={false}` and `watchConnectivity={false}` to `AnnouncementRegion`. | `UpdatePrompt` and `OfflineBanner` replace the region's update and offline bars (Brief 07). |
 | `app/layout.tsx`, `app/(app)/layout.tsx` | `EnvironmentScript` in the root `<head>`; `EnvironmentProvider` around the signed-in `Shell`, seeded by `resolveInitialEnvironment()`. | Same placement as Console's root and `(app)` layouts (Console D03). |
 
 ## Tokens added to `theme/tokens.css` (D04)
