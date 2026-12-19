@@ -74,7 +74,14 @@ async function main() {
     const repository = process.env.GITHUB_REPOSITORY
     const number = event.pull_request.number
     const gh = (path) =>
-      JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }))
+      JSON.parse(
+        execFileSync('gh', ['api', path], {
+          encoding: 'utf8',
+          // A page of 100 files carries every patch, which passes the 1 MB
+          // default for large generated changes.
+          maxBuffer: 256 * 1024 * 1024,
+        })
+      )
     const pr = gh(`repos/${repository}/pulls/${number}`)
     const files = []
     for (let page = 1; ; page++) {
