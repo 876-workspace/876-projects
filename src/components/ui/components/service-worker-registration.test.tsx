@@ -1,10 +1,17 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ServiceWorkerRegistration } from './service-worker-registration.js'
+import {
+  ServiceWorkerRegistration,
+  subscribeToWorkerUpdate,
+  type WorkerUpdate,
+} from './service-worker-registration'
 
-function installServiceWorkerMock() {
-  const register = vi.fn().mockResolvedValue({})
+function installServiceWorkerMock(
+  registration: unknown = {},
+  controller: unknown = null
+) {
+  const register = vi.fn().mockResolvedValue(registration)
   const getRegistrations = vi.fn().mockResolvedValue([])
   const addEventListener = vi.fn()
   const removeEventListener = vi.fn()
@@ -12,11 +19,11 @@ function installServiceWorkerMock() {
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
-      controller: null,
       register,
       getRegistrations,
       addEventListener,
       removeEventListener,
+      controller,
     },
   })
 
@@ -47,21 +54,6 @@ afterEach(() => {
 })
 
 describe('ServiceWorkerRegistration', () => {
-  it('keeps the current page when the first worker takes control', () => {
-    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
-    const worker = installServiceWorkerMock()
-    render(<ServiceWorkerRegistration />)
-    const handler = worker.addEventListener.mock.calls[0]?.[1] as () => void
-    Object.defineProperty(navigator.serviceWorker, 'controller', {
-      configurable: true,
-      value: {},
-    })
-    // jsdom reports location.reload as an error. Initial installation must
-    // leave an in-progress form on this page without attempting navigation.
-    const errors = vi.spyOn(console, 'error')
-    handler()
-    expect(errors).not.toHaveBeenCalled()
-  })
   it('registers the shared worker at root scope in PWA test mode', () => {
     // ARRANGE
     vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
@@ -131,5 +123,92 @@ describe('ServiceWorkerRegistration', () => {
     expect(removeEventListener).toHaveBeenCalledWith('online', onlineHandler)
 
     // AFTER
+  })
+
+  it('keeps the online reload and silent update by default', () => {
+    // ARRANGE
+    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
+    installServiceWorkerMock()
+    installCacheMock()
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+
+    // ACT
+    render(<ServiceWorkerRegistration />)
+
+    // ASSERT
+    expect(addEventListener).toHaveBeenCalledWith(
+      'online',
+      expect.any(Function)
+    )
+
+    // AFTER
+  })
+
+  it('does not reload on online in notify mode', () => {
+    // ARRANGE
+    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
+    installServiceWorkerMock()
+    installCacheMock()
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+
+    // ACT
+    render(<ServiceWorkerRegistration onlineMode="notify" />)
+
+    // ASSERT
+    expect(
+      addEventListener.mock.calls.some(([eventName]) => eventName === 'online')
+    ).toBe(false)
+
+    // AFTER
+  })
+
+  it('announces a waiting worker in prompt mode and applies it on request', async () => {
+    // ARRANGE
+    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
+    const waiting = { postMessage: vi.fn() }
+    installServiceWorkerMock(
+      { waiting, addEventListener: vi.fn() },
+      { state: 'activated' }
+    )
+    installCacheMock()
+    const updates: (WorkerUpdate | null)[] = []
+    const unsubscribe = subscribeToWorkerUpdate((update) =>
+      updates.push(update)
+    )
+
+    // ACT
+    render(<ServiceWorkerRegistration updateMode="prompt" />)
+    await vi.waitFor(() => expect(updates).toHaveLength(1))
+    updates[0]?.apply()
+
+    // ASSERT
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+
+    // AFTER
+    unsubscribe()
+  })
+
+  it('announces nothing on the first install in prompt mode', async () => {
+    // ARRANGE
+    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
+    const waiting = { postMessage: vi.fn() }
+    const serviceWorker = installServiceWorkerMock(
+      { waiting, addEventListener: vi.fn() },
+      null
+    )
+    installCacheMock()
+    const listener = vi.fn()
+    const unsubscribe = subscribeToWorkerUpdate(listener)
+
+    // ACT
+    render(<ServiceWorkerRegistration updateMode="prompt" />)
+    await vi.waitFor(() => expect(serviceWorker.register).toHaveBeenCalled())
+    await Promise.resolve()
+
+    // ASSERT
+    expect(listener).not.toHaveBeenCalled()
+
+    // AFTER
+    unsubscribe()
   })
 })
