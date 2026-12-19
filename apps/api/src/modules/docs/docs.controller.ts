@@ -11,7 +11,11 @@ import {
 } from '@876/projects/contracts'
 import * as unitsService from './docs.units.js'
 import { initDocs as initDocsService } from './docs.init.js'
-import { docsInitInputSchema } from '@876/projects/contracts'
+import { upsertContracts as upsertContractsService } from './docs.contracts.js'
+import {
+  docsContractsInputSchema,
+  docsInitInputSchema,
+} from '@876/projects/contracts'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
@@ -631,6 +635,18 @@ export async function initDocs(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       docsInitInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function upsertContracts(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await upsertContractsService(
+      params.organizationId,
+      params.projectId,
+      docsContractsInputSchema.parse(req.body)
     )
   )
 }

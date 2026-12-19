@@ -41,6 +41,8 @@ export const docsDiscoverySettingsSchema = z.strictObject({
     .default({}),
   sourceRoots: z.array(repositoryPath).max(100).default([]),
   excludedPaths: z.array(repositoryPath).max(200).default([]),
+  /** OpenAPI files to read, for services such as FastAPI that export a spec (D07). */
+  openapiFiles: z.array(repositoryPath).max(50).default([]),
   /** Package path to SDK classification: `sdk` forces an SDK, `not-sdk` rules it out. */
   sdkOverrides: z
     .record(repositoryPath, z.enum(['sdk', 'not-sdk']))

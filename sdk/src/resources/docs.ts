@@ -10,6 +10,10 @@ import {
   docsInitResultSchema,
 } from '../types/docs-init.js'
 import {
+  docsContractsInputSchema,
+  docsContractsResultSchema,
+} from '../types/docs-contracts.js'
+import {
   errorAnnotationInputSchema,
   errorAnnotationResultSchema,
   type ErrorAnnotationInput,
@@ -227,6 +231,24 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsInitResultSchema
+      )
+    },
+    /** Store the contracts a discovery run found in a linked repository (D05). */
+    upsertContracts(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsContractsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/contracts`,
+          body: docsContractsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsContractsResultSchema
       )
     },
     checkUnits(

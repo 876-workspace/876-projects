@@ -40,6 +40,7 @@ export const BUILT_IN_DOCS_POLICY = {
     adapters: {},
     sourceRoots: [],
     excludedPaths: [],
+    openapiFiles: [],
     sdkOverrides: {},
   },
   agentRights: { draft: true, publish: false },
