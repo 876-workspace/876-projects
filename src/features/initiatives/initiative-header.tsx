@@ -3,10 +3,7 @@
 import { useState } from 'react'
 import type { Initiative } from '@876/projects/contracts'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { SparklesIcon } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
-import { IconTile } from '@/design-system/primitives/icon-tile'
 import { request } from '@/lib/client/request'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
 import {
@@ -246,22 +243,6 @@ export function InitiativeHeader({
 
       {canEdit ? (
         <div className="flex flex-col gap-3">
-          <DetailHero
-            icon={
-              <IconTile tone="amber" variant="solid" size="xl">
-                <SparklesIcon aria-hidden="true" />
-              </IconTile>
-            }
-            title={base.name}
-            status={
-              base.health === 'at-risk' || base.health === 'off-track' ? (
-                <Badge tone={initiativeHealthTone(base.health)}>
-                  {HEALTH_LABEL[base.health]}
-                </Badge>
-              ) : undefined
-            }
-            description={base.summary ?? undefined}
-          />
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Name</span>
             <Input
@@ -322,17 +303,9 @@ export function InitiativeHeader({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <DetailHero
-            responsive
-            iconDesktop="hide"
-            icon={
-              <IconTile tone="amber" variant="solid" size="xl">
-                <SparklesIcon aria-hidden="true" />
-              </IconTile>
-            }
-            title={base.name}
-            description={base.summary ?? undefined}
-          />
+          {base.summary ? (
+            <p className="text-fg text-small leading-6">{base.summary}</p>
+          ) : null}
           {base.description ? (
             <p className="text-fg text-small [overflow-wrap:anywhere] whitespace-pre-wrap">
               {base.description}

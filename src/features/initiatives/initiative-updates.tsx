@@ -1,6 +1,9 @@
 'use client'
 
-import { UpdateChangeFactsPanel, UpdateChangePreview } from '@/features/projects/overview/update-change-facts'
+import {
+  UpdateChangeFactsPanel,
+  UpdateChangePreview,
+} from '@/features/projects/overview/update-change-facts'
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -232,9 +235,11 @@ export function InitiativeUpdates({
           {update.body}
         </p>
       ) : null}
-      {isDraft
-        ? canEdit && <UpdateChangePreview endpoint={`${base}/change-preview`} />
-        : <UpdateChangeFactsPanel facts={update.changeFacts} />}
+      {isDraft ? (
+        canEdit && <UpdateChangePreview endpoint={`${base}/change-preview`} />
+      ) : (
+        <UpdateChangeFactsPanel facts={update.changeFacts} />
+      )}
       {isDraft ? (
         canEdit ? (
           <Button
