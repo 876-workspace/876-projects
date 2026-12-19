@@ -1381,6 +1381,29 @@ describe('delegated hook session authority', () => {
     ).toBe(false)
   })
 
+  it('lets a worker that may write docs post discovered contracts for its project only', async () => {
+    const call = (projectId: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_contracts',
+        method: 'POST',
+        route: '/projects/:projectId/docs/contracts',
+        params: { projectId },
+        body: { commit: 'abc', entities: [] },
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('project')).toBe(true)
+    expect(await call('other-project')).toBe(false)
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(await call('project')).toBe(false)
+  })
+
   it('enforces scopePaths for an implementation worker that has them', async () => {
     verify.mockResolvedValue({
       data: {

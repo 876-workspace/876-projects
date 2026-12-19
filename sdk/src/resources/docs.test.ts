@@ -275,6 +275,45 @@ describe('documentation unit resource', () => {
       expect.anything()
     )
   })
+  it('stores discovered contracts through the docs contracts route', async () => {
+    const body = {
+      commit: 'abc',
+      containers: ['sdk'],
+      entities: [
+        {
+          key: 'sdk-method:sdk/issues.list',
+          kind: 'sdk-method' as const,
+          name: 'issues.list',
+          adapter: 'typescript-sdk',
+          container: 'sdk',
+          symbol: { path: 'sdk/src/resources/issues.ts', name: 'list' },
+          fingerprint: 'fp1:a',
+          relations: [
+            {
+              type: 'implements' as const,
+              toKey: 'endpoint:api/GET /v1/issues',
+            },
+          ],
+        },
+      ],
+    }
+    await resource.upsertContracts('org_1', 'prj_1', body)
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/contracts',
+        body,
+      }),
+      expect.anything()
+    )
+    expect(() =>
+      resource.upsertContracts('org_1', 'prj_1', {
+        commit: 'abc',
+        entities: [{ ...body.entities[0]!, kind: 'module' as never }],
+      })
+    ).toThrow()
+  })
   it('writes bounded units through the same docs resource', async () => {
     const body = {
       batchId: 'b',

@@ -18,6 +18,7 @@ export function effectiveDocsPolicy(
       adapters: {},
       sourceRoots: [],
       excludedPaths: [],
+      openapiFiles: [],
       sdkOverrides: {},
     },
     agentRights: { draft: true, publish: false },

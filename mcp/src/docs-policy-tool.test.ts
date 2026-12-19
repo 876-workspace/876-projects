@@ -21,6 +21,7 @@ const policy: DocsEffectivePolicy = {
     adapters: {},
     sourceRoots: [],
     excludedPaths: [],
+    openapiFiles: [],
     sdkOverrides: {},
   },
   agentRights: { draft: true, publish: false },
