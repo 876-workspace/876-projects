@@ -1,12 +1,18 @@
 # Developer documentation publications and source discovery
 
+Project: PROJ
+Issue: PROJ-408
+Goal: API and SDK documentation coverage
+
+Owner, 2026-12-19: plan approved, including the `DocsPageRelease` rename; create the phase Issues, write every Brief and Decision, import, and start Phase 1.
+
 ## Summary
 
 Docs in 876 Projects already have most of the plumbing: page revisions with branch and merge tracking, page templates for endpoints, SDK methods and errors, doc sets such as "API reference" and "SDK reference", collectors for OpenAPI, TypeDoc, Prisma and the 876 error registry, coverage and gaps. Three things are missing, and they explain what the owner sees:
 
 1. **Nothing inventories the software.** Requirements fire only when a changed path matches a regex in `sdk/src/docs-rules.ts`. A service nobody has touched since the rules were added has no requirements, no entities, no gaps and no pages. On 2026-12-19, 876 Storage (`STO`) and 876 Billing (`BILL`) each had zero software entities and zero docs gaps.
 2. **Endpoints, SDK methods and errors are not entities.** `SoftwareEntity.kind` has no `api-endpoint`, `sdk`, `sdk-method`, `type` or `error`. They exist only as page unit kinds, so coverage can never count "40 of 100 SDK methods documented".
-3. **Docs are a final phase run by another worker, and that worker cannot save.** The charter tells every plan to end with a Gemini docs phase. Delegation accepts `documentation.propose` for docs Briefs, but `docs.write` requires `documentation.manage`. That is the CRM failure.
+3. **Docs are a final phase run by another worker, and implementation workers cannot save docs.** The charter tells every plan to end with a Gemini docs phase. PROJ-329 (`8fa6b4688`) let documentation Briefs write with `documentation.propose`, which fixed the CRM failure for docs workers. Implementation Briefs are still refused, by `documentationBriefWriteCapability` in `mcp/src/authorization.ts` and by the `POST /projects/:projectId/docs/units` rule in `apps/api/src/modules/delivery/delivery.worker-authorization.ts`, and a propose-only write publishes at once instead of staying a draft until merge.
 
 This plan extends the existing Docs module. It adds no second documentation system. It stays on the current release line: Projects is pre-launch, so nothing here is versioned and old paths are replaced, not kept beside new ones.
 
@@ -65,7 +71,7 @@ All paths are in this repository unless marked as the 876 monorepo. Observed on 
 | `docs.write`, `docs.init`, `docs.archive`, `docs.restore`, `docs.delete` | `documentation.manage` |
 | `docs.collect_reference`, `docs.annotate_error` | `documentation.manage`, orchestrator only |
 
-`apps/api/src/modules/delivery/delivery.delegation-service.ts` launches a docs Brief when the worker holds `documentation.propose` or `documentation.manage`. With only `documentation.propose`, the worker starts, writes pages and is refused at `docs.write`. No workflow accepts `documentation.propose`.
+Workers hold `documentation.propose` by default (`WORKER_CAPABILITIES`, `sdk/src/agent-authority.ts`). Since PROJ-329, `docs.write` accepts it for documentation Briefs only, at the MCP layer (`documentationBriefWriteCapability`) and on the server (`delivery.worker-authorization.ts`). Implementation Briefs fall through to `documentation.manage` and are refused. Accepted writes publish immediately unless the `docs.approval` preference is on; `reconcilePostMerge` (`apps/api/src/modules/docs/docs.merge.ts`) already promotes Run drafts after merge.
 
 ### Reader and settings
 
@@ -148,41 +154,41 @@ Drafts already carry `runId`, `branch`, `pullRequestUrl` and `mergeRevision` on 
 
 ### Permissions
 
-Keep the three existing capabilities and give `documentation.propose` a write path: `docs.write` in draft mode accepts `documentation.propose`, publishing requires `documentation.manage`. Delegated implementation workers receive `documentation.propose` for their project by default. A preflight at launch refuses a Brief whose docs duties need a capability the worker lacks. The CRM case becomes a regression test.
+Keep the three existing capabilities. Any worker holding `documentation.propose` writes docs for its project, whatever the Brief kind. Those writes stay Run drafts and are promoted by `reconcilePostMerge` after merge; `documentation.manage` publishes directly. The CRM case becomes a regression test.
 
 ## Phases
 
-| Phase | Name | Depends on |
-| --- | --- | --- |
-| 1 | Draft writes for delegated workers | none |
-| 2 | Publications built from doc sets | none |
-| 3 | Organization and project documentation settings | 2 |
-| 4 | Contract entity kinds and canonical keys | none |
-| 5 | TypeScript SDK and HTTP route discovery | 4 |
-| 6 | Error catalog entities and error discovery | 4 |
-| 7 | Publication-based Docs landing page | 2 |
-| 8 | Stripe-style API reference reader | 5, 7 |
-| 9 | Stripe-style SDK reference reader with types | 5, 7 |
-| 10 | Error reference and coverage views | 6, 7 |
-| 11 | Entity-aware docs check and publish receipts | 3, 5, 6 |
-| 12 | Docs in implementation, completion and guidance | 1, 11 |
-| 13 | Agent and CLI access to references | 8, 9, 10 |
-| 14 | Projects, Storage and Billing references | 12, 13 |
-| 15 | Core, Invoice, CRM and Work references | 14 |
+| Phase | Name | Issue | Brief | Depends on |
+| --- | --- | --- | --- | --- |
+| 1 | Implementation worker documentation drafts | PROJ-961 | 01 | none |
+| 2 | Documentation publications | PROJ-971 | 02 | none |
+| 3 | Organization and project documentation settings | PROJ-962 | 03 | 2 |
+| 4 | Software entities for endpoints, SDK methods, types and errors | PROJ-972 | 04 | none |
+| 5 | SDK and HTTP route discovery from source | PROJ-963 | 05 | 4 |
+| 6 | Error catalog discovery | PROJ-964 | 06 | 4, 5 |
+| 7 | Docs tab lists publications | PROJ-973 | 07 | 2, 3 |
+| 8 | Stripe-style API reference reader | PROJ-965 | 08 | 5, 7 |
+| 9 | Stripe-style SDK reference reader | PROJ-966 | 09 | 5, 7 |
+| 10 | Error reference and documentation coverage views | PROJ-967 | 10 | 6, 7 |
+| 11 | Docs check based on discovered entities | PROJ-974 | 11 | 3, 5, 6 |
+| 12 | Documentation duties in implementation and Issue completion | PROJ-975 | 12 | 1, 11 |
+| 13 | Documentation reference commands in the CLI and MCP | PROJ-968 | 13 | 8, 9, 10 |
+| 14 | Write the Projects, Storage and Billing references | PROJ-969 | 14 | 12, 13 |
+| 15 | Write the Core, Invoice, CRM and Work references | PROJ-970 | 15 | 14 |
 
-Phase 1 ships first and on its own so workers stop losing docs while the rest is built. Phases 2, 4 and 1 can run in parallel.
+Phase 1 ships first, in its own pull request to `main`, so implementation workers can save drafts while the rest is built. Phases 2 to 15 use the integration branch `feat/documentation-publications`, with one branch and pull request per phase into it, and one pull request to `main` when the delivery is complete. Phases 2 and 4 can run beside Phase 1. Full Briefs are in `briefs/`; the sections below summarise each phase.
 
-### Phase 1: Draft writes for delegated workers
+### Phase 1: Implementation worker documentation drafts
 
-`docs.write` with drafts accepts `documentation.propose`; publish stays on `documentation.manage`. Delegation grants `documentation.propose` on the worker's project by default and preflights docs duties. Write receipts (page, revision, state) are returned and recorded on the execution report.
+Any worker with `documentation.propose` writes docs for its project, whatever the Brief kind. Writes without `documentation.manage` stay Run drafts with `draft` receipts until `reconcilePostMerge` promotes them.
 
 Acceptance criteria:
 
-- [ ] A worker holding only `documentation.propose` saves a draft revision with `docs.write`.
-- [ ] The same worker is refused when it asks to publish.
-- [ ] A regression test reproduces the CRM Requests case (17 units, propose only) and passes.
+- [ ] An implementation worker with the default worker capabilities saves draft revisions with `docs.write`.
+- [ ] Its revisions are not published before merge, and post-merge reconcile promotes them.
+- [ ] A regression test reproduces the CRM Requests case and gets `draft` receipts.
 
-### Phase 2: Publications built from doc sets
+### Phase 2: Documentation publications
 
 Add a publication model for the book of pages. Rename today's `DocsPublication` (a publish event) so the word means one thing; see the Decisions table. Migrate every page into a publication from its current set. Provisioning is idempotent on `(project, kind, subject entity)`.
 
@@ -202,7 +208,7 @@ Acceptance criteria:
 - [ ] `docs.check` returns the effective policy.
 - [ ] The Run gate reads the resolved policy, not `off` by default.
 
-### Phase 4: Contract entity kinds and canonical keys
+### Phase 4: Software entities for endpoints, SDK methods, types and errors
 
 Add the six kinds, the canonical key format and the three relation types. Anchor each entity to a `SoftwareBinding`.
 
@@ -212,7 +218,7 @@ Acceptance criteria:
 - [ ] Moving a method to another file keeps its entity.
 - [ ] A removed contract is marked `removed`, not deleted.
 
-### Phase 5: TypeScript SDK and HTTP route discovery
+### Phase 5: SDK and HTTP route discovery from source
 
 TypeScript compiler API adapter for SDK packages; Express mount resolver; Next.js route handlers; OpenAPI import, including FastAPI's generated spec. SDK classification by package metadata, client factory and resource exports, with a manual override in project settings.
 
@@ -223,7 +229,7 @@ Acceptance criteria:
 - [ ] Storage endpoints are recorded from its OpenAPI document.
 - [ ] Utility packages are not classified as SDKs.
 
-### Phase 6: Error catalog entities and error discovery
+### Phase 6: Error catalog discovery
 
 Error entities from the registry, error classes and OpenAPI error responses, linked to endpoints and methods with `raises`. `DocsErrorAnnotation` becomes the error's prose.
 
@@ -232,7 +238,7 @@ Acceptance criteria:
 - [ ] Each error code is one entity, owned by one project.
 - [ ] An endpoint page lists the codes it raises from relations, not hand-written text.
 
-### Phase 7: Publication-based Docs landing page
+### Phase 7: Docs tab lists publications
 
 The project Docs tab lists publications with kind, coverage and last update; missing required publications show as missing. Reuses the existing reader shell and design system.
 
@@ -250,7 +256,7 @@ Acceptance criteria:
 - [ ] Each endpoint has its own link and search hit.
 - [ ] Sections that do not apply say so; none are invented.
 
-### Phase 9: Stripe-style SDK reference reader with types
+### Phase 9: Stripe-style SDK reference reader
 
 Installation, client set-up, configuration, errors, then resources and methods. Method pages show signature, parameter and return types with links to type pages, the endpoint each calls and a TypeScript example.
 
@@ -260,7 +266,7 @@ Acceptance criteria:
 - [ ] Parameter and return types are navigable.
 - [ ] Each method links to its endpoint, and endpoints without a method are flagged.
 
-### Phase 10: Error reference and coverage views
+### Phase 10: Error reference and documentation coverage views
 
 The error catalog with filters; coverage per publication, resource and entity with missing, partial, current, outdated, unverified and excluded counts; saved views reuse the existing resource list.
 
@@ -269,7 +275,7 @@ Acceptance criteria:
 - [ ] Coverage counts come from entities, so an overview page does not mark methods documented.
 - [ ] The same error shows in the catalog, the API errors page, the SDK error page and its endpoints.
 
-### Phase 11: Entity-aware docs check and publish receipts
+### Phase 11: Docs check based on discovered entities
 
 `docs.check` maps changed paths to entities and returns required changes, the template, the publication and unrelated gaps. `docs.write` provisions missing publications. Finalize reconciles drafts against the merge commit and publishes.
 
@@ -278,7 +284,7 @@ Acceptance criteria:
 - [ ] Changing one Storage SDK method requires that method's page and nothing unrelated.
 - [ ] A draft from an unmerged branch is never shown as published.
 
-### Phase 12: Docs in implementation, completion and guidance
+### Phase 12: Documentation duties in implementation and Issue completion
 
 Replace the final-phase rule in `sdk/src/guidance/charter.ts` with the progressive rule, update the delegation and planning skills, add docs receipts to execution reports, and let `required` enforcement hold Issue completion. Then `eight76 guidance sync`.
 
@@ -287,7 +293,7 @@ Acceptance criteria:
 - [ ] No synced instruction file asks for a final docs phase.
 - [ ] An Issue under `required` that changed an endpoint cannot close without its page drafted and validated.
 
-### Phase 13: Agent and CLI access to references
+### Phase 13: Documentation reference commands in the CLI and MCP
 
 `eight76 docs list`, `search`, `reference --kind api|sdk`, `errors`, `coverage`, `check --changed`; matching SDK methods and bounded MCP reads so an agent can read one method without the whole reference.
 
@@ -295,7 +301,7 @@ Acceptance criteria:
 
 - [ ] From the Stormcloud project, an agent reads a Billing SDK method and a Storage endpoint without repository access.
 
-### Phase 14: Projects, Storage and Billing references
+### Phase 14: Write the Projects, Storage and Billing references
 
 Run discovery and write the API, SDK and error references for Projects, Storage and Billing. Projects documents its own Docs module by the same standard.
 
@@ -303,31 +309,29 @@ Acceptance criteria:
 
 - [ ] Each of the three has an API reference, SDK reference and error reference with coverage shown.
 
-### Phase 15: Core, Invoice, CRM and Work references
+### Phase 15: Write the Core, Invoice, CRM and Work references
 
 Same for Core, Invoice (seeded from `apps/invoice/src/lib/api/resource-operations.json` in the monorepo), CRM and Work. Frozen applications are not documented.
 
 ## Decisions
 
-| Decision | Recommended choice |
-| --- | --- |
-| Docs stay in 876 Projects | Yes. Repositories keep only ADRs and glossaries |
-| What a publication is | A typed book of pages; doc sets become publication kinds |
-| Name of today's `DocsPublication` table | `OPEN:` rename it to `DocsPageRelease` so "publication" means the book. Pre-launch, so no alias |
-| Stripe as the default profile | Yes, as a profile in settings, not a sentence in instructions. It shapes pages; it never changes 876 contracts |
-| Contracts are entities | Endpoints, SDKs, methods, types and errors are entities with or without pages |
-| Where discovery runs | On the agent's machine against a commit, as collectors do now. The server never runs repository code |
-| FastAPI support | Through its generated OpenAPI in Phase 5, because Storage is FastAPI |
-| Enforcement modes | `advisory`, `required`, `strict`; scope stays `contracts` or `all`. Default `required` for 876 projects |
-| Worker permissions | `documentation.propose` writes drafts; `documentation.manage` publishes |
-| Who writes docs | The implementation worker, for what it changed. Dedicated docs workers only for backfills such as Phases 14 and 15 |
-| Unrelated gaps | Recorded, never blocking |
+- D01: docs stay in 876 Projects.
+- D02: a publication is a typed book of pages.
+- D03: the publish-event table is renamed to `DocsPageRelease` (owner accepted 2026-12-19).
+- D04: Stripe is a documentation profile, the default for 876 projects.
+- D05: contracts are software entities.
+- D06: discovery runs on the agent machine, statically, against a commit.
+- D07: FastAPI services are read through their OpenAPI document.
+- D08: enforcement modes `advisory`, `required`, `strict` and scope `contracts` or `all`; default `required`.
+- D09: `documentation.propose` writes drafts, `documentation.manage` publishes.
+- D10: implementation workers document what they change.
+- D11: one canonical record per error code.
 
 ## Changes from the draft plan
 
 - Reuses the existing revision model: branch, PR, merge and approval fields already exist, so branch-aware drafts are not a new phase.
 - Reuses doc sets, templates, collectors, coverage and gaps instead of proposing them as new.
-- Names the real permission bug (propose accepted at launch, manage required at write) instead of proposing eight new capabilities.
+- Names the remaining permission gap (implementation workers refused, propose-only writes published before merge) instead of proposing eight new capabilities. The CRM failure for documentation Briefs was already fixed by PROJ-329.
 - Moves FastAPI from future work into Phase 5.
 - Cuts 20 phases to 15 by folding work that already exists.
 - Drops "V2": this is the first release line.
@@ -337,3 +341,7 @@ Same for Core, Invoice (seeded from `apps/invoice/src/lib/api/resource-operation
 - Stormcloud's own SDK and API. Its references will follow this standard when it is built.
 - A separate docs site or docs folders in repositories.
 - Rewriting any SDK or API to look like Stripe's.
+
+## Checks
+
+Scoped tests per phase, run by the worker and repeated by the orchestrator on the diff's test files. One typecheck of the repository at the end of the delivery. One deploy after the last code phase merges, by the Projects release owner.
