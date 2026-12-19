@@ -66,12 +66,12 @@ function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
 }
 
 describe('IssueHeader', () => {
-  it('renders breadcrumb, title, meta, and actions', () => {
+  it('renders title, meta, Edit, and the inline controls', () => {
     const markup = renderToStaticMarkup(
       <IssueHeader
         issue={makeIssue()}
-        editHref="/issues/CONSOLE-2/edit"
-        actions={<button type="button">Follow</button>}
+        canEdit
+        controls={<button type="button">Follow</button>}
       />
     )
 
