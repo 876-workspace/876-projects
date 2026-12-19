@@ -16,6 +16,27 @@ export const catalogEntryParamsSchema = z.strictObject({
   key: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
 })
 
+export const MODEL_PRICES_BATCH_MAX = 100
+
+export const catalogModelPricesQuerySchema = z.strictObject({
+  models: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) =>
+      value
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean)
+    )
+    .pipe(
+      z
+        .array(z.string().max(AI_MODEL_KEY_MAX))
+        .min(1)
+        .max(MODEL_PRICES_BATCH_MAX)
+    ),
+})
+
 export const harnessModelEntryParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   id: z.string().trim().min(1).max(200),

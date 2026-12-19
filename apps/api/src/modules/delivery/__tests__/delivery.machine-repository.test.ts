@@ -43,6 +43,7 @@ const input = {
   tokenHash: 'hash-only',
   presentedHash: 'presented-hash',
   credentialId: 'credential',
+  ownerUserId: null,
   now: 1000n,
 }
 beforeEach(() => {
@@ -59,6 +60,20 @@ beforeEach(() => {
 })
 
 describe('delivery.machine repository', () => {
+  it('coalesces an empty heartbeat while the previous sample is fresh', async () => {
+    const machine = {
+      lastHeartbeatAt: 9995n,
+      sampledAt: null,
+      inventories: null,
+    }
+    tx.machine.findUnique.mockResolvedValue(machine)
+    expect(await recordMachineHeartbeat('tenant', 'machine', {}, 10_000n)).toBe(
+      machine
+    )
+    expect(tx.machine.update).not.toHaveBeenCalled()
+    expect(tx.runDispatchItem.findMany).not.toHaveBeenCalled()
+  })
+
   it('reconciles an orphan on a machine heartbeat without a live view request', async () => {
     tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
     tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
@@ -91,7 +106,8 @@ describe('delivery.machine repository', () => {
 
   it('serializes first enrollment and stores only the supplied hash', async () => {
     expect(await enrollMachine(input)).toBe('enrolled')
-    expect(tx.$executeRaw).toHaveBeenCalledOnce()
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2)
+    expect(tx.$executeRaw.mock.calls.map((call) => call[1])).toEqual(['tenant:machine-enroll', 'tenant:machine'])
     expect(tx.machine.findUnique).toHaveBeenCalledWith({
       where: { tenantId_id: { tenantId: 'tenant', id: 'machine' } },
     })

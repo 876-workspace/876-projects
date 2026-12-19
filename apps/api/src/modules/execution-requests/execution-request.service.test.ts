@@ -18,8 +18,7 @@ const mocks = vi.hoisted(() => {
       findMany: vi.fn(),
     },
     execution: {
-      count: vi.fn(),
-      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     executionRuntimeBinding: {
       findMany: vi.fn(),
@@ -78,8 +77,7 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.machine.findMany.mockResolvedValue([])
-    mocks.tx.execution.count.mockResolvedValue(0)
-    mocks.tx.execution.findFirst.mockResolvedValue(null)
+    mocks.tx.execution.findMany.mockResolvedValue([])
     mocks.tx.executionRuntimeBinding.findMany.mockResolvedValue([])
     mocks.tx.issueClaim.findFirst.mockResolvedValue(null)
     mocks.tx.issueClaim.findMany.mockResolvedValue([])
@@ -138,12 +136,15 @@ describe('execution-request.service (PROJ-246)', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([waitingRow])
     if (!join) {
-      mocks.tx.issueClaim.findFirst.mockImplementationOnce(
-        async ({ where }) => {
-          if (where.executionId?.notIn.includes(claimExecutionId)) return null
-          return { harnessKey: 'codex', machineId: 'mch_other' }
-        }
-      )
+      mocks.tx.issueClaim.findMany.mockResolvedValueOnce([
+        {
+          issueId: 'iss_1',
+          runId: 'run_other',
+          executionId: claimExecutionId,
+          harnessKey: 'codex',
+          machineId: 'mch_other',
+        },
+      ])
     }
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
 
@@ -160,7 +161,7 @@ describe('execution-request.service (PROJ-246)', () => {
     )
 
     if (join) {
-      expect(mocks.tx.issueClaim.findFirst).not.toHaveBeenCalled()
+      expect(mocks.tx.issueClaim.findMany).not.toHaveBeenCalled()
     }
     const expectedUpdate = admitted
       ? { state: 'reserved', reasonCode: null }
@@ -171,6 +172,52 @@ describe('execution-request.service (PROJ-246)', () => {
         data: expect.objectContaining(expectedUpdate),
       })
     )
+  })
+
+  it('uses a fixed number of gate queries for 20 dependent requests', async () => {
+    const waiting = Array.from({ length: 20 }, (_, index) => ({
+      id: `item_${index}`,
+      tenantId,
+      runId: 'run_child',
+      parentExecutionId: 'agex_parent',
+      issueId: `issue_${index}`,
+      taskId: `execution_${index}`,
+      spec: {
+        after: ['finished_dependency'],
+        repository: 'repo',
+        branch: 'main',
+        scopePaths: ['src'],
+      },
+      state: 'requested',
+      memoryMb: 1500,
+      attemptCount: 0,
+      createdAt: BigInt(now - 30),
+    }))
+    mocks.tx.runDispatchItem.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(waiting)
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
+
+    await claimExecutionRequest(
+      tenantId,
+      'mch_1',
+      {
+        capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+        live: [],
+        holds: [],
+      },
+      now
+    )
+
+    // Previously each eligible row queried dependencies, execution, Issue
+    // claims and scope claims separately (80 ORM calls for these fixtures).
+    expect(mocks.tx.execution.findMany).toHaveBeenCalledTimes(2)
+    expect(mocks.tx.issueClaim.findMany).toHaveBeenCalledTimes(1)
+    const queuedWrites = mocks.tx.runDispatchItem.updateMany.mock.calls.filter(([arg]) => arg.data.reasonCode === 'MACHINE_AT_CAPACITY')
+    expect(queuedWrites).toHaveLength(1)
+    expect(queuedWrites[0]?.[0].where.id.in).toHaveLength(19)
   })
 
   it('canonicalizes duplicate machine rows on the board and rolls aliased requests onto the active online machine', async () => {
@@ -1460,7 +1507,12 @@ describe('execution-request.service (PROJ-246)', () => {
       tenantId,
       'mch_hz',
       {
-        capacity: { maxWorkers: 2, availableMb: 0, pressure: 90, observedMemoryMb: 600 },
+        capacity: {
+          maxWorkers: 2,
+          availableMb: 0,
+          pressure: 90,
+          observedMemoryMb: 600,
+        },
         live: [{ key: 'agex_managed', pid: 100 }],
         holds: [],
         keys: ['agex_wait'],

@@ -3,7 +3,11 @@
   "name": "876-projects-api",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public",
+    "fetch_redirect_error"
+  ],
   "alias": {
     // `server-only` throws outside a React Server build.
     "server-only": "./src/worker-empty.js",

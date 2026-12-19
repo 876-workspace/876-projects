@@ -243,6 +243,33 @@ describe('updateProcessRuntime', () => {
     expect(updateData).not.toHaveProperty('authority')
   })
 
+  it('coalesces a repeated heartbeat while preserving runtime changes', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValue({
+      id: 'agex_running',
+      status: 'running',
+      runtimeBinding: {
+        executionId: 'agex_running',
+        runtimeStatus: 'running',
+        heartbeatAt: 200n,
+        runtimeUpdatedAt: 100n,
+      },
+    })
+    const heartbeat = {
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_running',
+      heartbeat: true as const,
+      updatedAt: 205n,
+    }
+    expect(await updateProcessRuntime(heartbeat)).toEqual({
+      kind: 'updated',
+      runtimeStatus: 'running',
+    })
+    expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+    await updateProcessRuntime({ ...heartbeat, metadata: { changed: true } })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledOnce()
+  })
+
   it('allows metadata.t3Stopped updates on exited bindings while still rejecting exited heartbeats', async () => {
     mocks.tx.execution.findFirst.mockResolvedValue({
       id: 'agex_exited',

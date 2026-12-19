@@ -321,7 +321,7 @@ describe('transcript attacher', () => {
 
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookEvents.length >= 2 && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => queued.length === 1)
 
     expect(registered).toEqual([
@@ -518,7 +518,7 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => tmuxHooks >= 1 && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registered.length === 1)
     expect(registered[0]).toMatchObject({
       executionId: 'exe_tmux',
@@ -591,7 +591,7 @@ describe('transcript attacher', () => {
     await attacher.reconcile({ table, processes })
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => subagentHookSeen && vi.getTimerCount() >= 4)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() =>
       queued.some((e) => e.safeAttributes.nativeAgentId === 'sub77')
     )
@@ -749,7 +749,7 @@ describe('transcript attacher', () => {
 
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookCalls >= 3 && vi.getTimerCount() >= 5)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(
       () =>
         registered.some((r) => r.externalSessionId === 'cx-target') &&
@@ -849,7 +849,7 @@ describe('transcript attacher', () => {
     await attacher.reconcile({ table, processes })
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => seenHooks >= 4 && vi.getTimerCount() >= 9)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(
       () =>
         enqueueKeys.length >= 4 &&
@@ -932,7 +932,7 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registered.length === 1 && queued.length >= 1)
 
     // Exit before Outbox ever stores a minted credential in observerTokens.
@@ -1010,7 +1010,7 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registerMock.mock.calls.length === 1)
     expect(registerMock.mock.calls[0]?.[0]).not.toHaveProperty('projectId')
 
@@ -1089,11 +1089,11 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registerMock.mock.calls.length === 1)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(registerMock).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(4_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registerMock.mock.calls.length === 2)
     expect(warns).toHaveLength(1)
   })
@@ -1170,7 +1170,7 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registerMock.mock.calls.length === 1)
 
     // Within 5s backoff: must NOT call registerObserver again every 2s.
@@ -1178,7 +1178,7 @@ describe('transcript attacher', () => {
     expect(registerMock).toHaveBeenCalledTimes(1)
 
     // After 5s backoff expires: retries quietly with no second warning even though error string changed.
-    await vi.advanceTimersByTimeAsync(4_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registerMock.mock.calls.length === 2)
     expect(warns).toHaveLength(1)
     expect(warns[0]).toContain('projects/forbidden')
@@ -1243,7 +1243,7 @@ describe('transcript attacher', () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     await waitFor(() => registered.length === 1)
 
     expect(registered[0]).toEqual({

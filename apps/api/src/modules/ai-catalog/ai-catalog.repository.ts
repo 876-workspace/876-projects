@@ -1614,9 +1614,14 @@ export async function closeModelRoutePricingRows(
 }
 
 export async function listOpenModelRoutePricing(modelKey: string) {
+  return listOpenModelRoutePricingMany([modelKey])
+}
+
+export async function listOpenModelRoutePricingMany(modelKeys: string[]) {
+  if (modelKeys.length === 0) return []
   return db().aiModelRoutePricing.findMany({
     where: {
-      modelKey,
+      modelKey: { in: modelKeys },
       effectiveTo: null,
     },
     include: {

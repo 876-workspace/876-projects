@@ -551,7 +551,7 @@ export function updateBindingLink(
 export function withTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction(fn, { maxWait: 10_000, timeout: 30_000 })
+  return prisma.$transaction(fn, { maxWait: 2_000, timeout: 30_000 })
 }
 
 export function findTourIssue(

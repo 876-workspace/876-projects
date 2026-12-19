@@ -1,3 +1,4 @@
+import { BOARD_RENEW_MS } from './queue.js'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -275,10 +276,12 @@ describe('the shared board in launch admission', () => {
 
   it('renews leases for running workers on admitQueued when the queue is empty and skips when idle (PROJ-246)', async () => {
     let draining = false
+    let clock = 1_000_000
     const { board, calls } = fakeBoard(() => ({
       exe_live: { kind: 'granted', leaseId: 'lease-live' },
     }))
     const engine = await createEngine({
+      now: () => clock,
       admission: board,
       machine: {
         tick: async () => {},
@@ -303,8 +306,14 @@ describe('the shared board in launch admission', () => {
       { key: 'exe_live', pid: entry.pid, startTime: entry.startTime },
     ])
 
+    // Leases last 600 s: a recheck inside the renew window sends nothing.
+    clock += 15_000
+    await engine.admitQueued()
+    expect(calls.renews).toHaveLength(1)
+
     // Draining still renews already-running workers without admitting new ones.
     draining = true
+    clock += BOARD_RENEW_MS
     await engine.admitQueued()
     expect(calls.renews).toHaveLength(2)
 

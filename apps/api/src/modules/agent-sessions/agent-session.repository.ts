@@ -38,7 +38,7 @@ const sessionExecution = {
 
 export const transaction = <T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>
-) => prisma.$transaction(work, { maxWait: 10_000, timeout: 15_000 })
+) => prisma.$transaction(work, { maxWait: 2_000, timeout: 5_000 })
 
 /** Caller holds the Run and execution locks, shared with launcher writes. */
 export async function replaceTaskWorkers(
@@ -856,6 +856,10 @@ export async function touch(tenantId: string, id: string) {
       run: sessionRun,
       finishedAt: null,
       status: 'running',
+      OR: [
+        { lastServerActivityAt: null },
+        { lastServerActivityAt: { lte: timestamp - 15n } },
+      ],
     },
     data: { lastServerActivityAt: timestamp },
   })
@@ -866,6 +870,7 @@ export async function touch(tenantId: string, id: string) {
         executionId: id,
         authority: { not: 'projects' },
         runtimeStatus: { in: ['starting', 'connected', 'running'] },
+        OR: [{ heartbeatAt: null }, { heartbeatAt: { lte: timestamp - 15n } }],
       },
       data: { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp },
     })

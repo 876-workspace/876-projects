@@ -1,9 +1,15 @@
+import {
+  invalidateRequestMemo,
+  memoizeRequest,
+} from '../../platform/request-memo.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 
 export function list(tenantId: string) {
-  return prisma.organizationModule.findMany({ where: { tenantId } })
+  return memoizeRequest(`modules:${tenantId}`, () =>
+    prisma.organizationModule.findMany({ where: { tenantId } })
+  )
 }
 
 export async function update(
@@ -13,6 +19,7 @@ export async function update(
   updatedBy: string | null,
   enabledByDefault: boolean
 ) {
+  invalidateRequestMemo()
   if (isEnabled === enabledByDefault) {
     await prisma.organizationModule.deleteMany({ where: { tenantId, module } })
     return null

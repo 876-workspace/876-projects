@@ -3049,6 +3049,7 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       return target
     })
 
+    const canWriteProject = vi.fn(async () => true)
     const moved = await service.update(
       'org',
       'orch-bucket',
@@ -3060,9 +3061,10 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       {
         actorUserId: 'usr_1',
         createdByUserId: 'usr_launcher',
-        canWriteProject: async () => true,
+        canWriteProject,
       }
     )
+    expect(canWriteProject).toHaveBeenCalledBefore(mocks.transaction)
     expect(moved.error).toBeNull()
     expect(moved.data?.id).toBe('orch-bucket')
     expect(moved.data?.runId).toBe('run-proj-243')

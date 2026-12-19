@@ -529,7 +529,7 @@ export async function updateRun(
 }
 
 // Large Runs with many Executions, tasks and verifications exceed Prisma's 5 s default interactive transaction timeout.
-const RUN_TRANSACTION_MAX_WAIT_MS = 10_000
+const RUN_TRANSACTION_MAX_WAIT_MS = 2_000
 const RUN_TRANSACTION_TIMEOUT_MS = 20_000
 
 // Repository-only transaction primitive. Services receive domain operations,
@@ -2908,6 +2908,27 @@ export async function updateProcessRuntime(params: {
         const toRank = NON_TERMINAL_ORDER[params.runtimeStatus] ?? -1
         if (toRank < fromRank)
           return { kind: 'invalid-transition' as const, currentStatus }
+      }
+      if (
+        params.heartbeat &&
+        execution.status === 'running' &&
+        ['connected', 'running'].includes(currentStatus) &&
+        binding?.heartbeatAt != null &&
+        binding.heartbeatAt > params.updatedAt - 10n &&
+        nextStatus === currentStatus &&
+        Object.keys(params).every((key) =>
+          [
+            'tenantId',
+            'runId',
+            'executionId',
+            'parentExecutionId',
+            'updatedAt',
+            'heartbeat',
+            'runtimeStatus',
+          ].includes(key)
+        )
+      ) {
+        return { kind: 'updated' as const, runtimeStatus: currentStatus }
       }
       const selected = params.recordedLaunch
       if (selected) {

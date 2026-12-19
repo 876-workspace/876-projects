@@ -64,6 +64,9 @@ const executionRequests = vi.hoisted(() => ({
   executionBoard: vi.fn(),
 }))
 vi.mock('../../execution-requests/index.js', () => executionRequests)
+vi.mock('../../module-state/module-state.repository.js', () => ({
+  list: async () => [],
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant', organizationId: 'org_1' })),
 }))
@@ -129,7 +132,9 @@ beforeEach(() => {
   repository.listMachines.mockResolvedValue([row])
   repository.listLimitSnapshots.mockResolvedValue([])
   accountsRepo.listAccounts.mockResolvedValue([])
-  repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
+  repository.findMachineCredential.mockResolvedValue({
+    osFingerprint: row.osFingerprint,
+  })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])
   repository.listAcceptedT3Bindings.mockResolvedValue([])
@@ -310,6 +315,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
       .set('x-876-machine-token', 'synthetic-credential')
       .send({})
     expect(result.status).toBe(200)
+    expect(repository.listMachines).not.toHaveBeenCalled()
     expect(repository.findMachineCredential).toHaveBeenCalledWith(
       'tenant',
       'machine',

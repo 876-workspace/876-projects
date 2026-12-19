@@ -413,6 +413,11 @@ export async function claimExecutionRequest(
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       })
+      const gates = await serverGates(
+        tx,
+        tenantId,
+        waitingRows.filter((row) => !holds.has(row.taskId))
+      )
       const waiting: WaitingRequest[] = []
       for (const row of waitingRows) {
         const hold = holds.get(row.taskId)
@@ -420,7 +425,7 @@ export async function claimExecutionRequest(
           id: row.id,
           orchestratorId: row.parentExecutionId,
           createdAt: Number(row.createdAt),
-          gate: hold ?? (await serverGate(tx, tenantId, row)),
+          gate: hold ?? gates.get(row.id) ?? null,
         })
       }
       const decision = decideClaim({
@@ -469,6 +474,15 @@ export async function claimExecutionRequest(
           claimedAttempt = attemptNumber
         }
       }
+      const changes = new Map<
+        string,
+        {
+          ids: string[]
+          state: ReturnType<typeof waitState>
+          code: ReasonCode
+          detail: string
+        }
+      >()
       for (const row of waitingRows) {
         if (row.id === claimedId) continue
         const wait = decision.waits.get(row.id)
@@ -480,19 +494,34 @@ export async function claimExecutionRequest(
           row.reasonDetail === wait.detail
         )
           continue
-        await tx.runDispatchItem.updateMany({
-          where: { id: row.id, state: inStates(WAITING_STATES) },
-          data: {
+        const key = JSON.stringify([state, wait.code, wait.detail])
+        const change = changes.get(key)
+        if (change) change.ids.push(row.id)
+        else
+          changes.set(key, {
+            ids: [row.id],
             state,
-            reasonCode: wait.code,
-            reasonDetail: wait.detail,
+            code: wait.code,
+            detail: wait.detail,
+          })
+      }
+      for (const change of changes.values()) {
+        await tx.runDispatchItem.updateMany({
+          where: {
+            id: change.ids.length === 1 ? change.ids[0] : { in: change.ids },
+            state: inStates(WAITING_STATES),
+          },
+          data: {
+            state: change.state,
+            reasonCode: change.code,
+            reasonDetail: change.detail,
             updatedAt: BigInt(now),
           },
         })
       }
       return { claimedId, claimedAttempt }
     },
-    { timeout: 20_000, maxWait: 20_000 }
+    { timeout: 20_000, maxWait: 2_000 }
   )
 
   const rows = await prisma.runDispatchItem.findMany({
@@ -787,80 +816,121 @@ async function expireAndReconcile(
 }
 
 /** Waits the server knows from claims and dependencies. */
-async function serverGate(
+async function serverGates(
   tx: Tx,
   tenantId: string,
-  row: Item
-): Promise<{ code: ReasonCode; detail: string } | null> {
-  const spec = specOf(row)
-  if (spec.after.length) {
-    const open = await tx.execution.count({
-      where: {
-        tenantId,
-        id: { in: spec.after },
-        finishedAt: null,
-        sessionOutcome: null,
-        status: { in: ['queued', 'running'] },
-      },
-    })
+  rows: Item[]
+): Promise<Map<string, { code: ReasonCode; detail: string }>> {
+  const result = new Map<string, { code: ReasonCode; detail: string }>()
+  const entries = rows.map((row) => ({ row, spec: specOf(row) }))
+  const dependencyIds = [...new Set(entries.flatMap(({ spec }) => spec.after))]
+  const openDependencies = new Set(
+    dependencyIds.length
+      ? (
+          await tx.execution.findMany({
+            where: {
+              tenantId,
+              id: { in: dependencyIds },
+              finishedAt: null,
+              sessionOutcome: null,
+              status: { in: ['queued', 'running'] },
+            },
+            select: { id: true },
+          })
+        ).map(({ id }) => id)
+      : []
+  )
+  const eligible = entries.filter(({ row, spec }) => {
+    const open = new Set(spec.after.filter((id) => openDependencies.has(id)))
+      .size
     if (open > 0)
-      return {
+      result.set(row.id, {
         code: 'DEPENDENCY_PENDING',
         detail: `waiting for ${open} dependency execution(s)`,
-      }
-  }
-  if (spec.join) return null
-  const execution = await tx.execution.findFirst({
-    where: { tenantId, id: row.taskId },
+      })
+    return open === 0 && !spec.join
+  })
+  if (!eligible.length) return result
+  const executions = await tx.execution.findMany({
+    where: { tenantId, id: { in: eligible.map(({ row }) => row.taskId) } },
     select: {
+      id: true,
       runId: true,
       assignedIssueId: true,
       run: { select: { issueId: true } },
     },
   })
-  const issueId =
-    execution?.assignedIssueId ?? execution?.run.issueId ?? row.issueId
-  const runId = execution?.runId ?? row.runId
-  const requestFamilyExecutionIds = [row.taskId, row.parentExecutionId]
-  // Reads go through the claim round's own connection: a round that waits on
-  // the machine lock must never need a second connection from the pool.
-  const other = await tx.issueClaim.findFirst({
+  const byId = new Map(executions.map((execution) => [execution.id, execution]))
+  const requests = eligible.map(({ row, spec }) => {
+    const execution = byId.get(row.taskId)
+    return {
+      row,
+      spec,
+      issueId:
+        execution?.assignedIssueId ?? execution?.run.issueId ?? row.issueId,
+      runId: execution?.runId ?? row.runId,
+    }
+  })
+  // Fetch only claims on candidate Issues or candidate repository branches.
+  // The machine lock and all policy reads stay on the same connection.
+  const claims = await tx.issueClaim.findMany({
     where: {
       tenantId,
-      issueId,
-      runId: { not: runId },
-      executionId: { notIn: requestFamilyExecutionIds },
       ...liveClaimWhere,
+      OR: [
+        {
+          issueId: { in: [...new Set(requests.map(({ issueId }) => issueId))] },
+        },
+        ...requests.flatMap(({ spec }) =>
+          spec.repository && spec.scopePaths.length
+            ? [{ repository: spec.repository, branch: spec.branch }]
+            : []
+        ),
+      ],
     },
-    select: { harnessKey: true, machineId: true },
+    select: {
+      issueId: true,
+      runId: true,
+      executionId: true,
+      harnessKey: true,
+      machineId: true,
+      repository: true,
+      branch: true,
+      scopePaths: true,
+    },
   })
-  if (other)
-    return {
-      code: 'ISSUE_CLAIMED',
-      detail: `Issue claimed by ${other.harnessKey ?? 'another run'} on ${other.machineId ?? 'a machine'}`,
-    }
-  if (spec.repository && spec.scopePaths.length) {
-    const overlapping = await tx.issueClaim.findMany({
-      where: {
-        tenantId,
-        repository: spec.repository,
-        branch: spec.branch,
-        runId: { not: runId },
-        issueId: { not: issueId },
-        ...liveClaimWhere,
-      },
-      select: { scopePaths: true, machineId: true },
-    })
-    const hit = overlapping.find((claim) =>
-      scopesOverlap(spec.scopePaths, claim.scopePaths)
+  for (const { row, spec, issueId, runId } of requests) {
+    const other = claims.find(
+      (claim) =>
+        claim.issueId === issueId &&
+        claim.runId !== runId &&
+        claim.executionId !== row.taskId &&
+        claim.executionId !== row.parentExecutionId
     )
-    if (hit)
-      return {
-        code: 'SCOPE_CONFLICT',
-        detail: `path scope overlaps a live claim${hit.machineId ? ` on ${hit.machineId}` : ''}`,
-      }
+    if (other) {
+      result.set(row.id, {
+        code: 'ISSUE_CLAIMED',
+        detail: `Issue claimed by ${other.harnessKey ?? 'another run'} on ${other.machineId ?? 'a machine'}`,
+      })
+      continue
+    }
+    if (spec.repository && spec.scopePaths.length) {
+      const hit = claims.find(
+        (claim) =>
+          claim.repository === spec.repository &&
+          claim.branch === spec.branch &&
+          claim.runId !== runId &&
+          claim.issueId !== issueId &&
+          scopesOverlap(spec.scopePaths, claim.scopePaths)
+      )
+      if (hit)
+        result.set(row.id, {
+          code: 'SCOPE_CONFLICT',
+          detail: `path scope overlaps a live claim${hit.machineId ? ` on ${hit.machineId}` : ''}`,
+        })
+    }
   }
-  return null
+  return result
 }
 
 async function findOnMachine(tenantId: string, machineId: string, key: string) {

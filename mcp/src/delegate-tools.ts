@@ -419,7 +419,9 @@ export function registerDelegateTools(
               .min(1)
               .max(200)
               .optional()
-              .describe('Model key or alias, such as gpt-6.2-sol.'),
+              .describe(
+                'Model key or family alias (sol, terra, sonnet) from the AI catalog. List the valid choices with `eight76 models`; never guess an id. An unknown or retired model is refused before launch.'
+              ),
             effort: z
               .string()
               .trim()

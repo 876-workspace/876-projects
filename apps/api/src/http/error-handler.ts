@@ -49,6 +49,12 @@ export function errorHandler(
     })
   }
 
+  if (isDatabaseBusy(error)) {
+    res.setHeader('Retry-After', '5')
+    log.warn({ path: _req.path }, 'database_busy')
+    return sendProjectsError(res, 'projects/database-busy')
+  }
+
   log.error(
     {
       error_name: error instanceof Error ? error.name : typeof error,
@@ -70,4 +76,16 @@ export function notFoundHandler(_req: Request, res: Response) {
     data: null,
     error: { code: notFound.code, message: notFound.message },
   })
+}
+
+function isDatabaseBusy(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const { code, message } = error as { code?: string; message?: string }
+  return (
+    code === 'P2024' ||
+    (typeof message === 'string' &&
+      /timed out while waiting for an open slot in the pool|timeout exceeded when trying to connect|unable to start a transaction in the given time/i.test(
+        message
+      ))
+  )
 }

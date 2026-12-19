@@ -1494,6 +1494,42 @@ describe('automatic harness lifecycle', () => {
     ).toBe('')
   })
 
+  it('coalesces activity updates within the 30 s window and sends again after it', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = {
+      homeDir: h,
+      env: { PROJECTS_EXECUTION_ID: 'ses_c', PROJECTS_LAUNCHED_BY: 'eight76' },
+      api,
+    }
+    await runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'c' }), deps)
+    calls.length = 0
+    const prompt = () =>
+      runHook(
+        'claude-code',
+        'UserPromptSubmit',
+        JSON.stringify({ session_id: 'c', prompt: 'again' }),
+        deps
+      )
+    const updates = () => calls.filter(([kind]) => kind === 'update')
+    const now = vi.spyOn(Date, 'now')
+    try {
+      const t0 = 2_000_000_000_000
+      now.mockReturnValue(t0)
+      await prompt()
+      now.mockReturnValue(t0 + 10_000)
+      await prompt()
+      now.mockReturnValue(t0 + 29_000)
+      await prompt()
+      expect(updates()).toHaveLength(1)
+      now.mockReturnValue(t0 + 31_000)
+      await prompt()
+      expect(updates()).toHaveLength(2)
+    } finally {
+      now.mockRestore()
+    }
+  })
+
   describe('claude-code first prompt', () => {
     const prompt = (id: string, extra: object = {}) =>
       JSON.stringify({ session_id: id, prompt: 'hi', ...extra })

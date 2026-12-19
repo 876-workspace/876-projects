@@ -37,4 +37,19 @@ describe('daemon heartbeat', () => {
     expect(usage).toHaveBeenCalledExactlyOnceWith(active)
     expect(machine).toHaveBeenCalledOnce()
   })
+  it('heartbeats each execution only every fifth tick', async () => {
+    const enqueue = vi.fn()
+    const active = { phase: 'running', executionId: 'execution' } as Entry
+    const machine = vi.fn()
+    for (const tick of [1, 2, 3, 4, 5, 6])
+      await queueHeartbeats(
+        [active],
+        { enqueue } as unknown as Outbox,
+        vi.fn(),
+        tick,
+        machine
+      )
+    expect(enqueue).toHaveBeenCalledTimes(1)
+    expect(machine).toHaveBeenCalledTimes(6)
+  })
 })

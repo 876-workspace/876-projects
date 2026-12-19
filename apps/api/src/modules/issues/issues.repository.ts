@@ -1133,7 +1133,7 @@ export async function transaction<T>(
   callback: (tx: TransactionRepo) => Promise<T>
 ): Promise<T> {
   return prisma.$transaction((tx) => callback(createIssueTransaction(tx)), {
-    maxWait: 30_000,
+    maxWait: 2_000,
     timeout: 30_000,
   })
 }

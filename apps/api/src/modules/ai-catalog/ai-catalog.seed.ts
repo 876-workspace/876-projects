@@ -19,9 +19,8 @@ import { reconcileAllExactObservations } from './ai-catalog.reconciliation.js'
 
 const log = getLogger('ai-catalog-seed')
 
-// The logger redacts objects before Pino serializes them, so Error's
-// non-enumerable fields must be extracted explicitly. Prisma messages and
-// metadata can also contain query values; keep only its diagnostic code.
+// Prisma messages and metadata can contain query values; keep only its
+// diagnostic code.
 function seedFailureDetails(error: unknown) {
   if (!(error instanceof Error)) return { type: 'NonError' }
   const { name } = error

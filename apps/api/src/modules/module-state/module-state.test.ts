@@ -7,7 +7,7 @@ const { repository, tenantsIndex } = vi.hoisted(() => ({
 }))
 
 vi.mock('./module-state.repository.js', () => repository)
-vi.mock('../tenants/tenants.service.js', () => tenantsIndex)
+vi.mock('../tenants/index.js', () => tenantsIndex)
 
 const service = await import('./module-state.service.js')
 const entitlements = await import('../../platform/module-entitlements.js')

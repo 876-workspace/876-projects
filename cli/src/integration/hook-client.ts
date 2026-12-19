@@ -1,3 +1,4 @@
+import { createRetryAfterFetch } from '../daemon/retry-after.js'
 import {
   createProjectsClient,
   createProjectsServiceCredential,
@@ -104,7 +105,7 @@ export interface HookClientConfig {
 /** Harness hooks use the same Projects SDK as the web and MCP adapters. */
 export function createHookClient(
   config: HookClientConfig,
-  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
+  fetchImpl: typeof fetch = createRetryAfterFetch()
 ): HookSessionApi {
   const projectsFor = (id?: string) =>
     createProjectsClient({
@@ -259,7 +260,7 @@ export type HookDelegationCredentials = {
 /** Builds a hook client from a legacy API key or a delegation token. */
 export function createHookSessionApi(
   credentials: Credentials | HookDelegationCredentials,
-  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
+  fetchImpl: typeof fetch = createRetryAfterFetch(),
   /** When set, issued service tokens persist across hook processes. */
   homeDir?: string
 ): HookSessionApi {

@@ -1,3 +1,4 @@
+import { createRetryAfterFetch } from './retry-after.js'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
@@ -178,6 +179,7 @@ export async function resolveDelegationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
+  const fetcher = createRetryAfterFetch()
   return {
     baseUrl,
     organizationId,
@@ -186,10 +188,11 @@ export async function resolveDelegationApi(
       baseUrl,
       credential,
       client: cliClientIdentity(),
+      fetch: fetcher,
     }),
     launch: createLaunchProjectsClient(
       { baseUrl, organizationId },
-      { credential }
+      { credential, fetch: fetcher }
     ),
   }
 }

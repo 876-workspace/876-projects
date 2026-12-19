@@ -1,7 +1,8 @@
 import { PrismaPg } from '@prisma/adapter-pg'
-import { Pool } from 'pg'
+import { ObservedPool } from './observed-pool.js'
 
 import { PrismaClient } from './generated/prisma/client.js'
+import { recordDatabaseQuery } from './query-count.js'
 import { isolateQueryBatching } from './query-batching.js'
 
 const connectionString = process.env.PROJECTS_DATABASE_URL
@@ -10,9 +11,9 @@ if (!connectionString)
 
 const isWorkers = globalThis.navigator?.userAgent === 'Cloudflare-Workers'
 
-export const pool = new Pool({
+export const pool = new ObservedPool({
   connectionString,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 2000,
   // A Workers request cannot use a socket opened by another request. Each
   // connection serves one query and closes, and the pool never makes a caller
   // wait: a waiting caller would get a connection opened inside the request
@@ -22,12 +23,16 @@ export const pool = new Pool({
 })
 export const prisma = isolateQueryBatching(
   new PrismaClient({
+    log: [{ emit: 'event', level: 'query' }],
+    transactionOptions: { maxWait: 2000, timeout: 5000 },
     adapter: new PrismaPg(pool, {
       // The adapter does not read the URL's schema parameter; pass it explicitly.
       schema: new URL(connectionString).searchParams.get('schema') ?? undefined,
     }),
   })
 )
+
+prisma.$on('query', recordDatabaseQuery)
 
 export async function disconnectDb() {
   await prisma.$disconnect()

@@ -1,3 +1,4 @@
+import { createRetryAfterFetch } from './retry-after.js'
 import {
   createDaemonHttpApi,
   DAEMON_ENDPOINTS,
@@ -867,7 +868,7 @@ function releaseQueueReader(credentials: DaemonCredentials, env: NodeJS.ProcessE
     credential: { async headersFor() {
       return { data: { authorization: `Bearer ${token}` }, error: null }
     } },
-    fetch: (input, init) => globalThis.fetch(input, { ...init, redirect: 'error' }),
+    fetch: createRetryAfterFetch((input, init) => globalThis.fetch(input, { ...init, redirect: 'error' })),
   })
 }
 
@@ -875,9 +876,10 @@ export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
+  const fetcher = createRetryAfterFetch()
   return credentials
     ? createDaemonApi(
-        createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
+        createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: fetcher }),
         credentials.userId,
         {
           releaseQueueHttp: releaseQueueReader(credentials, process.env),
@@ -886,7 +888,7 @@ export async function resolveDaemonApi(
               baseUrl: credentials.baseUrl,
               organizationId: credentials.organizationId,
             },
-            { credential: credentials.credential }
+            { credential: credentials.credential, fetch: fetcher }
           ),
         }
       )
@@ -899,7 +901,7 @@ export async function resolveVerificationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   return credentials
     ? createDaemonVerificationApi(
-        createDaemonHttpApi({ ...credentials, client: cliClientIdentity() })
+        createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: createRetryAfterFetch() })
       )
     : null
 }

@@ -7,6 +7,7 @@ import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import { launchHarnessId, type HarnessId } from '../harness.js'
 import { isValidModelToken } from '../model-token.js'
+import { resolveModelFamilies } from '../model-catalog.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
   readAccountsConfig,
@@ -403,12 +404,20 @@ export async function resolveLaunchWithSdk(
       ),
       ...(input.target?.model ? [input.target.model] : []),
     ])
-    for (const model of models) {
-      const result = await client.delivery.catalog.resolve(orgId, {
-        modelKey: model,
+    Object.assign(
+      modelFamilies,
+      await resolveModelFamilies({
+        homeDir: env.homeDir,
+        organizationId: orgId,
+        models: [...models],
+        lookup: async (model) => {
+          const result = await client.delivery.catalog.resolve(orgId, {
+            modelKey: model,
+          })
+          return result.data === null ? undefined : (result.data.model?.familyKey ?? null)
+        },
       })
-      modelFamilies[model] = result.data?.model?.familyKey ?? null
-    }
+    )
   }
   return mapResolvedLaunch(
     resolveLaunchTarget({ ...input, accounts, localModels, modelFamilies })

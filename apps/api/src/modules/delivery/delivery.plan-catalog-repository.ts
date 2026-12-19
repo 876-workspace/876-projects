@@ -31,7 +31,7 @@ export type AiPlanFields = {
 }
 
 export function inTransaction<T>(work: (tx: Db) => Promise<T>): Promise<T> {
-  return prisma.$transaction(work, { maxWait: 10_000, timeout: 60_000 })
+  return prisma.$transaction(work, { maxWait: 2_000, timeout: 60_000 })
 }
 
 /** Serializes concurrent shared-plan seed transactions on Postgres. */

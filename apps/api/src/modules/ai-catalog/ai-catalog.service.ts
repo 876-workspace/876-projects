@@ -767,7 +767,44 @@ export async function listModelPrices(
   if (!model) return { data: null, error: catalogNotFound() }
 
   const rows = await repository.listOpenModelRoutePricing(model.key)
-  const directRouteKey = `direct:${model.providerKey}`
+  return { data: orderModelPrices(model.providerKey, rows), error: null }
+}
+
+/** Prices for many models in one request; unknown keys are omitted. */
+export async function listModelPricesBatch(
+  organizationId: string,
+  keys: readonly string[]
+): Promise<ServiceResult<Record<string, AiModelPrice[]>>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const requested = [...new Set(keys)]
+  const found = await Promise.all(
+    requested.map(async (key) => ({
+      key,
+      model: await repository.findModel(key, { tenantId: tenant.data.id }),
+    }))
+  )
+  const models = found.flatMap(({ key, model }) =>
+    model ? [{ key, model }] : []
+  )
+  const rows = await repository.listOpenModelRoutePricingMany([
+    ...new Set(models.map(({ model }) => model.key)),
+  ])
+  const prices: Record<string, AiModelPrice[]> = {}
+  for (const { key, model } of models)
+    prices[key] = orderModelPrices(
+      model.providerKey,
+      rows.filter((row) => row.modelKey === model.key)
+    )
+  return { data: prices, error: null }
+}
+
+function orderModelPrices(
+  providerKey: string,
+  rows: Awaited<ReturnType<typeof repository.listOpenModelRoutePricing>>
+): AiModelPrice[] {
+  const directRouteKey = `direct:${providerKey}`
 
   // Deduplicate to the latest open row per (routeKey, serviceTier) just in case.
   const deduped = new Map<string, (typeof rows)[number]>()
@@ -840,12 +877,9 @@ export async function listModelPrices(
       return a.routeKey.localeCompare(b.routeKey)
     })
 
-  return {
-    data: sortedGroups.flatMap((group) =>
-      group.rows.map((row) => serializeAiModelPrice(row))
-    ),
-    error: null,
-  }
+  return sortedGroups.flatMap((group) =>
+    group.rows.map((row) => serializeAiModelPrice(row))
+  )
 }
 
 export async function getDeveloper(

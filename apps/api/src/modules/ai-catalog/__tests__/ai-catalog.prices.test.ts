@@ -6,13 +6,14 @@ const { deliveryMod, repository } = vi.hoisted(() => ({
   repository: {
     findModel: vi.fn(),
     listOpenModelRoutePricing: vi.fn(),
+    listOpenModelRoutePricingMany: vi.fn(),
   },
 }))
 
 vi.mock('../../delivery/index.js', () => deliveryMod)
 vi.mock('../ai-catalog.repository.js', () => repository)
 
-import { listModelPrices } from '../ai-catalog.service.js'
+import { listModelPrices, listModelPricesBatch } from '../ai-catalog.service.js'
 
 const NOW = 1788400000n
 
@@ -176,5 +177,26 @@ describe('listModelPrices', () => {
     const result = await listModelPrices('org_1', 'missing-model')
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/ai-catalog-entry-not-found')
+  })
+})
+
+describe('listModelPricesBatch', () => {
+  it('prices every known model with one pricing query and omits unknown keys', async () => {
+    repository.findModel.mockImplementation(async (key: string) =>
+      key === 'missing' ? null : makeModel({ key, providerKey: 'anthropic' })
+    )
+    repository.listOpenModelRoutePricingMany.mockResolvedValue([
+      makePriceRow({ modelKey: 'a', inputPerMillion: '1' }),
+      makePriceRow({ modelKey: 'b', inputPerMillion: '2' }),
+    ])
+    const result = await listModelPricesBatch('org_1', ['a', 'b', 'a', 'missing'])
+    expect(repository.listOpenModelRoutePricingMany).toHaveBeenCalledTimes(1)
+    expect(repository.listOpenModelRoutePricingMany).toHaveBeenCalledWith([
+      'a',
+      'b',
+    ])
+    expect(Object.keys(result.data ?? {})).toEqual(['a', 'b'])
+    expect(result.data?.a).toHaveLength(1)
+    expect(result.data?.b?.[0]?.inputPerMillion).toBe('2')
   })
 })

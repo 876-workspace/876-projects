@@ -95,6 +95,7 @@ import {
   aiModelListSchema,
   aiModelObservationListSchema,
   aiModelPriceListSchema,
+  aiModelPricesByModelSchema,
   aiModelSchema,
   aiOrganizationListSchema,
   aiOrganizationSchema,
@@ -2774,6 +2775,21 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           aiModelPriceListSchema
+        )
+      },
+      modelPricesBatch(
+        organizationId: string,
+        modelKeys: readonly string[],
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/model-prices?models=${encodeURIComponent(modelKeys.join(','))}`,
+            signal: options.signal,
+          },
+          aiModelPricesByModelSchema
         )
       },
       routes(

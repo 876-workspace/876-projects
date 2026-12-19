@@ -1750,6 +1750,10 @@ export const PROJECTS_ERRORS = {
       'Two-way sync on a public repository requires explicit acknowledgement.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/database-busy': {
+    message: 'The database is temporarily busy. Retry shortly.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,

@@ -278,6 +278,33 @@ describe('rowStatus', () => {
   })
 })
 
+describe('groupRows order', () => {
+  const live = (id: string, startedAt: number, lastActivityAt: number) =>
+    exec({
+      id,
+      state: 'live',
+      live: true,
+      finishedAt: null,
+      startedAt,
+      lastActivityAt,
+    })
+  it('keeps live rows in start order when activity order flips', () => {
+    const a = live('a', 100, 9_000)
+    const b = live('b', 200, 9_500)
+    const first = groupRows([b, a], NOW).live.map((r) => r.id)
+    const flipped = groupRows(
+      [live('a', 100, 9_900), live('b', 200, 9_600)],
+      NOW
+    ).live.map((r) => r.id)
+    expect(first).toEqual(['a', 'b'])
+    expect(flipped).toEqual(['a', 'b'])
+  })
+  it('breaks start ties by id', () => {
+    const g = groupRows([live('z', 100, 1), live('m', 100, 2)], NOW)
+    expect(g.live.map((r) => r.id)).toEqual(['m', 'z'])
+  })
+})
+
 describe('groupRows', () => {
   const rows = [
     exec({ id: 'q', ...short }),

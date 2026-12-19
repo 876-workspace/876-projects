@@ -56,19 +56,26 @@ async function ProviderDetailData({
   const offerings = offeringsResult.error ? [] : offeringsResult.data.data
 
   const distinctModelKeys = [...new Set(offerings.map((o) => o.modelKey))]
-  const priceEntries = await Promise.all(
-    distinctModelKeys.map(async (modelKey) => {
-      const res = await projects.delivery.catalog.modelPrices(orgId, modelKey)
-      if (res.error) return [modelKey, [] as AiModelPrice[]] as const
-      const matching = res.data.data.filter(
-        (row) =>
-          row.providerKey === providerKey ||
-          row.routeKey === `direct:${providerKey}` ||
-          row.routeKey === providerKey
-      )
-      return [modelKey, matching] as const
-    })
-  )
+  const pricesResult =
+    distinctModelKeys.length > 0
+      ? await projects.delivery.catalog.modelPricesBatch(
+          orgId,
+          distinctModelKeys
+        )
+      : null
+  const priceEntries = distinctModelKeys.map((modelKey) => {
+    const rows =
+      pricesResult && !pricesResult.error
+        ? (pricesResult.data.prices[modelKey] ?? [])
+        : []
+    const matching = rows.filter(
+      (row) =>
+        row.providerKey === providerKey ||
+        row.routeKey === `direct:${providerKey}` ||
+        row.routeKey === providerKey
+    )
+    return [modelKey, matching] as const
+  })
   const pricesByModel = new Map<string, AiModelPrice[]>(priceEntries)
 
   return (

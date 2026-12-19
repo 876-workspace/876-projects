@@ -447,15 +447,14 @@ export async function machineHeartbeat(
 > {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  if (
-    !token ||
-    !(await repository.findMachineCredential(
-      tenant.data.id,
-      machineId,
-      hash(token)
-    ))
-  )
-    return { data: null, error: getError('projects/forbidden') }
+  const credential = token
+    ? await repository.findMachineCredential(
+        tenant.data.id,
+        machineId,
+        hash(token)
+      )
+    : null
+  if (!credential) return { data: null, error: getError('projects/forbidden') }
   const now = nowUnixSeconds()
   if (
     (body.sampledAt ?? now) > now + 60 ||
@@ -468,12 +467,7 @@ export async function machineHeartbeat(
         description: 'Machine sample time is in the future.',
       }),
     }
-  const machines = await repository.listMachines(tenant.data.id)
-  const machine = machines.find((row) => row.id === machineId)
-  if (
-    !machine ||
-    (body.facts && body.facts.osFingerprint !== machine.osFingerprint)
-  )
+  if (body.facts && body.facts.osFingerprint !== credential.osFingerprint)
     return { data: null, error: getError('projects/forbidden') }
   const row = await repository.recordMachineHeartbeat(
     tenant.data.id,

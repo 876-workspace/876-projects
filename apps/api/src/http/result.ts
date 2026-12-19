@@ -236,6 +236,8 @@ export function sendProjectsResult<T>(
   ) {
     const serviceResult = result as ServiceResult<T>
     if (serviceResult.error !== null) {
+      if (serviceResult.error.code === 'agent-sessions/transaction-timeout')
+        res.setHeader('Retry-After', '5')
       return res.status(serviceResult.error.httpStatus).json({
         data: null,
         error: toClientError(serviceResult.error),

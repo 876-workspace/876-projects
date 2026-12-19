@@ -26,7 +26,7 @@ import type { ParsedTapEvent, StreamParser } from './types.js'
 
 const DEFAULT_POLL_MS = 1_000
 const FLUSH_BATCH_SIZE = 200
-const FLUSH_INTERVAL_MS = 2_000
+const FLUSH_INTERVAL_MS = 30_000
 const MAX_PENDING_EVENTS = 2_000
 const VOLUME_WINDOW_MS = 24 * 60 * 60 * 1_000
 const VOLUME_CAP_EVENTS = 5_000

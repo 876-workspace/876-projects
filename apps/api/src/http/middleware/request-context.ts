@@ -4,6 +4,9 @@ import type { NextFunction, Request, Response } from 'express'
 
 import { getLogger, runWithRequestContext } from '../../platform/logger.js'
 
+import { withDatabaseQueryCount } from '../../db/query-count.js'
+import { withRequestMemo } from '../../platform/request-memo.js'
+
 const log = getLogger('http')
 
 export function requestContext(
@@ -15,25 +18,30 @@ export function requestContext(
     req.header('x-request-id') || `req_${randomUUID().replaceAll('-', '')}`
   res.setHeader('x-request-id', requestId)
 
-  runWithRequestContext(requestId, () => {
-    const path = req.path
-    const start = process.hrtime.bigint()
+  runWithRequestContext(requestId, () =>
+    withDatabaseQueryCount((count) => {
+      const path = req.path
+      const start = process.hrtime.bigint()
 
-    log.info({ method: req.method, path }, 'request_started')
+      log.info({ method: req.method, path }, 'request_started')
 
-    res.on('finish', () => {
-      const fields = {
-        method: req.method,
-        path,
-        status: res.statusCode,
-        duration_ms: Math.round(Number(process.hrtime.bigint() - start) / 1e6),
-      }
+      res.on('finish', () => {
+        const fields = {
+          method: req.method,
+          path,
+          status: res.statusCode,
+          db_queries: count.queries,
+          duration_ms: Math.round(
+            Number(process.hrtime.bigint() - start) / 1e6
+          ),
+        }
 
-      if (res.statusCode >= 500) log.error(fields, 'request_completed')
-      else if (res.statusCode >= 400) log.warn(fields, 'request_completed')
-      else log.info(fields, 'request_completed')
+        if (res.statusCode >= 500) log.error(fields, 'request_completed')
+        else if (res.statusCode >= 400) log.warn(fields, 'request_completed')
+        else log.info(fields, 'request_completed')
+      })
+
+      withRequestMemo(next)
     })
-
-    next()
-  })
+  )
 }
