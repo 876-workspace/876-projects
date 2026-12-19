@@ -37,6 +37,12 @@ import {
 } from './tool-definition.js'
 
 const MAX_ITEMS = 25
+const RETRYABLE_ERROR_CODES = new Set([
+  'projects/api-unavailable',
+  'network/offline',
+  'network/timeout',
+  'mcp/tool-timeout',
+])
 
 /** Actions that cannot be undone and so need `confirm: true`. */
 const CONFIRM_ACTIONS = new Set([
@@ -135,6 +141,19 @@ function nativeDryRun(op: Operation): string | undefined {
 const textOf = (result: CallToolResult): string => {
   const first = (result.content ?? [])[0]
   return first && first.type === 'text' ? first.text : ''
+}
+
+function isRetryableError(result: CallToolResult): boolean {
+  const error = (
+    result.structuredContent as
+      | { error?: { code?: unknown; retryable?: unknown } }
+      | undefined
+  )?.error
+  if (!error) return false
+  return (
+    error.retryable === true ||
+    (typeof error.code === 'string' && RETRYABLE_ERROR_CODES.has(error.code))
+  )
 }
 
 /** The id of the record a write produced, when its result names one. */
@@ -285,6 +304,9 @@ export async function handleWrite(
 
   const ok = outcomes.filter((o) => o.ok).length
   const total = outcomes.length
+  const retryableFailures = outcomes.filter(
+    (outcome) => !outcome.ok && isRetryableError(outcome.result)
+  ).length
 
   let output: CallToolResult
   if (dryRun) {
@@ -359,7 +381,21 @@ export async function handleWrite(
       line({ ok, total })
     )
   }
-  if (key) store.set(key, output)
+  if (key && retryableFailures === 0) store.set(key, output)
+  if (key && retryableFailures > 0 && ok > 0) {
+    const text = textOf(output)
+    output = {
+      ...output,
+      content: [
+        {
+          ...output.content![0],
+          type: 'text',
+          text: `${text}\nRetrying with the same idempotencyKey re-sends the whole batch; retry only the failed items.`,
+        },
+        ...(output.content ?? []).slice(1),
+      ],
+    }
+  }
   return output
 }
 
