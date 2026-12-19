@@ -24,6 +24,7 @@ describe('usage snapshots', () => {
   const reader = vi.fn<NonNullable<UsageReaderDeps['reader']>>()
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), '876-usage-snapshot-'))
+    vi.stubEnv('PROJECTS_DAEMON_DIR', join(home, 'runtime'))
     deps = {
       host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
       ledger: new UsageLedger({ homeDir: home }),
@@ -33,7 +34,10 @@ describe('usage snapshots', () => {
     routes = { gemini: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } }
     state = new Map()
   })
-  afterEach(() => rm(home, { recursive: true, force: true }))
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await rm(home, { recursive: true, force: true })
+  })
 
   it('clears only missing windows from a complete read and retains the clear on an older replay', async () => {
     const old = { ...row, state: 'available' as const }
@@ -276,18 +280,22 @@ describe('usage snapshots', () => {
     expect(snapshot.accounts).toMatchObject([{ harness: 'codex' }])
   })
 
-  it('reports each window fresh under two collection intervals and stale after', async () => {
+  it('reports each window fresh through three collection intervals and stale after', async () => {
     await deps.ledger.record([
       { ...row, state: 'available', resetsAt: 90_000, observedAt: 1000 },
       { ...row, windowKind: 'five_hour', state: 'available', resetsAt: 90_000, observedAt: 1500 },
     ])
     const { snapshot } = await collectUsageSnapshot(deps, { routes: {}, now: () => 1600 })
     expect(snapshot.accounts).toEqual([])
-    const view = await collectUsageSnapshot(deps, {
-      routes, now: () => 1600, readerState: new Map(), runtimeDir: join(home, 'runtime'),
+    const viewAt = (now: number) => collectUsageSnapshot(deps, {
+      routes, now: () => now, readerState: new Map(), runtimeDir: join(home, 'runtime'),
       signal: AbortSignal.abort(),
     })
-    expect(view.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
+    const atBoundary = await viewAt(1900)
+    expect(atBoundary.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
+      .toEqual([['weekly', 'fresh'], ['five_hour', 'fresh']])
+    const afterBoundary = await viewAt(1901)
+    expect(afterBoundary.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
       .toEqual([['weekly', 'stale'], ['five_hour', 'fresh']])
   })
 
