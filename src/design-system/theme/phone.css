@@ -92,35 +92,6 @@
     text-align: center;
   }
 
-  /* ── Round back button (phone) ────────────────────────────────────────────
-     Translucent, fixed at the top left of the phone's top row, level with
-     the actions capsule at the right. Centred in the 48px row. */
-  .ds-back {
-    position: fixed;
-    top: calc(var(--console-phone-bar-top) + 2px);
-    left: var(--console-page-pad-left);
-    z-index: 45;
-    display: flex;
-    width: 44px;
-    height: 44px;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--console-border);
-    border-radius: var(--console-radius-pill);
-    background: color-mix(in oklab, var(--console-raised) 82%, transparent);
-    box-shadow: var(--console-shadow-pop);
-    color: var(--console-fg);
-    outline: none;
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
-    backdrop-filter: blur(20px) saturate(1.6);
-  }
-  .ds-back:active {
-    background: var(--console-raised);
-  }
-  .ds-back:focus-visible {
-    box-shadow: 0 0 0 2px var(--console-focus);
-  }
-
   /* ── Collapsed title bar (phone) ──────────────────────────────────────────
      Fades in when the large title scrolls out: the page name small and
      centred, behind the back button and the capsule. */

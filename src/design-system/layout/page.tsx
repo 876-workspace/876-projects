@@ -1,8 +1,6 @@
-import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
-import { ChevronLeft } from '@/components/ui/icons'
 
 /**
  * The outermost wrapper of a routed page. The shell already supplies the page
@@ -109,30 +107,9 @@ function PageDescription({ className, ...props }: ComponentProps<'p'>) {
   )
 }
 
-type PageBackProps = {
-  href: string
-  label: string
-  className?: string
-}
+export {
+  PageBack,
+  PageBackButton,
+} from '@/design-system/adaptive/shell/page-chrome'
 
-/**
- * The phone's round back button (D05): translucent, fixed at the top left in
- * the bar zone above the large title, opposite the actions capsule. Phones
- * only; Console shows no breadcrumb trail at any width. When a page renders
- * one, the shell's own section back button steps aside for it.
- */
-function PageBack({ href, label, className }: PageBackProps) {
-  return (
-    <Link
-      href={href}
-      aria-label={`Back to ${label}`}
-      data-slot="page-back"
-      data-console-ds=""
-      className={cn('ds-back md:hidden', className)}
-    >
-      <ChevronLeft aria-hidden="true" className="size-5" />
-    </Link>
-  )
-}
-
-export { Page, PageHeader, PageTitle, PageDescription, PageBack }
+export { Page, PageHeader, PageTitle, PageDescription }

@@ -29,6 +29,15 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `adaptive/states/` | `adaptive/states/` | Phase 1 |
 | `theme/adaptive.css` | `theme/adaptive.css` | Phase 1 |
 | `theme/phone-screens.css` | `theme/phone-screens.css` | Phase 1 |
+| `adaptive/overlay/` (with `presentations/`) | `adaptive/overlay/` | Phase 2 |
+| `adaptive/actions/` | `adaptive/actions/` | Phase 2 |
+| `adaptive/page-header/` | `adaptive/page-header/` | Phase 2 |
+| `adaptive/form/` | `adaptive/form/` | Phase 2 |
+| `adaptive/shell/` | `adaptive/shell/` | Phase 2 (copied with the overlays and actions it is entangled with; wired into the Projects shell in Phase 3) |
+| `adaptive/no-arbitrary-values.test.ts` | `adaptive/no-arbitrary-values.test.ts` | Phase 2 |
+| `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
+| `design-system/layout/app-shell.tsx` | `design-system/layout/app-shell.tsx` | Phase 3 (document scroll on compact, Console D07) |
+| `design-system/layout/page.tsx` | `design-system/layout/page.tsx` | Phase 3 (`PageBack` declares the top bar's back target; no fixed back button) |
 
 ## Vendored shared modules (D05)
 
@@ -48,7 +57,7 @@ Kept as Projects' own version instead of the Console copy:
 | Projects path | Why |
 | --- | --- |
 | `components/ui/lib/list-view.ts` | Projects' version is a superset: it adds the `grid` view and defaults to the first allowed option. Console's callers only use `table`, `list` and `cards`, so they work with it unchanged. |
-| `components/ui/icons.ts` | Projects keeps its own icon list. Icons the layer uses are added to it as each phase needs them. |
+| `components/ui/icons.ts` | Projects keeps its own icon list. Icons the layer uses are added to it, with Console's alias, as each phase needs them. Added so far: `Funnel` (Phase 2). |
 
 `components/ui/styles.css` imports `tab-bar/tab-bar.css`, as `@876/ui/styles.css` does.
 
@@ -61,7 +70,7 @@ These are the only edits allowed inside copied layer files (D05). Apply them aft
 | `@876/core/utils` | `@/lib/utils` |
 | `@876/ui/<path>` | `@/components/ui/<path>` |
 
-Files rewritten so far: `states/empty.tsx`, `states/list-states.tsx`.
+Files rewritten so far: `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`.
 
 ## Intentional differences
 
@@ -70,6 +79,13 @@ Files rewritten so far: `states/empty.tsx`, `states/list-states.tsx`.
 | `app/dev/adaptive/page.tsx`, `sections.ts` | Lists only the sections that exist in Projects so far; adds a `states` section. | Later phases add overlays, actions, shell, lists, records and PWA. Console shows list states inside its lists section; Projects shows them on their own until Phase 4 brings the lists section. |
 | `app/dev/adaptive/_sections/states-section.tsx` | Projects only. | As above. |
 | `tests/ui/projects/adaptive/*.spec.ts` | Project names `projects-phone-*` instead of `console-phone-*`. | Projects' Playwright projects (`playwright.config.ts`). |
+| `adaptive/actions/projects-common-actions.ts` (and its test) | Projects only: `createIssueAction`, `createGoalAction`, `openSearchAction` and `OPEN_SEARCH_COMMAND`. | Console's tests and gallery use its Users, Organizations and Apps header actions from `app/(app)/{users,orgs,apps}/_lib/`. Projects has no such pages; these are its equivalents. |
+| `adaptive/actions/place-actions.test.ts`, `adaptive/page-header/page-header.test.tsx` | The Console header cases (Users, Organizations, Apps) are replaced by Issues and Goals headers built from `projects-common-actions.ts`. | As above. The rest of each test is unchanged. |
+| `app/dev/adaptive/_sections/actions-section.tsx`, `tests/ui/projects/adaptive/actions.spec.ts` | Header switcher offers Fixtures, Issues and Goals instead of Fixtures, Users, Organizations and Apps; the Search command replaces Sync from code. | As above. |
+| `tests/ui/projects/adaptive/*.spec.ts` | Screenshot projects are `projects-phone-ios` and `projects-desktop-chromium`. | Projects' Playwright project names. |
+| `adaptive/shell/projects-top-bars.ts` (and its test) | Projects only: `resolveProjectsTopBar` and `projectsParentRoute`, with Projects' route tables. | Console's `resolve-top-bar.ts` holds Console's routes and stays a clean copy; the Projects shell passes `resolveProjectsTopBar(pathname)` to `PhoneTopBar` as `defaults`. Its matching rules are the same as Console's. Source of the tables: `plans/projects-adaptive-layer/research/phone-top-bar-survey.md`. |
+| `adaptive/shell/phone-dock.tsx`, `adaptive/shell/more-navigation.tsx`, `adaptive/states/list-states.tsx` | Product name strings read "Projects" instead of "Console": the dock's "Projects navigation" label, More's "Every other place in Projects", and the access state's default contact "a Projects administrator". | User-visible copy. Re-apply after each sync, or make the name a prop in Console. |
+| `app/dev/adaptive/_sections/shell-section.tsx`, `tests/ui/projects/adaptive/shell.spec.ts` | Fixture titles, dock tabs and More groups are Projects destinations (Issues, Home, Webhook endpoints, an issue record and form). | Console's fixtures name Console pages. |
 | `app/layout.tsx`, `app/(app)/layout.tsx` | `EnvironmentScript` in the root `<head>`; `EnvironmentProvider` around the signed-in `Shell`, seeded by `resolveInitialEnvironment()`. | Same placement as Console's root and `(app)` layouts (Console D03). |
 
 ## Tokens added to `theme/tokens.css` (D04)

@@ -108,6 +108,7 @@ import {
   XMarkIcon,
   PhotoIcon,
   PlayCircleIcon,
+  FunnelIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
 
@@ -392,3 +393,4 @@ export const PinIcon = (
   )
 
 export const Pin = PinIcon
+export const Funnel = FunnelIcon
