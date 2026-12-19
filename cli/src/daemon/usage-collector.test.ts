@@ -37,15 +37,15 @@ describe('turn-free usage readers', () => {
   it('records a rate limit on the read itself, with the retry time the provider gave', async () => {
     vi.mocked(deps.run).mockResolvedValue(output('API Error: HTTP 429 Too Many Requests. Retry after 120 seconds.', 1))
     expect(await readHarnessUsage({ ...subject, harness: 'claude' }, deps))
-      .toEqual({ status: 'rate-limited', retryAt: 1120 })
+      .toEqual({ status: 'rate-limited', retryAt: 1120, message: 'API Error: HTTP 429 Too Many Requests. Retry after 120 seconds.' })
     vi.mocked(deps.run).mockResolvedValue(output('{"id":2,"error":{"message":"rate limited"}}', 1))
     expect(await readHarnessUsage({ ...subject, harness: 'codex' }, deps))
-      .toEqual({ status: 'rate-limited', retryAt: null })
+      .toEqual({ status: 'rate-limited', retryAt: null, message: '{"id":2,"error":{"message":"rate limited"}}' })
   })
 
   it('keeps explicit quota error evidence without inventing a percentage', async () => {
     vi.mocked(deps.run).mockResolvedValue(output('{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}', 3))
-    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', rows: [
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', message: expect.stringContaining('RESOURCE_EXHAUSTED'), rows: [
       expect.objectContaining({ windowKind: 'unknown', windowMinutes: null, provenance: 'error', usedPercent: null, resetsAt: 1000 + 20 * 3600 + 48 * 60 }),
     ] })
     expect(deps.run).toHaveBeenCalledTimes(1)
@@ -53,7 +53,7 @@ describe('turn-free usage readers', () => {
 
   it('fails closed when the provider responds with a model answer instead of a quota view', async () => {
     vi.mocked(deps.run).mockResolvedValue(output('{"usage":{"input_tokens":20,"output_tokens":1}}'))
-    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed' })
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', message: expect.stringContaining('input_tokens') })
     expect(deps.run).toHaveBeenCalledTimes(1)
   })
 
@@ -71,13 +71,43 @@ describe('turn-free usage readers', () => {
 
   it('discards output from a timed-out collector', async () => {
     vi.mocked(deps.run).mockResolvedValue({ ...output(await fixture('agy.json')), timedOut: true })
-    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed' })
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', message: 'The reader did not finish within 30s' })
     expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a reader stuck at a sign-in prompt as signed out', async () => {
+    vi.mocked(deps.run).mockResolvedValue({
+      exitCode: null, stdout: 'Authentication required. Please visit the URL to log in:\n  https://accounts.google.com/o/oauth2/auth?code_challenge=x',
+      stderr: '', timedOut: true,
+    })
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'auth-required' })
+  })
+
+  it('reads a signed-out claude that prints a cost summary as signed out', async () => {
+    vi.mocked(deps.run)
+      .mockResolvedValueOnce(output('Estimated cost: $0.0000\nTotal duration (API): 0s'))
+      .mockResolvedValueOnce(output('{\n  "loggedIn": false,\n  "authMethod": "none"\n}'))
+    expect(await readHarnessUsage({ ...subject, harness: 'claude' }, deps)).toEqual({ status: 'auth-required' })
+    expect(vi.mocked(deps.run).mock.calls[1]?.[0]).toEqual(['claude', 'auth', 'status'])
+  })
+
+  it('keeps the reason of a failed read to one redacted line of at most 200 characters', async () => {
+    vi.mocked(deps.run).mockResolvedValue({
+      exitCode: 2, stdout: '', timedOut: false,
+      stderr: `boom Bearer sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 see https://example.com/a?token=secret ${'x'.repeat(400)}`,
+    })
+    const result = await readHarnessUsage({ ...subject, harness: 'claude' }, deps)
+    expect(result).toMatchObject({ status: 'failed' })
+    const message = (result as { message: string }).message
+    expect(message.length).toBeLessThanOrEqual(200)
+    expect(message).toContain('boom')
+    expect(message).not.toMatch(/sk-ant|token=secret|\n/)
   })
 
   it('uses only the status RPC when Codex has a failed read', async () => {
     vi.mocked(deps.run).mockResolvedValue(output('{"id":2,"error":{"message":"Server unavailable"}}'))
-    expect(await readHarnessUsage({ ...subject, harness: 'codex' }, deps)).toEqual({ status: 'failed' })
+    expect(await readHarnessUsage({ ...subject, harness: 'codex' }, deps))
+      .toEqual({ status: 'failed', message: expect.stringContaining('Server unavailable') })
     expect(deps.run).toHaveBeenCalledTimes(1)
   })
 

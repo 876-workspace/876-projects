@@ -64,13 +64,13 @@ const MATCHERS: Record<string, Matcher> = {
   // quota reached … Resets in 20h48m".
   agy: {
     quota: /RESOURCE_EXHAUSTED|Individual quota reached|\bcode 429\b/i,
-    auth: /UNAUTHENTICATED|not logged in|please (?:run )?\/?login|sign in required|\b401\b.*(?:unauthori[sz]ed|unauthenticated)|invalid api key/i,
+    auth: /UNAUTHENTICATED|authentication required|not logged in|please (?:run )?\/?login|sign in required|\b401\b.*(?:unauthori[sz]ed|unauthenticated)|invalid api key/i,
   },
   // "You've hit your session limit · resets 3am (America/New_York)".
   claude: {
     quota:
       /hit your (?:session|weekly|monthly|[\w'’ -]{1,40}?) limit|reached your [\w'’ -]{1,40}? limit|usage limit reached|session limit reached|weekly limit reached/i,
-    auth: /not logged in|please run \/login|invalid api key|oauth token has expired|authentication_error|\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b/i,
+    auth: /not logged in|please run \/login|invalid api key|oauth token has expired|oauth session expired|authentication_error|\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b/i,
     window: (line) =>
       /session limit/i.test(line)
         ? 'five_hour'
