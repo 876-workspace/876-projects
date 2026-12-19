@@ -37,6 +37,7 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `adaptive/no-arbitrary-values.test.ts` | `adaptive/no-arbitrary-values.test.ts` | Phase 2 |
 | `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
 | `adaptive/resource-list/` | `adaptive/resource-list/` | Phase 4 |
+| `adaptive/record-detail/` | `adaptive/record-detail/` | Phase 5 |
 | `design-system/layout/app-shell.tsx` | `design-system/layout/app-shell.tsx` | Phase 3 (document scroll on compact, Console D07) |
 | `design-system/layout/page.tsx` | `design-system/layout/page.tsx` | Phase 3 (`PageBack` declares the top bar's back target; no fixed back button) |
 
