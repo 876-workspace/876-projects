@@ -1,0 +1,38 @@
+{
+  "service": "billing",
+  "discovered": {
+    "endpoints": 886,
+    "nextjsRoutes": 0,
+    "sdkResources": 82,
+    "sdkMethods": 473,
+    "types": 212,
+    "errors": 140
+  },
+  "written": {
+    "introduction": 2,
+    "endpoint": 886,
+    "sdk-resource": 82,
+    "sdk-method": 473,
+    "error": 140
+  },
+  "gaps": {
+    "endpoint.dataScope": 886,
+    "endpoint.errors": 886,
+    "endpoint.example": 886,
+    "endpoint.permissions": 886,
+    "endpoint.requestBody": 43,
+    "endpoint.sideEffects": 886,
+    "error.causes": 140,
+    "error.meaning": 14,
+    "error.resolution": 140,
+    "error.retryable": 14,
+    "error.status": 14,
+    "sdk-method.endpoint": 473,
+    "sdk-method.errors": 473,
+    "sdk-method.examples": 473,
+    "sdk-method.since": 473,
+    "sdk-resource.description": 82,
+    "sdk-resource.object": 82
+  },
+  "files": 262
+}

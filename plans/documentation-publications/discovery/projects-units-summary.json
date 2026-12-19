@@ -1,0 +1,43 @@
+{
+  "service": "projects",
+  "discovered": {
+    "endpoints": 1308,
+    "nextjsRoutes": 522,
+    "sdkResources": 104,
+    "sdkMethods": 749,
+    "types": 258,
+    "errors": 546
+  },
+  "written": {
+    "skipped.unmounted-endpoint": 3,
+    "introduction": 2,
+    "feature": 4,
+    "endpoint": 1305,
+    "sdk-resource": 104,
+    "sdk-method": 749,
+    "error": 546,
+    "error.thrown-by-cut": 15
+  },
+  "gaps": {
+    "endpoint.auth": 497,
+    "endpoint.dataScope": 1305,
+    "endpoint.errors": 161,
+    "endpoint.example": 1305,
+    "endpoint.permissions": 1305,
+    "endpoint.requestBody": 605,
+    "endpoint.responses": 1305,
+    "endpoint.sideEffects": 1305,
+    "error.causes": 148,
+    "error.meaning": 1,
+    "error.resolution": 546,
+    "error.retryable": 4,
+    "error.status": 1,
+    "sdk-method.endpoint": 724,
+    "sdk-method.errors": 729,
+    "sdk-method.examples": 749,
+    "sdk-method.since": 749,
+    "sdk-resource.description": 104,
+    "sdk-resource.object": 104
+  },
+  "files": 441
+}
