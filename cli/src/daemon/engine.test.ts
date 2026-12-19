@@ -1200,6 +1200,32 @@ describe('reboot recovery', () => {
 })
 
 describe('Engine stream tap', () => {
+  it('includes a redacted early harness error in recovery without ordinary output', async () => {
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver: vi.fn(async () => ({ id: 'rtobs_error' })),
+        revokeObserverCredential: vi.fn(async () => {}),
+        observerTokens: new ObserverTokens(),
+        pollMs: 10,
+      },
+    })
+    const events = [
+      JSON.stringify({ type: 'thread.started', thread_id: 'thread_error' }),
+      JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'private worker output' } }),
+      JSON.stringify({ type: 'turn.failed', error: { message: 'gateway failed: Bearer abcdefghijklmnop' } }),
+    ]
+    await launch(engine, outbox, [process.execPath, '-e', `process.stdout.write(${JSON.stringify(events.join('\n') + '\n')}); process.exit(1)`], {
+      harness: 'codex',
+      tap: { harness: 'codex', harnessVersion: '1.0', organizationId: 'org_1', projectId: 'prj_1', level: 'tool-metadata' },
+    })
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+    const report = delivered.find((op) => op.kind === 'report')?.body as { title: string; bodyMarkdown: string }
+    expect(report.title).toContain('gateway failed: Bearer [redacted]')
+    expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop')
+    expect(report.bodyMarkdown).not.toContain('private worker output')
+  })
+
   it('taps two Claude fixture lines into runtime-events, revokes minted credential, and stops runner on exit', async () => {
     const fixturePath = join(
       import.meta.dirname,

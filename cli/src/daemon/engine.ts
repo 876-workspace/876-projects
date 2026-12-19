@@ -112,7 +112,7 @@ import {
   type ProcessTable,
   type RawProcess,
 } from './observer.js'
-import { buildRecoveryReport, recoverySourceRef } from './recovery-report.js'
+import { buildRecoveryReport, earlyHarnessError, recoverySourceRef } from './recovery-report.js'
 import {
   readWorkerFileReport,
   workerFileReport,
@@ -4231,13 +4231,15 @@ export class Engine {
           changes,
           scope,
           sharedTree: entry.sharedTree,
-          // A worker that never started or did no work has nothing private in
-          // its output, and its tail is the only clue to why.
+          // Streamed output stays local; early failures may carry a bounded diagnostic.
           outputTail:
             entry.launch?.tap &&
             !startupFailure &&
             classification.endReason !== 'no-work'
-              ? 'Harness output stays on the machine; live capture sends metadata only.'
+              ? (exit.cause === 'exit' && exit.known && exit.code !== null && exit.code !== 0 &&
+                  exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+                  ? earlyHarnessError(outputTail)
+                  : null) ?? 'Harness output stays on the machine; live capture sends metadata only.'
               : outputTail,
           ...(startupFailure
             ? {

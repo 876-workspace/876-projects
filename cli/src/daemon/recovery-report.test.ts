@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { classifyExit } from './classify.js'
-import { buildRecoveryReport, type RecoveryInput } from './recovery-report.js'
+import { buildRecoveryReport, earlyHarnessError, type RecoveryInput } from './recovery-report.js'
 
 const exit = {
   at: 1,
@@ -273,6 +273,22 @@ describe('buildRecoveryReport', () => {
 })
 
 describe('terminal harness diagnostics stay evidence, not instructions', () => {
+  it('extracts bounded, redacted errors without including ordinary stream events', () => {
+    const secret = 'sk-ant-fakePreviewSecret0123456789'
+    const log = [
+      JSON.stringify({ type: 'item.completed', item: { text: 'private worker output' } }),
+      JSON.stringify({ type: 'turn.failed', error: { message: `gateway failed ${secret} ${'x'.repeat(800)}` } }),
+      JSON.stringify({ type: 'turn.completed' }),
+    ].join('\n')
+    const diagnostic = earlyHarnessError(log)!
+    expect(diagnostic).toContain('[redacted]')
+    expect(diagnostic).not.toContain(secret)
+    expect(diagnostic).not.toContain('private worker output')
+    expect(diagnostic.length).toBeLessThanOrEqual(500)
+    expect(earlyHarnessError('ordinary output\nError: connection failed\n')).toBe('Error: connection failed')
+    expect(earlyHarnessError('ordinary output')).toBeNull()
+  })
+
   it('reports a final structured failure even when trailing events have no error message', () => {
     const log = [
       JSON.stringify({ type: 'result', is_error: true, errors: ['Model unavailable. sk-ant-fakePreviewSecret0123456789'] }),
