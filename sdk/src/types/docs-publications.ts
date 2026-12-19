@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { DOCS_SET_KEYS, type DocsSetKey } from '../docs-templates.js'
+import {
+  API_INTRODUCTION_SECTIONS,
+  DOCS_SET_KEYS,
+  type DocsSetKey,
+} from '../docs-templates.js'
 import { docsVisibilitySchema } from './docs.js'
 
 /**
@@ -78,8 +82,28 @@ export const docsPublicationPageNodeSchema: z.ZodType<DocsPublicationPageNode> =
   )
 
 /** A publication with its page tree, ordered by navigation order then key. */
+/** One introduction section of an API reference publication (D04). */
+export const docsApiIntroductionSectionSchema = z.object({
+  key: z.enum(
+    API_INTRODUCTION_SECTIONS.map((section) => section.key) as [
+      (typeof API_INTRODUCTION_SECTIONS)[number]['key'],
+      ...(typeof API_INTRODUCTION_SECTIONS)[number]['key'][],
+    ]
+  ),
+  title: z.string(),
+  status: z.enum(['documented', 'not-documented', 'not-supported']),
+  facts: z.array(z.string()),
+  /** A written page in the publication for this section, when there is one. */
+  pageKey: z.string().nullable().optional(),
+})
+export type DocsApiIntroductionSection = z.infer<
+  typeof docsApiIntroductionSectionSchema
+>
+
 export const docsPublicationDetailSchema = docsPublicationSchema.extend({
   pages: z.array(docsPublicationPageNodeSchema),
+  /** API reference only: introduction sections from policy and discovery. */
+  introduction: z.array(docsApiIntroductionSectionSchema).optional(),
 })
 export type DocsPublicationDetail = z.infer<typeof docsPublicationDetailSchema>
 
