@@ -250,9 +250,9 @@ async function verifyPlanFolder(
     if (
       !metadata?.startsWith('100644 blob ') ||
       !path?.startsWith(folder + '/') ||
-      !/\.md$/i.test(path)
+      (!/\.md$/i.test(path) && path !== folder + '/manifest.json')
     ) {
-      throw new Error(`Plan folder ${folder} must contain only regular, non-executable Markdown files.`)
+      throw new Error(`Plan folder ${folder} must contain only regular, non-executable Markdown files and a root manifest.json.`)
     }
   }
 }

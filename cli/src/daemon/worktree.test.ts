@@ -1,6 +1,6 @@
 import { execFile as nodeExecFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -143,6 +143,44 @@ describe('prepareIsolatedWorktree', () => {
     expect(await readFile(source, 'utf8')).toBe('private working edit')
     expect(await git(['branch', '--show-current'], options.repo)).toBe('plan/project')
   })
+
+  it('accepts a root import manifest and Markdown files in plan subfolders', async () => {
+    const { repo, homeDir, daemonDir } = await createTempRepo({
+      'plans/rollout/plan.md': 'plan',
+      'plans/rollout/manifest.json': '{}',
+      'plans/rollout/research/notes.md': 'research',
+      'plans/rollout/reports/report.md': 'report',
+      'plans/rollout/decisions/decision.md': 'decision',
+      'plans/rollout/briefs/brief.md': 'brief',
+    })
+    const result = await prepareIsolatedWorktree({
+      repoCwd: repo, homeDir, daemonDir, executionId: 'manifest', planFolder: 'plans/rollout',
+    })
+    expect(await readFile(join(result.cwd, 'plans/rollout/manifest.json'), 'utf8')).toBe('{}')
+  })
+
+  it.each(['executable Markdown', 'executable manifest', 'nested manifest', 'symlink'])
+    ('rejects a plan containing %s', async (kind) => {
+      const { repo, homeDir, daemonDir } = await createTempRepo({
+        'plans/rollout/plan.md': 'plan',
+      })
+      const folder = join(repo, 'plans/rollout')
+      if (kind === 'executable Markdown') await chmod(join(folder, 'plan.md'), 0o755)
+      if (kind === 'executable manifest') {
+        await writeFile(join(folder, 'manifest.json'), '{}')
+        await chmod(join(folder, 'manifest.json'), 0o755)
+      }
+      if (kind === 'nested manifest') {
+        await mkdir(join(folder, 'research'))
+        await writeFile(join(folder, 'research/manifest.json'), '{}')
+      }
+      if (kind === 'symlink') await symlink('plan.md', join(folder, 'link.md'))
+      await git(['add', '-A'], repo)
+      await git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'invalid plan'], repo)
+      await expect(prepareIsolatedWorktree({
+        repoCwd: repo, homeDir, daemonDir, executionId: 'invalid', planFolder: 'plans/rollout',
+      })).rejects.toThrow(/only regular/)
+    })
 
   it('refuses unresolved refs, preexisting branches, and non-Markdown plan inputs without creating another checkout', async () => {
     const { repo, homeDir, daemonDir } = await createTempRepo({
