@@ -1,21 +1,26 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
-import { writeAccountsConfig } from './daemon/accounts.js'
-import { buildNativeWorkerCommand } from './native-worker-command.js'
+import { describe, expect, it } from 'vitest'
+import { writeInstalls } from './daemon/test-installs.js'
+import {
+  buildNativeWorkerCommand,
+  NativeWorkerAccessError,
+} from './native-worker-command.js'
 
-it('builds a worker command from the requested account and model', async () => {
+async function build(
+  access: 'standard' | 'trusted' | undefined,
+  chosen?: 'standard' | 'trusted'
+) {
   const homeDir = await mkdtemp(join(tmpdir(), '876-native-worker-'))
   try {
-    await writeAccountsConfig(homeDir, {
-      accounts: {},
-      instances: {
+    await writeInstalls(homeDir, {
+      profiles: {
         codex: {
-          id: 'codex',
           harness: 'codex',
-          accountKey: 'work',
+          account: 'work',
           configDir: '/codex-work',
+          ...(access ? { access } : {}),
         },
       },
     })
@@ -33,20 +38,44 @@ it('builds a worker command from the requested account and model', async () => {
       cwd: '/repo',
       parentExecutionId: 'parent',
       taskId: 'task',
-      target: {
-        account: 'work',
-        model: 'gpt-test',
-        effort: 'high',
-      },
+      target: { account: 'work', model: 'gpt-test', effort: 'high' },
+      ...(chosen ? { access: chosen } : {}),
       onWarning: (warning) => warnings.push(warning),
     })
+    return { command, warnings }
+  } finally {
+    await rm(homeDir, { recursive: true, force: true })
+  }
+}
+
+describe('native worker command access', () => {
+  it('builds a worker command from the requested account and model with the install’s standard access', async () => {
+    const { command, warnings } = await build('standard')
     expect(command).toContain('CODEX_HOME=/codex-work')
     expect(command).toContain('--model gpt-test')
     expect(command).toContain('model_reasoning_effort="high"')
     expect(command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
     expect(command).toContain('-u IS_SANDBOX')
     expect(warnings).toEqual([expect.stringContaining('using standard access')])
-  } finally {
-    await rm(homeDir, { recursive: true, force: true })
-  }
+  })
+
+  it('keeps the install’s trusted access', async () => {
+    const { command, warnings } = await build('trusted')
+    expect(command).toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(warnings).toEqual([
+      expect.stringContaining('using trusted access from the route'),
+    ])
+  })
+
+  it('launches with standard access when the caller chose it', async () => {
+    const { command, warnings } = await build(undefined, 'standard')
+    expect(command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(warnings).toEqual([expect.stringContaining('as requested with --access')])
+  })
+
+  it('fails instead of lowering access when the install sets none', async () => {
+    const error = await build(undefined).catch((caught) => caught)
+    expect(error).toBeInstanceOf(NativeWorkerAccessError)
+    expect(error.message).toContain('--access standard')
+  })
 })

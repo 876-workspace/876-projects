@@ -8,12 +8,15 @@ import type { ProjectsClient } from '@876/projects'
 import type { InstallRoute } from './launch-target.js'
 import { ROOT_SANDBOX_ENV } from './root-sandbox.js'
 
-export type DelegationAccessPolicy = {
-  mode: DelegatedHarnessAccess
-  verified: boolean
-}
+export type DelegationAccessPolicy =
+  | { verified: true; mode: DelegatedHarnessAccess }
+  | { verified: false; reason: string }
 
-/** Never infer a trusted default from an unavailable, stale or malformed settings response. */
+/**
+ * Never infer an access mode from an unavailable, stale or malformed settings
+ * response: an unverified policy names its cause and the caller decides what
+ * the launch may do.
+ */
 export async function readDelegationAccess(
   projects: Pick<ProjectsClient, 'preferences'>,
   organizationId: string,
@@ -23,6 +26,7 @@ export async function readDelegationAccess(
     DELEGATION_ACCESS_ORG_KEY,
     ...(initiatingUser ? [DELEGATION_ACCESS_PERSONAL_KEY] : []),
   ]
+  let reason = 'the worker preferences are missing or malformed'
   try {
     const result = await projects.preferences.list(
       organizationId,
@@ -44,11 +48,36 @@ export async function readDelegationAccess(
             : 'trusted',
           verified: true,
         }
-    }
-  } catch {
-    // Treat a network failure as an unverified policy, not permission to escalate.
+    } else reason = `the Projects API answered: ${result.error.message}`
+  } catch (error) {
+    reason = `the Projects API could not be reached${error instanceof Error ? ` (${error.message})` : ''}`
   }
-  return { mode: 'standard', verified: false }
+  return { verified: false, reason }
+}
+
+/**
+ * The access an unverified launch may use: the route's own value from the
+ * local profile, never a default. `chosen` is what the caller asked for with
+ * `--access`.
+ */
+export function profileAccess(
+  route: Pick<InstallRoute, 'access'>,
+  chosen?: DelegatedHarnessAccess
+): DelegatedHarnessAccess | null {
+  return chosen ?? route.access ?? null
+}
+
+/** The failure for a launch whose access cannot be verified and has no local value. */
+export function unverifiedAccessMessage(
+  reason: string,
+  routeName: string,
+  canChoose: boolean
+): string {
+  return `Worker access could not be verified: ${reason}. Route ${routeName} sets no access in ~/.876/accounts.json, so no worker was started. ${
+    canChoose
+      ? 'Retry when Projects is reachable, set "access" on the install, or pass --access standard to launch with standard access.'
+      : 'Retry when Projects is reachable or set "access" on the install in ~/.876/accounts.json.'
+  }`
 }
 
 /** Apply to every candidate before admission and usage can switch routes. */

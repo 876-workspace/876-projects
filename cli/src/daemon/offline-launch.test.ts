@@ -58,6 +58,8 @@ describe('offline eight76 launches', () => {
     'gpt-5',
     '--effort',
     'high',
+    '--access',
+    'standard',
     '--cwd',
     home,
   ]
@@ -111,6 +113,18 @@ describe('offline eight76 launches', () => {
         if (apiState === 'quota') return new Response('quota', { status: 402 })
         if (path === '/service-tokens') return token()
         if (apiState === 'offline') throw new TypeError('connection refused')
+        // The CLI verifies a `--parent` before it creates the delegation, so
+        // the parent must exist for the delegation call to be the one rejected.
+        if (apiState === 'bad-parent' && path.includes('/agent-sessions/'))
+          return Response.json({
+            data: {
+              id: 'agex_missing',
+              state: 'running',
+              stage: 'implementing',
+              executionStatus: 'running',
+            },
+            error: null,
+          })
         if (path.endsWith('/delegations')) {
           if (apiState === 'bad-parent')
             return Response.json(
@@ -262,6 +276,7 @@ describe('offline eight76 launches', () => {
           id,
           organizationId: 'org_1',
           outage: 'offline',
+          access: 'standard',
           parentExecutionId: null,
           cwd: home,
           request: { task: 'Work', target: { model: 'unknown-new-model' } },
@@ -511,5 +526,86 @@ describe('offline eight76 launches', () => {
     )
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
     expect(loggedArgs).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+  })
+
+  describe('worker access', () => {
+    const run = (...extra: string[]) =>
+      cli(
+        'run',
+        '--harness',
+        'codex',
+        '--model',
+        'gpt-5',
+        '--cwd',
+        home,
+        '--name',
+        'offline-access',
+        '--json',
+        ...extra,
+        '--',
+        'Edit files offline'
+      )
+    const loggedArgs = async () => {
+      const { logFile, pid } = JSON.parse(lines[0]!)
+      await vi.waitFor(async () =>
+        expect(await isProcessAlive(pid, null)).toBe(false)
+      )
+      return (await readFile(logFile, 'utf8')).split(/\r?\n/)
+    }
+
+    it('stops without lowering access when the profile sets none and the caller chose none', async () => {
+      apiState = 'offline'
+      expect(await run()).toBe(1)
+      const failure = JSON.parse(lines[0]!) as { ok: boolean; error: string }
+      expect(failure.ok).toBe(false)
+      expect(failure.error).toContain('--access standard')
+      expect(failure.error).toContain('No internet connection')
+      await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })
+    })
+
+    it('uses the access the install sets and says so', async () => {
+      apiState = 'offline'
+      await writeAccountsConfig(home, {
+        accounts: {},
+        instances: {
+          local: {
+            id: 'local',
+            harness: 'codex',
+            accountKey: 'local',
+            access: 'trusted',
+          },
+        },
+      })
+      expect(await run()).toBe(0)
+      expect(await loggedArgs()).toContain(
+        '--dangerously-bypass-approvals-and-sandbox'
+      )
+      expect(
+        errors.some((line) => line.includes('using trusted access from'))
+      ).toBe(true)
+    })
+
+    it('launches with standard access when --access standard is passed over a trusted install', async () => {
+      apiState = 'offline'
+      await writeAccountsConfig(home, {
+        accounts: {},
+        instances: {
+          local: {
+            id: 'local',
+            harness: 'codex',
+            accountKey: 'local',
+            access: 'trusted',
+          },
+        },
+      })
+      expect(await run('--access', 'standard')).toBe(0)
+      expect(await loggedArgs()).not.toContain(
+        '--dangerously-bypass-approvals-and-sandbox'
+      )
+    })
+
+    it('rejects an unknown --access value', async () => {
+      expect(await run('--access', 'full')).toBe(2)
+    })
   })
 })
