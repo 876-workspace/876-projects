@@ -6,6 +6,10 @@ import {
   type DocsSetKey,
 } from '../docs-templates.js'
 import { docsVisibilitySchema } from './docs.js'
+import {
+  docsContractCoverageCountsSchema,
+  docsErrorReferenceEntrySchema,
+} from './docs-contract-coverage.js'
 
 /**
  * Publication kinds are the doc set keys (D02): `api-reference`,
@@ -120,6 +124,10 @@ export const docsPublicationDetailSchema = docsPublicationSchema.extend({
   pages: z.array(docsPublicationPageNodeSchema),
   /** API reference only: introduction sections from policy and discovery. */
   introduction: z.array(docsApiIntroductionSectionSchema).optional(),
+  /** Coverage of the contracts this publication documents (D11). */
+  coverage: docsContractCoverageCountsSchema.optional(),
+  /** Error reference only: every error code, with where it is raised (D05). */
+  errors: z.array(docsErrorReferenceEntrySchema).optional(),
   /** SDK reference only: set-up sections from discovery (D05). */
   setup: z.array(docsSdkSetupSectionSchema).optional(),
   /**

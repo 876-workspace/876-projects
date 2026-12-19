@@ -1,5 +1,6 @@
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
+  docsContractCoverageQuerySchema,
   docsOrganizationPolicyInputSchema,
   docsProjectPolicyInputSchema,
 } from '@876/projects/contracts'
@@ -214,6 +215,19 @@ export async function coverage(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await coverageService.getCoverage(params.organizationId, params.projectId)
+  )
+}
+
+export async function contractCoverage(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = docsContractCoverageQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await coverageService.getContractCoverage(
+      params.organizationId,
+      params.projectId,
+      query
+    )
   )
 }
 

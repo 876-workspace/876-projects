@@ -36,6 +36,11 @@ import {
 import type { DocsSetKey } from '../docs-templates.js'
 import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 import {
+  docsContractCoverageQuerySchema,
+  docsContractCoverageSchema,
+  type DocsContractCoverageQuery,
+} from '../types/docs-contract-coverage.js'
+import {
   docsPublicationDetailSchema,
   docsPublicationListSchema,
 } from '../types/docs-publications.js'
@@ -434,6 +439,28 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsCoverageSchema
+      )
+    },
+    /** Coverage of discovered contracts by state, publication, kind and resource (D11). */
+    contractCoverage(
+      organizationId: string,
+      projectId: string,
+      query: DocsContractCoverageQuery = {},
+      options: RequestOptions = {}
+    ) {
+      const parsed = docsContractCoverageQuerySchema.parse(query)
+      const params = new URLSearchParams()
+      for (const [key, value] of Object.entries(parsed))
+        if (value !== undefined) params.set(key, String(value))
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/coverage/contracts${suffix}`,
+          signal: options.signal,
+        },
+        docsContractCoverageSchema
       )
     },
     catalog(

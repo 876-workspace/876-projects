@@ -18,6 +18,11 @@ import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import { resolveDocsPolicy } from './docs.policy.js'
 import {
+  errorReference,
+  loadContractItems,
+  summarizeContractCoverage,
+} from './docs.contract-coverage.js'
+import {
   apiIntroductionEvidence,
   introductionWithPages,
   sdkSetupEvidence,
@@ -206,12 +211,33 @@ export async function retrievePublication(
           }
         })()
       : null
+  const reference =
+    publication.kind === 'api-reference' ||
+    publication.kind === 'sdk-reference' ||
+    publication.kind === 'error-reference'
+      ? await (async () => {
+          const items = await loadContractItems(tenantId, projectId)
+          const coverage =
+            summarizeContractCoverage(items, {
+              publication: publication.kind,
+              limit: 1,
+            }).byPublication.find((row) => row.publication === publication.kind)
+              ?.counts ?? null
+          return {
+            ...(coverage ? { coverage } : {}),
+            ...(publication.kind === 'error-reference'
+              ? { errors: await errorReference(tenantId, projectId, items) }
+              : {}),
+          }
+        })()
+      : null
   return {
     data: docsPublicationDetailSchema.parse({
       ...serializePublication(publication, pages.length),
       pages: buildPageTree(pages),
       ...(introduction ? { introduction } : {}),
       ...(sdkReference ?? {}),
+      ...(reference ?? {}),
     }),
     error: null,
   }

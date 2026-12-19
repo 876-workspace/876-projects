@@ -43,6 +43,7 @@ export function createDocsRouter(): Router {
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
+  router.get('/coverage/contracts', readDocs, controller.contractCoverage)
   router.get('/why', readDocs, controller.why)
   router.get('/changes', readDocs, controller.changes)
   router.get('/undecided', readDocs, controller.undecided)

@@ -19,12 +19,15 @@ export function DocsApiIntroduction({
   pagesBase,
   heading = 'Introduction',
   idPrefix = 'intro',
+  errorReferenceHref,
 }: {
   sections: readonly (DocsApiIntroductionSection | DocsSdkSetupSection)[]
   pagesBase: string
   /** "Set up" on an SDK reference (D05). */
   heading?: string
   idPrefix?: string
+  /** Where the Errors and Error handling sections link (D05). */
+  errorReferenceHref?: string
 }) {
   return (
     <section
@@ -65,6 +68,14 @@ export function DocsApiIntroduction({
                 section.title
               )}
             </h3>
+            {errorReferenceHref &&
+            (section.key === 'errors' || section.key === 'error-handling') ? (
+              <p className="text-small mt-1">
+                <Link href={errorReferenceHref} className="underline">
+                  See every code in the error reference
+                </Link>
+              </p>
+            ) : null}
             {section.status === 'documented' ? (
               <ul className="text-body mt-1 flex flex-col gap-1 leading-relaxed">
                 {section.facts.map((fact) => (

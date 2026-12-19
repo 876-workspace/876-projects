@@ -1,4 +1,6 @@
 import {
+  type DocsContractCoverage,
+  type DocsContractCoverageQuery,
   type DocsCoverage,
   type DocsCoverageEntry,
   type DocsCoverageState,
@@ -12,6 +14,10 @@ import * as tenants from '../tenants/index.js'
 import * as contextRepository from './docs.context.repository.js'
 import { computeDocsGaps, type DocsGapState } from './docs.gaps.js'
 import * as resolverRepository from './docs.resolver.repository.js'
+import {
+  loadContractItems,
+  summarizeContractCoverage,
+} from './docs.contract-coverage.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -28,6 +34,27 @@ export async function getCoverage(
     return { data: null, error: getError('projects/project-not-found') }
   return {
     data: await getProjectDocsCoverage(tenant.id, project.id),
+    error: null,
+  }
+}
+
+/** Coverage of discovered contracts by state, publication, kind and resource (D11). */
+export async function getContractCoverage(
+  organizationId: string,
+  projectRef: string,
+  query: DocsContractCoverageQuery
+): Promise<ServiceResult<DocsContractCoverage>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return {
+    data: summarizeContractCoverage(
+      await loadContractItems(tenant.id, project.id),
+      query
+    ),
     error: null,
   }
 }
