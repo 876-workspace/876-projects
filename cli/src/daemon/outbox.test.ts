@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 
 import {
+  OFFLINE_REX_MAX_AGE_MS,
   OUTBOX_MAX_AGE_MS,
   Outbox,
   runtimeEventsKey,
@@ -295,6 +296,46 @@ describe('Outbox', () => {
     expect(warn).toHaveBeenCalledWith(
       'dropping outbox entry re:rtobs_1:e1 older than 24 h'
     )
+  })
+
+  it('expires unresolved offline Rex operations after 7 days but retains resolved ones', async () => {
+    let now = 10_000
+    const warn = vi.fn()
+    const deliver = vi.fn(async (): Promise<Delivery> => ({
+      ok: false,
+      retry: true,
+      message: 'unavailable',
+    }))
+    const outbox = new Outbox(file, deliver, {
+      now: () => now,
+      warn,
+      onError: vi.fn(),
+      onDelivered: vi.fn(),
+    })
+    await outbox.enqueue('rex:offline:terminal', 'offline-123', {
+      kind: 'runtime-update',
+      body: { runtimeStatus: 'exited' },
+    })
+    await outbox.enqueue('rex:resolved:terminal', 'agex_123', {
+      kind: 'runtime-update',
+      body: { runtimeStatus: 'exited' },
+    })
+
+    now += OFFLINE_REX_MAX_AGE_MS
+    await outbox.flush()
+    expect(outbox.depth).toBe(2)
+    expect(warn).not.toHaveBeenCalled()
+
+    now += 1
+    await outbox.flush()
+    expect(outbox.depth).toBe(1)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledWith(
+      'dropping outbox entry rex:offline:terminal older than 7 days'
+    )
+    const persisted = await readFile(file, 'utf8')
+    expect(persisted).toContain('rex:resolved:terminal')
+    expect(persisted).not.toContain('rex:offline:terminal')
   })
 
   it('flushes operations enqueued while an earlier flush pass is already in flight', async () => {

@@ -61,6 +61,7 @@ async function setup(label = 'agex_example') {
     client,
     outbox,
     machineId: 'machine',
+    now: () => 1_800_000_000_123,
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
     retryMs: 10,
@@ -139,8 +140,10 @@ describe('Rex forwarder', () => {
       },
       expect.objectContaining({
         runtimeStatus: 'exited',
+        exitedAt: 1_800_000_000,
         exitCode: 3,
         terminationReason: 'exit status 3',
+        metadata: { rexRef: ref, rexExitedAt: '2027-01-15T08:00:00.123Z' },
       }),
     ])
     expect(s.client.close).toHaveBeenCalledTimes(1)
@@ -157,7 +160,11 @@ describe('Rex forwarder', () => {
     expect(await s.queued()).toContainEqual(
       expect.objectContaining({
         executionId: 'agex_registered',
-        body: expect.objectContaining({ exitCode: -1, signal: 'killed' }),
+        body: expect.objectContaining({
+          exitedAt: 1_800_000_000,
+          exitCode: -1,
+          signal: 'killed',
+        }),
       })
     )
     expect(s.client.close).not.toHaveBeenCalled()

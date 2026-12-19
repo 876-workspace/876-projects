@@ -142,14 +142,14 @@ export class RexForwarder {
     detail = 'Rex server restarted'
   ) {
     if (entry.terminal) return
-    const occurredAt = new Date(
-      this.options.now?.() ?? Date.now()
-    ).toISOString()
+    const now = this.options.now?.() ?? Date.now()
+    const occurredAt = new Date(now).toISOString()
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
       runtimeStatus: exit ? 'exited' : 'lost',
       ...(exit
         ? {
+            exitedAt: Math.floor(now / 1000),
             exitCode: exit.exit_code,
             ...(exit.error ? { terminationReason: exit.error } : {}),
             ...(exit.error?.startsWith('signal: ')

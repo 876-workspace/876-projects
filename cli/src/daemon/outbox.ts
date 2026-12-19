@@ -4,6 +4,7 @@ import { dirname } from 'node:path'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 
 export const OUTBOX_MAX_AGE_MS = 24 * 3_600_000
+export const OFFLINE_REX_MAX_AGE_MS = 7 * OUTBOX_MAX_AGE_MS
 const BACKOFF_START_MS = 1000
 const BACKOFF_MAX_MS = 60_000
 
@@ -69,7 +70,8 @@ export type Delivery =
 /**
  * Durable queue of API mutations. Operations for one execution go out in
  * order; failed ones retry with exponential backoff. Rex records are retained
- * until delivery or rejection; other records expire after 24 h.
+ * until delivery or rejection, except unresolved offline records expire after
+ * 7 days; other records expire after 24 h.
  */
 export class Outbox {
   private ops: QueuedOp[] = []
@@ -171,6 +173,16 @@ export class Outbox {
     const blocked = new Set<string>()
     let changed = false
     for (const op of [...this.ops]) {
+      if (
+        op.key.startsWith('rex:') &&
+        op.executionId.startsWith('offline-') &&
+        now - op.createdAt > OFFLINE_REX_MAX_AGE_MS
+      ) {
+        this.hooks.warn(`dropping outbox entry ${op.key} older than 7 days`)
+        this.ops = this.ops.filter((queued) => queued !== op)
+        changed = true
+        continue
+      }
       if (now - op.createdAt > OUTBOX_MAX_AGE_MS && !op.key.startsWith('rex:')) {
         this.hooks.warn(`dropping outbox entry ${op.key} older than 24 h`)
         this.ops = this.ops.filter((queued) => queued !== op)
