@@ -7,7 +7,9 @@ import {
 import { buildDelegatedHarnessCommand } from '../harnesses/command.js'
 import {
   clampDelegatedRoute,
+  profileAccess,
   readDelegationAccess,
+  unverifiedAccessMessage,
 } from './delegation-access.js'
 import type { InstallRoute } from './launch-target.js'
 import { headlessInstallEnv, rootSandboxFailure } from './root-sandbox.js'
@@ -74,14 +76,45 @@ describe('managed worker access', () => {
       { signal: expect.any(AbortSignal) }
     )
     expect(await readDelegationAccess(api, 'org', 'initiator')).toEqual({
-      mode: 'standard',
       verified: false,
+      reason: 'the worker preferences are missing or malformed',
     })
     list.mockRejectedValueOnce(new Error('network'))
     expect(await readDelegationAccess(api, 'org', 'initiator')).toEqual({
-      mode: 'standard',
       verified: false,
+      reason: 'the Projects API could not be reached (network)',
     })
+  })
+
+  it('names the API answer and a malformed setting as the unverified cause', async () => {
+    const { api, list } = client('trusted')
+    list.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'unauthorized' },
+    } as never)
+    expect(await readDelegationAccess(api, 'org', null)).toEqual({
+      verified: false,
+      reason: 'the Projects API answered: unauthorized',
+    })
+    expect(await readDelegationAccess(client('bogus').api, 'org', null)).toEqual(
+      {
+        verified: false,
+        reason: 'the worker preferences are missing or malformed',
+      }
+    )
+  })
+
+  it('uses only the route’s own or the chosen access when unverified', () => {
+    expect(profileAccess({})).toBeNull()
+    expect(profileAccess({ access: 'trusted' })).toBe('trusted')
+    expect(profileAccess({ access: 'trusted' }, 'standard')).toBe('standard')
+    expect(profileAccess({}, 'standard')).toBe('standard')
+    expect(unverifiedAccessMessage('offline', 'claude3', true)).toContain(
+      '--access standard'
+    )
+    expect(unverifiedAccessMessage('offline', 'claude3', false)).not.toContain(
+      '--access'
+    )
   })
 
   it('strips route overrides on a standard process without adding trusted flags or setting root overrides', () => {
