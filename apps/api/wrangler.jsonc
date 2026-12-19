@@ -26,7 +26,7 @@
   "limits": { "cpu_ms": 30000 },
   // The database runs in AWS us-east-1; each query opens a connection, so run
   // next to it.
-  "placement": { "region": "aws:us-east-1" },
+  "placement": { "region": "aws:eu-central-1" },
   "minify": true,
   "upload_source_maps": false,
   "observability": { "enabled": true }
