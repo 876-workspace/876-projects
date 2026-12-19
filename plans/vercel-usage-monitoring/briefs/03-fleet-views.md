@@ -1,7 +1,7 @@
 # Gateway usage in fleet views and launch advice
 
 ## Outcome
-`eight76 fleet status`, `eight76 usage` and launch usage advice show the gateway account with daily used of limit, reset time, pass remaining and reset date, and the plan label; a spent daily window marks the account out until the reset.
+`eight76 fleet status`, `eight76 usage` and launch usage advice show the gateway account with daily used of limit, reset time, pass remaining and reset date; a spent daily window marks the account out until the reset.
 
 ## Target
 - Find where OpenRouter `usd` rows are formatted for `fleet status` and `usage` (grep `openrouter`, `unit === 'usd'`, `formatUsage` in `cli/src`). Make `usd` rows print as `$0.04 of $1.00 today, resets 00:02 UTC` and `$4.96 of $5.00 pass left, resets 2027-01-19`. Reuse the existing formatter; extend it only for the `credits` window.
