@@ -18,6 +18,14 @@ Issue: PROJ-879 · Plan: My Work and Inbox overhaul, Phase 6 · Worker: Duet
 2. **Activity view**: days as sticky headers. Each item is an Issue completed, an Issue created, a comment, a status change, or an agent Run finished, failed or opened. Agent items name the agent and "for you". Time logged is included when the time module is on. It pages with a cursor.
 3. **Shared components**: move the Home recently-completed and activity components to `src/features/work-feed/` (or the existing shared folder, if there is one) with a `scope` prop. Home keeps `organization`. Delete the old copies.
 
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Issues view**: the existing Issue list header is `PageHeader` with `ViewHeading`; the two-line phone rows are the Issue list's `PhoneRowDefinition` on `ResourceList`.
+- **Activity view**: `ResourceList` rows; `ResourceList` has no grouping, so the sticky day headers are this phase's own, inside the list's content. States from `states/` (`EmptyState`, `ErrorState`).
+- **Size decisions**: `useSizeClass()` (`environment/`), never `useIsMobile`.
+
 ## Tests
 
 Relation filters, the activity grouping by day, agent attribution, and Home rendering through the shared component.

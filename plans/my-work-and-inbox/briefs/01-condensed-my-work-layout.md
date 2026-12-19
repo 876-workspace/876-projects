@@ -24,7 +24,7 @@ My Work fits on one phone screen and stops showing empty or turned-off sections.
 1. **Headline**: replace the four tiles with a chip row component (`MyWorkSummaryChips`). Each chip is a link to the filtered Issues list. Chips with a zero count are hidden. Keep the metric source (`loadHeadlineMetrics`).
 2. **Hidden sections**: when a section has no items, or its module is off, render nothing. That covers the Next Issues tile when it has no suggestion, the Goals section when Goals are off, and Team Issues when there are none.
 3. **Empty page**: when every section is empty, render one `MyWorkClear` message.
-4. **Rows**: change the Issue row in `my-work-sections.tsx` (around line 150) to the two-line row in D15. Look for an existing two-line list row in `src/design-system/` first; the phone list pages plan may already provide one (`plans/list-pages-phone-layout`).
+4. **Rows**: change the Issue row in `my-work-sections.tsx` (around line 150) to the two-line row in D15. Use `ResourceList` with a `PhoneRowDefinition` (see Adaptive components).
 5. **Section header**: count plus "See all" (link to the filtered Issues list), and at most 5 rows.
 
 | Section state | Render |
@@ -33,6 +33,15 @@ My Work fits on one phone screen and stops showing empty or turned-off sections.
 | items = 0 | nothing |
 | module off | nothing |
 | load error | `Callout` tone negative, never "0" |
+
+## Adaptive components
+
+Build on the adaptive layer in `src/design-system/adaptive/` (D16; Projects adaptive layer plan, Phase 6):
+
+- **Header**: `PageHeader` (`page-header/`) with the page's actions as `PageAction` descriptors; phones show them in the top bar's actions capsule. `/my-work` is a root list in `shell/projects-top-bars.ts`.
+- **Rows**: the two-line row is `ResourceList` (`resource-list/`) with a `PhoneRowDefinition`; for rows the server loads in full, use `heldRows` (`resource-list/held-rows.ts`). There is no separate phone list component to build.
+- **Empty, error and loading states**: `states/` (`EmptyState`, `ErrorState`), not one-off markup.
+- **Size decisions**: `useSizeClass()` or a container query (`environment/`); `useIsMobile` and paired `md:hidden` trees are gone.
 
 ## Tests
 
