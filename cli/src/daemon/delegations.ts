@@ -106,6 +106,9 @@ import {
   type UsageStepDeps,
 } from './usage-preflight.js'
 import { startT3Delegation } from './runtimes/t3.js'
+import { RexClient } from '../runtimes/rex-client.js'
+import { runInRex } from '../runtimes/rex-runner.js'
+import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
 
@@ -323,6 +326,8 @@ export type DelegationContext = {
   usage?: Omit<UsageStepDeps, 'now'>
   /** Shared in-memory observer token cache for credential revocation. */
   observerTokens?: ObserverTokens
+  recordRexLaunch?: (blockRef: string, executionId: string, pid: number | null) => Promise<void>
+  workerMemoryMaxMb?: number
 }
 
 export type StartDelegationOptions = DelegationContext & {
@@ -1139,6 +1144,69 @@ export async function startDelegation(
     command[0] = binary
   }
 
+  if (route.runtime === 'rex') {
+    const client = new RexClient()
+    let started: Awaited<ReturnType<typeof runInRex>>
+    try {
+      // The Rex forwarder may already have closed a finished dependency block.
+      const pending: string[] = []
+      const blocks = after.length ? await client.list() : []
+      for (const dependency of after) {
+        const block = blocks.find((item) => item.label === dependency)
+        if (block) {
+          pending.push(block.block_id)
+          continue
+        }
+        const result = await projects.delivery.executions.retrieve(organizationId, dependency)
+        if (!result.data?.finishedAt) pending.push(dependency)
+      }
+      const memoryMaxMb = options.workerMemoryMaxMb ?? (await machineConfig(options.homeDir)).workerMemoryMaxMb
+      const workerCommand = forwardCodexMcpEnv(command, Object.keys(injection))
+      started = await runInRex({
+        executionId,
+        label: executionId,
+        cwd,
+        command: memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand,
+        env: childEnv.env,
+        after: pending,
+      }, client)
+    } catch (error) {
+      await settleDelegation(engine, api, executionId, options.observerTokens)
+      return await failStartup({
+        ok: false,
+        executionId,
+        route: routeName,
+        error: error instanceof Error ? error.message : String(error),
+      }, 'crashed')
+    }
+    if (options.recordRexLaunch) {
+      await options.recordRexLaunch(started.blockRef, executionId, started.pid)
+    } else {
+      const machineId = await readMachineId(options.homeDir)
+      await projects.delivery.delegation.runtimeUpdate(organizationId, executionId, {
+        provider: 'rex',
+        authority: 'projects',
+        runtimeStatus: 'running',
+        threadRef: started.blockRef,
+        ...(started.pid ? { pid: started.pid } : {}),
+        ...(machineId ? { machineId } : {}),
+        metadata: { rexRef: started.blockRef },
+      })
+      activeDelegations(engine).delete(executionId)
+      await stopRefresh()
+    }
+    return {
+      ok: true,
+      executionId,
+      route: routeName,
+      ...effectiveRoute(route),
+      state: 'running',
+      warnings,
+      ...(createdWorktree ? { cwd } : {}),
+      ...(preflight.chose ? { chose: preflight.chose } : {}),
+    }
+  }
+
   const launchTap: LaunchTapParams | undefined =
     launchProfile.tap.mode === 'stream'
       ? {
@@ -1308,6 +1376,14 @@ async function settleDelegation(
   if (credentialId) await api.launch.revokeObserverCredential(credentialId)
   if (delegation.observerId) observerTokens?.forget(delegation.observerId)
   return delegation
+}
+
+/** The Rex forwarder owns exit evidence and releases a launch's credentials. */
+export async function settleRexDelegation(engine: Engine, executionId: string) {
+  const active = activeDelegations(engine).get(executionId)
+  if (active?.route.runtime === 'rex') {
+    await settleDelegation(engine, active.options.api, executionId, active.options.observerTokens)
+  }
 }
 
 export type HandleDelegationExitOptions = DelegationContext & {

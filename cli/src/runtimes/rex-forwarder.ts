@@ -44,6 +44,7 @@ type Options = {
   stateFile?: string
   registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
   closeExited?: boolean
+  onTerminal?: (executionId: string) => Promise<void>
   log: (message: string) => void
   now?: () => number
   bootTimeMs?: () => Promise<number | null>
@@ -128,6 +129,49 @@ export class RexForwarder {
     })
   }
 
+  /** The launcher already queried the child immediately after creation. Persist
+   * that identity so a restored shell cannot be mistaken for this worker. */
+  recordLaunch(blockRef: string, executionId: string, pid: number | null) {
+    return this.queue(async () => {
+      await this.load()
+      const entry = this.tracked.get(blockRef)
+      if (entry) {
+        if (entry.terminal || !pid) return
+        if (entry.pid && entry.pid !== pid) {
+          await this.terminal(blockRef, entry)
+        } else if (!entry.pid) {
+          entry.pid = pid
+          await this.send(blockRef, entry, 'pid', { pid })
+          await this.save()
+        }
+        return
+      }
+      await this.recordStarted(blockRef, executionId, executionId, pid)
+    })
+  }
+
+  private async recordStarted(ref: string, executionId: string, label: string, pid: number | null) {
+    const entry: Tracked = {
+      executionId,
+      label,
+      pid,
+      terminal: false,
+      startedAt: this.options.now?.() ?? Date.now(),
+    }
+    await this.send(ref, entry, 'started', {
+      provider: 'rex',
+      ...(executionLabel.test(label) ? { authority: 'projects' } : {}),
+      runtimeStatus: 'running',
+      machineId: this.options.machineId,
+      threadRef: ref,
+      ...(pid ? { pid } : {}),
+      metadata: { rexRef: ref, rexLabel: sanitizeActivityText(label) ?? '' },
+    })
+    this.tracked.set(ref, entry)
+    await this.save()
+    return entry
+  }
+
   private async send(
     ref: string,
     entry: Tracked,
@@ -169,6 +213,11 @@ export class RexForwarder {
     })
     entry.terminal = true
     await this.save()
+    if (executionLabel.test(entry.label)) {
+      void this.options.onTerminal?.(entry.executionId).catch((error) => {
+        this.options.log('Rex launch credential cleanup failed: ' + String(error))
+      })
+    }
     // Recipe blocks are kept open until their exit is durably queued. A user
     // terminal adopted through a hook remains under the user's control.
     if (
@@ -193,25 +242,7 @@ export class RexForwarder {
     if (entry?.terminal) return
     const process = await this.options.client.process(ref)
     const pid = process.child?.pid ?? null
-    if (!entry) {
-      entry = {
-        executionId: id,
-        label,
-        pid,
-        terminal: false,
-        startedAt: this.options.now?.() ?? Date.now(),
-      }
-      await this.send(ref, entry, 'started', {
-        provider: 'rex',
-        runtimeStatus: 'running',
-        machineId: this.options.machineId,
-        threadRef: ref,
-        ...(pid ? { pid } : {}),
-        metadata: { rexRef: ref, rexLabel: sanitizeActivityText(label) ?? '' },
-      })
-      this.tracked.set(ref, entry)
-      await this.save()
-    }
+    if (!entry) entry = await this.recordStarted(ref, id, label, pid)
     if (pid && entry.pid && pid !== entry.pid) {
       await this.terminal(ref, entry)
     } else if (observedExit || process.last_exit) {

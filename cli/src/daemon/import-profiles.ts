@@ -27,7 +27,7 @@ const legacyProfileSchema = z.looseObject({
   minMemoryMb: z.number().int().positive().optional(),
   authCheck: z.array(z.string()).optional(),
   maxRuntimeMs: z.number().int().positive().optional(),
-  runtime: z.enum(['process', 't3']).optional(),
+  runtime: z.enum(['process', 't3', 'rex']).optional(),
   environmentUrl: z.string().trim().url().optional(),
   providerInstanceId: z.string().trim().min(1).optional(),
   workspaceStrategy: z

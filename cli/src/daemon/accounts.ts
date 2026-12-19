@@ -111,7 +111,7 @@ export const localInstanceEntrySchema = z.strictObject({
   apiKeyEnv: z.string().min(1).max(120).nullable().optional(),
   t3InstanceId: z.string().min(1).max(200).nullable().optional(),
   confidence: z.enum(LIMIT_CONFIDENCES).optional(),
-  runtime: z.enum(['process', 't3']).optional(),
+  runtime: z.enum(['process', 't3', 'rex']).optional(),
   environmentUrl: z.string().trim().url().optional(),
   providerInstanceId: z.string().trim().min(1).optional(),
   workspaceStrategy: z

@@ -61,6 +61,7 @@ import {
   handleDelegationExit,
   resolveDelegationApi,
   startDelegation,
+  settleRexDelegation,
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
@@ -566,6 +567,7 @@ export async function runDaemon(
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
     log: (message) => void log(message),
+    onTerminal: (executionId) => settleRexDelegation(running, executionId),
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
@@ -577,6 +579,8 @@ export async function runDaemon(
     probes: options.probes,
     usage: options.usage,
     observerTokens,
+    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null) => rex.recordLaunch(blockRef, executionId, pid),
+    workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })
   const leftoverGraceMs = parseLeftoverGraceMs(

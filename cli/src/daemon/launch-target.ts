@@ -37,7 +37,7 @@ export type LaunchRoute = {
   minMemoryMb?: number
   authCheck?: string[]
   maxRuntimeMs?: number
-  runtime?: 'process' | 't3'
+  runtime?: 'process' | 't3' | 'rex'
   environmentUrl?: string
   providerInstanceId?: string
   workspaceStrategy?: 'worktree' | 'existing_worktree' | 'root'
