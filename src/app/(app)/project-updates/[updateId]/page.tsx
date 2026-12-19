@@ -2,13 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Markdown } from '@/components/ui/components/markdown'
 import { Callout } from '@/design-system/data/callout'
-import {
-  Page,
-  PageBack,
-  PageDescription,
-  PageHeader,
-  PageTitle,
-} from '@/design-system/layout/page'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { Page, PageBack } from '@/design-system/layout/page'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -42,16 +37,17 @@ export default async function ProjectUpdateArticlePage({
   return (
     <Page>
       <PageBack href="/project-updates" label="Project updates" />
-      <PageHeader>
-        <PageTitle>{update.subjectName}</PageTitle>
-        <PageDescription>
-          Published{' '}
-          {new Date(update.publishedAt * 1000).toLocaleDateString('en', {
-            timeZone: 'UTC',
-          })}{' '}
-          · {update.health.replaceAll('-', ' ')}
-        </PageDescription>
-      </PageHeader>
+      <RecordDetail.Header
+        title={update.subjectName}
+        back={{ href: '/project-updates', label: 'Project updates' }}
+        meta={[
+          `Published ${new Date(update.publishedAt * 1000).toLocaleDateString(
+            'en',
+            { timeZone: 'UTC' }
+          )}`,
+          update.health.replaceAll('-', ' '),
+        ]}
+      />
       <article className="max-w-3xl space-y-4">
         <Link
           href={`${subject}/${encodeURIComponent(update.subjectId)}`}
