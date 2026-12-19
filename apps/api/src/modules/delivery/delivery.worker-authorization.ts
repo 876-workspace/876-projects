@@ -1138,6 +1138,18 @@ async function authorizeGrantedWorkerRequest(
         projectAccess
       )
     )
+  // Documentation exceptions (D10) release a completion hold: manage only.
+  if (route === 'POST /projects/:projectId/docs/runs/:runId/exception')
+    return (
+      allowed('documentation.manage') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
   // Error annotations (D11): propose-only workers write drafts.
   if (route === 'PUT /projects/:projectId/docs/errors/:code')
     return (

@@ -152,6 +152,8 @@ model DocsRequirementResolution {
   path          String
   reason        String
   executionId   String? @map("execution_id")
+  // D10: who recorded a documentation exception (requirement `docs-exception`).
+  recordedBy    String? @map("recorded_by")
   createdAt     BigInt  @map("created_at")
 
   @@unique([tenantId, runId, requirementId])

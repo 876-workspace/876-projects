@@ -26,6 +26,10 @@ import * as requirementsRepository from './docs.requirements.repository.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import { computeDocsGaps, deriveEntityDocDepth } from './docs.gaps.js'
 import { loadStoppedPageKinds } from './docs.page-reads.js'
+import {
+  runDocsException,
+  runUnresolvedRequiredChanges,
+} from './docs.duties.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -514,6 +518,23 @@ export async function docsDebtForRun(
   const required = requirements.filter((item) => item.tier !== 'informational')
   const open = required.filter((item) => item.status === 'open')
   const incomplete = open.filter((item) => item.state === 'incomplete')
+  // D10: under a gate, the Run's required entity changes without a draft
+  // hold completion like contract debt, unless an exception is recorded.
+  const [requiredChangesUnresolved, exception] = await Promise.all([
+    gate === 'off'
+      ? Promise.resolve([] as string[])
+      : runUnresolvedRequiredChanges({
+          tenantId,
+          projectId,
+          runId,
+          depth,
+          gate,
+        }),
+    runDocsException(tenantId, runId),
+  ])
+  const contractIds = exception
+    ? []
+    : [...new Set([...debt.contract, ...requiredChangesUnresolved])]
   return {
     required: {
       total: required.length,
@@ -522,12 +543,14 @@ export async function docsDebtForRun(
       incompleteUnitKeys: incomplete.map((item) => item.suggestedUnitKey),
       depth,
     },
-    blocked: debt.contract.length + debt.behaviour.length,
+    blocked: contractIds.length + (exception ? 0 : debt.behaviour.length),
     oldestBlockedAt: debt.oldestObservedAt,
-    contract: debt.contract.length,
-    behaviour: debt.behaviour.length,
-    tier1Unresolved: debt.contract,
-    behaviourUnresolved: debt.behaviourUnresolved,
+    contract: contractIds.length,
+    behaviour: exception ? 0 : debt.behaviour.length,
+    tier1Unresolved: contractIds,
+    behaviourUnresolved: exception ? [] : debt.behaviourUnresolved,
+    requiredChangesUnresolved,
+    exception,
     gate,
   }
 }

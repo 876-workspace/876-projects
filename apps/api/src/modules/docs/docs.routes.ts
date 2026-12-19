@@ -77,6 +77,20 @@ export function createDocsRouter(): Router {
     ],
     controller.updateProjectPolicy
   )
+  // D08: the docs status a Run's pull request check reports.
+  router.get('/runs/:runId/status', readDocs, controller.runDocsStatus)
+  // D10: an exception releases a Run's documentation completion hold.
+  router.post(
+    '/runs/:runId/exception',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'docs.maintain',
+      }),
+      docsTeamAuthorization(),
+    ],
+    controller.recordRunDocsException
+  )
   router.get('/publications', readDocs, controller.listPublications)
   router.get(
     '/publications/:publicationRef',
