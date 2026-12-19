@@ -359,7 +359,7 @@ describe('DocsLayerToggle ("Using it / How it\'s built")', () => {
     expect(sourceDetails).not.toHaveAttribute('open')
     expect(underTheHoodDetails).not.toHaveAttribute('open')
     expect(
-      within(screen.getByRole('list', { name: 'Doc sets' })).queryByRole(
+      within(screen.getByRole('list', { name: 'Publications' })).queryByRole(
         'link',
         { name: 'Internals' }
       )
@@ -379,7 +379,7 @@ describe('DocsLayerToggle ("Using it / How it\'s built")', () => {
     expect(sourceDetails).toHaveAttribute('open')
     expect(underTheHoodDetails).toHaveAttribute('open')
     expect(
-      within(screen.getByRole('list', { name: 'Doc sets' })).getByRole('link', {
+      within(screen.getByRole('list', { name: 'Publications' })).getByRole('link', {
         name: 'Internals',
       })
     ).toHaveAttribute('href', `${base}/sets/internals?view=built`)

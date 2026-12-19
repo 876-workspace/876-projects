@@ -13,8 +13,13 @@ const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   featureLinks: vi.fn(),
   glossaryTerms: vi.fn(),
+  publications: vi.fn(),
+  redirect: vi.fn(),
 }))
-vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  notFound: vi.fn(),
+  redirect: mocks.redirect,
+}))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: async () => ({}),
   requireProjectsContext: async () => ({ orgId: 'org_1' }),
@@ -28,6 +33,7 @@ vi.mock('@/lib/clients/projects', () => ({
       catalog: mocks.catalog,
       setMenu: mocks.setMenu,
       pages: mocks.pages,
+      publications: { list: mocks.publications },
     },
   },
 }))
@@ -46,7 +52,7 @@ function readerHeader() {
     links: within(location)
       .getAllByRole('link')
       .map((link) => link.textContent),
-    sets: within(location).queryByRole('list', { name: 'Doc sets' }),
+    sets: within(location).queryByRole('list', { name: 'Publications' }),
   }
 }
 // Async server components that read other services are replaced by markers;
@@ -144,11 +150,45 @@ function detail(page: Record<string, unknown> = {}) {
   }
 }
 
+function publicationFixture(
+  kind: string,
+  slug: string,
+  title: string,
+  position: number
+) {
+  return {
+    object: 'projects.docs-publication',
+    id: `dpbk_${kind}`,
+    projectId: 'prj_1',
+    kind,
+    title,
+    slug,
+    description: null,
+    subjectEntityId: null,
+    visibility: 'internal',
+    profile: 'stripe',
+    position,
+    pageCount: 3,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+}
+const PUBLICATIONS = [
+  publicationFixture('overview', 'overview', 'Overview', 0),
+  publicationFixture(
+    'api-reference',
+    'projects-api-reference',
+    'Projects API reference',
+    4
+  ),
+]
+
 async function renderPage() {
   render(
     await Page({
       params: Promise.resolve({
         projectId: 'prj_1',
+        publicationSlug: 'projects-api-reference',
         key: ['projects-api', 'issues'],
       }),
     })
@@ -162,6 +202,10 @@ beforeEach(() => {
   })
   mocks.canAccess.mockReturnValue(true)
   mocks.catalog.mockResolvedValue({ data: catalogFixture(), error: null })
+  mocks.publications.mockResolvedValue({
+    data: { object: 'list', data: PUBLICATIONS, missing: [] },
+    error: null,
+  })
   mocks.setMenu.mockResolvedValue({ data: menuFixture(), error: null })
 })
 afterEach(() => {
@@ -219,7 +263,7 @@ describe('Docs page route', () => {
     expect(props).toMatchObject({
       name: 'businessRules',
       keys: ['business-rule:date'],
-      base: '/projects/prj_1/docs',
+      base: '/projects/prj_1/docs/projects-api-reference',
     })
     expect((await props.references).get('business-rule:date')).toMatchObject({
       title: 'Invoice date',
@@ -322,10 +366,13 @@ describe('Docs page route', () => {
     expect(screen.queryByText('Project breadcrumb marker')).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
     const header = readerHeader()
-    expect(header.links.slice(0, 2)).toEqual(['Docs', 'Projects API'])
+    // Products have no pages of their own any more (D02).
+    expect(header.links.slice(0, 2)).toEqual(['Docs', 'PROJ'])
     expect(header.sets).not.toBeNull()
     expect(
-      within(header.sets!).getByRole('link', { name: 'API reference' })
+      within(header.sets!).getByRole('link', {
+        name: 'Projects API reference',
+      })
     ).toHaveAttribute('aria-current', 'page')
     expect(
       within(header.sets!).getByRole('link', { name: 'Overview' })
@@ -370,6 +417,7 @@ describe('Docs page route', () => {
       await Page({
         params: Promise.resolve({
           projectId: 'prj_1',
+          publicationSlug: 'projects-api-reference',
           key: ['projects-api', 'issues'],
         }),
       })
@@ -431,10 +479,19 @@ describe('Docs page route', () => {
       }),
       error: null,
     })
+    mocks.publications.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [publicationFixture('guides', 'guides', 'Guides', 2)],
+        missing: [],
+      },
+      error: null,
+    })
     render(
       await Page({
         params: Promise.resolve({
           projectId: 'prj_1',
+          publicationSlug: 'guides',
           key: ['guides', 'start'],
         }),
       })
@@ -442,9 +499,10 @@ describe('Docs page route', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Previous and next page',
     })
+    // Links stay inside the publication being read (D02).
     expect(within(nav).getByRole('link', { name: /Next/ })).toHaveAttribute(
       'href',
-      '/projects/prj_1/docs/guides/next'
+      '/projects/prj_1/docs/guides/guides/next'
     )
     expect(within(nav).queryByRole('link', { name: /Previous/ })).toBeNull()
   })
@@ -489,15 +547,27 @@ describe('Docs page route', () => {
       }),
       error: null,
     })
+    mocks.publications.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [publicationFixture('guides', 'guides', 'Guides', 2)],
+        missing: [],
+      },
+      error: null,
+    })
     render(
       await Page({
-        params: Promise.resolve({ projectId: 'prj_1', key: ['self-hosting'] }),
+        params: Promise.resolve({
+          projectId: 'prj_1',
+          publicationSlug: 'guides',
+          key: ['self-hosting'],
+        }),
       })
     )
     expect(mocks.setMenu).toHaveBeenCalledWith('org_1', 'prj_1', 'guides', {})
     const header = readerHeader()
     expect(header.links).toEqual(['Docs', 'PROJ'])
-    // One set: a plain label, no switcher.
+    // One publication: a plain label, no switcher.
     expect(header.sets).toBeNull()
     expect(within(header.location).getByText('Guides')).toHaveAttribute(
       'aria-current',
@@ -528,9 +598,9 @@ describe('Docs page route', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'))
     ).toEqual([
-      '/projects/prj_1/docs/projects-api/issues',
-      '/projects/prj_1/docs/projects-api/issues#issues-create',
-      '/projects/prj_1/docs/projects-api/goals',
+      '/projects/prj_1/docs/projects-api-reference/projects-api/issues',
+      '/projects/prj_1/docs/projects-api-reference/projects-api/issues#issues-create',
+      '/projects/prj_1/docs/projects-api-reference/projects-api/goals',
     ])
   })
 
@@ -539,7 +609,15 @@ describe('Docs page route', () => {
       data: { ...detail(), placement: null },
       error: null,
     })
-    await renderPage()
+    render(
+      await Page({
+        params: Promise.resolve({
+          projectId: 'prj_1',
+          publicationSlug: 'pages',
+          key: ['projects-api', 'issues'],
+        }),
+      })
+    )
     expect(mocks.setMenu).not.toHaveBeenCalled()
     const header = readerHeader()
     expect(header.sets).toBeNull()
@@ -631,6 +709,7 @@ describe('Docs page route', () => {
       await Page({
         params: Promise.resolve({
           projectId: 'prj_1',
+          publicationSlug: 'projects-api-reference',
           key: ['projects-api', 'issues'],
         }),
       })
@@ -674,6 +753,7 @@ describe('Docs page route', () => {
       await generateMetadata({
         params: Promise.resolve({
           projectId: 'prj_1',
+          publicationSlug: 'pages',
           key: ['projects-api', 'goals'],
         }),
       })
@@ -722,7 +802,11 @@ describe('Docs page route', () => {
     })
     render(
       await Page({
-        params: Promise.resolve({ projectId: 'prj_1', key: ['self-hosting'] }),
+        params: Promise.resolve({
+          projectId: 'prj_1',
+          publicationSlug: 'projects-api-reference',
+          key: ['self-hosting'],
+        }),
       })
     )
     const tocs = screen.getAllByRole('navigation', { name: 'On this page' })
@@ -771,7 +855,11 @@ describe('Docs page route', () => {
 
     const html = renderToStaticMarkup(
       await Page({
-        params: Promise.resolve({ projectId: 'prj_1', key: ['self-hosting'] }),
+        params: Promise.resolve({
+          projectId: 'prj_1',
+          publicationSlug: 'projects-api-reference',
+          key: ['self-hosting'],
+        }),
         searchParams: Promise.resolve({ view: 'built' }),
       })
     )
