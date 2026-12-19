@@ -30,6 +30,7 @@ import {
   DocsEndpointGap,
 } from './docs-endpoint-contract.js'
 import { endpointGaps, hasStoredErrors } from '../docs-endpoint-contract.js'
+import { DocsSdkMethod, DocsSdkType } from './docs-sdk-reference.js'
 import { DocsBuiltDisclosure } from './docs-layer-context.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsFields } from './docs-fields.js'
@@ -60,6 +61,12 @@ const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 const EXAMPLE_FIELDS = ['examples', 'example'] as const
+
+/** Stored fields the discovered SDK contract already shows (D05). */
+const SDK_CONTRACT_FIELDS = {
+  'sdk-method': ['signature', 'parameters', 'returns', 'delivery', 'endpoint'],
+  type: ['properties', 'members', 'typeKind', 'discriminator'],
+} as const
 
 function DocsSectionHeading({
   id,
@@ -413,6 +420,11 @@ export function DocsDetail({
           </p>
         ) : null}
         <DocsEndpointAuth lede={view.lede} />
+        {detail.sdk?.kind === 'sdk-method' ? (
+          <DocsSdkMethod contract={detail.sdk} base={base} />
+        ) : detail.sdk?.kind === 'type' ? (
+          <DocsSdkType contract={detail.sdk} base={base} />
+        ) : null}
       </header>
       <div className="mt-6 flex flex-col gap-10">
         {view.blocks.map((block) => {
@@ -457,6 +469,9 @@ export function DocsDetail({
                     kind={kind}
                     omit={[
                       'purpose',
+                      ...(detail.sdk
+                        ? SDK_CONTRACT_FIELDS[detail.sdk.kind]
+                        : []),
                       ...(hasFieldExamples ? EXAMPLE_FIELDS : []),
                       ...(kind === 'feature'
                         ? ['businessRules', 'dependsOn']

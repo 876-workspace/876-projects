@@ -12,6 +12,7 @@ import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
 import { PageTitle } from '@/design-system/layout/page'
 import { DocsApiIntroduction } from './docs-api-introduction.js'
+import { DocsSdkUncovered } from './docs-sdk-reference.js'
 
 /**
  * One publication in reader mode (D02): the reader header with the
@@ -65,6 +66,20 @@ export function DocsPublicationView({
           <DocsApiIntroduction
             sections={publication.introduction}
             pagesBase={pagesBase}
+          />
+        ) : null}
+        {publication.setup?.length ? (
+          <DocsApiIntroduction
+            sections={publication.setup}
+            pagesBase={pagesBase}
+            heading="Set up"
+            idPrefix="setup"
+          />
+        ) : null}
+        {publication.uncoveredEndpoints?.length ? (
+          <DocsSdkUncovered
+            endpoints={publication.uncoveredEndpoints}
+            base={base}
           />
         ) : null}
         {menu.groups.length === 0 ? (

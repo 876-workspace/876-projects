@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   API_INTRODUCTION_SECTIONS,
   DOCS_SET_KEYS,
+  SDK_SETUP_SECTIONS,
   type DocsSetKey,
 } from '../docs-templates.js'
 import { docsVisibilitySchema } from './docs.js'
@@ -100,10 +101,41 @@ export type DocsApiIntroductionSection = z.infer<
   typeof docsApiIntroductionSectionSchema
 >
 
+/** One set-up section of an SDK reference publication (D05). */
+export const docsSdkSetupSectionSchema = z.object({
+  key: z.enum(
+    SDK_SETUP_SECTIONS.map((section) => section.key) as [
+      (typeof SDK_SETUP_SECTIONS)[number]['key'],
+      ...(typeof SDK_SETUP_SECTIONS)[number]['key'][],
+    ]
+  ),
+  title: z.string(),
+  status: z.enum(['documented', 'not-documented', 'not-supported']),
+  facts: z.array(z.string()),
+  pageKey: z.string().nullable().optional(),
+})
+export type DocsSdkSetupSection = z.infer<typeof docsSdkSetupSectionSchema>
+
 export const docsPublicationDetailSchema = docsPublicationSchema.extend({
   pages: z.array(docsPublicationPageNodeSchema),
   /** API reference only: introduction sections from policy and discovery. */
   introduction: z.array(docsApiIntroductionSectionSchema).optional(),
+  /** SDK reference only: set-up sections from discovery (D05). */
+  setup: z.array(docsSdkSetupSectionSchema).optional(),
+  /**
+   * SDK reference only: endpoints no SDK method implements and no exclusion
+   * reason covers, shown as "No SDK method".
+   */
+  uncoveredEndpoints: z
+    .array(
+      z.object({
+        entityKey: z.string(),
+        method: z.string().nullable(),
+        path: z.string().nullable(),
+        pageKey: z.string().nullable(),
+      })
+    )
+    .optional(),
 })
 export type DocsPublicationDetail = z.infer<typeof docsPublicationDetailSchema>
 

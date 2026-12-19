@@ -20,6 +20,9 @@ import { resolveDocsPolicy } from './docs.policy.js'
 import {
   apiIntroductionEvidence,
   introductionWithPages,
+  sdkSetupEvidence,
+  setupWithPages,
+  uncoveredEndpoints,
 } from './docs.reference-contracts.js'
 import * as repository from './docs.publications.repository.js'
 
@@ -184,11 +187,31 @@ export async function retrievePublication(
           pages
         )
       : undefined
+  const sdkReference =
+    publication.kind === 'sdk-reference'
+      ? await (async () => {
+          const subject = publication.subjectEntityId
+            ? await prisma.softwareEntity.findFirst({
+                where: { tenantId, projectId, id: publication.subjectEntityId },
+                select: { key: true },
+              })
+            : null
+          const [evidence, uncovered] = await Promise.all([
+            sdkSetupEvidence(tenantId, projectId, subject?.key ?? null),
+            uncoveredEndpoints(tenantId, projectId),
+          ])
+          return {
+            setup: setupWithPages(evidence, pages),
+            uncoveredEndpoints: uncovered,
+          }
+        })()
+      : null
   return {
     data: docsPublicationDetailSchema.parse({
       ...serializePublication(publication, pages.length),
       pages: buildPageTree(pages),
       ...(introduction ? { introduction } : {}),
+      ...(sdkReference ?? {}),
     }),
     error: null,
   }
