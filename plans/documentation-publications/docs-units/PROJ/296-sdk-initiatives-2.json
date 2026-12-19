@@ -1,0 +1,245 @@
+{
+  "batchId": "docs-proj-sdk-initiatives-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/initiatives.rollup",
+      "kind": "sdk-method",
+      "title": "Rollup initiatives",
+      "summary": "Rollup initiatives with initiatives.rollup in the 876 Projects SDK.",
+      "fields": {
+        "resource": "initiatives",
+        "qualifiedName": "initiatives.rollup",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "initiativeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "initiatives.rollup(organizationId: string, initiativeId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninitiatives.rollup(organizationId: string, initiativeId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `initiativeId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/initiatives.ts",
+          "symbol": "rollup"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/initiatives.rollups",
+      "kind": "sdk-method",
+      "title": "Rollups initiatives",
+      "summary": "Rollups initiatives with initiatives.rollups in the 876 Projects SDK.",
+      "fields": {
+        "resource": "initiatives",
+        "qualifiedName": "initiatives.rollups",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ids",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "initiatives.rollups(organizationId: string, ids: string[], options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninitiatives.rollups(organizationId: string, ids: string[], options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `ids` | `string[]` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.initiative-rollup\"; schemaVersion: 1; initiativeId: string; generatedAt: number; initiativeCount: number; percentage: number | null; measurableProjects: number; completedProjects: number; canceledProjects: number; unknownProgressProjects: number; totalProjects: number; activeProjectsHealth: { onTrack: number; atRisk: number; offTrack: number; noUpdate: number; }; completionRatePerWeek: { projectId: string; issuesPerWeek: number; windowWeeks: number; }[]; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/initiatives.ts",
+          "symbol": "rollups"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/initiatives.activity",
+      "kind": "sdk-method",
+      "title": "Activity initiatives",
+      "summary": "Activity initiatives with initiatives.activity in the 876 Projects SDK.",
+      "fields": {
+        "resource": "initiatives",
+        "qualifiedName": "initiatives.activity",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "initiativeId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; startingAfter?: string | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "initiatives.activity(organizationId: string, initiativeId: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-event\"; id: string; type: string; actorType: string; actorId: string | null; from: string | null; to: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.initiative-event\"; id: string; type: string; actorType: string; actorId: string | null; from: string | null; to: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninitiatives.activity(organizationId: string, initiativeId: string, query?: { limit?: number | undefined; startingAfter?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-event\"; id: string; type: string; actorType: string; actorId: string | null; from: string | null; to: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `initiativeId` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; startingAfter?: string \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.initiative-event\"; id: string; type: string; actorType: string; actorId: string | null; from: string | null; to: string | null; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/initiatives.ts",
+          "symbol": "activity"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/initiatives.forProject",
+      "kind": "sdk-method",
+      "title": "For project",
+      "summary": "For project with initiatives.forProject in the 876 Projects SDK.",
+      "fields": {
+        "resource": "initiatives",
+        "qualifiedName": "initiatives.forProject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "initiatives.forProject(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-summary\"; id: string; name: string; slug: string; status: \"planned\" | \"proposed\" | \"active\" | \"completed\" | \"canceled\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; parentInitiativeId: string | null; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.initiative-summary\"; id: string; name: string; slug: string; status: \"planned\" | \"proposed\" | \"active\" | \"completed\" | \"canceled\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; parentInitiativeId: string | null; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/projects/:projectId/initiatives",
+        "errors": [
+          {
+            "code": "projects/project-not-found"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninitiatives.forProject(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.initiative-summary\"; id: string; name: string; slug: string; status: \"planned\" | \"proposed\" | \"active\" | \"completed\" | \"canceled\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; parentInitiativeId: string | null; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/projects/:projectId/initiatives` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.initiative-summary\"; id: string; name: string; slug: string; status: \"planned\" | \"proposed\" | \"active\" | \"completed\" | \"canceled\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; parentInitiativeId: string | null; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/initiatives.ts",
+          "symbol": "forProject"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

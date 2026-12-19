@@ -1,0 +1,99 @@
+{
+  "batchId": "docs-core-sdk-account-appaccess",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/appAccess",
+      "kind": "sdk-resource",
+      "title": "App access",
+      "summary": "The appAccess resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "appAccess",
+        "package": "@876/account",
+        "methods": [
+          "appAccess.explain"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`appAccess` is a resource of `@876/account`. Call its methods on the client as `client.appAccess.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `appAccess.explain`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "appAccess"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/appAccess.explain",
+      "kind": "sdk-method",
+      "title": "Explain app access",
+      "summary": "Explain app access with appAccess.explain in the 876 Core account SDK.",
+      "fields": {
+        "resource": "appAccess",
+        "qualifiedName": "appAccess.explain",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "appAccess.explain(orgId: string, membershipId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappAccess.explain(orgId: string, membershipId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `membershipId` | `string` | Yes |  |\n| `appId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/org-app-access.ts",
+          "symbol": "explain"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

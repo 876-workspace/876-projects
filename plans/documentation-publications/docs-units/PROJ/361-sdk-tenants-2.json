@@ -1,0 +1,276 @@
+{
+  "batchId": "docs-proj-sdk-tenants-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/tenants.checkExportPolicy",
+      "kind": "sdk-method",
+      "title": "Check export policy",
+      "summary": "Check export policy with tenants.checkExportPolicy in the 876 Projects SDK.",
+      "fields": {
+        "resource": "tenants",
+        "qualifiedName": "tenants.checkExportPolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "tenants.checkExportPolicy(organizationId: string, options?: RequestOptions): Promise<Result<{ allowed: true; }>>",
+        "returns": {
+          "type": "Result<{ allowed: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntenants.checkExportPolicy(organizationId: string, options?: RequestOptions): Promise<Result<{ allowed: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ allowed: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/tenants.ts",
+          "symbol": "checkExportPolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/tenants.readDependencyOrderPolicy",
+      "kind": "sdk-method",
+      "title": "Read dependency order policy",
+      "summary": "Read dependency order policy with tenants.readDependencyOrderPolicy in the 876 Projects SDK.",
+      "fields": {
+        "resource": "tenants",
+        "qualifiedName": "tenants.readDependencyOrderPolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "tenants.readDependencyOrderPolicy(organizationId: string, options?: RequestOptions): Promise<Result<{ policy: \"warn\" | \"block\"; }>>",
+        "returns": {
+          "type": "Result<{ policy: \"warn\" | \"block\"; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntenants.readDependencyOrderPolicy(organizationId: string, options?: RequestOptions): Promise<Result<{ policy: \"warn\" | \"block\"; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ policy: \"warn\" | \"block\"; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/tenants.ts",
+          "symbol": "readDependencyOrderPolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/tenants.updateDependencyOrderPolicy",
+      "kind": "sdk-method",
+      "title": "Update dependency order policy",
+      "summary": "Update dependency order policy with tenants.updateDependencyOrderPolicy in the 876 Projects SDK.",
+      "fields": {
+        "resource": "tenants",
+        "qualifiedName": "tenants.updateDependencyOrderPolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "\"warn\" | \"block\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "tenants.updateDependencyOrderPolicy(organizationId: string, policy: \"warn\" | \"block\", options?: RequestOptions): Promise<Result<{ policy: \"warn\" | \"block\"; }>>",
+        "returns": {
+          "type": "Result<{ policy: \"warn\" | \"block\"; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntenants.updateDependencyOrderPolicy(organizationId: string, policy: \"warn\" | \"block\", options?: RequestOptions): Promise<Result<{ policy: \"warn\" | \"block\"; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `policy` | `\"warn\" \\| \"block\"` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ policy: \"warn\" | \"block\"; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/tenants.ts",
+          "symbol": "updateDependencyOrderPolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/tenants.ensure",
+      "kind": "sdk-method",
+      "title": "Ensure tenants",
+      "summary": "Ensure tenants with tenants.ensure in the 876 Projects SDK.",
+      "fields": {
+        "resource": "tenants",
+        "qualifiedName": "tenants.ensure",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { onboarding?: boolean | undefined; preferenceProfile?: \"standard\" | \"detailed-engineering\" | \"minimal-reporting\" | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "tenants.ensure(organizationId: string, options?: RequestOptions & { onboarding?: boolean | undefined; preferenceProfile?: \"standard\" | \"detailed-engineering\" | \"minimal-reporting\" | undefined; }): Promise<Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/POST /v1/tenants/ensure",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntenants.ensure(organizationId: string, options?: RequestOptions & { onboarding?: boolean | undefined; preferenceProfile?: \"standard\" | \"detailed-engineering\" | \"minimal-reporting\" | undefined; }): Promise<Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>>\n```\n\nCalls the `POST /v1/tenants/ensure` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions & { onboarding?: boolean \\| undefined; preferenceProfile?: \"standard\" \\| \"detailed-engineering\" \\| \"minimal-reporting\" \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/tenants.ts",
+          "symbol": "ensure"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/tenants.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a tenant",
+      "summary": "Retrieve a tenant with tenants.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "tenants",
+        "qualifiedName": "tenants.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "tenants.retrieve(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/tenants/:organizationId",
+        "errors": [
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntenants.retrieve(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>>\n```\n\nCalls the `GET /v1/tenants/:organizationId` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.tenant\"; id: string; organizationId: string; triageProjectId: string | null; createdAt: number; updatedAt: number; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/tenants.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

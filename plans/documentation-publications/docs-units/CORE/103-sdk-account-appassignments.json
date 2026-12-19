@@ -1,0 +1,209 @@
+{
+  "batchId": "docs-core-sdk-account-appassignments",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/appAssignments",
+      "kind": "sdk-resource",
+      "title": "App assignments",
+      "summary": "The appAssignments resource of the 876 Core account SDK, with 3 methods.",
+      "fields": {
+        "name": "appAssignments",
+        "package": "@876/account",
+        "methods": [
+          "appAssignments.create",
+          "appAssignments.list",
+          "appAssignments.revoke"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`appAssignments` is a resource of `@876/account`. Call its methods on the client as `client.appAssignments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `appAssignments.create`\n- `appAssignments.list`\n- `appAssignments.revoke`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "appAssignments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/appAssignments.create",
+      "kind": "sdk-method",
+      "title": "Create an app assignment",
+      "summary": "Create an app assignment with appAssignments.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "appAssignments",
+        "qualifiedName": "appAssignments.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "appAssignments.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappAssignments.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/appAssignments.list",
+      "kind": "sdk-method",
+      "title": "List app assignments",
+      "summary": "List app assignments with appAssignments.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "appAssignments",
+        "qualifiedName": "appAssignments.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; } | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "appAssignments.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappAssignments.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `{ userId?: string \\| undefined; appId?: string \\| undefined; includeRevoked?: boolean \\| undefined; } \\| undefined` | No |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/appAssignments.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke app assignments",
+      "summary": "Revoke app assignments with appAssignments.revoke in the 876 Core account SDK.",
+      "fields": {
+        "resource": "appAssignments",
+        "qualifiedName": "appAssignments.revoke",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "appAssignments.revoke(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappAssignments.revoke(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

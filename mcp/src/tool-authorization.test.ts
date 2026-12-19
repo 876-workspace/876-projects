@@ -317,6 +317,22 @@ describe('docs.write authority for workers', () => {
     ).toBe('documentation.manage')
   })
 
+  it('lets a worker that proposes docs annotate errors as drafts, and not one without it', async () => {
+    const { policyPreview } = await import('./tool-authorization.js')
+    expect(
+      policyPreview(
+        'docs.annotate_error',
+        worker({ briefKind: 'implementation', capabilities: null })
+      ).allowed
+    ).toBe(true)
+    expect(
+      policyPreview(
+        'docs.annotate_error',
+        worker({ briefKind: 'implementation', capabilities: ['issue.read'] })
+      ).allowed
+    ).toBe(false)
+  })
+
   it('leaves orchestrators on documentation.manage', async () => {
     const { policyPreview } = await import('./tool-authorization.js')
     const { workerDocsWriteCapability } = await import('./authorization.js')

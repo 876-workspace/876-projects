@@ -1,0 +1,396 @@
+{
+  "batchId": "docs-proj-errors-projects-37",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/invalid-run-transition",
+      "kind": "error",
+      "title": "Invalid run transition",
+      "summary": "This Run status transition is not allowed.",
+      "fields": {
+        "code": "projects/invalid-run-transition",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This Run status transition is not allowed.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-run-transition` · HTTP 409\n\nThis Run status transition is not allowed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/delivery/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-run-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-template-definition",
+      "kind": "error",
+      "title": "Invalid template definition",
+      "summary": "The template definition is invalid.",
+      "fields": {
+        "code": "projects/invalid-template-definition",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/project-templates",
+          "PATCH /v1/organizations/:organizationId/project-templates/:templateId",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate",
+          "POST /v1/organizations/:organizationId/project-templates/:templateId/preview",
+          "POST /v1/organizations/:organizationId/projects/:projectId/clone"
+        ],
+        "status": 422,
+        "meaning": "The template definition is invalid.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/project-templates.",
+          "Returned by PATCH /v1/organizations/:organizationId/project-templates/:templateId.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate.",
+          "Returned by POST /v1/organizations/:organizationId/project-templates/:templateId/preview.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/clone."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-template-definition` · HTTP 422\n\nThe template definition is invalid."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/project-templates`\n- `PATCH /v1/organizations/:organizationId/project-templates/:templateId`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/instantiate`\n- `POST /v1/organizations/:organizationId/project-templates/:templateId/preview`\n- `POST /v1/organizations/:organizationId/projects/:projectId/clone`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-template-definition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invalid-template-key",
+      "kind": "error",
+      "title": "Invalid template key",
+      "summary": "A template key must be kebab-case, starting with a letter.",
+      "fields": {
+        "code": "projects/invalid-template-key",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/project-templates",
+          "POST /v1/organizations/:organizationId/projects/:projectId/save-as-template"
+        ],
+        "status": 400,
+        "meaning": "A template key must be kebab-case, starting with a letter.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/project-templates.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/save-as-template."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invalid-template-key` · HTTP 400\n\nA template key must be kebab-case, starting with a letter."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/project-templates`\n- `POST /v1/organizations/:organizationId/projects/:projectId/save-as-template`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invalid-template-key"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invoice-currency-missing",
+      "kind": "error",
+      "title": "Invoice currency missing",
+      "summary": "Configure a currency for the linked Billing project before drafting an invoice.",
+      "fields": {
+        "code": "projects/invoice-currency-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts"
+        ],
+        "status": 422,
+        "meaning": "Configure a currency for the linked Billing project before drafting an invoice.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invoice-currency-missing` · HTTP 422\n\nConfigure a currency for the linked Billing project before drafting an invoice."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invoice-currency-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invoice-customer-missing",
+      "kind": "error",
+      "title": "Invoice customer missing",
+      "summary": "Configure a billing customer for this project before drafting an invoice.",
+      "fields": {
+        "code": "projects/invoice-customer-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts"
+        ],
+        "status": 422,
+        "meaning": "Configure a billing customer for this project before drafting an invoice.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invoice-customer-missing` · HTTP 422\n\nConfigure a billing customer for this project before drafting an invoice."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invoice-customer-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/invoice-has-unpriced-entries",
+      "kind": "error",
+      "title": "Invoice has unpriced entries",
+      "summary": "Some entries have no matching rate and cannot be priced.",
+      "fields": {
+        "code": "projects/invoice-has-unpriced-entries",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts"
+        ],
+        "status": 422,
+        "meaning": "Some entries have no matching rate and cannot be priced.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/invoice-has-unpriced-entries` · HTTP 422\n\nSome entries have no matching rate and cannot be priced."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/invoice-drafts`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/invoice-has-unpriced-entries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-auto-close-ineligible",
+      "kind": "error",
+      "title": "Issue auto close ineligible",
+      "summary": "The Issue no longer qualifies for automatic closure.",
+      "fields": {
+        "code": "projects/issue-auto-close-ineligible",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline"
+        ],
+        "status": 409,
+        "meaning": "The Issue no longer qualifies for automatic closure.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-auto-close-ineligible` · HTTP 409\n\nThe Issue no longer qualifies for automatic closure."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-auto-close-ineligible"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/issue-auto-close-policy-conflict",
+      "kind": "error",
+      "title": "Issue auto close policy conflict",
+      "summary": "This Team’s policy changed. Reload it before saving.",
+      "fields": {
+        "code": "projects/issue-auto-close-policy-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Team’s policy changed. Reload it before saving.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/issue-auto-close-policy-conflict` · HTTP 409\n\nThis Team’s policy changed. Reload it before saving."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/issue-auto-close-policy-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

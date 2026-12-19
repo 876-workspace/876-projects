@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-auth-7",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/redirect-uri-invalid",
+      "kind": "error",
+      "title": "Redirect uri invalid",
+      "summary": "Invalid redirect URI. Please contact support.",
+      "fields": {
+        "code": "auth/redirect-uri-invalid",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Invalid redirect URI. Please contact support.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/redirect-uri-invalid` · HTTP 400\n\nInvalid redirect URI. Please contact support."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/redirect-uri-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/same-password",
+      "kind": "error",
+      "title": "Same password",
+      "summary": "New password cannot be the same as your current password.",
+      "fields": {
+        "code": "auth/same-password",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "New password cannot be the same as your current password.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/same-password` · HTTP 400\n\nNew password cannot be the same as your current password."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/same-password"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/session-expired",
+      "kind": "error",
+      "title": "Session expired",
+      "summary": "Your session has expired. Please sign in again.",
+      "fields": {
+        "code": "auth/session-expired",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Your session has expired. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/session-expired` · HTTP 401\n\nYour session has expired. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/session-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/session-not-found",
+      "kind": "error",
+      "title": "Session not found",
+      "summary": "Session not found. Please sign in again.",
+      "fields": {
+        "code": "auth/session-not-found",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Session not found. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/session-not-found` · HTTP 404\n\nSession not found. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/session-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/social-access-denied",
+      "kind": "error",
+      "title": "Social access denied",
+      "summary": "This social sign-in attempt cannot continue.",
+      "fields": {
+        "code": "auth/social-access-denied",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This social sign-in attempt cannot continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/social-access-denied` · HTTP 403\n\nThis social sign-in attempt cannot continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/social-access-denied"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/social-sign-up-disabled",
+      "kind": "error",
+      "title": "Social sign up disabled",
+      "summary": "No 876 account for this email. Ask an administrator to invite you.",
+      "fields": {
+        "code": "auth/social-sign-up-disabled",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "No 876 account for this email. Ask an administrator to invite you.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/social-sign-up-disabled` · HTTP 403\n\nNo 876 account for this email. Ask an administrator to invite you."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/social-sign-up-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/token-expired",
+      "kind": "error",
+      "title": "Token expired",
+      "summary": "Your authentication token has expired. Please sign in again.",
+      "fields": {
+        "code": "auth/token-expired",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Your authentication token has expired. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/token-expired` · HTTP 401\n\nYour authentication token has expired. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/token-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/too-many-requests",
+      "kind": "error",
+      "title": "Too many requests",
+      "summary": "Too many login attempts. Please wait a few minutes before trying again.",
+      "fields": {
+        "code": "auth/too-many-requests",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many login attempts. Please wait a few minutes before trying again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/too-many-requests` · HTTP 429\n\nToo many login attempts. Please wait a few minutes before trying again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/too-many-requests"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

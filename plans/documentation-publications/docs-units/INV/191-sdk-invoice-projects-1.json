@@ -1,0 +1,376 @@
+{
+  "batchId": "docs-inv-sdk-invoice-projects-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/projects",
+      "kind": "sdk-resource",
+      "title": "Projects",
+      "summary": "The projects resource of the 876 Invoice SDK, with 8 methods.",
+      "fields": {
+        "name": "projects",
+        "package": "@876/invoice",
+        "methods": [
+          "projects.list",
+          "projects.retrieve",
+          "projects.create",
+          "projects.update",
+          "projects.delete",
+          "projects.previewCharge",
+          "projects.invoiceCharge",
+          "projects.profitability"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projects` is a resource of `@876/invoice`. Call its methods on the client as `client.projects.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projects.list`\n- `projects.retrieve`\n- `projects.create`\n- `projects.update`\n- `projects.delete`\n- `projects.previewCharge`\n- `projects.invoiceCharge`\n- `projects.profitability`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "projects"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.list",
+      "kind": "sdk-method",
+      "title": "List projects",
+      "summary": "List projects with projects.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingProjectListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.list(params?: BillingProjectListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.list(params?: BillingProjectListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingProjectListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a project",
+      "summary": "Retrieve a project with projects.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.create",
+      "kind": "sdk-method",
+      "title": "Create a project",
+      "summary": "Create a project with projects.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Pick<BillingProjectCreateParams, \"name\" | \"currency\" | \"description\" | \"rateSource\" | \"customerId\" | \"starter\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.create(params: Pick<BillingProjectCreateParams, \"name\" | \"currency\" | \"description\" | \"rateSource\" | \"customerId\" | \"starter\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.create(params: Pick<BillingProjectCreateParams, \"name\" | \"currency\" | \"description\" | \"rateSource\" | \"customerId\" | \"starter\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Pick<BillingProjectCreateParams, \"name\" \\| \"currency\" \\| \"description\" \\| \"rateSource\" \\| \"customerId\" \\| \"starter\" \\| \"billingBasis\" \\| \"hoursPerDayMinutes\" \\| \"requiresCustomerApproval\" \\| \"budgetMinutes\" \\| \"startDate\" \\| \"endDate\"> & { fixedFeeMinor?: string \\| null \\| undefined; budgetAmountMinor?: string \\| null \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.update",
+      "kind": "sdk-method",
+      "title": "Update a project",
+      "summary": "Update a project with projects.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Pick<BillingProjectUpdateParams, \"name\" | \"status\" | \"currency\" | \"description\" | \"rateSource\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.update(projectId: string, params: Pick<BillingProjectUpdateParams, \"name\" | \"status\" | \"currency\" | \"description\" | \"rateSource\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.update(projectId: string, params: Pick<BillingProjectUpdateParams, \"name\" | \"status\" | \"currency\" | \"description\" | \"rateSource\" | \"billingBasis\" | \"hoursPerDayMinutes\" | \"requiresCustomerApproval\" | \"budgetMinutes\" | \"startDate\" | \"endDate\"> & { fixedFeeMinor?: string | null | undefined; budgetAmountMinor?: string | null | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `Pick<BillingProjectUpdateParams, \"name\" \\| \"status\" \\| \"currency\" \\| \"description\" \\| \"rateSource\" \\| \"billingBasis\" \\| \"hoursPerDayMinutes\" \\| \"requiresCustomerApproval\" \\| \"budgetMinutes\" \\| \"startDate\" \\| \"endDate\"> & { fixedFeeMinor?: string \\| null \\| undefined; budgetAmountMinor?: string \\| null \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project",
+      "summary": "Delete a project with projects.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.delete(projectId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.delete(projectId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.previewCharge",
+      "kind": "sdk-method",
+      "title": "Preview charge",
+      "summary": "Preview charge with projects.previewCharge in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.previewCharge",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceChargeParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.previewCharge(projectId: string, params: InvoiceChargeParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.previewCharge(projectId: string, params: InvoiceChargeParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `InvoiceChargeParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "previewCharge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.invoiceCharge",
+      "kind": "sdk-method",
+      "title": "Invoice charge",
+      "summary": "Invoice charge with projects.invoiceCharge in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.invoiceCharge",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceChargeParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.invoiceCharge(projectId: string, params: InvoiceChargeParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.invoiceCharge(projectId: string, params: InvoiceChargeParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `InvoiceChargeParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "invoiceCharge"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

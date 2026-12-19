@@ -1,0 +1,628 @@
+{
+  "batchId": "docs-bill-api-catalog-14",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /plans/{planId}",
+      "kind": "endpoint",
+      "title": "Retrieve plans",
+      "summary": "Returns the complete configuration of a single recurring subscription plan.",
+      "fields": {
+        "method": "GET",
+        "path": "/plans/{planId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "planId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription plan."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /plans/{planId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `planId` | path | `string` | Yes | Opaque identifier of the target subscription plan. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_plans_planId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /plans/{planId}",
+      "kind": "endpoint",
+      "title": "Update plans",
+      "summary": "Updates display fields, trial duration, setup fee, checkout visibility, or active state on an existing plan.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/plans/{planId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "planId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription plan."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PlanUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /plans/{planId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `planId` | path | `string` | Yes | Opaque identifier of the target subscription plan. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated customer-facing display name for the plan. |\n| `description` | `string \\| null` | No | Replacement summary of included features, or null to clear the existing copy. |\n| `imageUrl` | `string \\| null` | No | Updated HTTPS URL for the plan thumbnail image, or null to clear. |\n| `unitName` | `string \\| null` | No | Updated singular unit label shown next to billed quantities, or null to clear. |\n| `taxCode` | `string \\| null` | No | Updated tax classification code applied to charges for this plan, or null to clear. |\n| `trialDays` | `integer` | No | Updated number of complimentary trial days offered to new subscribers (0 to 730). |\n| `setupFeeAmount` | `integer \\| string \\| null` | No | Updated one-time setup fee in integer minor currency units; must pair with `setupFeeCurrency`. |\n| `setupFeeCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the setup fee; must pair with `setupFeeAmount`. |\n| `isTaxable` | `boolean` | No | Whether charges for this plan are subject to indirect tax. |\n| `isFree` | `boolean` | No | Whether this plan is offered free of charge. |\n| `showInCheckout` | `boolean` | No | Whether this plan appears in self-serve checkout plan selectors. |\n| `isActive` | `boolean` | No | Whether this plan remains active for creating new subscriptions. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_plans_planId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /plans/{planId}/clone",
+      "kind": "endpoint",
+      "title": "Clone a plan",
+      "summary": "Duplicates an existing subscription plan and its pricing settings under a new unique code and display name.",
+      "fields": {
+        "method": "POST",
+        "path": "/plans/{planId}/clone",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "planId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target subscription plan."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PlanClone"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /plans/{planId}/clone\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `planId` | path | `string` | Yes | Opaque identifier of the target subscription plan. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `code` | `string` | Yes | Unique alphanumeric code assigned to the newly cloned plan within the same product. |\n| `name` | `string` | Yes | Customer-facing display name assigned to the cloned plan. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_plans_planId_clone"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists",
+      "kind": "endpoint",
+      "title": "List price lists",
+      "summary": "Returns a cursor-paginated list of percentage and custom customer price lists in the active organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists",
+        "auth": "Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /price-lists",
+      "kind": "endpoint",
+      "title": "Create price lists",
+      "summary": "Creates a percentage markup/markdown price list or a custom per-price override price list.",
+      "fields": {
+        "method": "POST",
+        "path": "/price-lists",
+        "auth": "Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceListCreate"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /price-lists\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Display name identifying the price list on customer profiles and invoice forms. |\n| `description` | `string \\| null` | No | Optional internal notes explaining which customer segment receives this price list. |\n| `mode` | `\"PERCENTAGE\" \\| \"CUSTOM\"` | Yes | Pricing rule mode used to adjust catalog prices. - `PERCENTAGE`: Uniform percentage markup or markdown. - `CUSTOM`: Explicit per-price fixed or tiered overrides. |\n| `direction` | `\"MARKUP\" \\| \"MARKDOWN\" \\| null` | No | Whether percentage entries apply a markup or markdown when `mode` is `PERCENTAGE`. - `MARKUP`: Adds the percentage. - `MARKDOWN`: Subtracts the percentage. |\n| `percentage` | `number \\| null` | No | Percentage value applied when `mode` is `PERCENTAGE` (capped at 100 for markdowns). |\n| `currency` | `string \\| null` | No | Three-letter ISO 4217 currency code required when `mode` is `CUSTOM`, normalized to uppercase. |\n| `rounding` | `\"NONE\" \\| \"NEAREST\" \\| \"UP\" \\| \"DOWN\"` | No | Step-rounding mode applied after half-up percentage adjustment; defaults to `NONE` (active only when `roundingPrecision` is 0 or 1). - `NONE`: Standard half-up minor-unit rounding only. - `NEAREST`: Round to nearest step (100 for precision 0, 10 for precision 1). - `UP`: Round upward to next step (precision 0 or 1). - `DOWN`: Round downward to previous step (precision 0 or 1). |\n| `roundingPrecision` | `integer` | No | Step precision (0 through 6; defaults to 2). Only 0 (step 100 minor units) and 1 (step 10 minor units) apply extra step rounding; values 2 through 6 leave the half-up minor-unit amount unchanged. |\n| `entries` | `PriceListEntry[]` | No | Explicit price overrides required when `mode` is `CUSTOM` (at least one entry). |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_price_lists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /price-lists/{priceListId}",
+      "kind": "endpoint",
+      "title": "Delete price lists",
+      "summary": "Archives or deletes a customer price list so it can no longer be assigned to new customers.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/price-lists/{priceListId}",
+        "auth": "Requires an authenticated tenant session with `price-lists:delete` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /price-lists/{priceListId}\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:delete` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_price_lists_priceListId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists/{priceListId}",
+      "kind": "endpoint",
+      "title": "Retrieve price lists",
+      "summary": "Returns configuration, rounding rules, and custom entries for a single customer price list.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists/{priceListId}",
+        "auth": "Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists/{priceListId}\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists_priceListId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /price-lists/{priceListId}",
+      "kind": "endpoint",
+      "title": "Update price lists",
+      "summary": "Updates the display name, internal description, or active status of an existing customer price list.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/price-lists/{priceListId}",
+        "auth": "Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceListUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /price-lists/{priceListId}\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated display name for the price list. |\n| `description` | `string \\| null` | No | Updated internal notes for the price list, or null to clear. |\n| `isActive` | `boolean` | No | Whether this price list remains active and assignable to customers. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_price_lists_priceListId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

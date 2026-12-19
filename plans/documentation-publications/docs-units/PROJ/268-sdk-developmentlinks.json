@@ -1,0 +1,279 @@
+{
+  "batchId": "docs-proj-sdk-developmentlinks",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/developmentLinks",
+      "kind": "sdk-resource",
+      "title": "Development links",
+      "summary": "The developmentLinks resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "developmentLinks",
+        "package": "@876/projects",
+        "methods": [
+          "developmentLinks.list",
+          "developmentLinks.create",
+          "developmentLinks.update",
+          "developmentLinks.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`developmentLinks` is a resource of `@876/projects`. Call its methods on the client as `client.developmentLinks.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `developmentLinks.list`\n- `developmentLinks.create`\n- `developmentLinks.update`\n- `developmentLinks.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "developmentLinks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/developmentLinks.list",
+      "kind": "sdk-method",
+      "title": "List development links",
+      "summary": "List development links with developmentLinks.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "developmentLinks",
+        "qualifiedName": "developmentLinks.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "developmentLinks.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndevelopmentLinks.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/development-links.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/developmentLinks.create",
+      "kind": "sdk-method",
+      "title": "Create a development link",
+      "summary": "Create a development link with developmentLinks.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "developmentLinks",
+        "qualifiedName": "developmentLinks.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateDevelopmentLinkInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "developmentLinks.create(organizationId: string, issueRef: string, input: CreateDevelopmentLinkInput, options?: RequestOptions): Promise<Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndevelopmentLinks.create(organizationId: string, issueRef: string, input: CreateDevelopmentLinkInput, options?: RequestOptions): Promise<Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `CreateDevelopmentLinkInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/development-links.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/developmentLinks.update",
+      "kind": "sdk-method",
+      "title": "Update a development link",
+      "summary": "Update a development link with developmentLinks.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "developmentLinks",
+        "qualifiedName": "developmentLinks.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateDevelopmentLinkInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "developmentLinks.update(organizationId: string, id: string, input: UpdateDevelopmentLinkInput, options?: RequestOptions): Promise<Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndevelopmentLinks.update(organizationId: string, id: string, input: UpdateDevelopmentLinkInput, options?: RequestOptions): Promise<Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateDevelopmentLinkInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"development-link\"; id: string; tenantId: string; workItemId: string; kind: \"branch\" | \"commit\" | \"pull-request\" | \"deploy\" | \"deployment\"; url: string; label: string | null; externalId: string | null; state: \"closed\" | \"succeeded\" | \"failed\" | \"open\" | \"merged\" | null; runId: string | null; executionId: string | null; repositoryId: string | null; codePullRequestId: string | null; tier: \"relation\" | \"closing\" | \"non-closing\" | null; referenceSource: string | null; metadata: Record<string, unknown> | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/development-links.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/developmentLinks.delete",
+      "kind": "sdk-method",
+      "title": "Delete a development link",
+      "summary": "Delete a development link with developmentLinks.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "developmentLinks",
+        "qualifiedName": "developmentLinks.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "developmentLinks.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndevelopmentLinks.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/development-links.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

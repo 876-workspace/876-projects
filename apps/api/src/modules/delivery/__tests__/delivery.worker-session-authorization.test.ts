@@ -1287,6 +1287,146 @@ describe('delegated hook session authority', () => {
     expect(await authorizeWorkerRequest(spoofed)).toBe(false)
   })
 
+  it('lets a worker read documentation publications only in its granted project', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    for (const read of [
+      { route: '/projects/:projectId/docs/publications', params: {} },
+      {
+        route: '/projects/:projectId/docs/publications/:publicationRef',
+        params: { publicationRef: 'api-reference' },
+      },
+    ]) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'project', ...read.params },
+          body: {},
+        })
+      ).toBe(true)
+      vi.mocked(retrieveProject).mockResolvedValueOnce({
+        data: { id: 'other-project' },
+        error: null,
+      } as never)
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_reader',
+          method: 'GET',
+          route: read.route,
+          params: { projectId: 'other-project', ...read.params },
+          body: {},
+        })
+      ).toBe(false)
+    }
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_reader',
+        method: 'GET',
+        route: '/projects/:projectId/docs/publications',
+        params: { projectId: 'project' },
+        body: {},
+      })
+    ).toBe(false)
+  })
+
+  it('lets agents read the documentation policy but write it only with documentation.manage', async () => {
+    const call = (method: string, route: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method,
+        route,
+        params: { projectId: 'project' },
+        body: method === 'PUT' ? { enforcement: 'strict' } : {},
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('GET', '/projects/:projectId/docs/policy')).toBe(true)
+    expect(
+      await call('GET', '/projects/:projectId/docs/policy/effective')
+    ).toBe(true)
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(false)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+        capabilities: ['documentation.read', 'documentation.manage'],
+      },
+      error: null,
+    })
+    expect(await call('PUT', '/projects/:projectId/docs/policy')).toBe(true)
+    // The organization default is never written by an agent credential.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_policy',
+        method: 'PUT',
+        route: '/docs/policy',
+        params: {},
+        body: { enforcement: 'strict' },
+      })
+    ).toBe(false)
+  })
+
+  it('lets a worker that may write docs annotate errors for its project only', async () => {
+    const call = (projectId: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_errors',
+        method: 'PUT',
+        route: '/projects/:projectId/docs/errors/:code',
+        params: { projectId, code: 'acme/x' },
+        body: {},
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('project')).toBe(true)
+    expect(await call('other-project')).toBe(false)
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(await call('project')).toBe(false)
+  })
+
+  it('lets a worker that may write docs post discovered contracts for its project only', async () => {
+    const call = (projectId: string) =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_contracts',
+        method: 'POST',
+        route: '/projects/:projectId/docs/contracts',
+        params: { projectId },
+        body: { commit: 'abc', entities: [] },
+      })
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(await call('project')).toBe(true)
+    expect(await call('other-project')).toBe(false)
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: ['issue.read'] },
+      error: null,
+    })
+    expect(await call('project')).toBe(false)
+  })
+
   it('enforces scopePaths for an implementation worker that has them', async () => {
     verify.mockResolvedValue({
       data: {

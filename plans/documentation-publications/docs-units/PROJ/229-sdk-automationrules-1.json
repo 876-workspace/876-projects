@@ -1,0 +1,442 @@
+{
+  "batchId": "docs-proj-sdk-automationrules-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/automationRules",
+      "kind": "sdk-resource",
+      "title": "Automation rules",
+      "summary": "The automationRules resource of the 876 Projects SDK, with 8 methods.",
+      "fields": {
+        "name": "automationRules",
+        "package": "@876/projects",
+        "methods": [
+          "automationRules.list",
+          "automationRules.create",
+          "automationRules.retrieve",
+          "automationRules.update",
+          "automationRules.remove",
+          "automationRules.listRuns",
+          "automationRules.preview",
+          "automationRules.test"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`automationRules` is a resource of `@876/projects`. Call its methods on the client as `client.automationRules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `automationRules.list`\n- `automationRules.create`\n- `automationRules.retrieve`\n- `automationRules.update`\n- `automationRules.remove`\n- `automationRules.listRuns`\n- `automationRules.preview`\n- `automationRules.test`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "automationRules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.list",
+      "kind": "sdk-method",
+      "title": "List automation rules",
+      "summary": "List automation rules with automationRules.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefi…",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } |…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.list(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefi…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } |…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.create",
+      "kind": "sdk-method",
+      "title": "Create an automation rule",
+      "summary": "Create an automation rule with automationRules.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateAutomationRuleInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.create(organizationId: string, input: CreateAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.create(organizationId: string, input: CreateAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateAutomationRuleInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an automation rule",
+      "summary": "Retrieve an automation rule with automationRules.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.update",
+      "kind": "sdk-method",
+      "title": "Update an automation rule",
+      "summary": "Update an automation rule with automationRules.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateAutomationRuleInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.update(organizationId: string, id: string, input: UpdateAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.update(organizationId: string, id: string, input: UpdateAutomationRuleInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateAutomationRuleInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.remove",
+      "kind": "sdk-method",
+      "title": "Remove automation rules",
+      "summary": "Remove automation rules with automationRules.remove in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.remove",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.remove(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.remove(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-rule\"; id: string; projectId: string | null; name: string; enabled: boolean; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; conditions: { fieldKey: string; op: \"in\" | \"equals\" | \"not-equals\" | \"is-empty\" | \"is-not-empty\"; value?: string | string[] | undefined; }[]; actions: ({ type: \"no-action\"; } | { type: \"assign-github-actor\"; overwrite?: boolean | undefined; } | { type: \"set-field\"; fieldKey: string; value: string | number | boolean | string[] | null; } | { type: \"assign\"; userId: string; } | { type: \"add-label\"; label: string; } | { type: \"remove-label\"; label: string; } | { type: \"create-reminder\"; title?: string | undefined; remindAt?: number | undefined; offsetMinutesBeforeDue?: number | undefined; } | { type: \"create-event\"; title: string; startsAt: number; description?: string | null | undefined; endsAt?: number | null | undefined; } | { type: \"notify\"; userI…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "remove"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.listRuns",
+      "kind": "sdk-method",
+      "title": "List runs",
+      "summary": "List runs with automationRules.listRuns in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.listRuns",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.listRuns(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.automation-run\"; id: string; ruleId: string; eventId: string; status: \"skipped\" | \"succeeded\" | \"failed\" | \"SHADOW_ONLY\"; errorCode: string | null; attempt: number; responseCode: number | null; deliveryId: string | null; issueId: string | null; selectedReason: string | null; skipReason: string | null; startedAt: number; finishedAt: number; durationMs: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.automation-run\"; id: string; ruleId: string; eventId: string; status: \"skipped\" | \"succeeded\" | \"failed\" | \"SHADOW_ONLY\"; errorCode: string | null; attempt: number; responseCode: number | null; deliveryId: string | null; issueId: string | null; selectedReason: string | null; skipReason: string | null; startedAt: number; finishedAt: number; durationMs: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.listRuns(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.automation-run\"; id: string; ruleId: string; eventId: string; status: \"skipped\" | \"succeeded\" | \"failed\" | \"SHADOW_ONLY\"; errorCode: string | null; attempt: number; responseCode: number | null; deliveryId: string | null; issueId: string | null; selectedReason: string | null; skipReason: string | null; startedAt: number; finishedAt: number; durationMs: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.automation-run\"; id: string; ruleId: string; eventId: string; status: \"skipped\" | \"succeeded\" | \"failed\" | \"SHADOW_ONLY\"; errorCode: string | null; attempt: number; responseCode: number | null; deliveryId: string | null; issueId: string | null; selectedReason: string | null; skipReason: string | null; startedAt: number; finishedAt: number; durationMs: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "listRuns"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/automationRules.preview",
+      "kind": "sdk-method",
+      "title": "Preview automation rules",
+      "summary": "Preview automation rules with automationRules.preview in the 876 Projects SDK.",
+      "fields": {
+        "resource": "automationRules",
+        "qualifiedName": "automationRules.preview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "PreviewAutomationRulesInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "automationRules.preview(organizationId: string, input: PreviewAutomationRulesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-preview\"; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; active: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; shadow: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.automation-preview\"; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; active: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; shadow: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nautomationRules.preview(organizationId: string, input: PreviewAutomationRulesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.automation-preview\"; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; active: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; shadow: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `PreviewAutomationRulesInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.automation-preview\"; trigger: \"work-item.created\" | \"work-item.updated\" | \"work-item.property-changed\" | \"work-item.state-changed\" | \"development.branch.created\" | \"development.branch.copied\" | \"development.pull-request.drafted\" | \"development.pull-request.opened\" | \"development.pull-request.ready\" | \"development.pull-request.review-requested\" | \"development.pull-request.approved\" | \"development.pull-request.changes-requested\" | \"development.pull-request.ready-for-merge\" | \"development.pull-request.checks-passed\" | \"development.pull-request.checks-failed\" | \"development.pull-request.merged\" | \"development.pull-request.closed\" | \"development.commit.default-branch\" | \"delivery.finalized\" | \"run.completed\" | \"execution.started\" | \"execution.completed\" | \"execution.failed\" | \"execution.canceled\" | \"execution.interrupted\" | \"execution.quota-exhausted\" | \"execution.killed\" | \"goal.completed\" | \"due-date.approaching\" | \"date-offset\" | \"time-entry.submitted\" | \"budget.threshold-reached\" | \"custom-record.created\" | \"custom-record.updated\" | \"custom-record.property-changed\" | \"custom-record.button-pressed\" | \"custom-record.status-changed\"; active: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; shadow: { selectedRuleId: string | null; noAction: boolean; reason: string; candidates: { ruleId: string; rank: number | null; matched: boolean; reason: string; }[]; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/automation-rules.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,429 @@
+{
+  "batchId": "docs-crm-sdk-crm-requests-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requests",
+      "kind": "sdk-resource",
+      "title": "Requests",
+      "summary": "The requests resource of the 876 CRM SDK, with 13 methods.",
+      "fields": {
+        "name": "requests",
+        "package": "@876/crm",
+        "methods": [
+          "requests.listAcrossOrganizations",
+          "requests.list",
+          "requests.counts",
+          "requests.viewOptions",
+          "requests.retrieve",
+          "requests.create",
+          "requests.listForBillingCustomer",
+          "requests.listActivityForBillingCustomer",
+          "requests.countForBillingCustomer",
+          "requests.viewOptionsForBillingCustomer",
+          "requests.createForBillingCustomer",
+          "requests.update",
+          "requests.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requests` is a resource of `@876/crm`. Call its methods on the client as `client.requests.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requests.listAcrossOrganizations`\n- `requests.list`\n- `requests.counts`\n- `requests.viewOptions`\n- `requests.retrieve`\n- `requests.create`\n- `requests.listForBillingCustomer`\n- `requests.listActivityForBillingCustomer`\n- `requests.countForBillingCustomer`\n- `requests.viewOptionsForBillingCustomer`\n- `requests.createForBillingCustomer`\n- `requests.update`\n- `requests.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "requests"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.listAcrossOrganizations",
+      "kind": "sdk-method",
+      "title": "List across organizations",
+      "summary": "List across organizations with requests.listAcrossOrganizations in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.listAcrossOrganizations",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "ListCrossOrganizationRequestsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.listAcrossOrganizations(options?: ListCrossOrganizationRequestsQuery & RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.listAcrossOrganizations(options?: ListCrossOrganizationRequestsQuery & RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `ListCrossOrganizationRequestsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/operator.ts",
+          "symbol": "listAcrossOrganizations"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.list",
+      "kind": "sdk-method",
+      "title": "List requests",
+      "summary": "List requests with requests.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.list(organizationId: string, options?: ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.list(organizationId: string, options?: ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `ListRequestsQuery & RequestOptions & { viewSession?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.counts",
+      "kind": "sdk-method",
+      "title": "Counts requests",
+      "summary": "Counts requests with requests.counts in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.counts",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RequestViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "ViewRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.counts(organizationId: string, params?: RequestViewCountsParams, options?: ViewRequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.counts(organizationId: string, params?: RequestViewCountsParams, options?: ViewRequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `params` | `RequestViewCountsParams` | No | `{}` |\n| `options` | `ViewRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.viewOptions",
+      "kind": "sdk-method",
+      "title": "View options",
+      "summary": "View options with requests.viewOptions in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.viewOptions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RequestViewOptionsParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.viewOptions(organizationId: string, params: RequestViewOptionsParams, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.viewOptions(organizationId: string, params: RequestViewOptionsParams, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `params` | `RequestViewOptionsParams` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "viewOptions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a request",
+      "summary": "Retrieve a request with requests.retrieve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.create",
+      "kind": "sdk-method",
+      "title": "Create a request",
+      "summary": "Create a request with requests.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.create(organizationId: string, input: CreateRequestInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.create(organizationId: string, input: CreateRequestInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requests.listForBillingCustomer",
+      "kind": "sdk-method",
+      "title": "List for billing customer",
+      "summary": "List for billing customer with requests.listForBillingCustomer in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.listForBillingCustomer",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "billingCustomerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requests.listForBillingCustomer(organizationId: string, billingCustomerId: string, options?: ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.listForBillingCustomer(organizationId: string, billingCustomerId: string, options?: ListRequestsQuery & RequestOptions & { viewSession?: string | undefined; }): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `billingCustomerId` | `string` | Yes |  |\n| `options` | `ListRequestsQuery & RequestOptions & { viewSession?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/requests.ts",
+          "symbol": "listForBillingCustomer"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

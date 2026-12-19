@@ -1,0 +1,62 @@
+{
+  "batchId": "docs-proj-sdk-deliverylibrary-4",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/deliveryLibrary.getProjectPins",
+      "kind": "sdk-method",
+      "title": "Get project pins",
+      "summary": "Get project pins with deliveryLibrary.getProjectPins in the 876 Projects SDK.",
+      "fields": {
+        "resource": "deliveryLibrary",
+        "qualifiedName": "deliveryLibrary.getProjectPins",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "deliveryLibrary.getProjectPins(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.project-pins\"; projectId: string; pinnedResources: { kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }[]; pinIds: string[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.delivery-library.project-pins\"; projectId: string; pinnedResources: { kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }[]; pinIds: string[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndeliveryLibrary.getProjectPins(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.delivery-library.project-pins\"; projectId: string; pinnedResources: { kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }[]; pinIds: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.delivery-library.project-pins\"; projectId: string; pinnedResources: { kind: \"stack\" | \"starter\" | \"skill\" | \"component\" | \"quality\"; key: string; path: string; commitSha: string; checksum: string; sourceRepositoryId: string; upstreamSourceUrl?: string | undefined; upstreamLicense?: string | undefined; upstreamCommitSha?: string | undefined; }[]; pinIds: string[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery-library/delivery-library.ts",
+          "symbol": "getProjectPins"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-auth-5",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/missing-email",
+      "kind": "error",
+      "title": "Missing email",
+      "summary": "Please enter your email address.",
+      "fields": {
+        "code": "auth/missing-email",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your email address.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-email` · HTTP 400\n\nPlease enter your email address."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-first-name",
+      "kind": "error",
+      "title": "Missing first name",
+      "summary": "Please enter your first name.",
+      "fields": {
+        "code": "auth/missing-first-name",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your first name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-first-name` · HTTP 400\n\nPlease enter your first name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-first-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-identifier",
+      "kind": "error",
+      "title": "Missing identifier",
+      "summary": "Please enter your username or email.",
+      "fields": {
+        "code": "auth/missing-identifier",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your username or email.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-identifier` · HTTP 400\n\nPlease enter your username or email."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-identifier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-last-name",
+      "kind": "error",
+      "title": "Missing last name",
+      "summary": "Please enter your last name.",
+      "fields": {
+        "code": "auth/missing-last-name",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your last name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-last-name` · HTTP 400\n\nPlease enter your last name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-last-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-organization-name",
+      "kind": "error",
+      "title": "Missing organization name",
+      "summary": "Please enter your organization name.",
+      "fields": {
+        "code": "auth/missing-organization-name",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your organization name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-organization-name` · HTTP 400\n\nPlease enter your organization name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-organization-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-organization-slug",
+      "kind": "error",
+      "title": "Missing organization slug",
+      "summary": "Please enter your organization slug.",
+      "fields": {
+        "code": "auth/missing-organization-slug",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your organization slug.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-organization-slug` · HTTP 400\n\nPlease enter your organization slug."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-organization-slug"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-password",
+      "kind": "error",
+      "title": "Missing password",
+      "summary": "Please enter your password.",
+      "fields": {
+        "code": "auth/missing-password",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your password.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-password` · HTTP 400\n\nPlease enter your password."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-password"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-phone-number",
+      "kind": "error",
+      "title": "Missing phone number",
+      "summary": "Please enter your phone number.",
+      "fields": {
+        "code": "auth/missing-phone-number",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter your phone number.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-phone-number` · HTTP 400\n\nPlease enter your phone number."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-phone-number"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

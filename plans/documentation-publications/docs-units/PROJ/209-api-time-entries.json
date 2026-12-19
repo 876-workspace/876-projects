@@ -1,0 +1,419 @@
+{
+  "batchId": "docs-proj-api-time-entries",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/time-entries",
+      "kind": "endpoint",
+      "title": "List time entries",
+      "summary": "List time entries through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/time-entries",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/time-entries\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/time-entries"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/time-entries",
+      "kind": "endpoint",
+      "title": "Create a time entry",
+      "summary": "Create a time entry through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/time-entries",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/time-entries\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/time-entries"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId",
+      "kind": "endpoint",
+      "title": "Delete a time entry",
+      "summary": "Delete a time entry through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/time-entries/:timeEntryId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found",
+          "projects/time-entry-forbidden",
+          "projects/time-entry-locked",
+          "projects/time-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/time-entries/:timeEntryId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `timeEntryId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/time-entry-forbidden`\n- `projects/time-entry-locked`\n- `projects/time-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/time-entries/:timeEntryId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/time-entries/:timeEntryId",
+      "kind": "endpoint",
+      "title": "Retrieve a time entry",
+      "summary": "Retrieve a time entry through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/time-entries/:timeEntryId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found",
+          "projects/time-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/time-entries/:timeEntryId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `timeEntryId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`\n- `projects/time-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/time-entries/:timeEntryId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId",
+      "kind": "endpoint",
+      "title": "Update a time entry",
+      "summary": "Update a time entry through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/time-entries/:timeEntryId",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/tenant-not-found",
+          "projects/time-entry-forbidden",
+          "projects/time-entry-locked",
+          "projects/time-entry-not-found",
+          "projects/timer-conflict"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/time-entries/:timeEntryId\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `timeEntryId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/tenant-not-found`\n- `projects/time-entry-forbidden`\n- `projects/time-entry-locked`\n- `projects/time-entry-not-found`\n- `projects/timer-conflict`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/time-entries/:timeEntryId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/time-entries/timer/current",
+      "kind": "endpoint",
+      "title": "List current",
+      "summary": "List current through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/time-entries/timer/current",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/time-entries/timer/current\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/time-entries/timer/current"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/time-entries/timer/start",
+      "kind": "endpoint",
+      "title": "Run start",
+      "summary": "Run start through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/time-entries/timer/start",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/tenant-not-found",
+          "projects/timer-conflict"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/time-entries/timer/start\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/tenant-not-found`\n- `projects/timer-conflict`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/time-entries/timer/start"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/time-entries/timer/stop",
+      "kind": "endpoint",
+      "title": "Run stop",
+      "summary": "Run stop through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/time-entries/timer/stop",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/invalid-request",
+          "projects/tenant-not-found",
+          "projects/time-entry-locked",
+          "projects/timer-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/time-entries/timer/stop\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/invalid-request`\n- `projects/tenant-not-found`\n- `projects/time-entry-locked`\n- `projects/timer-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/time/time.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/time-entries/timer/stop"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

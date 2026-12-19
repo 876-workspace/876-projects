@@ -1,0 +1,395 @@
+{
+  "batchId": "docs-bill-sdk-salesreceipts-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/salesReceipts",
+      "kind": "sdk-resource",
+      "title": "Sales receipts",
+      "summary": "The salesReceipts resource of the 876 Billing SDK, with 9 methods.",
+      "fields": {
+        "name": "salesReceipts",
+        "package": "@876/billing",
+        "methods": [
+          "salesReceipts.list",
+          "salesReceipts.counts",
+          "salesReceipts.viewFields",
+          "salesReceipts.exportCsv",
+          "salesReceipts.create",
+          "salesReceipts.retrieve",
+          "salesReceipts.clonePreview",
+          "salesReceipts.refund",
+          "salesReceipts.void"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`salesReceipts` is a resource of `@876/billing`. Call its methods on the client as `client.salesReceipts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `salesReceipts.list`\n- `salesReceipts.counts`\n- `salesReceipts.viewFields`\n- `salesReceipts.exportCsv`\n- `salesReceipts.create`\n- `salesReceipts.retrieve`\n- `salesReceipts.clonePreview`\n- `salesReceipts.refund`\n- `salesReceipts.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "salesReceipts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.list",
+      "kind": "sdk-method",
+      "title": "List sales receipts",
+      "summary": "List sales receipts with salesReceipts.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "SalesReceiptListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.list(__0?: SalesReceiptListParams, options?: RequestOptions | undefined): Promise<Result<SalesReceiptList>>",
+        "returns": {
+          "type": "Result<SalesReceiptList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.list(__0?: SalesReceiptListParams, options?: RequestOptions | undefined): Promise<Result<SalesReceiptList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `SalesReceiptListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesReceiptList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.counts",
+      "kind": "sdk-method",
+      "title": "Counts sales receipts",
+      "summary": "Counts sales receipts with salesReceipts.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.counts(params?: ResourceViewCountsParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with salesReceipts.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.viewFields",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.viewFields(options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with salesReceipts.exportCsv in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ResourceViewListParams & { q?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.exportCsv(__0?: ResourceViewListParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>",
+        "returns": {
+          "type": "Result<DownloadedFile>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.exportCsv(__0?: ResourceViewListParams & { q?: string | undefined; }, options?: RequestOptions | undefined): Promise<Result<DownloadedFile>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ResourceViewListParams & { q?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DownloadedFile>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.create",
+      "kind": "sdk-method",
+      "title": "Create a sales receipt",
+      "summary": "Create a sales receipt with salesReceipts.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalesReceiptCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.create(params: SalesReceiptCreateParams, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>",
+        "returns": {
+          "type": "Result<SalesReceipt>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.create(params: SalesReceiptCreateParams, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalesReceiptCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesReceipt>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a sales receipt",
+      "summary": "Retrieve a sales receipt with salesReceipts.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.retrieve",
+        "parameters": [
+          {
+            "name": "salesReceiptId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.retrieve(salesReceiptId: string, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>",
+        "returns": {
+          "type": "Result<SalesReceipt>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.retrieve(salesReceiptId: string, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesReceiptId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesReceipt>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/salesReceipts.clonePreview",
+      "kind": "sdk-method",
+      "title": "Clone preview",
+      "summary": "Clone preview with salesReceipts.clonePreview in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.clonePreview",
+        "parameters": [
+          {
+            "name": "salesReceiptId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.clonePreview(salesReceiptId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.clonePreview(salesReceiptId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesReceiptId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-receipts.ts",
+          "symbol": "clonePreview"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

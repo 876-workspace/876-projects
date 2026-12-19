@@ -1,0 +1,455 @@
+{
+  "batchId": "docs-proj-api-projects-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/projects/:projectId/collaborators",
+      "kind": "endpoint",
+      "title": "Create a collaborator",
+      "summary": "Create a collaborator through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/collaborators",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/projects/:projectId/collaborators\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/project-collaborators.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/projects/:projectId/collaborators"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId",
+      "kind": "endpoint",
+      "title": "Delete a collaborator",
+      "summary": "Delete a collaborator through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "membershipId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `membershipId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/project-collaborators.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId",
+      "kind": "endpoint",
+      "title": "Update a collaborator",
+      "summary": "Update a collaborator through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "membershipId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `membershipId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/project-collaborators.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/projects/:projectId/collaborators/:membershipId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+      "kind": "endpoint",
+      "title": "List custom field values",
+      "summary": "List custom field values through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/projects/:projectId/custom-field-values\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-fields/project-custom-fields.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/projects/:projectId/custom-field-values"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+      "kind": "endpoint",
+      "title": "Replace custom field values",
+      "summary": "Replace custom field values through the Projects API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/custom-field-values",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/custom-field-not-found",
+          "projects/custom-field-option-invalid",
+          "projects/custom-field-value-invalid",
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/required-custom-field-missing",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/custom-field-not-found`\n- `projects/custom-field-option-invalid`\n- `projects/custom-field-value-invalid`\n- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/required-custom-field-missing`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/custom-fields/project-custom-fields.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/projects/:projectId/custom-field-values"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/projects/:projectId/daily-review",
+      "kind": "endpoint",
+      "title": "List daily review",
+      "summary": "List daily review through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/daily-review",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/docs-page-not-found",
+          "projects/invalid-request",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/projects/:projectId/daily-review\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/docs-page-not-found`\n- `projects/invalid-request`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/behaviour/daily-review.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/projects/:projectId/daily-review"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/projects/:projectId/dependencies",
+      "kind": "endpoint",
+      "title": "List dependencies",
+      "summary": "List dependencies through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/dependencies",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/forbidden",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/projects/:projectId/dependencies\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/projects.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/projects/:projectId/dependencies"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/projects/:projectId/dependencies",
+      "kind": "endpoint",
+      "title": "Create a dependency",
+      "summary": "Create a dependency through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/projects/:projectId/dependencies",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/project-dependency-cycle",
+          "projects/project-dependency-exists",
+          "projects/project-dependency-self-link",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/projects/:projectId/dependencies\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/project-dependency-cycle`\n- `projects/project-dependency-exists`\n- `projects/project-dependency-self-link`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/projects.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/projects/:projectId/dependencies"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "batchId": "docs-bill-sdk-insights",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/insights",
+      "kind": "sdk-resource",
+      "title": "Insights",
+      "summary": "The insights resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "insights",
+        "package": "@876/billing",
+        "methods": [
+          "insights.aggregate",
+          "insights.sources"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`insights` is a resource of `@876/billing`. Call its methods on the client as `client.insights.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `insights.aggregate`\n- `insights.sources`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "insights"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/insights.aggregate",
+      "kind": "sdk-method",
+      "title": "Aggregate insights",
+      "summary": "Aggregate insights with insights.aggregate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "insights",
+        "qualifiedName": "insights.aggregate",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "insights.aggregate(body: z.input<any>, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninsights.aggregate(body: z.input<any>, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `z.input<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/insights.ts",
+          "symbol": "aggregate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/insights.sources",
+      "kind": "sdk-method",
+      "title": "Sources insights",
+      "summary": "Sources insights with insights.sources in the 876 Billing SDK.",
+      "fields": {
+        "resource": "insights",
+        "qualifiedName": "insights.sources",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "insights.sources(options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninsights.sources(options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/insights.ts",
+          "symbol": "sources"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

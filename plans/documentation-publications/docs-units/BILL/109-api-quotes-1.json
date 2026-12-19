@@ -1,0 +1,656 @@
+{
+  "batchId": "docs-bill-api-quotes-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/quote-preferences",
+      "kind": "endpoint",
+      "title": "Retrieve organization quote preferences",
+      "summary": "Returns the quote acceptance conversion setting for the target organization workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/quote-preferences",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuotePreference"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/quote-preferences\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote preferences |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_get_quote_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/quote-preferences",
+      "kind": "endpoint",
+      "title": "Update organization quote preferences",
+      "summary": "Updates the quote acceptance conversion setting for the target organization workspace.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/quote-preferences",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuotePreferenceUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuotePreference"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/quote-preferences\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `acceptedQuoteConversion` | `\"manual\" \\| \"draft-invoice-on-accept\"` | Yes | Controls whether accepting a quote leaves invoicing manual or automatically creates a draft invoice. - `manual`: Accepted quotes wait for an explicit invoice conversion call. - `draft-invoice-on-accept`: Accepting an unstaged quote automatically creates a draft invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote preferences updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_patch_quote_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/accept",
+      "kind": "endpoint",
+      "title": "Accept an organization Billing quote",
+      "summary": "Transitions an organization quote to `ACCEPTED` and auto-creates a draft invoice when workspace quote preferences enable `draft-invoice-on-accept` on unstaged…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/accept",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/accept\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_accept"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/cancel",
+      "kind": "endpoint",
+      "title": "Cancel an organization Billing quote",
+      "summary": "Transitions a non-terminal organization quote to `CANCELED`.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/cancel",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/cancel\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_cancel"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/convert-to-invoice",
+      "kind": "endpoint",
+      "title": "Create a draft invoice from an organization quote or billing stage",
+      "summary": "Converts an accepted organization quote into a draft invoice in full, by billing stage, or by partial amount/percentage, attributed to the calling integration…",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/convert-to-invoice",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuoteConversionBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/convert-to-invoice\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Existing converted invoice returned |\n| 201 | `object` | Draft invoice created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_convert_to_invoice"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/decline",
+      "kind": "endpoint",
+      "title": "Decline an organization Billing quote",
+      "summary": "Transitions an organization quote to terminal `DECLINED` status.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/decline",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/decline\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_decline"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/expire",
+      "kind": "endpoint",
+      "title": "Expire an organization Billing quote",
+      "summary": "Transitions an organization sent quote whose `expiresAt` timestamp has elapsed into `EXPIRED` status.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/expire",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/expire\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_expire"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/quotes/{quoteId}/send",
+      "kind": "endpoint",
+      "title": "Send an organization Billing quote",
+      "summary": "Marks an eligible organization draft quote as `SENT` and emits document-issued hooks without sending email.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/quotes/{quoteId}/send",
+        "auth": "Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/quotes/{quoteId}/send\n```\n\nWho can call it: Requires a service-to-service integration bearer token from 876 Core with `billing.quotes.read` or `billing.quotes.write` scope for the target organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_post_quotes_quoteId_send"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

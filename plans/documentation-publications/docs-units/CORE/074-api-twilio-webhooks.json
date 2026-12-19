@@ -1,0 +1,197 @@
+{
+  "batchId": "docs-core-api-twilio-webhooks",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/twilio/calls/inbound",
+      "kind": "endpoint",
+      "title": "Twilio inbound call callback",
+      "summary": "Twilio inbound call callback through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/twilio/calls/inbound",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "twilioCallbackBodySchema"
+        },
+        "responses": {
+          "200": {},
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/twilio/calls/inbound\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `twilioCallbackBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Empty TwiML returned. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/twilio-webhooks/twilio-webhooks.routes.ts",
+          "symbol": "twilio-webhooks-call_inbound"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/twilio/calls/status",
+      "kind": "endpoint",
+      "title": "Twilio call status callback",
+      "summary": "Twilio call status callback through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/twilio/calls/status",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "twilioCallbackBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "webhookProcessedSchema"
+          },
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/twilio/calls/status\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `twilioCallbackBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `webhookProcessedSchema` | Callback accepted. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/twilio-webhooks/twilio-webhooks.routes.ts",
+          "symbol": "twilio-webhooks-call_status"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/twilio/messages/inbound",
+      "kind": "endpoint",
+      "title": "Twilio inbound message callback",
+      "summary": "Twilio inbound message callback through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/twilio/messages/inbound",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "twilioCallbackBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "webhookProcessedSchema"
+          },
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/twilio/messages/inbound\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `twilioCallbackBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `webhookProcessedSchema` | Callback accepted. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/twilio-webhooks/twilio-webhooks.routes.ts",
+          "symbol": "twilio-webhooks-message_inbound"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/twilio/messages/status",
+      "kind": "endpoint",
+      "title": "Twilio message status callback",
+      "summary": "Twilio message status callback through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/twilio/messages/status",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "twilioCallbackBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "webhookProcessedSchema"
+          },
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/twilio/messages/status\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `twilioCallbackBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `webhookProcessedSchema` | Callback accepted. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/twilio-webhooks/twilio-webhooks.routes.ts",
+          "symbol": "twilio-webhooks-message_status"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/twilio/voice",
+      "kind": "endpoint",
+      "title": "Serve TwiML for a platform voice template",
+      "summary": "Serve TwiML for a platform voice template through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/twilio/voice",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "twilioCallbackBodySchema"
+        },
+        "responses": {
+          "200": {},
+          "400": {},
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/twilio/voice\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `twilioCallbackBodySchema`.\n\nThe query is validated by `voiceTwimlQuerySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | TwiML for the selected template. |\n| 400 |  | Unknown template, or the key signature did not match. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/twilio-webhooks/twilio-webhooks.routes.ts",
+          "symbol": "twilio-webhooks-voice_twiml"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

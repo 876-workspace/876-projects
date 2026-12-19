@@ -1,0 +1,459 @@
+{
+  "batchId": "docs-proj-sdk-agreements",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/agreements",
+      "kind": "sdk-resource",
+      "title": "Agreements",
+      "summary": "The agreements resource of the 876 Projects SDK, with 7 methods.",
+      "fields": {
+        "name": "agreements",
+        "package": "@876/projects",
+        "methods": [
+          "agreements.list",
+          "agreements.create",
+          "agreements.retrieve",
+          "agreements.update",
+          "agreements.transition",
+          "agreements.upload",
+          "agreements.execute"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`agreements` is a resource of `@876/projects`. Call its methods on the client as `client.agreements.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `agreements.list`\n- `agreements.create`\n- `agreements.retrieve`\n- `agreements.update`\n- `agreements.transition`\n- `agreements.upload`\n- `agreements.execute`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "agreements"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.list",
+      "kind": "sdk-method",
+      "title": "List agreements",
+      "summary": "List agreements with agreements.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.list(org: string, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.list(org: string, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.create",
+      "kind": "sdk-method",
+      "title": "Create an agreement",
+      "summary": "Create an agreement with agreements.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.create",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateAgreementInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.create(org: string, input: CreateAgreementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.create(org: string, input: CreateAgreementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `input` | `CreateAgreementInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an agreement",
+      "summary": "Retrieve an agreement with agreements.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.retrieve",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.retrieve(org: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.retrieve(org: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.update",
+      "kind": "sdk-method",
+      "title": "Update an agreement",
+      "summary": "Update an agreement with agreements.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.update",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "Partial<Pick<CreateAgreementInput, \"title\" | \"effectiveAt\" | \"expiresAt\" | \"draftDocId\">>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.update(org: string, id: string, input: Partial<Pick<CreateAgreementInput, \"title\" | \"effectiveAt\" | \"expiresAt\" | \"draftDocId\">>, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.update(org: string, id: string, input: Partial<Pick<CreateAgreementInput, \"title\" | \"effectiveAt\" | \"expiresAt\" | \"draftDocId\">>, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `Partial<Pick<CreateAgreementInput, \"title\" \\| \"effectiveAt\" \\| \"expiresAt\" \\| \"draftDocId\">>` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.transition",
+      "kind": "sdk-method",
+      "title": "Transition agreements",
+      "summary": "Transition agreements with agreements.transition in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.transition",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ status: AgreementStatus; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.transition(org: string, id: string, input: { status: AgreementStatus; }, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.transition(org: string, id: string, input: { status: AgreementStatus; }, options?: RequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `{ status: AgreementStatus; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "transition"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.upload",
+      "kind": "sdk-method",
+      "title": "Upload agreements",
+      "summary": "Upload agreements with agreements.upload in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.upload",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "AgreementUploadInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.upload(org: string, id: string, input: AgreementUploadInput, options?: ActorRequestOptions): Promise<Result<{ object: \"upload_session\"; id: string; file_id: string; upload_url: string; expires_at: number; method: \"PUT\"; upload_body: \"raw\" | \"multipart\"; headers: Record<string, string>; }>>",
+        "returns": {
+          "type": "Result<{ object: \"upload_session\"; id: string; file_id: string; upload_url: string; expires_at: number; method: \"PUT\"; upload_body: \"raw\" | \"multipart\"; headers: Record<string, string>; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.upload(org: string, id: string, input: AgreementUploadInput, options?: ActorRequestOptions): Promise<Result<{ object: \"upload_session\"; id: string; file_id: string; upload_url: string; expires_at: number; method: \"PUT\"; upload_body: \"raw\" | \"multipart\"; headers: Record<string, string>; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `AgreementUploadInput` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"upload_session\"; id: string; file_id: string; upload_url: string; expires_at: number; method: \"PUT\"; upload_body: \"raw\" | \"multipart\"; headers: Record<string, string>; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "upload"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agreements.execute",
+      "kind": "sdk-method",
+      "title": "Execute agreements",
+      "summary": "Execute agreements with agreements.execute in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agreements",
+        "qualifiedName": "agreements.execute",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ sessionId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agreements.execute(org: string, id: string, input: { sessionId: string; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagreements.execute(org: string, id: string, input: { sessionId: string; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `{ sessionId: string; }` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.agreement\"; id: string; tenantId: string; number: number; billingCustomerId: string; engagementId: string | null; parentAgreementId: string | null; type: string; title: string; status: string; effectiveAt: number | null; expiresAt: number | null; draftDocId: string | null; executedFileId: string | null; executedHash: string | null; executedAt: number | null; subjectHash: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/agreements.ts",
+          "symbol": "execute"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

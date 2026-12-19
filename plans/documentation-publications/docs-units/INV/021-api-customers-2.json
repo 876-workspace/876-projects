@@ -1,0 +1,504 @@
+{
+  "batchId": "docs-inv-api-customers-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/customers/:customerId/link",
+      "kind": "endpoint",
+      "title": "Run link",
+      "summary": "Run link through the Invoice app's customers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/customers/:customerId/link",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "customers:write",
+          "billing.customers.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/customers/:customerId/link\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `customers:write`, `billing.customers.write`.\n\nResource `customers`, operation `link`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationCustomers.link`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.link"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/customers/:customerId/mails",
+      "kind": "endpoint",
+      "title": "List mails",
+      "summary": "List mails through the Invoice app's customers operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/customers/:customerId/mails",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "customers:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/customers/:customerId/mails\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `customers:read`.\n\nResource `customers`, operation `list`, served by `billing`.\n\nPagination: cursor."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n| `starting_after` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customers.mails.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/customers/:customerId/opening-balance",
+      "kind": "endpoint",
+      "title": "Run opening balance",
+      "summary": "Run opening balance through the Invoice app's customers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/customers/:customerId/opening-balance",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "customers:write",
+          "billing.customers.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/customers/:customerId/opening-balance\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `customers:write`, `billing.customers.write`.\n\nResource `customers`, operation `openingBalance`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationCustomers.recordOpeningBalance`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.openingBalance"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/customers/customers.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/customers/:customerId/requests",
+      "kind": "endpoint",
+      "title": "List requests",
+      "summary": "List requests through the Invoice app's customers operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/customers/:customerId/requests",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches subject."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/customers/:customerId/requests\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `customers`, operation `list`, served by `crm`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n| `q` | query |  | No | Searches subject. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `cursor` | query |  | No |  |\n| `beforeCursor` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requests.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/api/customers/[customerId]/requests/route.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/customers/:customerId/requests",
+      "kind": "endpoint",
+      "title": "Create a request",
+      "summary": "Create a request through the Invoice app's customers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/customers/:customerId/requests",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/customers/:customerId/requests\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `customers`, operation `requests`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requests.createForBillingCustomer`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.requests"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/customers/:customerId/statement-email",
+      "kind": "endpoint",
+      "title": "List statement email",
+      "summary": "List statement email through the Invoice app's customers operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/customers/:customerId/statement-email",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.customers.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/customers/:customerId/statement-email\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.customers.read`.\n\nResource `customers`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.statementEmail.prepare`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/customers/:customerId/statement-email",
+      "kind": "endpoint",
+      "title": "Run statement email",
+      "summary": "Run statement email through the Invoice app's customers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/customers/:customerId/statement-email",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.customers.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/customers/:customerId/statement-email\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.customers.write`.\n\nResource `customers`, operation `statementEmail`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.statementEmail.send`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.statementEmail"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/customers/:customerId/statement-email/test",
+      "kind": "endpoint",
+      "title": "Run test",
+      "summary": "Run test through the Invoice app's customers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/customers/:customerId/statement-email/test",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.customers.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/customers/:customerId/statement-email/test\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.customers.write`.\n\nResource `customers`, operation `test`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.statementEmail.sendTest`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "customers.test"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

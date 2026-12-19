@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-8",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/request-label-in-use",
+      "kind": "error",
+      "title": "Request label in use",
+      "summary": "Request label is on requests and must be deactivated instead.",
+      "fields": {
+        "code": "crm/request-label-in-use",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Request label is on requests and must be deactivated instead.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-label-in-use` · HTTP 409\n\nRequest label is on requests and must be deactivated instead."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-label-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-label-inactive",
+      "kind": "error",
+      "title": "Request label inactive",
+      "summary": "Request label is inactive.",
+      "fields": {
+        "code": "crm/request-label-inactive",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Request label is inactive.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-label-inactive` · HTTP 409\n\nRequest label is inactive."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-label-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-label-name-taken",
+      "kind": "error",
+      "title": "Request label name taken",
+      "summary": "That request label name is already in use.",
+      "fields": {
+        "code": "crm/request-label-name-taken",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That request label name is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-label-name-taken` · HTTP 409\n\nThat request label name is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-label-name-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-label-not-found",
+      "kind": "error",
+      "title": "Request label not found",
+      "summary": "Request label not found.",
+      "fields": {
+        "code": "crm/request-label-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request label not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-label-not-found` · HTTP 404\n\nRequest label not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-label-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-link-bulk-conflict",
+      "kind": "error",
+      "title": "Request link bulk conflict",
+      "summary": "The linked requests changed. Refresh and try again.",
+      "fields": {
+        "code": "crm/request-link-bulk-conflict",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The linked requests changed. Refresh and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-link-bulk-conflict` · HTTP 409\n\nThe linked requests changed. Refresh and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-link-bulk-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-link-bulk-limit",
+      "kind": "error",
+      "title": "Request link bulk limit",
+      "summary": "This parent has too many linked requests for one status update.",
+      "fields": {
+        "code": "crm/request-link-bulk-limit",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This parent has too many linked requests for one status update.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-link-bulk-limit` · HTTP 409\n\nThis parent has too many linked requests for one status update."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-link-bulk-limit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-link-cycle",
+      "kind": "error",
+      "title": "Request link cycle",
+      "summary": "This link would make a request its own ancestor.",
+      "fields": {
+        "code": "crm/request-link-cycle",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This link would make a request its own ancestor.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-link-cycle` · HTTP 422\n\nThis link would make a request its own ancestor."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-link-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-link-not-found",
+      "kind": "error",
+      "title": "Request link not found",
+      "summary": "Request link not found.",
+      "fields": {
+        "code": "crm/request-link-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request link not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-link-not-found` · HTTP 404\n\nRequest link not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

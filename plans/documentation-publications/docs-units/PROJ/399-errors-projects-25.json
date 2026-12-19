@@ -1,0 +1,367 @@
+{
+  "batchId": "docs-proj-errors-projects-25",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/execution-parent-not-found",
+      "kind": "error",
+      "title": "Execution parent not found",
+      "summary": "The parent execution could not be found.",
+      "fields": {
+        "code": "projects/execution-parent-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations"
+        ],
+        "status": 404,
+        "meaning": "The parent execution could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-parent-not-found` · HTTP 404\n\nThe parent execution could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-parent-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-policy-acceptance-blocked",
+      "kind": "error",
+      "title": "Execution policy acceptance blocked",
+      "summary": "{summary}",
+      "fields": {
+        "code": "projects/execution-policy-acceptance-blocked",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "{summary}",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-policy-acceptance-blocked` · HTTP 403\n\n{summary}"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-policy-acceptance-blocked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-policy-refused",
+      "kind": "error",
+      "title": "Execution policy refused",
+      "summary": "{summary}",
+      "fields": {
+        "code": "projects/execution-policy-refused",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "{summary}",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-policy-refused` · HTTP 403\n\n{summary}"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-policy-refused"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-report-final",
+      "kind": "error",
+      "title": "Execution report final",
+      "summary": "This report is immutable. Submit a new report to supersede it.",
+      "fields": {
+        "code": "projects/execution-report-final",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize"
+        ],
+        "status": 409,
+        "meaning": "This report is immutable. Submit a new report to supersede it.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-report-final` · HTTP 409\n\nThis report is immutable. Submit a new report to supersede it."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-report-final"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-report-not-found",
+      "kind": "error",
+      "title": "Execution report not found",
+      "summary": "The execution report could not be found.",
+      "fields": {
+        "code": "projects/execution-report-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "GET /v1/organizations/:organizationId/delivery/reports",
+          "GET /v1/organizations/:organizationId/delivery/reports/:reportId",
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/reports",
+          "POST /v1/organizations/:organizationId/guidance/cards/deliver",
+          "GET /v1/organizations/:organizationId/reports/:reportId/work",
+          "GET /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports",
+          "GET /v1/organizations/:organizationId/runs/delivery/reports",
+          "GET /v1/organizations/:organizationId/runs/delivery/reports/:reportId",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/reports",
+          "GET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline"
+        ],
+        "status": 404,
+        "meaning": "The execution report could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/reports.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/reports/:reportId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/guidance/cards/deliver.",
+          "Returned by GET /v1/organizations/:organizationId/reports/:reportId/work.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/reports.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/reports/:reportId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/reports.",
+          "Returned by GET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-report-not-found` · HTTP 404\n\nThe execution report could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `GET /v1/organizations/:organizationId/delivery/reports`\n- `GET /v1/organizations/:organizationId/delivery/reports/:reportId`\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/reports`\n- `POST /v1/organizations/:organizationId/guidance/cards/deliver`\n- `GET /v1/organizations/:organizationId/reports/:reportId/work`\n- `GET /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports`\n- `GET /v1/organizations/:organizationId/runs/delivery/reports`\n- `GET /v1/organizations/:organizationId/runs/delivery/reports/:reportId`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/reports`\n- `GET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-report-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-report-result-required",
+      "kind": "error",
+      "title": "Execution report result required",
+      "summary": "A new final execution report requires a result.",
+      "fields": {
+        "code": "projects/execution-report-result-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "A new final execution report requires a result.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-report-result-required` · HTTP 422\n\nA new final execution report requires a result."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-report-result-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-report-source-conflict",
+      "kind": "error",
+      "title": "Execution report source conflict",
+      "summary": "This report source reference already identifies different content.",
+      "fields": {
+        "code": "projects/execution-report-source-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This report source reference already identifies different content.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-report-source-conflict` · HTTP 409\n\nThis report source reference already identifies different content."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-report-source-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/execution-report-supersession-invalid",
+      "kind": "error",
+      "title": "Execution report supersession invalid",
+      "summary": "A report can only supersede an existing report from the same execution.",
+      "fields": {
+        "code": "projects/execution-report-supersession-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "A report can only supersede an existing report from the same execution.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/execution-report-supersession-invalid` · HTTP 422\n\nA report can only supersede an existing report from the same execution."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/reports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/execution-report-supersession-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

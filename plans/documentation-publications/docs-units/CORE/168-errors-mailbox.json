@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-mailbox",
+  "units": [
+    {
+      "unitKey": "error:apps/api/mailbox/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Mailbox not found.",
+      "fields": {
+        "code": "mailbox/not-found",
+        "namespace": "mailbox",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Mailbox not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`mailbox/not-found` · HTTP 404\n\nMailbox not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/couriers.ts",
+          "symbol": "mailbox/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

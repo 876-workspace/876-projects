@@ -1,0 +1,99 @@
+{
+  "batchId": "docs-proj-sdk-knowledge",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/knowledge",
+      "kind": "sdk-resource",
+      "title": "Knowledge",
+      "summary": "The knowledge resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "knowledge",
+        "package": "@876/projects",
+        "methods": [
+          "knowledge.understanding"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`knowledge` is a resource of `@876/projects`. Call its methods on the client as `client.knowledge.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `knowledge.understanding`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "knowledge"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/knowledge.understanding",
+      "kind": "sdk-method",
+      "title": "Understanding knowledge",
+      "summary": "Understanding knowledge with knowledge.understanding in the 876 Projects SDK.",
+      "fields": {
+        "resource": "knowledge",
+        "qualifiedName": "knowledge.understanding",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entityRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "knowledge.understanding(organizationId: string, projectId: string, entityRef: string, options?: RequestOptions | undefined): Promise<Result<{ object: \"projects.entity-understanding\"; entityId: string; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; examples: { object: \"projects.software-example\"; id: string; projectId: string; entityId: string; statementId: string | null; title: string; given: string; when: string; then: string; input: unknown; expected: unknown; confirmedByUserId: string | null; confirmedAt: number | null; revision: number; createdAt: number; updatedAt: number; }[]; setting: { object: \"projects.software-setting\"; id: string; projectId: string; entityId: string; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; valueType: \"string\" | \"number\" | \"boolean\" | \"enum\" | \"integer\" | \"money\" | \"duration\" | \"json\"; defaultValue: unknown; allowedValues: unknown; owningService: string | null; storageLocation: string | null; precedence: string[]; readPermission: string | null; changePermission: string | null; effectOnExisting: \"none\" | \"new-only\" | \"all\"; revision: number; crea…",
+        "returns": {
+          "type": "Result<{ object: \"projects.entity-understanding\"; entityId: string; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; examples: { object: \"projects.software-example\"; id: string; projectId: string; entityId: string; statementId: string | null; title: string; given: string; when: string; then: string; input: unknown; expected: unknown; confirmedByUserId: string | null; confirmedAt: number | null; revision: number; createdAt: number; updatedAt: number; }[]; setting: { object: \"projects.software-setting\"; id: string; projectId: string; entityId: string; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; valueType: \"string\" | \"number\" | \"boolean\" | \"enum\" | \"integer\" | \"money\" | \"duration\" | \"json\"; defaultValue: unknown; allowedValues: unknown; owningService: string | null; storageLocation: string | null; precedence: string[]; readPermission: string | null; changePermission: string | null; effectOnExisting: \"none\" | \"new-only\" | \"all\"; revision: number; createdAt: n…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nknowledge.understanding(organizationId: string, projectId: string, entityRef: string, options?: RequestOptions | undefined): Promise<Result<{ object: \"projects.entity-understanding\"; entityId: string; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; examples: { object: \"projects.software-example\"; id: string; projectId: string; entityId: string; statementId: string | null; title: string; given: string; when: string; then: string; input: unknown; expected: unknown; confirmedByUserId: string | null; confirmedAt: number | null; revision: number; createdAt: number; updatedAt: number; }[]; setting: { object: \"projects.software-setting\"; id: string; projectId: string; entityId: string; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; valueType: \"string\" | \"number\" | \"boolean\" | \"enum\" | \"integer\" | \"money\" | \"duration\" | \"json\"; defaultValue: unknown; allowedValues: unknown; owningService: string | null; storageLocation: string | null; precedence: string[]; readPermission: string | null; changePermission: string | null; effectOnExisting: \"none\" | \"new-only\" | \"all\"; revision: number; crea…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `entityRef` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.entity-understanding\"; entityId: string; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; question: string | null; recommendedAnswer: string | null; answeredByUserId: string | null; answeredAt: number | null; reviewedByUserId: string | null; reviewedAt: number | null; decisionId: string | null; issueId: string | null; revision: number; facts: { agreed: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; verified: boolean; reviewed: boolean; }; createdAt: number; updatedAt: number; }[]; examples: { object: \"projects.software-example\"; id: string; projectId: string; entityId: string; statementId: string | null; title: string; given: string; when: string; then: string; input: unknown; expected: unknown; confirmedByUserId: string | null; confirmedAt: number | null; revision: number; createdAt: number; updatedAt: number; }[]; setting: { object: \"projects.software-setting\"; id: string; projectId: string; entityId: string; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; valueType: \"string\" | \"number\" | \"boolean\" | \"enum\" | \"integer\" | \"money\" | \"duration\" | \"json\"; defaultValue: unknown; allowedValues: unknown; owningService: string | null; storageLocation: string | null; precedence: string[]; readPermission: string | null; changePermission: string | null; effectOnExisting: \"none\" | \"new-only\" | \"all\"; revision: number; createdAt: n…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/knowledge.ts",
+          "symbol": "understanding"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

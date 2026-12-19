@@ -1,0 +1,261 @@
+{
+  "batchId": "docs-sto-errors-storage-1",
+  "units": [
+    {
+      "unitKey": "error:apps/storage-api/storage/file-not-found",
+      "kind": "error",
+      "title": "File not found",
+      "summary": "The file was not found.",
+      "fields": {
+        "code": "storage/file-not-found",
+        "namespace": "storage",
+        "thrownBy": [
+          "DELETE /v1/files/{file_id}",
+          "GET /v1/files/{file_id}",
+          "POST /v1/files/{file_id}/read-url",
+          "POST /v1/files/{file_id}/retain-agreement",
+          "POST /v1/files/{file_id}/verify-agreement"
+        ],
+        "status": 404,
+        "meaning": "The file was not found.",
+        "causes": [
+          "Returned by DELETE /v1/files/{file_id}.",
+          "Returned by GET /v1/files/{file_id}.",
+          "Returned by POST /v1/files/{file_id}/read-url.",
+          "Returned by POST /v1/files/{file_id}/retain-agreement.",
+          "Returned by POST /v1/files/{file_id}/verify-agreement."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/file-not-found` · HTTP 404\n\nThe file was not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/files/{file_id}`\n- `GET /v1/files/{file_id}`\n- `POST /v1/files/{file_id}/read-url`\n- `POST /v1/files/{file_id}/retain-agreement`\n- `POST /v1/files/{file_id}/verify-agreement`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/file-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/file-not-ready",
+      "kind": "error",
+      "title": "File not ready",
+      "summary": "Only a verified ready file can be linked to a resource.",
+      "fields": {
+        "code": "storage/file-not-ready",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Only a verified ready file can be linked to a resource."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/file-not-ready` · HTTP 409\n\nOnly a verified ready file can be linked to a resource."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/file-not-ready"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/file-retained",
+      "kind": "error",
+      "title": "File retained",
+      "summary": "The file is protected by its retention policy.",
+      "fields": {
+        "code": "storage/file-retained",
+        "namespace": "storage",
+        "thrownBy": [
+          "DELETE /v1/files/{file_id}"
+        ],
+        "status": 409,
+        "meaning": "The file is protected by its retention policy.",
+        "causes": [
+          "Returned by DELETE /v1/files/{file_id}."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/file-retained` · HTTP 409\n\nThe file is protected by its retention policy."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/files/{file_id}`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/file-retained"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/file-too-large",
+      "kind": "error",
+      "title": "File too large",
+      "summary": "The file exceeds the size allowed for this upload.",
+      "fields": {
+        "code": "storage/file-too-large",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 413,
+        "meaning": "The file exceeds the size allowed for this upload."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/file-too-large` · HTTP 413\n\nThe file exceeds the size allowed for this upload."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/file-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/forbidden",
+      "kind": "error",
+      "title": "Forbidden in storage",
+      "summary": "The file does not belong to the asserted owner.",
+      "fields": {
+        "code": "storage/forbidden",
+        "namespace": "storage",
+        "thrownBy": [
+          "GET /v1/organizations/{organization_id}/usage"
+        ],
+        "status": 403,
+        "meaning": "The file does not belong to the asserted owner.",
+        "causes": [
+          "Returned by GET /v1/organizations/{organization_id}/usage."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/forbidden` · HTTP 403\n\nThe file does not belong to the asserted owner."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/{organization_id}/usage`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/insufficient-scope",
+      "kind": "error",
+      "title": "Insufficient scope",
+      "summary": "The credential does not have permission for this operation.",
+      "fields": {
+        "code": "storage/insufficient-scope",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The credential does not have permission for this operation."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/insufficient-scope` · HTTP 403\n\nThe credential does not have permission for this operation."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/insufficient-scope"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/invalid-owner",
+      "kind": "error",
+      "title": "Invalid owner",
+      "summary": "The owner type is not valid for this upload.",
+      "fields": {
+        "code": "storage/invalid-owner",
+        "namespace": "storage",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The owner type is not valid for this upload."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/invalid-owner` · HTTP 400\n\nThe owner type is not valid for this upload."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/invalid-owner"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/storage-api/storage/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "The request body or parameters failed validation.",
+      "fields": {
+        "code": "storage/invalid-request",
+        "namespace": "storage",
+        "thrownBy": [
+          "PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+          "GET /v1/admin/usage",
+          "POST /v1/admin/usage/recompute"
+        ],
+        "status": 400,
+        "meaning": "The request body or parameters failed validation.",
+        "causes": [
+          "Returned by PUT /v1/admin/quotas/organizations/{organization_id}/entitlement.",
+          "Returned by GET /v1/admin/usage.",
+          "Returned by POST /v1/admin/usage/recompute."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`storage/invalid-request` · HTTP 400\n\nThe request body or parameters failed validation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/admin/quotas/organizations/{organization_id}/entitlement`\n- `GET /v1/admin/usage`\n- `POST /v1/admin/usage/recompute`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/core/errors.py",
+          "symbol": "storage/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

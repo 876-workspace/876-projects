@@ -1,0 +1,50 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timesheets-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.events",
+      "kind": "sdk-method",
+      "title": "Events timesheets",
+      "summary": "Events timesheets with timesheets.events in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.events",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timesheets.events(timesheetId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.events(timesheetId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "events"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

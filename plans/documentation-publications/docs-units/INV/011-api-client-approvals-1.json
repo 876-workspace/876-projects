@@ -1,0 +1,436 @@
+{
+  "batchId": "docs-inv-api-client-approvals-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/client-approvals",
+      "kind": "endpoint",
+      "title": "List client approvals",
+      "summary": "List client approvals through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/client-approvals",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "client-approvals.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/client-approvals\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.view`.\n\nResource `client-approvals`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customerId` | query |  | No |  |\n| `status` | query |  | No |  |\n| `projectId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/client-approvals",
+      "kind": "endpoint",
+      "title": "Create a client approval",
+      "summary": "Create a client approval through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/client-approvals",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "client-approvals.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/client-approvals\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.manage`.\n\nResource `client-approvals`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/client-approvals/:approvalId",
+      "kind": "endpoint",
+      "title": "Delete a client approval",
+      "summary": "Delete a client approval through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/client-approvals/:approvalId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "client-approvals.delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/client-approvals/:approvalId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.delete`.\n\nResource `client-approvals`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/client-approvals/:approvalId",
+      "kind": "endpoint",
+      "title": "Retrieve a client approval",
+      "summary": "Retrieve a client approval through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/client-approvals/:approvalId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "client-approvals.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/client-approvals/:approvalId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.view`.\n\nResource `client-approvals`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/client-approvals/:approvalId",
+      "kind": "endpoint",
+      "title": "Update a client approval",
+      "summary": "Update a client approval through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/client-approvals/:approvalId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "client-approvals.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/client-approvals/:approvalId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.manage`.\n\nResource `client-approvals`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/client-approvals/:approvalId/approve",
+      "kind": "endpoint",
+      "title": "Run approve",
+      "summary": "Run approve through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/client-approvals/:approvalId/approve",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "client-approvals.approve"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/client-approvals/:approvalId/approve\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.approve`.\n\nResource `client-approvals`, operation `approve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.approve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.approve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/client-approvals/:approvalId/recall",
+      "kind": "endpoint",
+      "title": "Run recall",
+      "summary": "Run recall through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/client-approvals/:approvalId/recall",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "client-approvals.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/client-approvals/:approvalId/recall\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.manage`.\n\nResource `client-approvals`, operation `recall`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.recall`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.recall"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/client-approvals/:approvalId/reject",
+      "kind": "endpoint",
+      "title": "Run reject",
+      "summary": "Run reject through the Invoice app's client-approvals operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/client-approvals/:approvalId/reject",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "client-approvals.approve"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/client-approvals/:approvalId/reject\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `client-approvals.approve`.\n\nResource `client-approvals`, operation `reject`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `approvalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `clientApprovals.reject`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "client-approvals.reject"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/client-approvals.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

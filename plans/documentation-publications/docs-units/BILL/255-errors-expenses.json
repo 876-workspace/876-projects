@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-bill-errors-expenses",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/expenses/invalid-project",
+      "kind": "error",
+      "title": "Invalid project",
+      "summary": "Choose an available project in this organization.",
+      "fields": {
+        "code": "expenses/invalid-project",
+        "namespace": "expenses",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Choose an available project in this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`expenses/invalid-project` · HTTP 422\n\nChoose an available project in this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "expenses/invalid-project"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

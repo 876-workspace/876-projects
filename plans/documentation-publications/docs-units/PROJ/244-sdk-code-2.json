@@ -1,0 +1,461 @@
+{
+  "batchId": "docs-proj-sdk-code-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/code.pullRequestFiles",
+      "kind": "sdk-method",
+      "title": "Pull request files",
+      "summary": "Pull request files with code.pullRequestFiles in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.pullRequestFiles",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repositoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "number",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.pullRequestFiles(organizationId: string, repositoryId: string, number: number, options?: RequestOptions): Promise<Result<{ object: \"pull-request-files\"; pullRequestNumber: number; files: { filename: string; status: string; additions: number; deletions: number; previousFilename: string | null; }[]; truncated: boolean; limit: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"pull-request-files\"; pullRequestNumber: number; files: { filename: string; status: string; additions: number; deletions: number; previousFilename: string | null; }[]; truncated: boolean; limit: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.pullRequestFiles(organizationId: string, repositoryId: string, number: number, options?: RequestOptions): Promise<Result<{ object: \"pull-request-files\"; pullRequestNumber: number; files: { filename: string; status: string; additions: number; deletions: number; previousFilename: string | null; }[]; truncated: boolean; limit: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `repositoryId` | `string` | Yes |  |\n| `number` | `number` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"pull-request-files\"; pullRequestNumber: number; files: { filename: string; status: string; additions: number; deletions: number; previousFilename: string | null; }[]; truncated: boolean; limit: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "pullRequestFiles"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.mergePullRequest",
+      "kind": "sdk-method",
+      "title": "Merge pull request",
+      "summary": "Merge pull request with code.mergePullRequest in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.mergePullRequest",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repositoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "number",
+            "type": "number",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ expectedHeadSha: string; method?: \"merge\" | \"squash\" | \"rebase\" | undefined; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.mergePullRequest(organizationId: string, repositoryId: string, number: number, input: { expectedHeadSha: string; method?: \"merge\" | \"squash\" | \"rebase\" | undefined; actorUserId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ merged: true; alreadyMerged: boolean; pullRequest: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: boolean; available: boolean; }; stale: boolean; syncedAt: number | null; }; }>>",
+        "returns": {
+          "type": "Result<{ merged: true; alreadyMerged: boolean; pullRequest: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: boolean; available: boolean; }; stale: boolean; syncedAt: number | null; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.mergePullRequest(organizationId: string, repositoryId: string, number: number, input: { expectedHeadSha: string; method?: \"merge\" | \"squash\" | \"rebase\" | undefined; actorUserId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ merged: true; alreadyMerged: boolean; pullRequest: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: boolean; available: boolean; }; stale: boolean; syncedAt: number | null; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `repositoryId` | `string` | Yes |  |\n| `number` | `number` | Yes |  |\n| `input` | `{ expectedHeadSha: string; method?: \"merge\" \\| \"squash\" \\| \"rebase\" \\| undefined; actorUserId?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ merged: true; alreadyMerged: boolean; pullRequest: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: boolean; available: boolean; }; stale: boolean; syncedAt: number | null; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "mergePullRequest"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.getOverview",
+      "kind": "sdk-method",
+      "title": "Get overview",
+      "summary": "Get overview with code.getOverview in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.getOverview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.getOverview(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"github-overview\"; connection: { state: string; accountLogin: string | null; installationId: string | null; suspendedAt: number | null; removedAt: number | null; missingPermissions: string[]; missingEvents: string[]; advice: string | null; }; repositories: { repositoryId: string; fullName: string; defaultBranch: string | null; isPrivate: boolean | null; isArchived: boolean; enabled: boolean; access: string; projects: { id: string; name: string; teamIds: string[]; }[]; }[]; health: { lastWebhookAt: number | null; lastReconcileAt: number | null; pendingWebhooks: number; recentFailures: { eventKind: string; attempts: number; at: number; }[]; missingPermissions: string[]; missingEvents: string[]; }; projectOptions: { projectId: string; projectName: string; configured: boolean; publicationPolicy: string; primaryRepositoryId: string | null; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; allowMergeFromProjects: boolean; requireVerificationForMerge: boolean; }[]; automationRules: { id: string; name: string; trigger: string; mode: string; priority: number; enabled: boolean; scope: \"project\" | \"team\" | \"workspace\"; projectId: string | null; projectName: string | null; teamId: string | null; targetBranch: string | null; targetBranchRegex: string | null; actions: string[]; precedenceRank: number; precedenceLabel: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-overview\"; connection: { state: string; accountLogin: string | null; installationId: string | null; suspendedAt: number | null; removedAt: number | null; missingPermissions: string[]; missingEvents: string[]; advice: string | null; }; repositories: { repositoryId: string; fullName: string; defaultBranch: string | null; isPrivate: boolean | null; isArchived: boolean; enabled: boolean; access: string; projects: { id: string; name: string; teamIds: string[]; }[]; }[]; health: { lastWebhookAt: number | null; lastReconcileAt: number | null; pendingWebhooks: number; recentFailures: { eventKind: string; attempts: number; at: number; }[]; missingPermissions: string[]; missingEvents: string[]; }; projectOptions: { projectId: string; projectName: string; configured: boolean; publicationPolicy: string; primaryRepositoryId: string | null; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; allowMergeFromProjects: boolean; requireVerificationForMerge: boolean; }[]; automationRules: { id: string; name: string; trigger: string; mode: string; priority: number; enabled: boolean; scope: \"project\" | \"team\" | \"workspace\"; projectId: string | null; projectName: string | null; teamId: string | null; targetBranch: string | null; targetBranchRegex: string | null; actions: string[]; precedenceRank: number; precedenceLabel: string; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.getOverview(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"github-overview\"; connection: { state: string; accountLogin: string | null; installationId: string | null; suspendedAt: number | null; removedAt: number | null; missingPermissions: string[]; missingEvents: string[]; advice: string | null; }; repositories: { repositoryId: string; fullName: string; defaultBranch: string | null; isPrivate: boolean | null; isArchived: boolean; enabled: boolean; access: string; projects: { id: string; name: string; teamIds: string[]; }[]; }[]; health: { lastWebhookAt: number | null; lastReconcileAt: number | null; pendingWebhooks: number; recentFailures: { eventKind: string; attempts: number; at: number; }[]; missingPermissions: string[]; missingEvents: string[]; }; projectOptions: { projectId: string; projectName: string; configured: boolean; publicationPolicy: string; primaryRepositoryId: string | null; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; allowMergeFromProjects: boolean; requireVerificationForMerge: boolean; }[]; automationRules: { id: string; name: string; trigger: string; mode: string; priority: number; enabled: boolean; scope: \"project\" | \"team\" | \"workspace\"; projectId: string | null; projectName: string | null; teamId: string | null; targetBranch: string | null; targetBranchRegex: string | null; actions: string[]; precedenceRank: number; precedenceLabel: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-overview\"; connection: { state: string; accountLogin: string | null; installationId: string | null; suspendedAt: number | null; removedAt: number | null; missingPermissions: string[]; missingEvents: string[]; advice: string | null; }; repositories: { repositoryId: string; fullName: string; defaultBranch: string | null; isPrivate: boolean | null; isArchived: boolean; enabled: boolean; access: string; projects: { id: string; name: string; teamIds: string[]; }[]; }[]; health: { lastWebhookAt: number | null; lastReconcileAt: number | null; pendingWebhooks: number; recentFailures: { eventKind: string; attempts: number; at: number; }[]; missingPermissions: string[]; missingEvents: string[]; }; projectOptions: { projectId: string; projectName: string; configured: boolean; publicationPolicy: string; primaryRepositoryId: string | null; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; allowMergeFromProjects: boolean; requireVerificationForMerge: boolean; }[]; automationRules: { id: string; name: string; trigger: string; mode: string; priority: number; enabled: boolean; scope: \"project\" | \"team\" | \"workspace\"; projectId: string | null; projectName: string | null; teamId: string | null; targetBranch: string | null; targetBranchRegex: string | null; actions: string[]; precedenceRank: number; precedenceLabel: string; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "getOverview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.setRepositoryEnabled",
+      "kind": "sdk-method",
+      "title": "Set repository enabled",
+      "summary": "Set repository enabled with code.setRepositoryEnabled in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.setRepositoryEnabled",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repositoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "enabled",
+            "type": "boolean",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.setRepositoryEnabled(organizationId: string, repositoryId: string, enabled: boolean, options?: RequestOptions): Promise<Result<{ repositoryId: string; enabled: boolean; }>>",
+        "returns": {
+          "type": "Result<{ repositoryId: string; enabled: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.setRepositoryEnabled(organizationId: string, repositoryId: string, enabled: boolean, options?: RequestOptions): Promise<Result<{ repositoryId: string; enabled: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `repositoryId` | `string` | Yes |  |\n| `enabled` | `boolean` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ repositoryId: string; enabled: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "setRepositoryEnabled"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.listShadowResults",
+      "kind": "sdk-method",
+      "title": "List shadow results",
+      "summary": "List shadow results with code.listShadowResults in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.listShadowResults",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.listShadowResults(organizationId: string, options?: RequestOptions): Promise<Result<{ id: string; ruleId: string; ruleName: string; trigger: string; issueId: string | null; wouldChange: boolean; reason: string; at: number; }[]>>",
+        "returns": {
+          "type": "Result<{ id: string; ruleId: string; ruleName: string; trigger: string; issueId: string | null; wouldChange: boolean; reason: string; at: number; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.listShadowResults(organizationId: string, options?: RequestOptions): Promise<Result<{ id: string; ruleId: string; ruleName: string; trigger: string; issueId: string | null; wouldChange: boolean; reason: string; at: number; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; ruleId: string; ruleName: string; trigger: string; issueId: string | null; wouldChange: boolean; reason: string; at: number; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "listShadowResults"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.applySuggestedRules",
+      "kind": "sdk-method",
+      "title": "Apply suggested rules",
+      "summary": "Apply suggested rules with code.applySuggestedRules in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.applySuggestedRules",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.applySuggestedRules(organizationId: string, options?: RequestOptions): Promise<Result<{ created: number; existing: number; }>>",
+        "returns": {
+          "type": "Result<{ created: number; existing: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.applySuggestedRules(organizationId: string, options?: RequestOptions): Promise<Result<{ created: number; existing: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ created: number; existing: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "applySuggestedRules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.getProjectCodeOverview",
+      "kind": "sdk-method",
+      "title": "Get project code overview",
+      "summary": "Get project code overview with code.getProjectCodeOverview in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.getProjectCodeOverview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.getProjectCodeOverview(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"project-code-overview\"; projectId: string; repositories: { repositoryId: string; name: string; fullName: string | null; defaultBranch: string | null; isPrivate: boolean | null; enabled: boolean; access: string; }[]; activePullRequests: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabl…",
+        "returns": {
+          "type": "Result<{ object: \"project-code-overview\"; projectId: string; repositories: { repositoryId: string; name: string; fullName: string | null; defaultBranch: string | null; isPrivate: boolean | null; enabled: boolean; access: string; }[]; activePullRequests: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: bool…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.getProjectCodeOverview(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"project-code-overview\"; projectId: string; repositories: { repositoryId: string; name: string; fullName: string | null; defaultBranch: string | null; isPrivate: boolean | null; enabled: boolean; access: string; }[]; activePullRequests: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabl…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"project-code-overview\"; projectId: string; repositories: { repositoryId: string; name: string; fullName: string | null; defaultBranch: string | null; isPrivate: boolean | null; enabled: boolean; access: string; }[]; activePullRequests: { object: \"code-pull-request\"; id: string; tenantId: string; repositoryId: string; number: number; url: string; title: string | null; state: \"closed\" | \"open\" | \"merged\"; draft: boolean; author: { login: string; bot: boolean; } | null; authorLogin: string | null; baseBranch: string | null; headBranch: string | null; headSha: string | null; mergeCommitSha: string | null; mergeable: boolean | null; mergeableState: string | null; stats: { additions: number | null; deletions: number | null; changedFiles: number | null; }; commentCount: number; latestActivityAt: number | null; reviewState: \"NONE\" | \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"MIXED\"; reviewers: { login: string; kind: \"user\" | \"team\"; githubUserId: string | null; bot: boolean; state: \"PENDING\" | \"APPROVED\" | \"CHANGES_REQUESTED\" | \"COMMENTED\" | \"DISMISSED\"; updatedAt: number; }[]; checksState: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; checks: { state: \"PENDING\" | \"UNKNOWN\" | \"PASSING\" | \"FAILING\" | \"CANCELLED\"; total: number; pending: number; failed: number; headSha: string | null; unresolved: { name: string; status: \"pending\" | \"failing\"; url: string | null; }[]; }; previews: { provider: string; environment: string; url: string; lastActivityAt: number; }[]; openedAt: number | null; closedAt: number | null; mergedAt: number | null; lastEventAt: number; lastSyncedAt: number | null; updatedAt: number; provider: \"github\"; repository: { id: string; owner: string | null; name: string | null; }; verification: { state: \"pending\" | \"failed\" | \"passed\" | \"not_required\"; }; readiness: { state: \"ready\" | \"merged\" | \"blocked\"; blockers: { code: string; message: string; }[]; warnings: { code: string; message: string; }[]; }; merge: { enabled: bool…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "getProjectCodeOverview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/code.listUserLinks",
+      "kind": "sdk-method",
+      "title": "List user links",
+      "summary": "List user links with code.listUserLinks in the 876 Projects SDK.",
+      "fields": {
+        "resource": "code",
+        "qualifiedName": "code.listUserLinks",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "code.listUserLinks(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncode.listUserLinks(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"github-user-link\"; id: string; userId: string; githubUserId: string; githubLogin: string; createdBy: string; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/code.ts",
+          "symbol": "listUserLinks"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

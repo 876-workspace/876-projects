@@ -1,0 +1,124 @@
+{
+  "batchId": "docs-proj-api-record-attachments",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/record-attachments",
+      "kind": "endpoint",
+      "title": "List record attachments",
+      "summary": "List record attachments through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/record-attachments",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/comment-not-found",
+          "projects/goal-not-found",
+          "projects/internal-error",
+          "projects/issue-not-found",
+          "projects/project-not-found",
+          "projects/record-attachment-unavailable",
+          "projects/task-list-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/record-attachments\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/comment-not-found`\n- `projects/goal-not-found`\n- `projects/internal-error`\n- `projects/issue-not-found`\n- `projects/project-not-found`\n- `projects/record-attachment-unavailable`\n- `projects/task-list-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/record-attachments/record-attachments.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/record-attachments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/record-attachments/:fileId/content",
+      "kind": "endpoint",
+      "title": "List content",
+      "summary": "List content through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/record-attachments/:fileId/content",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/comment-not-found",
+          "projects/goal-not-found",
+          "projects/issue-not-found",
+          "projects/project-not-found",
+          "projects/record-attachment-not-found",
+          "projects/record-attachment-not-ready",
+          "projects/record-attachment-too-large",
+          "projects/record-attachment-unavailable",
+          "projects/record-attachment-unsupported-type",
+          "projects/task-list-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/record-attachments/:fileId/content\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `fileId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/comment-not-found`\n- `projects/goal-not-found`\n- `projects/issue-not-found`\n- `projects/project-not-found`\n- `projects/record-attachment-not-found`\n- `projects/record-attachment-not-ready`\n- `projects/record-attachment-too-large`\n- `projects/record-attachment-unavailable`\n- `projects/record-attachment-unsupported-type`\n- `projects/task-list-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/record-attachments/record-attachments.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/record-attachments/:fileId/content"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

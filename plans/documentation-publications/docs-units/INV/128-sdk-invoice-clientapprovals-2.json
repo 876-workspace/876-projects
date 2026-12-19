@@ -1,0 +1,101 @@
+{
+  "batchId": "docs-inv-sdk-invoice-clientapprovals-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/clientApprovals.reject",
+      "kind": "sdk-method",
+      "title": "Reject client approvals",
+      "summary": "Reject client approvals with clientApprovals.reject in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.reject",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ClientApprovalDecideParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.reject(approvalId: string, params: ClientApprovalDecideParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.reject(approvalId: string, params: ClientApprovalDecideParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `approvalId` | `string` | Yes |  |\n| `params` | `ClientApprovalDecideParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/client-approvals.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/clientApprovals.recall",
+      "kind": "sdk-method",
+      "title": "Recall client approvals",
+      "summary": "Recall client approvals with clientApprovals.recall in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.recall",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.recall(approvalId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.recall(approvalId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `approvalId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/client-approvals.ts",
+          "symbol": "recall"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

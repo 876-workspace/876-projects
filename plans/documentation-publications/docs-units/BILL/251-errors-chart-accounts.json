@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-bill-errors-chart-accounts",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/chart-accounts/currency-mismatch",
+      "kind": "error",
+      "title": "Currency mismatch",
+      "summary": "The account currency does not match this operation.",
+      "fields": {
+        "code": "chart-accounts/currency-mismatch",
+        "namespace": "chart-accounts",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The account currency does not match this operation.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`chart-accounts/currency-mismatch` · HTTP 422\n\nThe account currency does not match this operation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "chart-accounts/currency-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/chart-accounts/inactive",
+      "kind": "error",
+      "title": "Inactive in chart accounts",
+      "summary": "This account is inactive.",
+      "fields": {
+        "code": "chart-accounts/inactive",
+        "namespace": "chart-accounts",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This account is inactive.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`chart-accounts/inactive` · HTTP 409\n\nThis account is inactive."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "chart-accounts/inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/chart-accounts/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The chart account was not found.",
+      "fields": {
+        "code": "chart-accounts/not-found",
+        "namespace": "chart-accounts",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The chart account was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`chart-accounts/not-found` · HTTP 404\n\nThe chart account was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "chart-accounts/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/chart-accounts/not-postable",
+      "kind": "error",
+      "title": "Not postable",
+      "summary": "This account cannot receive postings.",
+      "fields": {
+        "code": "chart-accounts/not-postable",
+        "namespace": "chart-accounts",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This account cannot receive postings.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`chart-accounts/not-postable` · HTTP 409\n\nThis account cannot receive postings."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "chart-accounts/not-postable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

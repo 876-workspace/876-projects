@@ -1,0 +1,29 @@
+{
+  "batchId": "docs-bill-errors-quote",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/quote/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The quote/not-found error of the Billing API.",
+      "fields": {
+        "code": "quote/not-found",
+        "namespace": "quote",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`quote/not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/documents/workflows/transition-quote.ts",
+          "symbol": "quote/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

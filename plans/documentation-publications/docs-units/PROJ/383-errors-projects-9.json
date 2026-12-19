@@ -1,0 +1,395 @@
+{
+  "batchId": "docs-proj-errors-projects-9",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/custom-module-link-exists",
+      "kind": "error",
+      "title": "Custom module link exists",
+      "summary": "This link already exists.",
+      "fields": {
+        "code": "projects/custom-module-link-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links"
+        ],
+        "status": 409,
+        "meaning": "This link already exists.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-link-exists` · HTTP 409\n\nThis link already exists."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-link-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-link-invalid",
+      "kind": "error",
+      "title": "Custom module link invalid",
+      "summary": "The link target is invalid.",
+      "fields": {
+        "code": "projects/custom-module-link-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links"
+        ],
+        "status": 400,
+        "meaning": "The link target is invalid.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-link-invalid` · HTTP 400\n\nThe link target is invalid."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-link-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-link-not-found",
+      "kind": "error",
+      "title": "Custom module link not found",
+      "summary": "The custom module link could not be found.",
+      "fields": {
+        "code": "projects/custom-module-link-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId"
+        ],
+        "status": 404,
+        "meaning": "The custom module link could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-link-not-found` · HTTP 404\n\nThe custom module link could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-not-found",
+      "kind": "error",
+      "title": "Custom module not found",
+      "summary": "The custom module could not be found.",
+      "fields": {
+        "code": "projects/custom-module-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder",
+          "POST /v1/organizations/:organizationId/dashboard-widgets"
+        ],
+        "status": 404,
+        "meaning": "The custom module could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder.",
+          "Returned by POST /v1/organizations/:organizationId/dashboard-widgets."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-not-found` · HTTP 404\n\nThe custom module could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder`\n- `POST /v1/organizations/:organizationId/dashboard-widgets`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-record-not-found",
+      "kind": "error",
+      "title": "Custom module record not found",
+      "summary": "The custom module record could not be found.",
+      "fields": {
+        "code": "projects/custom-module-record-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId"
+        ],
+        "status": 404,
+        "meaning": "The custom module record could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-record-not-found` · HTTP 404\n\nThe custom module record could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/automation-buttons`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId/links/:linkId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-record-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-status-in-use",
+      "kind": "error",
+      "title": "Custom module status in use",
+      "summary": "This status is used by records and cannot be deleted.",
+      "fields": {
+        "code": "projects/custom-module-status-in-use",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId"
+        ],
+        "status": 409,
+        "meaning": "This status is used by records and cannot be deleted.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-status-in-use` · HTTP 409\n\nThis status is used by records and cannot be deleted."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-status-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-status-key-taken",
+      "kind": "error",
+      "title": "Custom module status key taken",
+      "summary": "Another status in this module already uses that key.",
+      "fields": {
+        "code": "projects/custom-module-status-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses"
+        ],
+        "status": 409,
+        "meaning": "Another status in this module already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-status-key-taken` · HTTP 409\n\nAnother status in this module already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-status-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/custom-module-status-not-found",
+      "kind": "error",
+      "title": "Custom module status not found",
+      "summary": "The custom module status could not be found.",
+      "fields": {
+        "code": "projects/custom-module-status-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId"
+        ],
+        "status": 404,
+        "meaning": "The custom module status could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/custom-module-status-not-found` · HTTP 404\n\nThe custom module status could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/custom-module-status-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

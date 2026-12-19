@@ -1,0 +1,644 @@
+{
+  "batchId": "docs-bill-api-catalog-10",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items",
+      "kind": "endpoint",
+      "title": "List items",
+      "summary": "Returns a cursor-paginated list of catalog goods and services in the active organization, narrowed optionally by a standard or saved view (`view`…",
+      "fields": {
+        "method": "GET",
+        "path": "/items",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of catalog items returned in this page (1 to 100, default 100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to items in this category or in one of its subcategories."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "\"GOOD\" | \"SERVICE\"",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to one item type.\n- `GOOD`: Physical merchandise.\n- `SERVICE`: Non-physical service."
+          },
+          {
+            "name": "stock",
+            "in": "query",
+            "type": "\"in\" | \"low\" | \"out\"",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to tracked goods in one stock state.\n- `in`: Stock above zero.\n- `low`: At or under the low-stock threshold.\n- `out`: No stock."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of catalog items returned in this page (1 to 100, default 100). Default 100. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `categoryId` | query | `string` | No | Restricts the list to items in this category or in one of its subcategories. |\n| `type` | query | `\"GOOD\" \\| \"SERVICE\"` | No | Restricts the list to one item type. - `GOOD`: Physical merchandise. - `SERVICE`: Non-physical service. |\n| `stock` | query | `\"in\" \\| \"low\" \\| \"out\"` | No | Restricts the list to tracked goods in one stock state. - `in`: Stock above zero. - `low`: At or under the low-stock threshold. - `out`: No stock. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_items"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items",
+      "kind": "endpoint",
+      "title": "Create items",
+      "summary": "Creates a standalone or multi-variant catalog good or service with default pricing, tax settings, and optional opening stock.",
+      "fields": {
+        "method": "POST",
+        "path": "/items",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemCreate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Optional map of organization-defined custom field keys to scalar or array values. |\n| `categoryId` | `string \\| null` | No | Optional identifier of an active item category the item belongs to. |\n| `type` | `\"GOOD\" \\| \"SERVICE\"` | Yes | Classification distinguishing physical merchandise from services. - `GOOD`: Physical merchandise eligible for stock tracking. - `SERVICE`: Non-physical service. |\n| `variantMode` | `\"single\" \\| \"variant\"` | No | Determines whether the item is created as a single SKU or a multi-variant parent; defaults to `single`. - `single`: Single SKU item. - `variant`: Multi-variant parent item. |\n| `variantOptions` | `ItemVariantOptionInput[]` | No | Up to three option axes required when `variantMode` is `variant` and forbidden for `single` items. |\n| `variantDetails` | `ItemVariantDetails[]` | No | Optional per-variant SKU, price, and physical attribute overrides for generated variants. |\n| `name` | `string` | Yes | Display name of the catalog item shown on quotes, invoices, receipts, and inventory lists. |\n| `sku` | `string \\| null` | No | Optional Stock Keeping Unit uniquely identifying this item within the organization. |\n| `unit` | `string \\| null` | No | Optional measurement label displayed next to line item quantities (for example, \"bag\" or \"hour\"). |\n| `description` | `string \\| null` | No | Optional default line-item description copied onto newly created sales documents. |\n| `defaultSellingAmount` | `integer \\| string \\| null` | No | Default selling unit price in integer minor currency units; must pair with `defaultSellingCurrency`. |\n| `defaultSellingCurrency` | `string \\| null` | No | Three-letter ISO 4217 currency code for the default selling price, normalized to uppercase. |\n| `defaultCostAmount` | `integer \\| string \\| null` | No | Default unit purchase cost in integer minor currency units; must pair with `defaultCostCurrency`. |\n| `defaultCostCurrency` | `string \\| null` | No | Three-letter ISO 4217 currency code for the default cost price, normalized to uppercase. |\n| `compareAtAmount` | `integer \\| string \\| null` | No | Optional original reference or strikethrough price in integer minor currency units; must be at least the selling amount. |\n| `requiresShipping` | `boolean` | No | Indicates whether fulfilling this item requires physical shipping and delivery. |\n| `weightValue` | `string \\| null` | No | Positive decimal string representing unit weight used for shipping rates and customs. |\n| `weightUnit` | `\"g\" \\| \"kg\" \\| \"lb\" \\| \"oz\" \\| null` | No | Optional mass unit for `weightValue`. - `g`: Grams. - `kg`: Kilograms. - `lb`: Pounds. - `oz`: Ounces. |\n| `hsCode` | `string \\| null` | No | Optional Harmonized System tariff code declared on international customs documentation. |\n| `countryOfOrigin` | `string \\| null` | No | Optional two-letter uppercase ISO 3166-1 alpha-2 country code where the item was manufactured. |\n| `isTaxable` | `boolean` | No | Whether sales of this item are taxable by default; defaults to false. |\n| `taxCode` | `string \\| null` | No | Optional tax classification code passed to tax calculation rules when selling this item. |\n| `taxExemptionId` | `string \\| null` | No | Optional identifier of an item-scoped tax exemption reason applied when `isTaxable` is false. |\n| `trackStock` | `boolean` | No | Enables inventory tracking for physical goods; disallowed when `type` is `SERVICE`. |\n| `stockQuantity` | `string` | No | Opening stock count for a single tracked good; requires `trackStock` true and `variantMode` single. |\n| `lowStockThreshold` | `string \\| null` | No | Optional minimum stock count triggering low-stock alerts; requires `trackStock` true. |\n| `allowOutOfStock` | `boolean` | No | Permits continuing sales when tracked inventory falls to zero; requires `trackStock` true. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_items"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /items/{itemId}",
+      "kind": "endpoint",
+      "title": "Delete items",
+      "summary": "Archives or deletes a catalog item so it is excluded from active line-item pickers while preserving historical documents.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/items/{itemId}",
+        "auth": "Requires an authenticated tenant session with `catalog:delete` permission and the Items module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /items/{itemId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:delete` permission and the Items module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_items_itemId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}",
+      "kind": "endpoint",
+      "title": "Retrieve items",
+      "summary": "Returns full details, pricing, stock summary, and custom fields for a single catalog item.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_items_itemId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /items/{itemId}",
+      "kind": "endpoint",
+      "title": "Update items",
+      "summary": "Updates descriptive attributes, default prices, shipping metadata, taxability, stock settings, or custom fields on a catalog item.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/items/{itemId}",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /items/{itemId}\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Optional map of custom field keys to updated values for this item. |\n| `categoryId` | `string \\| null` | No | Replacement item category, or null to remove the category. A newly chosen category must be active. |\n| `type` | `\"GOOD\" \\| \"SERVICE\"` | No | Updated classification distinguishing physical goods from services. - `GOOD`: Physical merchandise. - `SERVICE`: Non-physical service. |\n| `name` | `string` | No | Updated display name for the catalog item. |\n| `sku` | `string \\| null` | No | Updated Stock Keeping Unit for the item, or null to clear the SKU. |\n| `unit` | `string \\| null` | No | Replacement measurement label displayed next to quantities, or null to clear. |\n| `description` | `string \\| null` | No | Updated default line-item description, or null to clear the existing description. |\n| `defaultSellingAmount` | `integer \\| string \\| null` | No | Updated default selling unit price in integer minor units; must pair with `defaultSellingCurrency`. |\n| `defaultSellingCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the selling price, normalized to uppercase. |\n| `defaultCostAmount` | `integer \\| string \\| null` | No | Updated default unit cost in integer minor units; must pair with `defaultCostCurrency`. |\n| `defaultCostCurrency` | `string \\| null` | No | Updated three-letter ISO 4217 currency code for the cost price, normalized to uppercase. |\n| `compareAtAmount` | `integer \\| string \\| null` | No | Optional original reference or strikethrough price in integer minor currency units; must be at least the selling amount. |\n| `requiresShipping` | `boolean` | No | Indicates whether fulfilling this item requires physical shipping and delivery. |\n| `weightValue` | `string \\| null` | No | Positive decimal string representing unit weight used for shipping rates and customs. |\n| `weightUnit` | `\"g\" \\| \"kg\" \\| \"lb\" \\| \"oz\" \\| null` | No | Optional mass unit for `weightValue`. - `g`: Grams. - `kg`: Kilograms. - `lb`: Pounds. - `oz`: Ounces. |\n| `hsCode` | `string \\| null` | No | Optional Harmonized System tariff code declared on international customs documentation. |\n| `countryOfOrigin` | `string \\| null` | No | Optional two-letter uppercase ISO 3166-1 alpha-2 country code where the item was manufactured. |\n| `isTaxable` | `boolean` | No | Whether sales of this item are taxable by default. |\n| `taxCode` | `string \\| null` | No | Updated tax classification code applied to sales of this item, or null to clear. |\n| `taxExemptionId` | `string \\| null` | No | Updated item-scoped tax exemption identifier, or null to detach any exemption. |\n| `trackStock` | `boolean` | No | Enables or disables stock tracking for physical goods; disallowed for services. |\n| `lowStockThreshold` | `string \\| null` | No | Updated low-stock alert threshold, or null to disable threshold alerts. |\n| `allowOutOfStock` | `boolean` | No | Whether sales may continue when tracked stock drops to zero. |\n| `isActive` | `boolean` | No | Whether this catalog item remains active and selectable on new documents. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_items_itemId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/clone",
+      "kind": "endpoint",
+      "title": "Clone item",
+      "summary": "Creates a new active item named \"<name> (copy)\" with the source description, unit, prices, tax and shipping settings, category, custom field values, stock…",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/clone",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemClone"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/clone\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item cloned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_clone"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}/identifiers",
+      "kind": "endpoint",
+      "title": "List item identifiers",
+      "summary": "Returns the product identifiers attached directly to the catalog item.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}/identifiers",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}/identifiers\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifiers |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_itemId_identifiers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /items/{itemId}/identifiers",
+      "kind": "endpoint",
+      "title": "Create an item identifier",
+      "summary": "Attaches a barcode or other standardized product code directly to the catalog item.",
+      "fields": {
+        "method": "POST",
+        "path": "/items/{itemId}/identifiers",
+        "auth": "Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantIdentifierBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /items/{itemId}/identifiers\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:write` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `type` | `\"barcode\" \\| \"gtin\" \\| \"upc\" \\| \"ean\" \\| \"isbn\" \\| \"mpn\"` | Yes | Standardized product identifier format. - `barcode`: Generic retail barcode. - `gtin`: GS1 Global Trade Item Number. - `upc`: Universal Product Code. - `ean`: European Article Number. - `isbn`: International Standard Book Number. - `mpn`: Manufacturer Part Number. |\n| `value` | `string` | Yes | Encoded product identifier string conforming to the declared identifier type. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifier created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_items_itemId_identifiers"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

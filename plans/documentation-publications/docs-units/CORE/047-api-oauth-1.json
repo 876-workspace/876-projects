@@ -1,0 +1,329 @@
+{
+  "batchId": "docs-core-api-oauth-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/.well-known/jwks.json",
+      "kind": "endpoint",
+      "title": "JSON Web Key Set",
+      "summary": "Returns the JSON Web Key Set (JWKS) used to verify ID tokens and access tokens issued by this server.",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/.well-known/jwks.json",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/.well-known/jwks.json\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | The JSON Web Key Set. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_jwks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/.well-known/openid-configuration",
+      "kind": "endpoint",
+      "title": "OIDC discovery document",
+      "summary": "Returns the OpenID Connect discovery document for this authorization server.",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/.well-known/openid-configuration",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/.well-known/openid-configuration\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Discovery document. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_openid_configuration"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/authorize",
+      "kind": "endpoint",
+      "title": "Authorization endpoint",
+      "summary": "OAuth 2.0 Authorization endpoint (`response_type=code`).",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/authorize",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authorizeResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/authorize\n```\n\nWho can call it: No credential: the route is public.\n\nThe query is validated by `authorizeQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authorizeResponseSchema` | Authorized, or consent is required. |\n| 400 |  | The request or the redirect URI is invalid. |\n| 401 |  | A signed-in 876 account is required. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_authorize"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/consent",
+      "kind": "endpoint",
+      "title": "Consent screen data",
+      "summary": "Returns the data needed to render the consent UI: app details, user identity, requested scopes, and previously granted scopes.",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/consent",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "consentDetailsSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/consent\n```\n\nWho can call it: No credential: the route is public.\n\nThe query is validated by `authorizeQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `consentDetailsSchema` | What the consent screen needs to render. |\n| 401 |  | A signed-in 876 account is required. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_consent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /oauth/consent/approve",
+      "kind": "endpoint",
+      "title": "Approve consent",
+      "summary": "Records the user's consent decision and issues an authorization code.",
+      "fields": {
+        "method": "POST",
+        "path": "/oauth/consent/approve",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "consentBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authorizeResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /oauth/consent/approve\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `consentBodySchema`.\n\nThe query is validated by `consentQuerySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authorizeResponseSchema` | Consent recorded and a code issued. |\n| 401 |  | A signed-in 876 account is required. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-post_consent_approve"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /oauth/consent/deny",
+      "kind": "endpoint",
+      "title": "Deny consent",
+      "summary": "Records a denied consent decision and redirects with `error=access_denied`.",
+      "fields": {
+        "method": "POST",
+        "path": "/oauth/consent/deny",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "consentBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authorizeResponseSchema"
+          },
+          "400": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /oauth/consent/deny\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `consentBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authorizeResponseSchema` | A redirect carrying access_denied. |\n| 400 |  | The redirect URI is not registered. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-post_consent_deny"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/end-session",
+      "kind": "endpoint",
+      "title": "RP-Initiated Logout",
+      "summary": "RP-Initiated Logout through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/end-session",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "302": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/end-session\n```\n\nWho can call it: No credential: the route is public.\n\nThe query is validated by `endSessionQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 302 |  | Redirect to the post-logout target. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_end_session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /oauth/introspect",
+      "kind": "endpoint",
+      "title": "Token introspection",
+      "summary": "RFC 7662 Token Introspection.",
+      "fields": {
+        "method": "POST",
+        "path": "/oauth/introspect",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "tokenActionBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "introspectResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /oauth/introspect\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `tokenActionBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `introspectResponseSchema` | The token state. |\n| 401 |  | The API key is invalid. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-post_introspect"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

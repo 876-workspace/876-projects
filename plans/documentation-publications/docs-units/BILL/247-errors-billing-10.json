@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-10",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/no-fixed-amount",
+      "kind": "error",
+      "title": "No fixed amount",
+      "summary": "This project has nothing fixed left to invoice.",
+      "fields": {
+        "code": "billing/no-fixed-amount",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This project has nothing fixed left to invoice.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/no-fixed-amount` · HTTP 422\n\nThis project has nothing fixed left to invoice."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/no-fixed-amount"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/project-currency-locked",
+      "kind": "error",
+      "title": "Project currency locked",
+      "summary": "The project currency cannot be changed after rates or time are recorded.",
+      "fields": {
+        "code": "billing/project-currency-locked",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The project currency cannot be changed after rates or time are recorded.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/project-currency-locked` · HTTP 409\n\nThe project currency cannot be changed after rates or time are recorded."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/project-currency-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/project-customer-mismatch",
+      "kind": "error",
+      "title": "Project customer mismatch",
+      "summary": "Every item must belong to this customer and currency.",
+      "fields": {
+        "code": "billing/project-customer-mismatch",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Every item must belong to this customer and currency.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/project-customer-mismatch` · HTTP 422\n\nEvery item must belong to this customer and currency."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/project-customer-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/project-has-unbilled-work",
+      "kind": "error",
+      "title": "Project has unbilled work",
+      "summary": "This project has unbilled time or fixed amounts. Invoice or write them off first.",
+      "fields": {
+        "code": "billing/project-has-unbilled-work",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This project has unbilled time or fixed amounts. Invoice or write them off first.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/project-has-unbilled-work` · HTTP 409\n\nThis project has unbilled time or fixed amounts. Invoice or write them off first."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/project-has-unbilled-work"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/project-not-found",
+      "kind": "error",
+      "title": "Project not found",
+      "summary": "The billing project was not found.",
+      "fields": {
+        "code": "billing/project-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The billing project was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/project-not-found` · HTTP 404\n\nThe billing project was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/project-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/project-task-has-time",
+      "kind": "error",
+      "title": "Project task has time",
+      "summary": "This task has time.",
+      "fields": {
+        "code": "billing/project-task-has-time",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This task has time.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/project-task-has-time` · HTTP 409\n\nThis task has time."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/project-task-has-time"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/quote-invalid-state",
+      "kind": "error",
+      "title": "Quote invalid state",
+      "summary": "This quote cannot be changed from its current status.",
+      "fields": {
+        "code": "billing/quote-invalid-state",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This quote cannot be changed from its current status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/quote-invalid-state` · HTTP 409\n\nThis quote cannot be changed from its current status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/quote-invalid-state"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/rate-overlap",
+      "kind": "error",
+      "title": "Rate overlap",
+      "summary": "The project rate overlaps an existing effective window.",
+      "fields": {
+        "code": "billing/rate-overlap",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The project rate overlaps an existing effective window.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/rate-overlap` · HTTP 409\n\nThe project rate overlaps an existing effective window."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/rate-overlap"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

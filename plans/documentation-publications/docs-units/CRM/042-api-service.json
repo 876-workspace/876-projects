@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-crm-api-service",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/service/support/categories",
+      "kind": "endpoint",
+      "title": "List categories",
+      "summary": "List categories through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/service/support/categories",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/service/support/categories\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "GET /v1/service/support/categories"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/service/support/requests",
+      "kind": "endpoint",
+      "title": "List requests",
+      "summary": "List requests through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/service/support/requests",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/service/support/requests\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "GET /v1/service/support/requests"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/service/support/requests",
+      "kind": "endpoint",
+      "title": "Create a request",
+      "summary": "Create a request through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/service/support/requests",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/service/support/requests\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "POST /v1/service/support/requests"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/service/support/requests/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a request",
+      "summary": "Retrieve a request through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/service/support/requests/:id",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/service/support/requests/:id\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "GET /v1/service/support/requests/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/service/support/requests/:id/activity",
+      "kind": "endpoint",
+      "title": "List activity",
+      "summary": "List activity through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/service/support/requests/:id/activity",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/service/support/requests/:id/activity\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "GET /v1/service/support/requests/:id/activity"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/service/support/requests/:id/cancel",
+      "kind": "endpoint",
+      "title": "Run cancel",
+      "summary": "Run cancel through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/service/support/requests/:id/cancel",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/service/support/requests/:id/cancel\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "POST /v1/service/support/requests/:id/cancel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/service/support/requests/:id/messages",
+      "kind": "endpoint",
+      "title": "List messages",
+      "summary": "List messages through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/service/support/requests/:id/messages",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/service/support/requests/:id/messages\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "GET /v1/service/support/requests/:id/messages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/service/support/requests/:id/messages",
+      "kind": "endpoint",
+      "title": "Create a message",
+      "summary": "Create a message through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/service/support/requests/:id/messages",
+        "auth": "A scoped service token with `crm.support.use`.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.support.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/service/support/requests/:id/messages\n```\n\nWho can call it: A scoped service token with `crm.support.use`.\n\nPermissions: `crm.support.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/support/support.routes.ts",
+          "symbol": "POST /v1/service/support/requests/:id/messages"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

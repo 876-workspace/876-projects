@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-crm-errors-crm-4",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/interaction-outcome-inactive",
+      "kind": "error",
+      "title": "Interaction outcome inactive",
+      "summary": "Interaction outcome is inactive.",
+      "fields": {
+        "code": "crm/interaction-outcome-inactive",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Interaction outcome is inactive.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/interaction-outcome-inactive` · HTTP 409\n\nInteraction outcome is inactive."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/interaction-outcome-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/interaction-outcome-key-taken",
+      "kind": "error",
+      "title": "Interaction outcome key taken",
+      "summary": "That interaction outcome key is already in use.",
+      "fields": {
+        "code": "crm/interaction-outcome-key-taken",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That interaction outcome key is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/interaction-outcome-key-taken` · HTTP 409\n\nThat interaction outcome key is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/interaction-outcome-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/interaction-outcome-not-found",
+      "kind": "error",
+      "title": "Interaction outcome not found",
+      "summary": "Interaction outcome not found.",
+      "fields": {
+        "code": "crm/interaction-outcome-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Interaction outcome not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/interaction-outcome-not-found` · HTTP 404\n\nInteraction outcome not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/interaction-outcome-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/internal",
+      "kind": "error",
+      "title": "Internal in crm",
+      "summary": "Internal server error.",
+      "fields": {
+        "code": "crm/internal",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "Internal server error."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/internal` · HTTP 500\n\nInternal server error."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/internal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "Invalid request.",
+      "fields": {
+        "code": "crm/invalid-request",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Invalid request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/invalid-request` · HTTP 422\n\nInvalid request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/invalid-response",
+      "kind": "error",
+      "title": "Invalid response",
+      "summary": "CRM API returned an invalid response.",
+      "fields": {
+        "code": "crm/invalid-response",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "CRM API returned an invalid response.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/invalid-response` · HTTP 502\n\nCRM API returned an invalid response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/not-configured",
+      "kind": "error",
+      "title": "Not configured",
+      "summary": "CRM client is not configured.",
+      "fields": {
+        "code": "crm/not-configured",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "CRM client is not configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/not-configured` · HTTP 503\n\nCRM client is not configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Not found.",
+      "fields": {
+        "code": "crm/not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/not-found` · HTTP 404\n\nNot found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

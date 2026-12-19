@@ -1,0 +1,282 @@
+{
+  "batchId": "docs-work-api-events-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId",
+      "kind": "endpoint",
+      "title": "Update a participant",
+      "summary": "Update a participant through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/events/:eventId/participants/:participantId",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.invite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.\n\nPermissions: `work.events.write`, `events.invite`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId/response",
+      "kind": "endpoint",
+      "title": "Update response",
+      "summary": "Update response through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/events/:eventId/participants/:participantId/response",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.respond`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.respond"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId/response\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.respond`.\n\nPermissions: `work.events.write`, `events.respond`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/events/:eventId/participants/:participantId/response"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "Delete recurrence",
+      "summary": "Delete recurrence through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/events/:eventId/recurrence",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/events/:eventId/recurrence\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.\n\nPermissions: `work.events.write`, `events.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/events/:eventId/recurrence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "List recurrence",
+      "summary": "List recurrence through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/events/:eventId/recurrence",
+        "auth": "A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.read",
+          "events.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/events/:eventId/recurrence\n```\n\nWho can call it: A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.\n\nPermissions: `work.events.read`, `events.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/events/:eventId/recurrence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "Update recurrence",
+      "summary": "Update recurrence through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/events/:eventId/recurrence",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/events/:eventId/recurrence\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.\n\nPermissions: `work.events.write`, `events.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/events/:eventId/recurrence"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

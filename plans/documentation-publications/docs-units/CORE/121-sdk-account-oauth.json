@@ -1,0 +1,346 @@
+{
+  "batchId": "docs-core-sdk-account-oauth",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/oauth",
+      "kind": "sdk-resource",
+      "title": "OAuth",
+      "summary": "The oauth resource of the 876 Core account SDK, with 7 methods.",
+      "fields": {
+        "name": "oauth",
+        "package": "@876/account",
+        "methods": [
+          "oauth.getAuthorizationUrl",
+          "oauth.exchangeCodeForToken",
+          "oauth.refreshToken",
+          "oauth.getUserInfo",
+          "oauth.revokeToken",
+          "oauth.introspectToken",
+          "oauth.discover"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`oauth` is a resource of `@876/account`. Call its methods on the client as `client.oauth.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `oauth.getAuthorizationUrl`\n- `oauth.exchangeCodeForToken`\n- `oauth.refreshToken`\n- `oauth.getUserInfo`\n- `oauth.revokeToken`\n- `oauth.introspectToken`\n- `oauth.discover`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "oauth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.getAuthorizationUrl",
+      "kind": "sdk-method",
+      "title": "Get authorization URL",
+      "summary": "Get authorization URL with oauth.getAuthorizationUrl in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.getAuthorizationUrl",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.getAuthorizationUrl(params: z.input<any>): OAuthResult<string>",
+        "returns": {
+          "type": "OAuthResult<string>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.getAuthorizationUrl(params: z.input<any>): OAuthResult<string>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.input<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<string>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "getAuthorizationUrl"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.exchangeCodeForToken",
+      "kind": "sdk-method",
+      "title": "Exchange code for token",
+      "summary": "Exchange code for token with oauth.exchangeCodeForToken in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.exchangeCodeForToken",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.exchangeCodeForToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.exchangeCodeForToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "exchangeCodeForToken"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.refreshToken",
+      "kind": "sdk-method",
+      "title": "Refresh token",
+      "summary": "Refresh token with oauth.refreshToken in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.refreshToken",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.refreshToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.refreshToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "refreshToken"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.getUserInfo",
+      "kind": "sdk-method",
+      "title": "Get user info",
+      "summary": "Get user info with oauth.getUserInfo in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.getUserInfo",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.getUserInfo(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.getUserInfo(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "getUserInfo"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.revokeToken",
+      "kind": "sdk-method",
+      "title": "Revoke token",
+      "summary": "Revoke token with oauth.revokeToken in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.revokeToken",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.revokeToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.revokeToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "revokeToken"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.introspectToken",
+      "kind": "sdk-method",
+      "title": "Introspect token",
+      "summary": "Introspect token with oauth.introspectToken in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.introspectToken",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "oauth.introspectToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.introspectToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "introspectToken"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauth.discover",
+      "kind": "sdk-method",
+      "title": "Discover OAuth",
+      "summary": "Discover OAuth with oauth.discover in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauth",
+        "qualifiedName": "oauth.discover",
+        "parameters": [],
+        "signature": "oauth.discover(): Promise<OAuthResult<z.infer<any>>>",
+        "returns": {
+          "type": "OAuthResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauth.discover(): Promise<OAuthResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `OAuthResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/oauth.ts",
+          "symbol": "discover"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

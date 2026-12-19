@@ -1,4 +1,9 @@
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import {
+  docsContractCoverageQuerySchema,
+  docsOrganizationPolicyInputSchema,
+  docsProjectPolicyInputSchema,
+} from '@876/projects/contracts'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
 import { applyPatch } from './docs.apply.js'
 import {
@@ -7,7 +12,11 @@ import {
 } from '@876/projects/contracts'
 import * as unitsService from './docs.units.js'
 import { initDocs as initDocsService } from './docs.init.js'
-import { docsInitInputSchema } from '@876/projects/contracts'
+import { upsertContracts as upsertContractsService } from './docs.contracts.js'
+import {
+  docsContractsInputSchema,
+  docsInitInputSchema,
+} from '@876/projects/contracts'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
@@ -32,9 +41,13 @@ import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
+import * as dutiesService from './docs.duties.js'
+import * as publicationsService from './docs.publications.js'
+import * as policyService from './docs.policy.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
+import * as referenceReads from './docs.reference-reads.js'
 import * as pageReads from './docs.page-reads.js'
 import { resolveDocsReadScope } from './docs.reads.scope.js'
 import * as revisions from './docs.revisions.js'
@@ -58,6 +71,7 @@ import {
   revisionsQuerySchema,
   searchQuerySchema,
   setMenuParamsSchema,
+  publicationParamsSchema,
   setMenuQuerySchema,
 } from './docs.schemas.js'
 import {
@@ -187,7 +201,13 @@ export async function annotate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.code,
-      errorAnnotationInputSchema.parse(req.body)
+      errorAnnotationInputSchema.parse(req.body),
+      {
+        draftOnly: docsWriteIsDraftOnly(res),
+        executionId:
+          (res.locals as { projectsDelegation?: { executionId?: string } })
+            .projectsDelegation?.executionId ?? null,
+      }
     )
   )
 }
@@ -197,6 +217,57 @@ export async function coverage(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await coverageService.getCoverage(params.organizationId, params.projectId)
+  )
+}
+
+export async function runDocsStatus(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ runId: z.string().trim().min(1).max(200) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dutiesService.runDocsCheckStatus(
+      params.organizationId,
+      params.projectId,
+      params.runId
+    )
+  )
+}
+
+export async function recordRunDocsException(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ runId: z.string().trim().min(1).max(200) })
+    .parse(req.params)
+  const body = z
+    .strictObject({ reason: z.string().trim().min(10).max(2000) })
+    .parse(req.body)
+  const delegation = (
+    res.locals as { projectsDelegation?: { executionId?: string } }
+  ).projectsDelegation
+  const recordedBy =
+    getSessionPrincipal(res)?.userId ??
+    (delegation?.executionId ? `execution:${delegation.executionId}` : null)
+  return sendProjectsResult(
+    res,
+    await dutiesService.recordDocsException(
+      params.organizationId,
+      params.projectId,
+      params.runId,
+      { reason: body.reason, recordedBy }
+    )
+  )
+}
+
+export async function contractCoverage(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = docsContractCoverageQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await coverageService.getContractCoverage(
+      params.organizationId,
+      params.projectId,
+      query
+    )
   )
 }
 
@@ -348,6 +419,29 @@ export async function catalog(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.readCatalog(params.organizationId, params.projectId, { actor })
+  )
+}
+
+export async function listPublications(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.listPublications(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function retrievePublication(req: Request, res: Response) {
+  const params = publicationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publicationsService.retrievePublication(
+      params.organizationId,
+      params.projectId,
+      params.publicationRef
+    )
   )
 }
 
@@ -521,6 +615,56 @@ export async function search(req: Request, res: Response) {
   )
 }
 
+const entityKeyQuerySchema = z.strictObject({
+  key: z.string().trim().min(1).max(500),
+})
+const errorCodeQuerySchema = z.strictObject({
+  code: z.string().trim().min(1).max(200),
+})
+
+/** One contract by entity key with its bound page (Phase 13). */
+export async function retrieveEntityReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = entityKeyQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await referenceReads.retrieveEntityReference(
+      params.organizationId,
+      params.projectId,
+      query.key,
+      {
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
+        scope: () => resolveDocsReadScope(req, res, params.organizationId),
+      }
+    )
+  )
+}
+
+export async function listErrorReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await referenceReads.listErrorReference(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function retrieveErrorReference(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = errorCodeQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await referenceReads.retrieveErrorReference(
+      params.organizationId,
+      params.projectId,
+      query.code
+    )
+  )
+}
+
 export async function gaps(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -605,6 +749,18 @@ export async function initDocs(req: Request, res: Response) {
   )
 }
 
+export async function upsertContracts(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await upsertContractsService(
+      params.organizationId,
+      params.projectId,
+      docsContractsInputSchema.parse(req.body)
+    )
+  )
+}
+
 export async function systemMap(req: Request, res: Response) {
   const params = z
     .object({ organizationId: z.string().min(1) })
@@ -621,5 +777,80 @@ export async function systemMap(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await readSystemMap(params.organizationId, readableSet, actor)
+  )
+}
+
+function policyActor(res: Response): string | null {
+  const locals = res.locals as {
+    projectsAuth?: { userId?: string | null }
+    projectsDelegation?: { executionId?: string }
+  }
+  return (
+    locals.projectsAuth?.userId ??
+    locals.projectsDelegation?.executionId ??
+    null
+  )
+}
+
+const organizationParamsSchema = z.object({
+  organizationId: z.string().trim().min(1),
+})
+
+export async function getOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveOrganizationPolicy(params.organizationId)
+  )
+}
+
+export async function updateOrganizationPolicy(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsOrganizationPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateOrganizationPolicy(
+      params.organizationId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveProjectPolicy(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function updateProjectPolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(docsProjectPolicyInputSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await policyService.updateProjectPolicy(
+      params.organizationId,
+      params.projectId,
+      body.data,
+      policyActor(res)
+    )
+  )
+}
+
+export async function getEffectivePolicy(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.retrieveEffectivePolicy(
+      params.organizationId,
+      params.projectId
+    )
   )
 }

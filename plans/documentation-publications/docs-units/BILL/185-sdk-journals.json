@@ -1,0 +1,127 @@
+{
+  "batchId": "docs-bill-sdk-journals",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/journals",
+      "kind": "sdk-resource",
+      "title": "Journals",
+      "summary": "The journals resource of the 876 Billing SDK, with 2 methods.",
+      "fields": {
+        "name": "journals",
+        "package": "@876/billing",
+        "methods": [
+          "journals.listPosted",
+          "journals.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`journals` is a resource of `@876/billing`. Call its methods on the client as `client.journals.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `journals.listPosted`\n- `journals.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "journals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/journals.listPosted",
+      "kind": "sdk-method",
+      "title": "List posted",
+      "summary": "List posted with journals.listPosted in the 876 Billing SDK.",
+      "fields": {
+        "resource": "journals",
+        "qualifiedName": "journals.listPosted",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "{ cursor?: string | undefined; limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "journals.listPosted(__0?: { cursor?: string | undefined; limit?: number | undefined; }): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\njournals.listPosted(__0?: { cursor?: string | undefined; limit?: number | undefined; }): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `{ cursor?: string \\| undefined; limit?: number \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/journals.ts",
+          "symbol": "listPosted"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/journals.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a journal",
+      "summary": "Retrieve a journal with journals.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "journals",
+        "qualifiedName": "journals.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "journals.retrieve(id: string): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\njournals.retrieve(id: string): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/journals.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

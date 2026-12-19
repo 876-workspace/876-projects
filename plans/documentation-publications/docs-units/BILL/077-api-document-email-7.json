@@ -1,0 +1,634 @@
+{
+  "batchId": "docs-bill-api-document-email-7",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payments/{paymentId}/email/test",
+      "kind": "endpoint",
+      "title": "Send a payment receipt email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/payments/{paymentId}/email/test",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission and the `payments` module enabled.",
+        "params": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer payment receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payments/{paymentId}/email/test\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission and the `payments` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentId` | path | `string` | Yes | Opaque identifier of the target customer payment receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_payments_paymentId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /quotes/{quoteId}/email",
+      "kind": "endpoint",
+      "title": "Prepare a quote email",
+      "summary": "Resolves default recipients, sender options, rendered template content, PDF attachment defaults, and live sending preflight checks without mutating document…",
+      "fields": {
+        "method": "GET",
+        "path": "/quotes/{quoteId}/email",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission and the `quotes` module enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /quotes/{quoteId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission and the `quotes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_quotes_quoteId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/email",
+      "kind": "endpoint",
+      "title": "Send a quote by email",
+      "summary": "Dispatches a quote through the Communications service to the specified recipients, generating a customer view link, attaching optional PDFs, and recording a…",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/email",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_quotes_quoteId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/email/test",
+      "kind": "endpoint",
+      "title": "Send a quote email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/email/test",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/email/test\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_quotes_quoteId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/mark-sent",
+      "kind": "endpoint",
+      "title": "Mark a quote as sent without emailing it",
+      "summary": "Transitions an unexpired `DRAFT` quote to `SENT` (or records a fresh delivery entry on an unexpired `SENT` quote) when shared outside Billing email.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/mark-sent",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentMarkSent"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/mark-sent\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `quotes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_quotes_quoteId_mark_sent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-receipts/{salesReceiptId}/email",
+      "kind": "endpoint",
+      "title": "Prepare a sales receipt email",
+      "summary": "Resolves default recipients, sender options, rendered template content, PDF attachment defaults, and live sending preflight checks without mutating document…",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-receipts/{salesReceiptId}/email",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target sales receipt."
+          },
+          {
+            "name": "senderId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional Communications sender identifier to preview instead of the workspace default sender."
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional email template identifier to render instead of the default document template."
+          },
+          {
+            "name": "attachPdf",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a rendered PDF copy of the document is attached:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          },
+          {
+            "name": "attachStatement",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional boolean string controlling whether a customer account statement PDF is attached alongside the document:\n- `true`: Enables the option on the prepared composition.\n- `false`: Disables the option on the prepared composition."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailComposition"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-receipts/{salesReceiptId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of the target sales receipt. |\n| `senderId` | query | `string` | No | Optional Communications sender identifier to preview instead of the workspace default sender. |\n| `templateId` | query | `string` | No | Optional email template identifier to render instead of the default document template. |\n| `attachPdf` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a rendered PDF copy of the document is attached: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n| `attachStatement` | query | `\"true\" \\| \"false\"` | No | Optional boolean string controlling whether a customer account statement PDF is attached alongside the document: - `true`: Enables the option on the prepared composition. - `false`: Disables the option on the prepared composition. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_sales_receipts_salesReceiptId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-receipts/{salesReceiptId}/email",
+      "kind": "endpoint",
+      "title": "Send a sales receipt by email",
+      "summary": "Dispatches a sales receipt through the Communications service to the specified recipients, generating a customer view link, attaching optional PDFs, and…",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-receipts/{salesReceiptId}/email",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target sales receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailSendBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-receipts/{salesReceiptId}/email\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of the target sales receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `to` | `DocumentEmailRecipient[]` | Yes | Primary recipients (1 through 50) receiving the document email. |\n| `cc` | `DocumentEmailRecipient[]` | No | Optional carbon-copy recipients (up to 50). |\n| `bcc` | `DocumentEmailRecipient[]` | No | Optional blind carbon-copy recipients (up to 50). |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_sales_receipts_salesReceiptId_email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-receipts/{salesReceiptId}/email/test",
+      "kind": "endpoint",
+      "title": "Send a sales receipt email test to the acting member",
+      "summary": "Sends the composed message exclusively to the acting member address in `X-Billing-Actor-Email`, flagged as a test delivery with no document lifecycle change.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-receipts/{salesReceiptId}/email/test",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target sales receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentEmailTestBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentEmailDelivery"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-receipts/{salesReceiptId}/email/test\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of the target sales receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes | Opaque Communications sender profile identifier from which the message will be dispatched. |\n| `templateId` | `string \\| null` | No | Optional email template identifier recorded for delivery analytics, or null for custom compositions. |\n| `subject` | `string` | Yes | Single-line email subject header (no CR/LF line breaks, up to 998 characters). |\n| `html` | `string` | Yes | Composed HTML email body; may include the {{documentUrl}} placeholder resolved at send time. |\n| `text` | `string \\| null` | No | Optional plain-text alternative body, or null to auto-generate from HTML. |\n| `attachPdf` | `boolean` | No | When true, renders and attaches the document PDF to the outgoing message. |\n| `attachStatement` | `boolean` | No | When true, attaches a current customer account statement PDF alongside the document. |\n| `attachmentFileIds` | `string[]` | No | Optional list of up to 5 canonical Storage file IDs attached as extra email files. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_sales_receipts_salesReceiptId_email_test"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

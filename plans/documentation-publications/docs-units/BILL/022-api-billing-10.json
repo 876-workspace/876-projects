@@ -1,0 +1,744 @@
+{
+  "batchId": "docs-bill-api-billing-10",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /exchange-rates",
+      "kind": "endpoint",
+      "title": "Update a manual exchange rate",
+      "summary": "Update a manual exchange rate through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/exchange-rates",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "baseCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "quoteCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "effectiveDate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "rate": {
+              "type": "string",
+              "pattern": "^\\d{1,10}(?:\\.\\d{1,10})?$",
+              "description": "Required positive decimal conversion multiplier saved in the workspace rate table (base units per quote unit), with up to ten decimal places.",
+              "examples": [
+                "156.25"
+              ]
+            }
+          },
+          "required": [
+            "baseCurrency",
+            "quoteCurrency",
+            "effectiveDate",
+            "rate"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "baseCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "quoteCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "effectiveDate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "baseCurrency",
+                  "quoteCurrency",
+                  "effectiveDate",
+                  "rate",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /exchange-rates\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `baseCurrency` | `string` | Yes |  |\n| `quoteCurrency` | `string` | Yes |  |\n| `effectiveDate` | `integer` | Yes |  |\n| `rate` | `string` | Yes | Required positive decimal conversion multiplier saved in the workspace rate table (base units per quote unit), with up to ten decimal places. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_exchange_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /exchange-rates",
+      "kind": "endpoint",
+      "title": "Create a manual exchange rate",
+      "summary": "Create a manual exchange rate through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/exchange-rates",
+        "auth": "Requires a tenant OAuth token with the `currencies:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "baseCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "quoteCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "effectiveDate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "rate": {
+              "type": "string",
+              "pattern": "^\\d{1,10}(?:\\.\\d{1,10})?$",
+              "description": "Required positive decimal conversion multiplier saved in the workspace rate table (base units per quote unit), with up to ten decimal places.",
+              "examples": [
+                "156.25"
+              ]
+            }
+          },
+          "required": [
+            "baseCurrency",
+            "quoteCurrency",
+            "effectiveDate",
+            "rate"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "baseCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "quoteCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "effectiveDate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "baseCurrency",
+                  "quoteCurrency",
+                  "effectiveDate",
+                  "rate",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /exchange-rates\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `baseCurrency` | `string` | Yes |  |\n| `quoteCurrency` | `string` | Yes |  |\n| `effectiveDate` | `integer` | Yes |  |\n| `rate` | `string` | Yes | Required positive decimal conversion multiplier saved in the workspace rate table (base units per quote unit), with up to ten decimal places. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_exchange_rates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /exchange-rates/lookup",
+      "kind": "endpoint",
+      "title": "Find the exchange rate on a date",
+      "summary": "Find the exchange rate on a date through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/exchange-rates/lookup",
+        "auth": "Requires a tenant OAuth token with the `currencies:read` permission.",
+        "params": [
+          {
+            "name": "quoteCurrency",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "effectiveAt",
+            "in": "query",
+            "type": "integer",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "baseCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "quoteCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "effectiveDate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "rate": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "baseCurrency",
+                  "quoteCurrency",
+                  "effectiveDate",
+                  "rate",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /exchange-rates/lookup\n```\n\nWho can call it: Requires a tenant OAuth token with the `currencies:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteCurrency` | query | `string` | Yes |  |\n| `effectiveAt` | query | `integer` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_exchange_rates_lookup"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expense-categories",
+      "kind": "endpoint",
+      "title": "List expense categories",
+      "summary": "Returns a paginated list of workspace expense categories (EXPENSE chart accounts exposed to Invoice), filtered by activation status or search text.",
+      "fields": {
+        "method": "GET",
+        "path": "/expense-categories",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"active\" | \"inactive\" | \"all\"",
+            "required": false,
+            "default": "\"active\"",
+            "description": "Filter categories by activation status; defaults to `active`.\n- `active`: Active categories only.\n- `inactive`: Inactive categories only.\n- `all`: Both active and inactive categories."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Case-insensitive search text matching category names and descriptions."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward pagination cursor carrying the last category identifier from the previous page."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward pagination cursor carrying the first category identifier from the next page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of expense categories returned per page (1 through 100); defaults to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategoryList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expense-categories\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query | `\"active\" \\| \"inactive\" \\| \"all\"` | No | Filter categories by activation status; defaults to `active`. - `active`: Active categories only. - `inactive`: Inactive categories only. - `all`: Both active and inactive categories. Default \"active\". |\n| `q` | query | `string` | No | Case-insensitive search text matching category names and descriptions. |\n| `cursor` | query | `string` | No | Forward pagination cursor carrying the last category identifier from the previous page. |\n| `beforeCursor` | query | `string` | No | Backward pagination cursor carrying the first category identifier from the next page. |\n| `limit` | query | `integer` | No | Maximum number of expense categories returned per page (1 through 100); defaults to 100. Default 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expense-categories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expense-categories",
+      "kind": "endpoint",
+      "title": "Create an expense category",
+      "summary": "Creates a workspace expense category backed by an EXPENSE classification chart account for categorizing business expenditures.",
+      "fields": {
+        "method": "POST",
+        "path": "/expense-categories",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseCategoryCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expense-categories\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes | Unique display label for the new expense category (1 through 160 characters). |\n| `description` | `string \\| null` | No | Optional accounting guidance describing expenses that belong in this category. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expense-categories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expense-categories/{categoryId}",
+      "kind": "endpoint",
+      "title": "Retrieve an expense category",
+      "summary": "Returns a single workspace expense category including its name, description, and active status.",
+      "fields": {
+        "method": "GET",
+        "path": "/expense-categories/{categoryId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense category."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expense-categories/{categoryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes | Opaque identifier of the target expense category. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expense-categories_categoryId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /expense-categories/{categoryId}",
+      "kind": "endpoint",
+      "title": "Update an expense category",
+      "summary": "Updates the display name or accounting guidance description of an existing workspace expense category.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/expense-categories/{categoryId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense category."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseCategoryUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /expense-categories/{categoryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes | Opaque identifier of the target expense category. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Updated display label for the expense category (1 through 160 characters). |\n| `description` | `string \\| null` | No | Updated category description, or null to clear existing guidance. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_expense-categories_categoryId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expense-categories/{categoryId}/activate",
+      "kind": "endpoint",
+      "title": "Activate an expense category",
+      "summary": "Re-enables an inactive expense category so it can be selected again on new expense lines.",
+      "fields": {
+        "method": "POST",
+        "path": "/expense-categories/{categoryId}/activate",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense category."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expense-categories/{categoryId}/activate\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes | Opaque identifier of the target expense category. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expense-categories_categoryId_activate"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

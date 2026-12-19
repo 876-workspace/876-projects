@@ -1,0 +1,303 @@
+{
+  "batchId": "docs-proj-api-internal-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/issues/close-stale",
+      "kind": "endpoint",
+      "title": "List close stale",
+      "summary": "List close stale through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/issues/close-stale",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/invalid-request",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/issues/close-stale\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/invalid-request`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/issues/issue-auto-close.internal-routes.ts",
+          "symbol": "GET /internal/issues/close-stale"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/metrics/summary",
+      "kind": "endpoint",
+      "title": "List summary",
+      "summary": "List summary through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/metrics/summary",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/metrics/summary\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationMetrics.summary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/metrics/metrics.internal-routes.ts",
+          "symbol": "GET /internal/metrics/summary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/reconciliation/drain",
+      "kind": "endpoint",
+      "title": "List drain",
+      "summary": "List drain through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/reconciliation/drain",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/execution-not-found",
+          "projects/project-not-found",
+          "projects/project-repository-not-found",
+          "projects/reconciliation-pending",
+          "projects/run-not-found",
+          "projects/software-binding-invalid",
+          "projects/software-entity-not-found",
+          "projects/software-reconciliation-conflict",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/reconciliation/drain\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/execution-not-found`\n- `projects/project-not-found`\n- `projects/project-repository-not-found`\n- `projects/reconciliation-pending`\n- `projects/run-not-found`\n- `projects/software-binding-invalid`\n- `projects/software-entity-not-found`\n- `projects/software-reconciliation-conflict`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/software/software.obligation-routes.ts",
+          "symbol": "GET /internal/reconciliation/drain"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/software/binding-health",
+      "kind": "endpoint",
+      "title": "List binding health",
+      "summary": "List binding health through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/software/binding-health",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/software/binding-health\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/software/software.internal-routes.ts",
+          "symbol": "GET /internal/software/binding-health"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/teams/group-bindings/reconcile",
+      "kind": "endpoint",
+      "title": "List reconcile",
+      "summary": "List reconcile through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/teams/group-bindings/reconcile",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/teams/group-bindings/reconcile\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.internal-routes.ts",
+          "symbol": "GET /internal/teams/group-bindings/reconcile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /internal/teams/group-bindings/reconcile",
+      "kind": "endpoint",
+      "title": "Run reconcile",
+      "summary": "Run reconcile through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/internal/teams/group-bindings/reconcile",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /internal/teams/group-bindings/reconcile\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/teams/teams.internal-routes.ts",
+          "symbol": "POST /internal/teams/group-bindings/reconcile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/triage/wake",
+      "kind": "endpoint",
+      "title": "List wake",
+      "summary": "List wake through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/triage/wake",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/triage/wake\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/work-structure/team-triage-scheduler.internal-routes.ts",
+          "symbol": "GET /internal/triage/wake"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /internal/updates/reminders",
+      "kind": "endpoint",
+      "title": "List reminders",
+      "summary": "List reminders through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/internal/updates/reminders",
+        "auth": "A 876 service credential, or the scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /internal/updates/reminders\n```\n\nWho can call it: A 876 service credential, or the scheduler secret as a Bearer token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/coordination.internal-routes.ts",
+          "symbol": "GET /internal/updates/reminders"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

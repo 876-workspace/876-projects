@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-core-sdk-account-features",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/features",
+      "kind": "sdk-resource",
+      "title": "Features",
+      "summary": "The features resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "features",
+        "package": "@876/account",
+        "methods": [
+          "features.evaluate"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`features` is a resource of `@876/account`. Call its methods on the client as `client.features.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `features.evaluate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/features.evaluate",
+      "kind": "sdk-method",
+      "title": "Evaluate features",
+      "summary": "Evaluate features with features.evaluate in the 876 Core account SDK.",
+      "fields": {
+        "resource": "features",
+        "qualifiedName": "features.evaluate",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId?: string | undefined; appSlug?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "features.evaluate(params?: { organizationId?: string | undefined; appSlug?: string | undefined; }, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfeatures.evaluate(params?: { organizationId?: string | undefined; appSlug?: string | undefined; }, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ organizationId?: string \\| undefined; appSlug?: string \\| undefined; }` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/features.ts",
+          "symbol": "evaluate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,458 @@
+{
+  "batchId": "docs-inv-api-document-templates-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/document-templates",
+      "kind": "endpoint",
+      "title": "List document templates",
+      "summary": "List document templates through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/document-templates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "settings:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/document-templates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:read`, `billing.invoices.read`.\n\nResource `document-templates`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | query |  | No |  |\n| `status` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/document-templates",
+      "kind": "endpoint",
+      "title": "Create a document template",
+      "summary": "Create a document template through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/document-templates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "settings:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/document-templates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`, `billing.invoices.write`.\n\nResource `document-templates`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/document-templates/:templateId",
+      "kind": "endpoint",
+      "title": "Delete a document template",
+      "summary": "Delete a document template through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/document-templates/:templateId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "settings:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/document-templates/:templateId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`, `billing.invoices.write`.\n\nResource `document-templates`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/document-templates/:templateId",
+      "kind": "endpoint",
+      "title": "Retrieve a document template",
+      "summary": "Retrieve a document template through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/document-templates/:templateId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "settings:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/document-templates/:templateId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:read`, `billing.invoices.read`.\n\nResource `document-templates`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/document-templates/:templateId",
+      "kind": "endpoint",
+      "title": "Update a document template",
+      "summary": "Update a document template through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/document-templates/:templateId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "settings:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/document-templates/:templateId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`, `billing.invoices.write`.\n\nResource `document-templates`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/document-templates/:templateId/clone",
+      "kind": "endpoint",
+      "title": "Run clone",
+      "summary": "Run clone through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/document-templates/:templateId/clone",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "registerPair.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/document-templates/:templateId/clone\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `registerPair.write`.\n\nResource `document-templates`, operation `clone`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.clone`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.clone"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/document-templates/:templateId/set-default",
+      "kind": "endpoint",
+      "title": "Run set default",
+      "summary": "Run set default through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/document-templates/:templateId/set-default",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "settings:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/document-templates/:templateId/set-default\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `settings:write`, `billing.invoices.write`.\n\nResource `document-templates`, operation `setDefault`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.setDefault`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.setDefault"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/document-templates/:templateId/versions",
+      "kind": "endpoint",
+      "title": "List versions",
+      "summary": "List versions through the Invoice app's document-templates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/document-templates/:templateId/versions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "registerPair.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/document-templates/:templateId/versions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `registerPair.read`.\n\nResource `document-templates`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocumentTemplates.versions.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "document-templates.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-templates/document-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

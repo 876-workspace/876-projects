@@ -1,0 +1,113 @@
+{
+  "batchId": "docs-inv-sdk-invoice-quotes-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.billStage",
+      "kind": "sdk-method",
+      "title": "Bill stage",
+      "summary": "Bill stage with quotes.billStage in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.billStage",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "billingStageId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.billStage(quoteId: string, billingStageId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.billStage(quoteId: string, billingStageId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `billingStageId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "billStage"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.convertToSalesReceipt",
+      "kind": "sdk-method",
+      "title": "Convert to sales receipt",
+      "summary": "Convert to sales receipt with quotes.convertToSalesReceipt in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.convertToSalesReceipt",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesReceiptQuoteConversionParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.convertToSalesReceipt(quoteId: string, params: SalesReceiptQuoteConversionParams, idempotencyKey?: string | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.convertToSalesReceipt(quoteId: string, params: SalesReceiptQuoteConversionParams, idempotencyKey?: string | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `SalesReceiptQuoteConversionParams` | Yes |  |\n| `idempotencyKey` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "convertToSalesReceipt"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

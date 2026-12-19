@@ -1,0 +1,179 @@
+{
+  "batchId": "docs-core-sdk-core-subscriptions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/subscriptions",
+      "kind": "sdk-resource",
+      "title": "Subscriptions",
+      "summary": "The subscriptions resource of the 876 Core platform SDK, with 3 methods.",
+      "fields": {
+        "name": "subscriptions",
+        "package": "@876/core",
+        "methods": [
+          "subscriptions.list",
+          "subscriptions.retrieve",
+          "subscriptions.create"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`subscriptions` is a resource of `@876/core`. Call its methods on the client as `client.subscriptions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `subscriptions.list`\n- `subscriptions.retrieve`\n- `subscriptions.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/subscriptions.list",
+      "kind": "sdk-method",
+      "title": "List subscriptions",
+      "summary": "List subscriptions with subscriptions.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.list",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.list(orgId: string): Promise<LookupResult<PlatformSubscription[]>>",
+        "returns": {
+          "type": "LookupResult<PlatformSubscription[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.list(orgId: string): Promise<LookupResult<PlatformSubscription[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformSubscription[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/subscriptions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a subscription",
+      "summary": "Retrieve a subscription with subscriptions.retrieve in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.retrieve",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.retrieve(params: { organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }): Promise<LookupResult<PlatformSubscription>>",
+        "returns": {
+          "type": "LookupResult<PlatformSubscription>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.retrieve(params: { organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }): Promise<LookupResult<PlatformSubscription>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ organizationId: string; appId: string; } \\| { organizationId: string; appSlug: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformSubscription>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/subscriptions.create",
+      "kind": "sdk-method",
+      "title": "Create a subscription",
+      "summary": "Create a subscription with subscriptions.create in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.create",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ appId?: string | undefined; appSlug?: string | undefined; priceId?: string | undefined; requireFinance?: \"embedded\" | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.create(orgId: string, params: { appId?: string | undefined; appSlug?: string | undefined; priceId?: string | undefined; requireFinance?: \"embedded\" | undefined; }): Promise<LookupResult<PlatformSubscription>>",
+        "returns": {
+          "type": "LookupResult<PlatformSubscription>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.create(orgId: string, params: { appId?: string | undefined; appSlug?: string | undefined; priceId?: string | undefined; requireFinance?: \"embedded\" | undefined; }): Promise<LookupResult<PlatformSubscription>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `{ appId?: string \\| undefined; appSlug?: string \\| undefined; priceId?: string \\| undefined; requireFinance?: \"embedded\" \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformSubscription>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/orgs.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "batchId": "docs-core-sdk-core-countries",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/countries",
+      "kind": "sdk-resource",
+      "title": "Countries",
+      "summary": "The countries resource of the 876 Core platform SDK, with 1 method.",
+      "fields": {
+        "name": "countries",
+        "package": "@876/core",
+        "methods": [
+          "countries.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`countries` is a resource of `@876/core`. Call its methods on the client as `client.countries.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `countries.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "countries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/countries.list",
+      "kind": "sdk-method",
+      "title": "List countries",
+      "summary": "List countries with countries.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "countries",
+        "qualifiedName": "countries.list",
+        "parameters": [],
+        "signature": "countries.list(): Promise<LookupResult<PlatformCountry[]>>",
+        "returns": {
+          "type": "LookupResult<PlatformCountry[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncountries.list(): Promise<LookupResult<PlatformCountry[]>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformCountry[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

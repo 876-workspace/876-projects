@@ -1,0 +1,427 @@
+{
+  "batchId": "docs-sto-api-usage",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/admin/metrics/query",
+      "kind": "endpoint",
+      "title": "Query storage metrics",
+      "summary": "Answers storage usage metrics for every organization, or one when organizationId is given.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/admin/metrics/query",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "responses": {
+          "200": {
+            "type": "object"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/admin/metrics/query\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/metrics/router.py",
+          "symbol": "query_metrics"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/usage",
+      "kind": "endpoint",
+      "title": "List storage usage by subject",
+      "summary": "Returns consumption per quota subject, sortable by absolute or proportional use and filterable by how close each subject is to its limit.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/usage",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "\"used_desc\" | \"used_asc\" | \"percent_desc\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "usage_status",
+            "in": "query",
+            "type": "\"all\" | \"ok\" | \"near_limit\" | \"over_limit\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "organization_only",
+            "in": "query",
+            "type": "boolean",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "organization_ids",
+            "in": "query",
+            "type": "OrganizationId[] | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/StorageQuotaUsageResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/usage\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `sort` | query | `\"used_desc\" \\| \"used_asc\" \\| \"percent_desc\"` | No |  |\n| `usage_status` | query | `\"all\" \\| \"ok\" \\| \"near_limit\" \\| \"over_limit\"` | No |  |\n| `limit` | query | `integer` | No |  |\n| `organization_only` | query | `boolean` | No |  |\n| `organization_ids` | query | `OrganizationId[] \\| null` | No |  |\n| `starting_after` | query | `string \\| null` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 400 | `ErrorEnvelope` | Invalid sort or status filter. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "list_usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/usage/{organization_id}/members",
+      "kind": "endpoint",
+      "title": "List per-member usage for an organization",
+      "summary": "Returns owned bytes, which count against a member's cap, separately from uploaded bytes, which are attribution only and may include organization-owned files.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/usage/{organization_id}/members",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/StorageMemberUsageResponse"
+            }
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/usage/{organization_id}/members\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "list_member_usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/usage/{organization_id}/purposes",
+      "kind": "endpoint",
+      "title": "List an organization's usage by purpose",
+      "summary": "Ready, undeleted files that count toward the organization, grouped by purpose and owning app, largest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/usage/{organization_id}/purposes",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/PurposeUsageResponse"
+            }
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/usage/{organization_id}/purposes\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/metrics/router.py",
+          "symbol": "list_purpose_usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/usage/organizations",
+      "kind": "endpoint",
+      "title": "List storage usage by organization",
+      "summary": "Operator view of every organization holding ready files, in id order, each with the same purpose and app breakdown as the organization endpoint.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/usage/organizations",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/OrganizationUsageResponse"
+            }
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/usage/organizations\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `limit` | query | `integer` | No |  |\n| `starting_after` | query | `string \\| null` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/usage/organizations.py",
+          "symbol": "list_organization_usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/admin/usage/recompute",
+      "kind": "endpoint",
+      "title": "Recompute usage counters",
+      "summary": "Re-derives counters from the files and sessions themselves.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/admin/usage/recompute",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/UsageRecomputeRequest"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/UsageRecomputeResultResponse"
+            }
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/admin/usage/recompute\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `subject_type` | `QuotaSubjectType \\| null` | No | Subject type to recompute. |\n| `subject_id` | `string \\| null` | No | Subject identifier to recompute. |\n| `all` | `boolean` | No | Recompute the least recently verified subjects instead. |\n| `limit` | `integer` | No | Maximum subjects to recompute when 'all' is set. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 400 | `ErrorEnvelope` | Neither a subject nor 'all' was given. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/usage/router.py",
+          "symbol": "recompute_usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/organizations/{organization_id}/usage",
+      "kind": "endpoint",
+      "title": "Retrieve an organization's storage usage",
+      "summary": "Returns the quota counters with exempt bytes separated, and the organization's ready files grouped by purpose and by owning app.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/{organization_id}/usage",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/OrganizationUsageResponse"
+          },
+          "403": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/forbidden"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/{organization_id}/usage\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `OrganizationUsageResponse` | Successful response |\n| 403 | `ErrorEnvelope` | The caller did not assert this organization. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/forbidden`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/usage/organizations.py",
+          "symbol": "retrieve_organization_usage"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

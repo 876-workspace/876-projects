@@ -123,6 +123,7 @@ import {
 import { commandGuidance } from './guidance-archive.js'
 import { commandKnowledge } from './knowledge-sync.js'
 import { commandSoftware } from './software-sync.js'
+import { commandDocs } from './docs-commands.js'
 import { recordCommitCommand } from './commits.js'
 import {
   plansCollectionCommand,
@@ -483,7 +484,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -491,6 +492,7 @@ function usage(out: CliOutput): number {
     '       eight76 offline sync [<localExecutionId> --parent <executionId>]'
   )
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
+  out.log('       eight76 docs <list|search|reference|errors|coverage|check> [--project <key>] [--json]')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
   out.log(
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
@@ -2569,6 +2571,12 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'docs') {
+    return commandDocs(
+      [command, ...rest].filter((a): a is string => a !== undefined),
+      { env, out }
     )
   }
   if (group === 'commits') {

@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-proj-sdk-calendar",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/calendar",
+      "kind": "sdk-resource",
+      "title": "Calendar",
+      "summary": "The calendar resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "calendar",
+        "package": "@876/projects",
+        "methods": [
+          "calendar.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`calendar` is a resource of `@876/projects`. Call its methods on the client as `client.calendar.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `calendar.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "calendar"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/calendar.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a calendar",
+      "summary": "Retrieve a calendar with calendar.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "calendar",
+        "qualifiedName": "calendar.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetCalendarQuery & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendar.retrieve(organizationId: string, query: GetCalendarQuery & RequestOptions): Promise<Result<{ object: \"calendar\"; entries: { object: \"calendar-entry\"; kind: \"goal\" | \"project\" | \"event\" | \"work-item\" | \"meeting\"; id: string; occurrenceStart: number; occurrenceEnd: number | null; allDay: boolean; title: string; projectId: string; issueIdentifier?: string | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"calendar\"; entries: { object: \"calendar-entry\"; kind: \"goal\" | \"project\" | \"event\" | \"work-item\" | \"meeting\"; id: string; occurrenceStart: number; occurrenceEnd: number | null; allDay: boolean; title: string; projectId: string; issueIdentifier?: string | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendar.retrieve(organizationId: string, query: GetCalendarQuery & RequestOptions): Promise<Result<{ object: \"calendar\"; entries: { object: \"calendar-entry\"; kind: \"goal\" | \"project\" | \"event\" | \"work-item\" | \"meeting\"; id: string; occurrenceStart: number; occurrenceEnd: number | null; allDay: boolean; title: string; projectId: string; issueIdentifier?: string | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `GetCalendarQuery & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"calendar\"; entries: { object: \"calendar-entry\"; kind: \"goal\" | \"project\" | \"event\" | \"work-item\" | \"meeting\"; id: string; occurrenceStart: number; occurrenceEnd: number | null; allDay: boolean; title: string; projectId: string; issueIdentifier?: string | undefined; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/calendar.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

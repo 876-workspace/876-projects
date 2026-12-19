@@ -1,0 +1,398 @@
+{
+  "batchId": "docs-proj-sdk-reviews",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/reviews",
+      "kind": "sdk-resource",
+      "title": "Reviews",
+      "summary": "The reviews resource of the 876 Projects SDK, with 6 methods.",
+      "fields": {
+        "name": "reviews",
+        "package": "@876/projects",
+        "methods": [
+          "reviews.quality",
+          "reviews.patterns",
+          "reviews.unreviewed",
+          "reviews.machineScan",
+          "reviews.submit",
+          "reviews.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reviews` is a resource of `@876/projects`. Call its methods on the client as `client.reviews.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reviews.quality`\n- `reviews.patterns`\n- `reviews.unreviewed`\n- `reviews.machineScan`\n- `reviews.submit`\n- `reviews.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "reviews"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.quality",
+      "kind": "sdk-method",
+      "title": "Quality reviews",
+      "summary": "Quality reviews with reviews.quality in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.quality",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ since?: string | undefined; until?: string | undefined; project?: string | undefined; briefSize?: string | undefined; briefKind?: string | undefined; harness?: string | undefined; model?: string | undefined; effort?: string | undefined; guidance?: string | undefined; role?: \"originating\" | \"correcting\" | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.quality(org: string, query?: { since?: string | undefined; until?: string | undefined; project?: string | undefined; briefSize?: string | undefined; briefKind?: string | undefined; harness?: string | undefined; model?: string | undefined; effort?: string | undefined; guidance?: string | undefined; role?: \"originating\" | \"correcting\" | undefined; }, options?: RequestOptions): Promise<Result<{ role: \"originating\" | \"correcting\"; groups: { modelKey: string | null; modelFamily: string | null; harnessKey: string | null; effort: string | null; sampleSize: number; executions: number; reviewed: number; unreviewed: number; reviewCoverage: number | null; reviewers: { human: number; agent: number; }; firstPassAccepted: number; firstPassReviewed: number; firstPassRate: number | null; findings: number; findingsPerReviewed: number | null; escapedFindings: number; acceptedExecutions: number; escapeRate: number | null; findingsBySeverity: Record<string, number>; findingsByCategory: Record<string, number>; excludedFindings: { brief_ambiguity: number; environment: number; preexisting: number; review_error: number; unknown: number; }; reworkExecutions: number; repairAttempts: number; repairVerified: number; repairRate: number | null; byWork: { implementation: number; corrective: number; review: number; }; usage: { firstAttempt: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; corrections: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; }; byGuidanceRevision?: Record<string, { executions: number; reviewed: number; firstPassRate: number | null; findings: number; }> | undefined; }[]; notes: string[]; }>>",
+        "returns": {
+          "type": "Result<{ role: \"originating\" | \"correcting\"; groups: { modelKey: string | null; modelFamily: string | null; harnessKey: string | null; effort: string | null; sampleSize: number; executions: number; reviewed: number; unreviewed: number; reviewCoverage: number | null; reviewers: { human: number; agent: number; }; firstPassAccepted: number; firstPassReviewed: number; firstPassRate: number | null; findings: number; findingsPerReviewed: number | null; escapedFindings: number; acceptedExecutions: number; escapeRate: number | null; findingsBySeverity: Record<string, number>; findingsByCategory: Record<string, number>; excludedFindings: { brief_ambiguity: number; environment: number; preexisting: number; review_error: number; unknown: number; }; reworkExecutions: number; repairAttempts: number; repairVerified: number; repairRate: number | null; byWork: { implementation: number; corrective: number; review: number; }; usage: { firstAttempt: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; corrections: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; }; byGuidanceRevision?: Record<string, { executions: number; reviewed: number; firstPassRate: number | null; findings: number; }> | undefined; }[]; notes: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.quality(org: string, query?: { since?: string | undefined; until?: string | undefined; project?: string | undefined; briefSize?: string | undefined; briefKind?: string | undefined; harness?: string | undefined; model?: string | undefined; effort?: string | undefined; guidance?: string | undefined; role?: \"originating\" | \"correcting\" | undefined; }, options?: RequestOptions): Promise<Result<{ role: \"originating\" | \"correcting\"; groups: { modelKey: string | null; modelFamily: string | null; harnessKey: string | null; effort: string | null; sampleSize: number; executions: number; reviewed: number; unreviewed: number; reviewCoverage: number | null; reviewers: { human: number; agent: number; }; firstPassAccepted: number; firstPassReviewed: number; firstPassRate: number | null; findings: number; findingsPerReviewed: number | null; escapedFindings: number; acceptedExecutions: number; escapeRate: number | null; findingsBySeverity: Record<string, number>; findingsByCategory: Record<string, number>; excludedFindings: { brief_ambiguity: number; environment: number; preexisting: number; review_error: number; unknown: number; }; reworkExecutions: number; repairAttempts: number; repairVerified: number; repairRate: number | null; byWork: { implementation: number; corrective: number; review: number; }; usage: { firstAttempt: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; corrections: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; }; byGuidanceRevision?: Record<string, { executions: number; reviewed: number; firstPassRate: number | null; findings: number; }> | undefined; }[]; notes: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `query` | `{ since?: string \\| undefined; until?: string \\| undefined; project?: string \\| undefined; briefSize?: string \\| undefined; briefKind?: string \\| undefined; harness?: string \\| undefined; model?: string \\| undefined; effort?: string \\| undefined; guidance?: string \\| undefined; role?: \"originating\" \\| \"correcting\" \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ role: \"originating\" | \"correcting\"; groups: { modelKey: string | null; modelFamily: string | null; harnessKey: string | null; effort: string | null; sampleSize: number; executions: number; reviewed: number; unreviewed: number; reviewCoverage: number | null; reviewers: { human: number; agent: number; }; firstPassAccepted: number; firstPassReviewed: number; firstPassRate: number | null; findings: number; findingsPerReviewed: number | null; escapedFindings: number; acceptedExecutions: number; escapeRate: number | null; findingsBySeverity: Record<string, number>; findingsByCategory: Record<string, number>; excludedFindings: { brief_ambiguity: number; environment: number; preexisting: number; review_error: number; unknown: number; }; reworkExecutions: number; repairAttempts: number; repairVerified: number; repairRate: number | null; byWork: { implementation: number; corrective: number; review: number; }; usage: { firstAttempt: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; corrections: { measured: boolean; inputTokens: number | null; outputTokens: number | null; calculatedCost: number | null; } | null; }; byGuidanceRevision?: Record<string, { executions: number; reviewed: number; firstPassRate: number | null; findings: number; }> | undefined; }[]; notes: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "quality"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.patterns",
+      "kind": "sdk-method",
+      "title": "Patterns reviews",
+      "summary": "Patterns reviews with reviews.patterns in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.patterns",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "FindingPatternsQuery",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.patterns(org: string, query?: FindingPatternsQuery, options?: RequestOptions): Promise<Result<{ patterns: { category: string; modelFamily: string; count: number; briefs: number; findingIds: string[]; firstSeen: number; lastSeen: number; suggestion: string | null; }[]; }>>",
+        "returns": {
+          "type": "Result<{ patterns: { category: string; modelFamily: string; count: number; briefs: number; findingIds: string[]; firstSeen: number; lastSeen: number; suggestion: string | null; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.patterns(org: string, query?: FindingPatternsQuery, options?: RequestOptions): Promise<Result<{ patterns: { category: string; modelFamily: string; count: number; briefs: number; findingIds: string[]; firstSeen: number; lastSeen: number; suggestion: string | null; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `query` | `FindingPatternsQuery` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ patterns: { category: string; modelFamily: string; count: number; briefs: number; findingIds: string[]; firstSeen: number; lastSeen: number; suggestion: string | null; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "patterns"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.unreviewed",
+      "kind": "sdk-method",
+      "title": "Unreviewed reviews",
+      "summary": "Unreviewed reviews with reviews.unreviewed in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.unreviewed",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ project?: string | undefined; since?: string | undefined; role?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.unreviewed(org: string, query?: { project?: string | undefined; since?: string | undefined; role?: string | undefined; }, options?: RequestOptions): Promise<Result<{ items: { executionId: string; briefId: string | null; role: string; modelKey: string | null; harnessKey: string | null; effort: string | null; createdAt: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ items: { executionId: string; briefId: string | null; role: string; modelKey: string | null; harnessKey: string | null; effort: string | null; createdAt: number; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.unreviewed(org: string, query?: { project?: string | undefined; since?: string | undefined; role?: string | undefined; }, options?: RequestOptions): Promise<Result<{ items: { executionId: string; briefId: string | null; role: string; modelKey: string | null; harnessKey: string | null; effort: string | null; createdAt: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `query` | `{ project?: string \\| undefined; since?: string \\| undefined; role?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ items: { executionId: string; briefId: string | null; role: string; modelKey: string | null; harnessKey: string | null; effort: string | null; createdAt: number; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "unreviewed"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.machineScan",
+      "kind": "sdk-method",
+      "title": "Machine scan",
+      "summary": "Machine scan with reviews.machineScan in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.machineScan",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "executionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.machineScan(org: string, executionId: string, options?: RequestOptions): Promise<Result<{ created: number; skipped: number; reviewId: string | null; }>>",
+        "returns": {
+          "type": "Result<{ created: number; skipped: number; reviewId: string | null; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/POST /v1/organizations/:organizationId/executions/:id/machine-scan",
+        "errors": [
+          {
+            "code": "projects/delivery-disabled"
+          },
+          {
+            "code": "projects/execution-not-found"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.machineScan(org: string, executionId: string, options?: RequestOptions): Promise<Result<{ created: number; skipped: number; reviewId: string | null; }>>\n```\n\nCalls the `POST /v1/organizations/:organizationId/executions/:id/machine-scan` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `executionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ created: number; skipped: number; reviewId: string | null; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "machineScan"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.submit",
+      "kind": "sdk-method",
+      "title": "Submit reviews",
+      "summary": "Submit reviews with reviews.submit in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.submit",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ execution: string; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summary: string; criteria: string[]; verificationIds: string[]; findings: { title: string; description: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; requirement?: string | undefined; }[]; reviewedRevision?: string | null | undefined; sourceRef?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ReviewActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.submit(org: string, input: { execution: string; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summary: string; criteria: string[]; verificationIds: string[]; findings: { title: string; description: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; requirement?: string | undefined; }[]; reviewedRevision?: string | null | undefined; sourceRef?: string | null | undefined; }, options?: ReviewActorOptions): Promise<Result<{ review: { id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }; findings: { id: string; tenantId: string; reviewId: string; executionId: string; briefId: string | null; position: number; label: string; title: string; descriptionMarkdown: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; status: \"open\" | \"addressed\" | \"verified\" | \"dismissed\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; criterionId: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; escaped: boolean; linkedIssueId: string | null; dismissReason: \"duplicate\" | \"review_error\" | \"out_of_scope\" | \"accepted_risk\" | null; createdAt: number; updatedAt: number; remediations: { id: string; tenantId: string; findingId: string; correctionTaskId: string | null; executionId: string | null; verificationId: …",
+        "returns": {
+          "type": "Result<{ review: { id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }; findings: { id: string; tenantId: string; reviewId: string; executionId: string; briefId: string | null; position: number; label: string; title: string; descriptionMarkdown: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; status: \"open\" | \"addressed\" | \"verified\" | \"dismissed\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; criterionId: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; escaped: boolean; linkedIssueId: string | null; dismissReason: \"duplicate\" | \"review_error\" | \"out_of_scope\" | \"accepted_risk\" | null; createdAt: number; updatedAt: number; remediations: { id: string; tenantId: string; findingId: string; correctionTaskId: string | null; executionId: string | null; verificationId: string |…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.submit(org: string, input: { execution: string; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summary: string; criteria: string[]; verificationIds: string[]; findings: { title: string; description: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; requirement?: string | undefined; }[]; reviewedRevision?: string | null | undefined; sourceRef?: string | null | undefined; }, options?: ReviewActorOptions): Promise<Result<{ review: { id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }; findings: { id: string; tenantId: string; reviewId: string; executionId: string; briefId: string | null; position: number; label: string; title: string; descriptionMarkdown: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; status: \"open\" | \"addressed\" | \"verified\" | \"dismissed\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; criterionId: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; escaped: boolean; linkedIssueId: string | null; dismissReason: \"duplicate\" | \"review_error\" | \"out_of_scope\" | \"accepted_risk\" | null; createdAt: number; updatedAt: number; remediations: { id: string; tenantId: string; findingId: string; correctionTaskId: string | null; executionId: string | null; verificationId: …\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `input` | `{ execution: string; verdict: \"accepted\" \\| \"blocked\" \\| \"changes_requested\" \\| \"inconclusive\"; summary: string; criteria: string[]; verificationIds: string[]; findings: { title: string; description: string; category: \"security\" \\| \"incorrect-implementation\" \\| \"missing-requirement\" \\| \"missing-test\" \\| \"regression\" \\| \"contract-violation\" \\| \"scope-violation\" \\| \"missing-docs\" \\| \"wrong-assumption\" \\| \"environment\" \\| \"maintainability\"; severity: \"critical\" \\| \"major\" \\| \"minor\" \\| \"suggestion\"; cause: \"unknown\" \\| \"implementation\" \\| \"environment\" \\| \"brief_ambiguity\" \\| \"preexisting\" \\| \"review_error\"; attribution: \"unknown\" \\| \"confirmed\" \\| \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number \\| undefined; endLine?: number \\| undefined; revision?: string \\| undefined; } \\| { kind: \"revision\"; sha: string; } \\| { kind: \"diff\"; baseRevision?: string \\| undefined; headRevision?: string \\| undefined; path?: string \\| undefined; } \\| { kind: \"verification\"; id: string; } \\| { kind: \"criterion\"; text: string; } \\| { kind: \"decision\"; id: string; } \\| { kind: \"note\"; text: string; })[]; requirement?: string \\| undefined; }[]; reviewedRevision?: string \\| null \\| undefined; sourceRef?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `ReviewActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ review: { id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }; findings: { id: string; tenantId: string; reviewId: string; executionId: string; briefId: string | null; position: number; label: string; title: string; descriptionMarkdown: string; category: \"security\" | \"incorrect-implementation\" | \"missing-requirement\" | \"missing-test\" | \"regression\" | \"contract-violation\" | \"scope-violation\" | \"missing-docs\" | \"wrong-assumption\" | \"environment\" | \"maintainability\"; severity: \"critical\" | \"major\" | \"minor\" | \"suggestion\"; status: \"open\" | \"addressed\" | \"verified\" | \"dismissed\"; cause: \"unknown\" | \"implementation\" | \"environment\" | \"brief_ambiguity\" | \"preexisting\" | \"review_error\"; attribution: \"unknown\" | \"confirmed\" | \"probable\"; evidence: ({ kind: \"file\"; path: string; startLine?: number | undefined; endLine?: number | undefined; revision?: string | undefined; } | { kind: \"revision\"; sha: string; } | { kind: \"diff\"; baseRevision?: string | undefined; headRevision?: string | undefined; path?: string | undefined; } | { kind: \"verification\"; id: string; } | { kind: \"criterion\"; text: string; } | { kind: \"decision\"; id: string; } | { kind: \"note\"; text: string; })[]; criterionId: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; escaped: boolean; linkedIssueId: string | null; dismissReason: \"duplicate\" | \"review_error\" | \"out_of_scope\" | \"accepted_risk\" | null; createdAt: number; updatedAt: number; remediations: { id: string; tenantId: string; findingId: string; correctionTaskId: string | null; executionId: string | null; verificationId: string |…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reviews.list",
+      "kind": "sdk-method",
+      "title": "List reviews",
+      "summary": "List reviews with reviews.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reviews",
+        "qualifiedName": "reviews.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ execution?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reviews.list(org: string, query?: { execution?: string | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }[]>>",
+        "returns": {
+          "type": "Result<{ id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreviews.list(org: string, query?: { execution?: string | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `query` | `{ execution?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; tenantId: string; executionId: string; sourceReportId: string | null; reviewerUserId: string | null; reviewerExecutionId: string | null; verdict: \"accepted\" | \"blocked\" | \"changes_requested\" | \"inconclusive\"; summaryMarkdown: string; reviewedRevision: string | null; reviewedCriteria: string[]; verificationIds: string[]; briefContentHash: string | null; provenance: \"machine\" | \"manual\" | \"imported\"; sourceRef: string | null; createdAt: number; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reviews.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

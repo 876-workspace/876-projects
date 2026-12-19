@@ -1,0 +1,455 @@
+{
+  "batchId": "docs-proj-sdk-engagements-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/engagements",
+      "kind": "sdk-resource",
+      "title": "Engagements",
+      "summary": "The engagements resource of the 876 Projects SDK, with 9 methods.",
+      "fields": {
+        "name": "engagements",
+        "package": "@876/projects",
+        "methods": [
+          "engagements.list",
+          "engagements.create",
+          "engagements.get",
+          "engagements.update",
+          "engagements.transition",
+          "engagements.getCloseReadiness",
+          "engagements.listProjects",
+          "engagements.linkProject",
+          "engagements.unlinkProject"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`engagements` is a resource of `@876/projects`. Call its methods on the client as `client.engagements.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `engagements.list`\n- `engagements.create`\n- `engagements.get`\n- `engagements.update`\n- `engagements.transition`\n- `engagements.getCloseReadiness`\n- `engagements.listProjects`\n- `engagements.linkProject`\n- `engagements.unlinkProject`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "engagements"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.list",
+      "kind": "sdk-method",
+      "title": "List engagements",
+      "summary": "List engagements with engagements.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListEngagementsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.list(organizationId: string, query?: ListEngagementsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.list(organizationId: string, query?: ListEngagementsInput | undefined, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListEngagementsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.create",
+      "kind": "sdk-method",
+      "title": "Create an engagement",
+      "summary": "Create an engagement with engagements.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateEngagementInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.create(organizationId: string, input: CreateEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.create(organizationId: string, input: CreateEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateEngagementInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.get",
+      "kind": "sdk-method",
+      "title": "Get an engagement",
+      "summary": "Get an engagement with engagements.get in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.get",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.get(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.get(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "get"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.update",
+      "kind": "sdk-method",
+      "title": "Update an engagement",
+      "summary": "Update an engagement with engagements.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateEngagementInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.update(organizationId: string, engagementId: string, input: UpdateEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.update(organizationId: string, engagementId: string, input: UpdateEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `UpdateEngagementInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.transition",
+      "kind": "sdk-method",
+      "title": "Transition engagements",
+      "summary": "Transition engagements with engagements.transition in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.transition",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "TransitionEngagementInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.transition(organizationId: string, engagementId: string, input: TransitionEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.transition(organizationId: string, engagementId: string, input: TransitionEngagementInput, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `TransitionEngagementInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement\"; id: string; tenantId: string; number: number; key: string; billingCustomerId: string; billingProjectId: string | null; name: string; type: \"support\" | \"build\" | \"enhancement\" | \"maintenance\" | \"consulting\" | \"discovery\"; status: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; ownerUserId: string; primaryContactId: string | null; startsAt: number | null; targetEndAt: number | null; completedAt: number | null; warrantyEndsAt: number | null; coverageNotes: string | null; customer: { id: string; name: string; companyName: string | null; email: string | null; phone: string | null; status: string; customerType: string; customerKind: string | null; defaultCurrency: string | null; primaryContact: { id: string; userId: string | null; salutation: string | null; firstName: string | null; lastName: string | null; email: string | null; workPhone: string | null; mobilePhone: string | null; isPrimary: boolean; } | null; } | null; projects: { object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }[]; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "transition"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.getCloseReadiness",
+      "kind": "sdk-method",
+      "title": "Get close readiness",
+      "summary": "Get close readiness with engagements.getCloseReadiness in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.getCloseReadiness",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.getCloseReadiness(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-close-readiness\"; engagementId: string; currentStatus: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; canClose: boolean; blockingReasons: { code: \"pending_requests\" | \"unaccepted_deliverables\" | \"incomplete_handover\" | \"invalid_status\"; message: string; count: number; }[]; pendingRequests: { id: string; number: number; subject: string | null; classification: string; }[]; unacceptedDeliverables: { id: string; name: string; status: string; }[]; incompleteRequiredHandoverItems: { id: string; category: string; title: string; status: string; }[]; handoverApproval: ApprovalDto | null; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.engagement-close-readiness\"; engagementId: string; currentStatus: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; canClose: boolean; blockingReasons: { code: \"pending_requests\" | \"unaccepted_deliverables\" | \"incomplete_handover\" | \"invalid_status\"; message: string; count: number; }[]; pendingRequests: { id: string; number: number; subject: string | null; classification: string; }[]; unacceptedDeliverables: { id: string; name: string; status: string; }[]; incompleteRequiredHandoverItems: { id: string; category: string; title: string; status: string; }[]; handoverApproval: ApprovalDto | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.getCloseReadiness(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.engagement-close-readiness\"; engagementId: string; currentStatus: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; canClose: boolean; blockingReasons: { code: \"pending_requests\" | \"unaccepted_deliverables\" | \"incomplete_handover\" | \"invalid_status\"; message: string; count: number; }[]; pendingRequests: { id: string; number: number; subject: string | null; classification: string; }[]; unacceptedDeliverables: { id: string; name: string; status: string; }[]; incompleteRequiredHandoverItems: { id: string; category: string; title: string; status: string; }[]; handoverApproval: ApprovalDto | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.engagement-close-readiness\"; engagementId: string; currentStatus: \"closed\" | \"inquiry\" | \"discovery\" | \"proposed\" | \"agreed\" | \"active\" | \"delivered\" | \"aftercare\" | \"cancelled\" | \"on_hold\"; canClose: boolean; blockingReasons: { code: \"pending_requests\" | \"unaccepted_deliverables\" | \"incomplete_handover\" | \"invalid_status\"; message: string; count: number; }[]; pendingRequests: { id: string; number: number; subject: string | null; classification: string; }[]; unacceptedDeliverables: { id: string; name: string; status: string; }[]; incompleteRequiredHandoverItems: { id: string; category: string; title: string; status: string; }[]; handoverApproval: ApprovalDto | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "getCloseReadiness"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/engagements.listProjects",
+      "kind": "sdk-method",
+      "title": "List projects",
+      "summary": "List projects with engagements.listProjects in the 876 Projects SDK.",
+      "fields": {
+        "resource": "engagements",
+        "qualifiedName": "engagements.listProjects",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "engagements.listProjects(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nengagements.listProjects(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<{ object: \"projects.engagement-project\"; tenantId: string; engagementId: string; projectId: string; role: \"primary\" | \"affected\"; project: { id: string; key: string; name: string; } | null; createdAt: number; }>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/engagements.ts",
+          "symbol": "listProjects"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

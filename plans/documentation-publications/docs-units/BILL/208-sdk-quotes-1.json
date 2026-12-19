@@ -1,0 +1,395 @@
+{
+  "batchId": "docs-bill-sdk-quotes-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/quotes",
+      "kind": "sdk-resource",
+      "title": "Quotes",
+      "summary": "The quotes resource of the 876 Billing SDK, with 20 methods.",
+      "fields": {
+        "name": "quotes",
+        "package": "@876/billing",
+        "methods": [
+          "quotes.clone",
+          "quotes.create",
+          "quotes.list",
+          "quotes.counts",
+          "quotes.viewFields",
+          "quotes.retrieve",
+          "quotes.update",
+          "quotes.delete",
+          "quotes.send",
+          "quotes.prepareEmail",
+          "quotes.sendEmail",
+          "quotes.accept",
+          "quotes.decline",
+          "quotes.cancel",
+          "quotes.expire",
+          "quotes.convertToInvoice",
+          "quotes.convertToSalesOrder",
+          "quotes.convertToSalesReceipt",
+          "quotes.getPreferences",
+          "quotes.updatePreferences"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`quotes` is a resource of `@876/billing`. Call its methods on the client as `client.quotes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `quotes.clone`\n- `quotes.create`\n- `quotes.list`\n- `quotes.counts`\n- `quotes.viewFields`\n- `quotes.retrieve`\n- `quotes.update`\n- `quotes.delete`\n- `quotes.send`\n- `quotes.prepareEmail`\n- `quotes.sendEmail`\n- `quotes.accept`\n- `quotes.decline`\n- `quotes.cancel`\n- `quotes.expire`\n- `quotes.convertToInvoice`\n- `quotes.convertToSalesOrder`\n- `quotes.convertToSalesReceipt`\n- `quotes.getPreferences`\n- `quotes.updatePreferences`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "quotes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.clone",
+      "kind": "sdk-method",
+      "title": "Clone quotes",
+      "summary": "Clone quotes with quotes.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.clone",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.clone(quoteId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.clone(quoteId: string, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.create",
+      "kind": "sdk-method",
+      "title": "Create a quote",
+      "summary": "Create a quote with quotes.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "QuoteCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.create(params: QuoteCreateParams, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.create(params: QuoteCreateParams, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `QuoteCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.list",
+      "kind": "sdk-method",
+      "title": "List quotes",
+      "summary": "List quotes with quotes.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "QuoteListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.list(params?: QuoteListParams, options?: RequestOptions | undefined): Promise<Result<List<Quote>>>",
+        "returns": {
+          "type": "Result<List<Quote>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.list(params?: QuoteListParams, options?: RequestOptions | undefined): Promise<Result<List<Quote>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `QuoteListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Quote>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.counts",
+      "kind": "sdk-method",
+      "title": "Counts quotes",
+      "summary": "Counts quotes with quotes.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<ResourceViewCountsParams, \"definition\">",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<ResourceViewCountsParams, \"definition\">` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with quotes.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.viewFields",
+        "parameters": [],
+        "signature": "quotes.viewFields(): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.viewFields(): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a quote",
+      "summary": "Retrieve a quote with quotes.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.retrieve",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.retrieve(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.retrieve(quoteId: string, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.update",
+      "kind": "sdk-method",
+      "title": "Update a quote",
+      "summary": "Update a quote with quotes.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.update",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "QuoteUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.update(quoteId: string, params: QuoteUpdateParams, options?: RequestOptions | undefined): Promise<Result<Quote>>",
+        "returns": {
+          "type": "Result<Quote>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.update(quoteId: string, params: QuoteUpdateParams, options?: RequestOptions | undefined): Promise<Result<Quote>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `QuoteUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Quote>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

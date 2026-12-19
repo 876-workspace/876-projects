@@ -1,0 +1,389 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invoices-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.issue",
+      "kind": "sdk-method",
+      "title": "Issue invoices",
+      "summary": "Issue invoices with invoices.issue in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.issue",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ autoApplyCredits?: boolean | undefined; creditOverride?: { reason: string; } | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "invoices.issue(invoiceId: string, params?: { autoApplyCredits?: boolean | undefined; creditOverride?: { reason: string; } | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.issue(invoiceId: string, params?: { autoApplyCredits?: boolean | undefined; creditOverride?: { reason: string; } | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `{ autoApplyCredits?: boolean \\| undefined; creditOverride?: { reason: string; } \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "issue"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.send",
+      "kind": "sdk-method",
+      "title": "Send invoices",
+      "summary": "Send invoices with invoices.send in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.send",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.send(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.send(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "send"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.markSent",
+      "kind": "sdk-method",
+      "title": "Mark sent",
+      "summary": "Mark sent with invoices.markSent in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.markSent",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.markSent(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.markSent(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "markSent"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.void",
+      "kind": "sdk-method",
+      "title": "Void invoices",
+      "summary": "Void invoices with invoices.void in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.void",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string | null",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.void(invoiceId: string, reason: string | null): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.void(invoiceId: string, reason: string | null): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `reason` | `string \\| null` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.writeOff",
+      "kind": "sdk-method",
+      "title": "Write off",
+      "summary": "Write off with invoices.writeOff in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.writeOff",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.writeOff(invoiceId: string, reason: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.writeOff(invoiceId: string, reason: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `reason` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "writeOff"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.applyCredits",
+      "kind": "sdk-method",
+      "title": "Apply credits",
+      "summary": "Apply credits with invoices.applyCredits in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.applyCredits",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.applyCredits(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.applyCredits(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "applyCredits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.clone",
+      "kind": "sdk-method",
+      "title": "Clone invoices",
+      "summary": "Clone invoices with invoices.clone in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.clone",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.clone(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.clone(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.makeRecurring",
+      "kind": "sdk-method",
+      "title": "Make recurring",
+      "summary": "Make recurring with invoices.makeRecurring in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.makeRecurring",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RecurringInvoiceFromInvoiceParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.makeRecurring(invoiceId: string, params: RecurringInvoiceFromInvoiceParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.makeRecurring(invoiceId: string, params: RecurringInvoiceFromInvoiceParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `RecurringInvoiceFromInvoiceParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "makeRecurring"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

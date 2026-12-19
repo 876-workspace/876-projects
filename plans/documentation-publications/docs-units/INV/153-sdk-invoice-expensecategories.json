@@ -1,0 +1,329 @@
+{
+  "batchId": "docs-inv-sdk-invoice-expensecategories",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/expenseCategories",
+      "kind": "sdk-resource",
+      "title": "Expense categories",
+      "summary": "The expenseCategories resource of the 876 Invoice SDK, with 6 methods.",
+      "fields": {
+        "name": "expenseCategories",
+        "package": "@876/invoice",
+        "methods": [
+          "expenseCategories.list",
+          "expenseCategories.retrieve",
+          "expenseCategories.create",
+          "expenseCategories.update",
+          "expenseCategories.activate",
+          "expenseCategories.deactivate"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`expenseCategories` is a resource of `@876/invoice`. Call its methods on the client as `client.expenseCategories.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `expenseCategories.list`\n- `expenseCategories.retrieve`\n- `expenseCategories.create`\n- `expenseCategories.update`\n- `expenseCategories.activate`\n- `expenseCategories.deactivate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "expenseCategories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.list",
+      "kind": "sdk-method",
+      "title": "List expense categories",
+      "summary": "List expense categories with expenseCategories.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCategoryListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.list(params?: ExpenseCategoryListParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.list(params?: ExpenseCategoryListParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCategoryListParams` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an expense category",
+      "summary": "Retrieve an expense category with expenseCategories.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.retrieve",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.retrieve(categoryId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.retrieve(categoryId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.create",
+      "kind": "sdk-method",
+      "title": "Create an expense category",
+      "summary": "Create an expense category with expenseCategories.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCategoryCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.create(params: ExpenseCategoryCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.create(params: ExpenseCategoryCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCategoryCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.update",
+      "kind": "sdk-method",
+      "title": "Update an expense category",
+      "summary": "Update an expense category with expenseCategories.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.update",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseCategoryUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.update(categoryId: string, params: ExpenseCategoryUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.update(categoryId: string, params: ExpenseCategoryUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `params` | `ExpenseCategoryUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.activate",
+      "kind": "sdk-method",
+      "title": "Activate expense categories",
+      "summary": "Activate expense categories with expenseCategories.activate in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.activate",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.activate(categoryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.activate(categoryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "activate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/expenseCategories.deactivate",
+      "kind": "sdk-method",
+      "title": "Deactivate expense categories",
+      "summary": "Deactivate expense categories with expenseCategories.deactivate in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.deactivate",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.deactivate(categoryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.deactivate(categoryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/expense-categories.ts",
+          "symbol": "deactivate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

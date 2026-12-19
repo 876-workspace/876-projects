@@ -1,0 +1,185 @@
+{
+  "batchId": "docs-core-sdk-account-datasharingconsents",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/dataSharingConsents",
+      "kind": "sdk-resource",
+      "title": "Data sharing consents",
+      "summary": "The dataSharingConsents resource of the 876 Core account SDK, with 3 methods.",
+      "fields": {
+        "name": "dataSharingConsents",
+        "package": "@876/account",
+        "methods": [
+          "dataSharingConsents.list",
+          "dataSharingConsents.create",
+          "dataSharingConsents.revoke"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`dataSharingConsents` is a resource of `@876/account`. Call its methods on the client as `client.dataSharingConsents.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `dataSharingConsents.list`\n- `dataSharingConsents.create`\n- `dataSharingConsents.revoke`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "dataSharingConsents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/dataSharingConsents.list",
+      "kind": "sdk-method",
+      "title": "List data sharing consents",
+      "summary": "List data sharing consents with dataSharingConsents.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "dataSharingConsents",
+        "qualifiedName": "dataSharingConsents.list",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "dataSharingConsents.list(requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndataSharingConsents.list(requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/data-sharing-consents.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/dataSharingConsents.create",
+      "kind": "sdk-method",
+      "title": "Create a data sharing consent",
+      "summary": "Create a data sharing consent with dataSharingConsents.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "dataSharingConsents",
+        "qualifiedName": "dataSharingConsents.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "dataSharingConsents.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndataSharingConsents.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.input<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/data-sharing-consents.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/dataSharingConsents.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke data sharing consents",
+      "summary": "Revoke data sharing consents with dataSharingConsents.revoke in the 876 Core account SDK.",
+      "fields": {
+        "resource": "dataSharingConsents",
+        "qualifiedName": "dataSharingConsents.revoke",
+        "parameters": [
+          {
+            "name": "consentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "dataSharingConsents.revoke(consentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndataSharingConsents.revoke(consentId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `consentId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/data-sharing-consents.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "batchId": "docs-proj-errors-projects-34",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/import-job-not-found",
+      "kind": "error",
+      "title": "Import job not found",
+      "summary": "The import job could not be found.",
+      "fields": {
+        "code": "projects/import-job-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/import-jobs/:id",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "GET /v1/organizations/:organizationId/import-jobs/:id/linear/people",
+          "PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId",
+          "GET /v1/organizations/:organizationId/import-jobs/:id/linear/report",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/resume",
+          "GET /v1/organizations/:organizationId/import-jobs/:id/rows"
+        ],
+        "status": 404,
+        "meaning": "The import job could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/import-jobs/:id.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by GET /v1/organizations/:organizationId/import-jobs/:id/linear/people.",
+          "Returned by PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId.",
+          "Returned by GET /v1/organizations/:organizationId/import-jobs/:id/linear/report.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/resume.",
+          "Returned by GET /v1/organizations/:organizationId/import-jobs/:id/rows."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/import-job-not-found` · HTTP 404\n\nThe import job could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/import-jobs/:id`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `GET /v1/organizations/:organizationId/import-jobs/:id/linear/people`\n- `PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId`\n- `GET /v1/organizations/:organizationId/import-jobs/:id/linear/report`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/resume`\n- `GET /v1/organizations/:organizationId/import-jobs/:id/rows`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/import-job-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/import-job-not-ready",
+      "kind": "error",
+      "title": "Import job not ready",
+      "summary": "The import job is not ready for that operation.",
+      "fields": {
+        "code": "projects/import-job-not-ready",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId",
+          "GET /v1/organizations/:organizationId/import-jobs/:id/linear/report",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/github",
+          "POST /v1/organizations/:organizationId/import-jobs/linear"
+        ],
+        "status": 409,
+        "meaning": "The import job is not ready for that operation.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId.",
+          "Returned by GET /v1/organizations/:organizationId/import-jobs/:id/linear/report.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/github.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/linear."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/import-job-not-ready` · HTTP 409\n\nThe import job is not ready for that operation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `PUT /v1/organizations/:organizationId/import-jobs/:id/linear/people/:linearId`\n- `GET /v1/organizations/:organizationId/import-jobs/:id/linear/report`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/github`\n- `POST /v1/organizations/:organizationId/import-jobs/linear`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/import-job-not-ready"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/import-parse-failed",
+      "kind": "error",
+      "title": "Import parse failed",
+      "summary": "The import payload could not be parsed.",
+      "fields": {
+        "code": "projects/import-parse-failed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs"
+        ],
+        "status": 422,
+        "meaning": "The import payload could not be parsed.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/import-parse-failed` · HTTP 422\n\nThe import payload could not be parsed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/import-parse-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/import-privacy-widened",
+      "kind": "error",
+      "title": "Import privacy widened",
+      "summary": "The import would give wider access than the source Linear Team allows.",
+      "fields": {
+        "code": "projects/import-privacy-widened",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit"
+        ],
+        "status": 409,
+        "meaning": "The import would give wider access than the source Linear Team allows.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/import-privacy-widened` · HTTP 409\n\nThe import would give wider access than the source Linear Team allows."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/import-privacy-widened"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/import-too-large",
+      "kind": "error",
+      "title": "Import too large",
+      "summary": "The import payload exceeds the 5 MB limit.",
+      "fields": {
+        "code": "projects/import-too-large",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs"
+        ],
+        "status": 413,
+        "meaning": "The import payload exceeds the 5 MB limit.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/import-too-large` · HTTP 413\n\nThe import payload exceeds the 5 MB limit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/import-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/initiative-depth-exceeded",
+      "kind": "error",
+      "title": "Initiative depth exceeded",
+      "summary": "Initiatives can be nested at most five levels deep.",
+      "fields": {
+        "code": "projects/initiative-depth-exceeded",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/initiatives",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent"
+        ],
+        "status": 422,
+        "meaning": "Initiatives can be nested at most five levels deep.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-depth-exceeded` · HTTP 422\n\nInitiatives can be nested at most five levels deep."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/initiatives`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-depth-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/initiative-not-found",
+      "kind": "error",
+      "title": "Initiative not found",
+      "summary": "Initiative not found.",
+      "fields": {
+        "code": "projects/initiative-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/initiatives",
+          "POST /v1/organizations/:organizationId/initiatives",
+          "DELETE /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "PATCH /v1/organizations/:organizationId/initiatives/:initiativeId",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId/activity",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId/children",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId/labels",
+          "PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId/projects",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects",
+          "DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "PUT /v1/organizations/:organizationId/initiatives/:initiativeId/projects/order",
+          "GET /v1/organizations/:organizationId/initiatives/:initiativeId/rollup",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/resources",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/resources",
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId",
+          "PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/updates",
+          "DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates/change-preview",
+          "GET /v1/organizations/:organizationId/initiatives/:projectId/updates/draft-context",
+          "GET /v1/organizations/:organizationId/projects/:projectId/resources",
+          "POST /v1/organizations/:organizationId/projects/:projectId/resources",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/updates",
+          "POST /v1/organizations/:organizationId/projects/:projectId/updates",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments",
+          "POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish"
+        ],
+        "status": 404,
+        "meaning": "Initiative not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/initiatives.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:initiativeId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId/activity.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId/children.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId/labels.",
+          "Returned by PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId/projects.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects.",
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by PUT /v1/organizations/:organizationId/initiatives/:initiativeId/projects/order.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:initiativeId/rollup.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/resources.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/resources.",
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/updates.",
+          "Returned by DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates/change-preview.",
+          "Returned by GET /v1/organizations/:organizationId/initiatives/:projectId/updates/draft-context.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/resources.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/resources.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/updates.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/updates.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-not-found` · HTTP 404\n\nInitiative not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "43 endpoints return it, among them:\n- `GET /v1/organizations/:organizationId/initiatives`\n- `POST /v1/organizations/:organizationId/initiatives`\n- `DELETE /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `PATCH /v1/organizations/:organizationId/initiatives/:initiativeId`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId/activity`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId/children`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId/labels`\n- `PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId/projects`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects`\n- `DELETE /v1/organizations/:organizationId/initiatives/:initiativeId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `PUT /v1/organizations/:organizationId/initiatives/:initiativeId/projects/order`\n- `GET /v1/organizations/:organizationId/initiatives/:initiativeId/rollup`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/resources`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/resources`\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId`\n- `PATCH /v1/organizations/:organizationId/initiatives/:projectId/resources/:pinId`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/updates`\n- `DELETE /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `PATCH /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/comments`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/updates/:updateId/publish`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates/change-preview`\n- `GET /v1/organizations/:organizationId/initiatives/:projectId/updates/draft-context`\n- `GET /v1/organizations/:organizationId/projects/:projectId/resources`\n- `POST /v1/organizations/:organizationId/projects/:projectId/resources`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/resources/:pinId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/resources/:pinId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/updates`\n- `POST /v1/organizations/:organizationId/projects/:projectId/updates`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/updates/:updateId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/comments`\n- `POST /v1/organizations/:organizationId/projects/:projectId/updates/:updateId/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/initiative-parent-cycle",
+      "kind": "error",
+      "title": "Initiative parent cycle",
+      "summary": "An initiative cannot be moved under itself or its descendants.",
+      "fields": {
+        "code": "projects/initiative-parent-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/initiatives",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent"
+        ],
+        "status": 409,
+        "meaning": "An initiative cannot be moved under itself or its descendants.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/initiatives.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/initiative-parent-cycle` · HTTP 409\n\nAn initiative cannot be moved under itself or its descendants."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/initiatives`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/parent`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/initiative-parent-cycle"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

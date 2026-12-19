@@ -1,0 +1,107 @@
+{
+  "batchId": "docs-bill-sdk-projects-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/projects.fixedItems",
+      "kind": "sdk-method",
+      "title": "Fixed items",
+      "summary": "Fixed items with projects.fixedItems in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.fixedItems",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.fixedItems(id: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectFixedItem>>>",
+        "returns": {
+          "type": "Result<List<BillingProjectFixedItem>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.fixedItems(id: string, options?: RequestOptions | undefined): Promise<Result<List<BillingProjectFixedItem>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingProjectFixedItem>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "fixedItems"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.profitability",
+      "kind": "sdk-method",
+      "title": "Profitability projects",
+      "summary": "Profitability projects with projects.profitability in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.profitability",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.profitability(id: string, options?: RequestOptions | undefined): Promise<Result<BillingProjectProfitability>>",
+        "returns": {
+          "type": "Result<BillingProjectProfitability>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.profitability(id: string, options?: RequestOptions | undefined): Promise<Result<BillingProjectProfitability>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProjectProfitability>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "profitability"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "batchId": "docs-inv-sdk-invoice-reminders-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.prepareEmail",
+      "kind": "sdk-method",
+      "title": "Prepare email",
+      "summary": "Prepare email with reminders.prepareEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.prepareEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.prepareEmail(invoiceId: string, params?: DocumentEmailPrepareParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.prepareEmail(invoiceId: string, params?: DocumentEmailPrepareParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "prepareEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.sendEmail",
+      "kind": "sdk-method",
+      "title": "Send email",
+      "summary": "Send email with reminders.sendEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.sendEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.sendEmail(invoiceId: string, params: DocumentEmailSendParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.sendEmail(invoiceId: string, params: DocumentEmailSendParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "sendEmail"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

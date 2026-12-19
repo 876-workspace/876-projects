@@ -1,0 +1,145 @@
+{
+  "batchId": "docs-core-api-api-keys-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /api-keys/:id/usage",
+      "kind": "endpoint",
+      "title": "Read API key usage",
+      "summary": "Read API key usage through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/api-keys/:id/usage",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "schema.usageListSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.api-keys.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api-keys/:id/usage\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.api-keys.read`.\n\nThe query is validated by `schema.usageQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `schema.usageListSchema` | Daily API key usage. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/api-keys/api-keys.routes.ts",
+          "symbol": "GET /api-keys/:id/usage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /api-keys/view-counts",
+      "kind": "endpoint",
+      "title": "Count API credential views",
+      "summary": "Count API credential views through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/api-keys/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.api-keys.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api-keys/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.api-keys.read`.\n\nThe query is validated by `schema.apiKeyViewCountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Counts per view. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/api-keys/api-keys.routes.ts",
+          "symbol": "GET /api-keys/view-counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /api-keys/view-fields",
+      "kind": "endpoint",
+      "title": "List API credential view fields",
+      "summary": "List API credential view fields through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/api-keys/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.api-keys.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api-keys/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.api-keys.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | API credential view fields returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/api-keys/api-keys.routes.ts",
+          "symbol": "GET /api-keys/view-fields"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

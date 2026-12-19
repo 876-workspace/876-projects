@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-provider-4",
+  "units": [
+    {
+      "unitKey": "error:apps/api/provider/unsupported-response-type",
+      "kind": "error",
+      "title": "Unsupported response type",
+      "summary": "The OAuth response type is not supported.",
+      "fields": {
+        "code": "provider/unsupported-response-type",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The OAuth response type is not supported.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/unsupported-response-type` · HTTP 400\n\nThe OAuth response type is not supported."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/unsupported-response-type"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

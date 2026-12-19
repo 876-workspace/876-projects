@@ -1,0 +1,157 @@
+{
+  "batchId": "docs-proj-sdk-renewals",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/renewals",
+      "kind": "sdk-resource",
+      "title": "Renewals",
+      "summary": "The renewals resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "renewals",
+        "package": "@876/projects",
+        "methods": [
+          "renewals.list",
+          "renewals.listForEngagement"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`renewals` is a resource of `@876/projects`. Call its methods on the client as `client.renewals.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `renewals.list`\n- `renewals.listForEngagement`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "renewals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/renewals.list",
+      "kind": "sdk-method",
+      "title": "List renewals",
+      "summary": "List renewals with renewals.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "renewals",
+        "qualifiedName": "renewals.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListRenewalsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "renewals.list(organizationId: string, query?: ListRenewalsInput | undefined, options?: RequestOptions): Promise<Result<RenewalsListResponse>>",
+        "returns": {
+          "type": "Result<RenewalsListResponse>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrenewals.list(organizationId: string, query?: ListRenewalsInput | undefined, options?: RequestOptions): Promise<Result<RenewalsListResponse>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListRenewalsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RenewalsListResponse>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/renewals.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/renewals.listForEngagement",
+      "kind": "sdk-method",
+      "title": "List for engagement",
+      "summary": "List for engagement with renewals.listForEngagement in the 876 Projects SDK.",
+      "fields": {
+        "resource": "renewals",
+        "qualifiedName": "renewals.listForEngagement",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListEngagementRenewalsInput | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "renewals.listForEngagement(organizationId: string, engagementId: string, query?: ListEngagementRenewalsInput | undefined, options?: RequestOptions): Promise<Result<RenewalsListResponse>>",
+        "returns": {
+          "type": "Result<RenewalsListResponse>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrenewals.listForEngagement(organizationId: string, engagementId: string, query?: ListEngagementRenewalsInput | undefined, options?: RequestOptions): Promise<Result<RenewalsListResponse>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `query` | `ListEngagementRenewalsInput \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RenewalsListResponse>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/renewals.ts",
+          "symbol": "listForEngagement"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

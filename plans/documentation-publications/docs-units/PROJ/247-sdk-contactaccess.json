@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-proj-sdk-contactaccess",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/contactAccess",
+      "kind": "sdk-resource",
+      "title": "Contact access",
+      "summary": "The contactAccess resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "contactAccess",
+        "package": "@876/projects",
+        "methods": [
+          "contactAccess.list",
+          "contactAccess.invite",
+          "contactAccess.update",
+          "contactAccess.revoke",
+          "contactAccess.sendLink"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`contactAccess` is a resource of `@876/projects`. Call its methods on the client as `client.contactAccess.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `contactAccess.list`\n- `contactAccess.invite`\n- `contactAccess.update`\n- `contactAccess.revoke`\n- `contactAccess.sendLink`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "contactAccess"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactAccess.list",
+      "kind": "sdk-method",
+      "title": "List contact access",
+      "summary": "List contact access with contactAccess.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactAccess",
+        "qualifiedName": "contactAccess.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListContactAccessInput",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactAccess.list(org: string, query?: ListContactAccessInput, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>>",
+        "returns": {
+          "type": "Result<CustomersListEnvelope<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactAccess.list(org: string, query?: ListContactAccessInput, options?: RequestOptions): Promise<Result<CustomersListEnvelope<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `query` | `ListContactAccessInput` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomersListEnvelope<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-access.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactAccess.invite",
+      "kind": "sdk-method",
+      "title": "Invite contact access",
+      "summary": "Invite contact access with contactAccess.invite in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactAccess",
+        "qualifiedName": "contactAccess.invite",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "InviteContactAccessInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { actorUserId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactAccess.invite(org: string, input: InviteContactAccessInput, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ access: { object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }; linkSent: boolean; }>>",
+        "returns": {
+          "type": "Result<{ access: { object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }; linkSent: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactAccess.invite(org: string, input: InviteContactAccessInput, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ access: { object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }; linkSent: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `input` | `InviteContactAccessInput` | Yes |  |\n| `options` | `RequestOptions & { actorUserId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ access: { object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }; linkSent: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-access.ts",
+          "symbol": "invite"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactAccess.update",
+      "kind": "sdk-method",
+      "title": "Update a contact access",
+      "summary": "Update a contact access with contactAccess.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactAccess",
+        "qualifiedName": "contactAccess.update",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateContactAccessInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { actorUserId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactAccess.update(org: string, id: string, input: UpdateContactAccessInput, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactAccess.update(org: string, id: string, input: UpdateContactAccessInput, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateContactAccessInput` | Yes |  |\n| `options` | `RequestOptions & { actorUserId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-access.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactAccess.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke contact access",
+      "summary": "Revoke contact access with contactAccess.revoke in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactAccess",
+        "qualifiedName": "contactAccess.revoke",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { actorUserId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactAccess.revoke(org: string, id: string, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactAccess.revoke(org: string, id: string, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions & { actorUserId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.contact-access\"; id: string; contactId: string; billingCustomerId: string; scopeType: \"engagement\" | \"project\"; scopeId: string; capabilities: (\"request\" | \"view\" | \"comment\" | \"review\" | \"approve_scope\" | \"approve_spend\" | \"sign\" | \"view_invoices\")[]; expiresAt: number | null; revokedAt: number | null; invitedByUserId: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-access.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/contactAccess.sendLink",
+      "kind": "sdk-method",
+      "title": "Send link",
+      "summary": "Send link with contactAccess.sendLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "contactAccess",
+        "qualifiedName": "contactAccess.sendLink",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { actorUserId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "contactAccess.sendLink(org: string, id: string, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ expiresAt: number; }>>",
+        "returns": {
+          "type": "Result<{ expiresAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncontactAccess.sendLink(org: string, id: string, options?: RequestOptions & { actorUserId?: string | undefined; }): Promise<Result<{ expiresAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions & { actorUserId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ expiresAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/contact-access.ts",
+          "symbol": "sendLink"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

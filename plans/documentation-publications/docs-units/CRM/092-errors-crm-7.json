@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-7",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/relationship-stage-not-found",
+      "kind": "error",
+      "title": "Relationship stage not found",
+      "summary": "Relationship stage not found.",
+      "fields": {
+        "code": "crm/relationship-stage-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Relationship stage not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/relationship-stage-not-found` · HTTP 404\n\nRelationship stage not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/relationship-stage-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/reminder-not-found",
+      "kind": "error",
+      "title": "Reminder not found",
+      "summary": "Request reminder not found.",
+      "fields": {
+        "code": "crm/reminder-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request reminder not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/reminder-not-found` · HTTP 404\n\nRequest reminder not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/reminder-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-access-code-expired",
+      "kind": "error",
+      "title": "Request access code expired",
+      "summary": "That code has expired or was already used. Ask for a new one.",
+      "fields": {
+        "code": "crm/request-access-code-expired",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "That code has expired or was already used. Ask for a new one.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-access-code-expired` · HTTP 422\n\nThat code has expired or was already used. Ask for a new one."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-access-code-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-access-code-invalid",
+      "kind": "error",
+      "title": "Request access code invalid",
+      "summary": "That code is not right. Check the email and try again.",
+      "fields": {
+        "code": "crm/request-access-code-invalid",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "That code is not right. Check the email and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-access-code-invalid` · HTTP 422\n\nThat code is not right. Check the email and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-access-code-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-access-code-locked",
+      "kind": "error",
+      "title": "Request access code locked",
+      "summary": "Too many wrong codes. Ask for a new one.",
+      "fields": {
+        "code": "crm/request-access-code-locked",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many wrong codes. Ask for a new one.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-access-code-locked` · HTTP 429\n\nToo many wrong codes. Ask for a new one."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-access-code-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-closed",
+      "kind": "error",
+      "title": "Request closed",
+      "summary": "This request is closed and no longer accepts replies.",
+      "fields": {
+        "code": "crm/request-closed",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This request is closed and no longer accepts replies.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-closed` · HTTP 409\n\nThis request is closed and no longer accepts replies."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-closed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-closed-for-replies",
+      "kind": "error",
+      "title": "Request closed for replies",
+      "summary": "This request is closed, so it cannot take new replies.",
+      "fields": {
+        "code": "crm/request-closed-for-replies",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This request is closed, so it cannot take new replies.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-closed-for-replies` · HTTP 409\n\nThis request is closed, so it cannot take new replies."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-closed-for-replies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/request-conversation-not-found",
+      "kind": "error",
+      "title": "Request conversation not found",
+      "summary": "This conversation link is not valid or has expired.",
+      "fields": {
+        "code": "crm/request-conversation-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This conversation link is not valid or has expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/request-conversation-not-found` · HTTP 404\n\nThis conversation link is not valid or has expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/request-conversation-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

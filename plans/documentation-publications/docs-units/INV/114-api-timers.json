@@ -1,0 +1,90 @@
+{
+  "batchId": "docs-inv-api-timers",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/timers",
+      "kind": "endpoint",
+      "title": "List timers",
+      "summary": "List timers through the Invoice app's timers operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/timers",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireTime('time.view')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/timers\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.view')`.\n\nResource `timers`, operation `retrieve`, served by `time`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timers.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timers.retrieve"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/timers",
+      "kind": "endpoint",
+      "title": "Create a timer",
+      "summary": "Create a timer through the Invoice app's timers operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/timers",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "requireTime('time.log')"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/timers\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireTime('time.log')`.\n\nResource `timers`, operation `discard`, served by `time`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `timers.discard`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "timers.discard"
+        },
+        {
+          "path": "apps/time-api/src/modules/time/time.routes.ts"
+        },
+        {
+          "path": "apps/time-api/src/application.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

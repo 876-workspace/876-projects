@@ -132,7 +132,7 @@ export function toolPolicyDenial(
     ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
-  if (name === 'docs.write') {
+  if (name === 'docs.write' || name === 'docs.annotate_error') {
     const capability = workerDocsWriteCapability(config)
     if (capability) return requireToolCapability(config, capability, 'write')
   }

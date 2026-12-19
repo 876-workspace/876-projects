@@ -308,6 +308,7 @@ describe('api paths', () => {
     ['PATCH', '/x/issues/{issueId}', 'update'],
     ['PUT', '/x/issues/{issueId}', 'update'],
     ['GET', '/x/issues', 'list'],
+    ['GET', '/x/issues/search', 'search'],
     ['DELETE', '/x/issues/{issueId}', 'delete'],
     ['POST', '/x/issues/{issueId}', null],
     [null, '/x', null],
@@ -361,7 +362,7 @@ const endpoint = (
   })
 
 describe('api reference menu', () => {
-  it('orders a resource as object, create, retrieve, update, list, delete', () => {
+  it('orders a resource as object, create, retrieve, update, delete, list', () => {
     const base = '/v1/organizations/{organizationId}'
     const pages = [
       endpoint('del', 'DELETE', `${base}/issues/{issueId}`),
@@ -389,15 +390,15 @@ describe('api reference menu', () => {
       'create',
       'get',
       'update',
-      'list',
       'del',
+      'list',
     ])
     expect(issues?.items.map((entry) => entry.operation)).toEqual([
       'create',
       'retrieve',
       'update',
-      'list',
       'delete',
+      'list',
     ])
     const general = result.groups.find((group) => group.title === 'General')
     expect(general?.items[0]).toMatchObject({
@@ -495,7 +496,7 @@ describe('api reference menu', () => {
     ).toBe(true)
   })
 
-  it('adds Errors to Basics and lists the codes after the resources', () => {
+  it('lists the error codes in the error reference, not the API reference', () => {
     const openapi = page('api/reference', {
       entityId: 'projects-api',
       generator: 'openapi',
@@ -524,22 +525,21 @@ describe('api reference menu', () => {
     const loose = endpoint('loose', 'GET', '/v1/{id}')
     const result = menu('api-reference', [errors, loose, openapi])
     // D06: an operation with no reader label (`GET /v1/{id}`) goes to
-    // Other operations, flagged for review.
+    // Other operations, flagged for review. The error catalog is its own
+    // publication (D02), so the API reference menu leaves it out.
     expect(result.groups.map((group) => group.title)).toEqual([
       'Basics',
       'Goals',
       'Other operations',
-      'Errors',
     ])
-    expect(result.groups[0]?.items.at(-1)).toMatchObject({
-      title: 'Errors',
-      anchor: 'errors',
-      pageKey: 'api/errors',
-    })
-    expect(result.groups.at(-1)?.items.map((entry) => entry.anchor)).toEqual([
-      'projects/forbidden',
-      'projects/not-found',
-    ])
+    const catalog = menu('error-reference', [errors, loose, openapi])
+    expect(
+      catalog.groups.flatMap((group) =>
+        group.items.map((entry) => entry.anchor)
+      )
+    ).toEqual(
+      expect.arrayContaining(['projects/forbidden', 'projects/not-found'])
+    )
   })
 
   it('shows no Basics without a generated openapi page', () => {
@@ -1210,7 +1210,7 @@ describe('reference navigation (D06, D07)', () => {
         ['goal_create', 'Goal create'],
       ])
     )
-    const errors = menu('api-reference', [
+    const errors = menu('error-reference', [
       integrationOpenApi,
       page('api/errors', {
         entityId: 'projects-api',
@@ -1219,8 +1219,10 @@ describe('reference navigation (D06, D07)', () => {
           errors: [{ code: 'projects/rate-limit-exceeded', message: null }],
         },
       }),
-    ]).groups.find((group) => group.key === 'errors')
-    expect(errors?.items[0]).toMatchObject({
+    ])
+      .groups.flatMap((group) => group.items)
+      .find((entry) => entry.anchor === 'projects/rate-limit-exceeded')
+    expect(errors).toMatchObject({
       label: 'Rate limit exceeded',
       anchor: 'projects/rate-limit-exceeded',
     })

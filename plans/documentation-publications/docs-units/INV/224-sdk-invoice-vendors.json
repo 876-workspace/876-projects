@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-vendors",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/vendors",
+      "kind": "sdk-resource",
+      "title": "Vendors",
+      "summary": "The vendors resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "vendors",
+        "package": "@876/invoice",
+        "methods": [
+          "vendors.list",
+          "vendors.retrieve",
+          "vendors.create",
+          "vendors.update",
+          "vendors.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`vendors` is a resource of `@876/invoice`. Call its methods on the client as `client.vendors.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `vendors.list`\n- `vendors.retrieve`\n- `vendors.create`\n- `vendors.update`\n- `vendors.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "vendors"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/vendors.list",
+      "kind": "sdk-method",
+      "title": "List vendors",
+      "summary": "List vendors with vendors.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "VendorListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "vendors.list(params?: VendorListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.list(params?: VendorListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `VendorListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/vendors.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/vendors.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a vendor",
+      "summary": "Retrieve a vendor with vendors.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "vendors.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/vendors.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/vendors.create",
+      "kind": "sdk-method",
+      "title": "Create a vendor",
+      "summary": "Create a vendor with vendors.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.create",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "VendorCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "vendors.create(body: VendorCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.create(body: VendorCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `VendorCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/vendors.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/vendors.update",
+      "kind": "sdk-method",
+      "title": "Update a vendor",
+      "summary": "Update a vendor with vendors.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "VendorUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "vendors.update(id: string, body: VendorUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.update(id: string, body: VendorUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `body` | `VendorUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/vendors.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/vendors.delete",
+      "kind": "sdk-method",
+      "title": "Delete a vendor",
+      "summary": "Delete a vendor with vendors.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "vendors.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/vendors.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

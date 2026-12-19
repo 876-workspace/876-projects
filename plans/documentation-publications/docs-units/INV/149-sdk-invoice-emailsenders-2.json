@@ -1,0 +1,39 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailsenders-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.resendSupportEmailVerification",
+      "kind": "sdk-method",
+      "title": "Resend support email verification",
+      "summary": "Resend support email verification with emailSenders.resendSupportEmailVerification in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.resendSupportEmailVerification",
+        "parameters": [],
+        "signature": "emailSenders.resendSupportEmailVerification(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.resendSupportEmailVerification(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "resendSupportEmailVerification"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

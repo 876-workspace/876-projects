@@ -1,0 +1,429 @@
+{
+  "batchId": "docs-proj-errors-projects-43",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/label-not-found",
+      "kind": "error",
+      "title": "Label not found",
+      "summary": "The label could not be found.",
+      "fields": {
+        "code": "projects/label-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels",
+          "POST /v1/organizations/:organizationId/labels",
+          "DELETE /v1/organizations/:organizationId/labels/:labelId",
+          "GET /v1/organizations/:organizationId/labels/:labelId",
+          "PATCH /v1/organizations/:organizationId/labels/:labelId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/labels"
+        ],
+        "status": 404,
+        "meaning": "The label could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels.",
+          "Returned by POST /v1/organizations/:organizationId/labels.",
+          "Returned by DELETE /v1/organizations/:organizationId/labels/:labelId.",
+          "Returned by GET /v1/organizations/:organizationId/labels/:labelId.",
+          "Returned by PATCH /v1/organizations/:organizationId/labels/:labelId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/labels."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/label-not-found` · HTTP 404\n\nThe label could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels`\n- `POST /v1/organizations/:organizationId/labels`\n- `DELETE /v1/organizations/:organizationId/labels/:labelId`\n- `GET /v1/organizations/:organizationId/labels/:labelId`\n- `PATCH /v1/organizations/:organizationId/labels/:labelId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/labels`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/label-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/layout-field-disabled",
+      "kind": "error",
+      "title": "Layout field disabled",
+      "summary": "The active layout does not allow changing this field.",
+      "fields": {
+        "code": "projects/layout-field-disabled",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/goals",
+          "PATCH /v1/organizations/:organizationId/goals/:id",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 400,
+        "meaning": "The active layout does not allow changing this field.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/goals.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/layout-field-disabled` · HTTP 400\n\nThe active layout does not allow changing this field."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/goals`\n- `PATCH /v1/organizations/:organizationId/goals/:id`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/layout-field-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/layout-not-found",
+      "kind": "error",
+      "title": "Layout not found",
+      "summary": "The layout could not be found.",
+      "fields": {
+        "code": "projects/layout-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/layouts/:id",
+          "GET /v1/organizations/:organizationId/layouts/:id",
+          "PATCH /v1/organizations/:organizationId/layouts/:id",
+          "POST /v1/organizations/:organizationId/layouts/:id/make-default"
+        ],
+        "status": 404,
+        "meaning": "The layout could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/layouts/:id.",
+          "Returned by GET /v1/organizations/:organizationId/layouts/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/layouts/:id.",
+          "Returned by POST /v1/organizations/:organizationId/layouts/:id/make-default."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/layout-not-found` · HTTP 404\n\nThe layout could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/layouts/:id`\n- `GET /v1/organizations/:organizationId/layouts/:id`\n- `PATCH /v1/organizations/:organizationId/layouts/:id`\n- `POST /v1/organizations/:organizationId/layouts/:id/make-default`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/layout-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/layout-required-fields",
+      "kind": "error",
+      "title": "Layout required fields",
+      "summary": "The active layout requires additional fields.",
+      "fields": {
+        "code": "projects/layout-required-fields",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/goals",
+          "PATCH /v1/organizations/:organizationId/goals/:id",
+          "POST /v1/organizations/:organizationId/goals/:id/clone",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 400,
+        "meaning": "The active layout requires additional fields.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/goals.",
+          "Returned by PATCH /v1/organizations/:organizationId/goals/:id.",
+          "Returned by POST /v1/organizations/:organizationId/goals/:id/clone.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/layout-required-fields` · HTTP 400\n\nThe active layout requires additional fields."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/goals`\n- `PATCH /v1/organizations/:organizationId/goals/:id`\n- `POST /v1/organizations/:organizationId/goals/:id/clone`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/layout-required-fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/linear-unauthorized",
+      "kind": "error",
+      "title": "Linear unauthorized",
+      "summary": "Linear rejected the API key or token.",
+      "fields": {
+        "code": "projects/linear-unauthorized",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/linear"
+        ],
+        "status": 400,
+        "meaning": "Linear rejected the API key or token.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/linear."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/linear-unauthorized` · HTTP 400\n\nLinear rejected the API key or token."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/linear`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/linear-unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/linear-unavailable",
+      "kind": "error",
+      "title": "Linear unavailable",
+      "summary": "Linear could not be reached or returned an unexpected response.",
+      "fields": {
+        "code": "projects/linear-unavailable",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/linear"
+        ],
+        "status": 502,
+        "meaning": "Linear could not be reached or returned an unexpected response.",
+        "retryable": true,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/linear."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/linear-unavailable` · HTTP 502\n\nLinear could not be reached or returned an unexpected response."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/import-jobs/:id/linear/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/linear`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/linear-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/machine-ambiguous",
+      "kind": "error",
+      "title": "Machine ambiguous",
+      "summary": "Multiple machines share that label. Target the machine by ID.",
+      "fields": {
+        "code": "projects/machine-ambiguous",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands"
+        ],
+        "status": 409,
+        "meaning": "Multiple machines share that label. Target the machine by ID.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/machine-ambiguous` · HTTP 409\n\nMultiple machines share that label. Target the machine by ID."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/machine-ambiguous"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/machine-draining",
+      "kind": "error",
+      "title": "Machine draining",
+      "summary": "The target machine is draining and not accepting new jobs.",
+      "fields": {
+        "code": "projects/machine-draining",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands"
+        ],
+        "status": 409,
+        "meaning": "The target machine is draining and not accepting new jobs.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/machine-draining` · HTTP 409\n\nThe target machine is draining and not accepting new jobs."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/machine-draining"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

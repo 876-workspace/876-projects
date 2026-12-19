@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-reportpreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/reportPreferences",
+      "kind": "sdk-resource",
+      "title": "Report preferences",
+      "summary": "The reportPreferences resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "reportPreferences",
+        "package": "@876/invoice",
+        "methods": [
+          "reportPreferences.retrieve",
+          "reportPreferences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reportPreferences` is a resource of `@876/invoice`. Call its methods on the client as `client.reportPreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reportPreferences.retrieve`\n- `reportPreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "reportPreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a report preference",
+      "summary": "Retrieve a report preference with reportPreferences.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPreferences",
+        "qualifiedName": "reportPreferences.retrieve",
+        "parameters": [],
+        "signature": "reportPreferences.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPreferences.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/report-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reportPreferences.update",
+      "kind": "sdk-method",
+      "title": "Update a report preference",
+      "summary": "Update a report preference with reportPreferences.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reportPreferences",
+        "qualifiedName": "reportPreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReportPreferencesUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reportPreferences.update(params: ReportPreferencesUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreportPreferences.update(params: ReportPreferencesUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReportPreferencesUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/report-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

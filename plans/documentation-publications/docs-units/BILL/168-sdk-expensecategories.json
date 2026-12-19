@@ -1,0 +1,353 @@
+{
+  "batchId": "docs-bill-sdk-expensecategories",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/expenseCategories",
+      "kind": "sdk-resource",
+      "title": "Expense categories",
+      "summary": "The expenseCategories resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "expenseCategories",
+        "package": "@876/billing",
+        "methods": [
+          "expenseCategories.list",
+          "expenseCategories.retrieve",
+          "expenseCategories.create",
+          "expenseCategories.update",
+          "expenseCategories.activate",
+          "expenseCategories.deactivate"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`expenseCategories` is a resource of `@876/billing`. Call its methods on the client as `client.expenseCategories.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `expenseCategories.list`\n- `expenseCategories.retrieve`\n- `expenseCategories.create`\n- `expenseCategories.update`\n- `expenseCategories.activate`\n- `expenseCategories.deactivate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "expenseCategories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.list",
+      "kind": "sdk-method",
+      "title": "List expense categories",
+      "summary": "List expense categories with expenseCategories.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCategoryListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.list(params?: ExpenseCategoryListParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategoryList>>",
+        "returns": {
+          "type": "Result<ExpenseCategoryList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.list(params?: ExpenseCategoryListParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategoryList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCategoryListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategoryList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an expense category",
+      "summary": "Retrieve an expense category with expenseCategories.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.retrieve",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.retrieve(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>",
+        "returns": {
+          "type": "Result<ExpenseCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.retrieve(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.create",
+      "kind": "sdk-method",
+      "title": "Create an expense category",
+      "summary": "Create an expense category with expenseCategories.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExpenseCategoryCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.create(params: ExpenseCategoryCreateParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>",
+        "returns": {
+          "type": "Result<ExpenseCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.create(params: ExpenseCategoryCreateParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExpenseCategoryCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.update",
+      "kind": "sdk-method",
+      "title": "Update an expense category",
+      "summary": "Update an expense category with expenseCategories.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.update",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExpenseCategoryUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.update(categoryId: string, params: ExpenseCategoryUpdateParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>",
+        "returns": {
+          "type": "Result<ExpenseCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.update(categoryId: string, params: ExpenseCategoryUpdateParams, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `params` | `ExpenseCategoryUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.activate",
+      "kind": "sdk-method",
+      "title": "Activate expense categories",
+      "summary": "Activate expense categories with expenseCategories.activate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.activate",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.activate(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>",
+        "returns": {
+          "type": "Result<ExpenseCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.activate(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "activate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/expenseCategories.deactivate",
+      "kind": "sdk-method",
+      "title": "Deactivate expense categories",
+      "summary": "Deactivate expense categories with expenseCategories.deactivate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "expenseCategories",
+        "qualifiedName": "expenseCategories.deactivate",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "expenseCategories.deactivate(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>",
+        "returns": {
+          "type": "Result<ExpenseCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexpenseCategories.deactivate(categoryId: string, options?: RequestOptions | undefined): Promise<Result<ExpenseCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ExpenseCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/expense-categories.ts",
+          "symbol": "deactivate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

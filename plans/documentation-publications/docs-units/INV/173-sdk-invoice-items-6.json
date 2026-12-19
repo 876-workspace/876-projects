@@ -1,0 +1,284 @@
+{
+  "batchId": "docs-inv-sdk-invoice-items-6",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/items.retrieveVariantIdentifier",
+      "kind": "sdk-method",
+      "title": "Retrieve variant identifier",
+      "summary": "Retrieve variant identifier with items.retrieveVariantIdentifier in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.retrieveVariantIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.retrieveVariantIdentifier(itemId: string, variantId: string, identifierId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.retrieveVariantIdentifier(itemId: string, variantId: string, identifierId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "retrieveVariantIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.createVariantIdentifier",
+      "kind": "sdk-method",
+      "title": "Create variant identifier",
+      "summary": "Create variant identifier with items.createVariantIdentifier in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.createVariantIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemIdentifierParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.createVariantIdentifier(itemId: string, variantId: string, params: ItemIdentifierParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.createVariantIdentifier(itemId: string, variantId: string, params: ItemIdentifierParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `params` | `ItemIdentifierParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "createVariantIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.updateVariantIdentifier",
+      "kind": "sdk-method",
+      "title": "Update variant identifier",
+      "summary": "Update variant identifier with items.updateVariantIdentifier in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updateVariantIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemIdentifierParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.updateVariantIdentifier(itemId: string, variantId: string, identifierId: string, params: ItemIdentifierParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updateVariantIdentifier(itemId: string, variantId: string, identifierId: string, params: ItemIdentifierParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |\n| `params` | `ItemIdentifierParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "updateVariantIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.deleteVariantIdentifier",
+      "kind": "sdk-method",
+      "title": "Delete variant identifier",
+      "summary": "Delete variant identifier with items.deleteVariantIdentifier in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.deleteVariantIdentifier",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "identifierId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.deleteVariantIdentifier(itemId: string, variantId: string, identifierId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.deleteVariantIdentifier(itemId: string, variantId: string, identifierId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `identifierId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "deleteVariantIdentifier"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.delete",
+      "kind": "sdk-method",
+      "title": "Delete an item",
+      "summary": "Delete an item with items.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.delete",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.delete(itemId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.delete(itemId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

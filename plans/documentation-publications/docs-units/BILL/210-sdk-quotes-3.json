@@ -1,0 +1,266 @@
+{
+  "batchId": "docs-bill-sdk-quotes-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.convertToInvoice",
+      "kind": "sdk-method",
+      "title": "Convert to invoice",
+      "summary": "Convert to invoice with quotes.convertToInvoice in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.convertToInvoice",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "(RequestOptions & { billing?: QuoteConversionInput | undefined; idempotencyKey?: string | undefined; }) | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.convertToInvoice(quoteId: string, options?: (RequestOptions & { billing?: QuoteConversionInput | undefined; idempotencyKey?: string | undefined; }) | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.convertToInvoice(quoteId: string, options?: (RequestOptions & { billing?: QuoteConversionInput | undefined; idempotencyKey?: string | undefined; }) | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `options` | `(RequestOptions & { billing?: QuoteConversionInput \\| undefined; idempotencyKey?: string \\| undefined; }) \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "convertToInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.convertToSalesOrder",
+      "kind": "sdk-method",
+      "title": "Convert to sales order",
+      "summary": "Convert to sales order with quotes.convertToSalesOrder in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.convertToSalesOrder",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesOrderQuoteConversionParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.convertToSalesOrder(quoteId: string, params?: SalesOrderQuoteConversionParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>",
+        "returns": {
+          "type": "Result<SalesOrder>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.convertToSalesOrder(quoteId: string, params?: SalesOrderQuoteConversionParams, options?: RequestOptions | undefined): Promise<Result<SalesOrder>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `SalesOrderQuoteConversionParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesOrder>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "convertToSalesOrder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.convertToSalesReceipt",
+      "kind": "sdk-method",
+      "title": "Convert to sales receipt",
+      "summary": "Convert to sales receipt with quotes.convertToSalesReceipt in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.convertToSalesReceipt",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesReceiptQuoteConversionParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.convertToSalesReceipt(quoteId: string, params: SalesReceiptQuoteConversionParams, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>",
+        "returns": {
+          "type": "Result<SalesReceipt>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.convertToSalesReceipt(quoteId: string, params: SalesReceiptQuoteConversionParams, options?: RequestOptions | undefined): Promise<Result<SalesReceipt>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `SalesReceiptQuoteConversionParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SalesReceipt>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "convertToSalesReceipt"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.getPreferences",
+      "kind": "sdk-method",
+      "title": "Get preferences",
+      "summary": "Get preferences with quotes.getPreferences in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.getPreferences",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.getPreferences(options?: RequestOptions | undefined): Promise<Result<QuotePreference>>",
+        "returns": {
+          "type": "Result<QuotePreference>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.getPreferences(options?: RequestOptions | undefined): Promise<Result<QuotePreference>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<QuotePreference>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "getPreferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/quotes.updatePreferences",
+      "kind": "sdk-method",
+      "title": "Update preferences",
+      "summary": "Update preferences with quotes.updatePreferences in the 876 Billing SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.updatePreferences",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "QuotePreferenceUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "quotes.updatePreferences(params: QuotePreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<QuotePreference>>",
+        "returns": {
+          "type": "Result<QuotePreference>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.updatePreferences(params: QuotePreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<QuotePreference>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `QuotePreferenceUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<QuotePreference>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/quotes.ts",
+          "symbol": "updatePreferences"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

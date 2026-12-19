@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-issueintake",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/issueIntake",
+      "kind": "sdk-resource",
+      "title": "Issue intake",
+      "summary": "The issueIntake resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "issueIntake",
+        "package": "@876/projects",
+        "methods": [
+          "issueIntake.list",
+          "issueIntake.create",
+          "issueIntake.retrieve",
+          "issueIntake.close",
+          "issueIntake.submit"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`issueIntake` is a resource of `@876/projects`. Call its methods on the client as `client.issueIntake.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `issueIntake.list`\n- `issueIntake.create`\n- `issueIntake.retrieve`\n- `issueIntake.close`\n- `issueIntake.submit`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "issueIntake"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueIntake.list",
+      "kind": "sdk-method",
+      "title": "List issue intake",
+      "summary": "List issue intake with issueIntake.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueIntake",
+        "qualifiedName": "issueIntake.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IssueIntakeActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueIntake.list(organizationId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }[]>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueIntake.list(organizationId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `IssueIntakeActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }[]>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-intake.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueIntake.create",
+      "kind": "sdk-method",
+      "title": "Create an issue intake",
+      "summary": "Create an issue intake with issueIntake.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueIntake",
+        "qualifiedName": "issueIntake.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ name: string; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; description?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IssueIntakeActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueIntake.create(organizationId: string, body: { name: string; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; description?: string | undefined; }, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueIntake.create(organizationId: string, body: { name: string; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; description?: string | undefined; }, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `{ name: string; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } \\| { kind: \"textarea\"; key: string; label: string; required: boolean; } \\| { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; description?: string \\| undefined; }` | Yes |  |\n| `options` | `IssueIntakeActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-intake.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueIntake.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an issue intake",
+      "summary": "Retrieve an issue intake with issueIntake.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueIntake",
+        "qualifiedName": "issueIntake.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IssueIntakeActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueIntake.retrieve(organizationId: string, formId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueIntake.retrieve(organizationId: string, formId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `formId` | `string` | Yes |  |\n| `options` | `IssueIntakeActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-intake.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueIntake.close",
+      "kind": "sdk-method",
+      "title": "Close issue intake",
+      "summary": "Close issue intake with issueIntake.close in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueIntake",
+        "qualifiedName": "issueIntake.close",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IssueIntakeActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueIntake.close(organizationId: string, formId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueIntake.close(organizationId: string, formId: string, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `formId` | `string` | Yes |  |\n| `options` | `IssueIntakeActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-intake-form\"; id: string; name: string; description: string | null; questions: ({ kind: \"text\"; key: string; label: string; required: boolean; } | { kind: \"textarea\"; key: string; label: string; required: boolean; } | { kind: \"select\"; options: string[]; key: string; label: string; required: boolean; })[]; closedAt: number | null; createdAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-intake.ts",
+          "symbol": "close"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueIntake.submit",
+      "kind": "sdk-method",
+      "title": "Submit issue intake",
+      "summary": "Submit issue intake with issueIntake.submit in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueIntake",
+        "qualifiedName": "issueIntake.submit",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ requestId: string; title: string; answers: Record<string, string>; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IssueIntakeActorOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueIntake.submit(organizationId: string, formId: string, body: { requestId: string; title: string; answers: Record<string, string>; }, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-receipt\"; issueId: string; identifier: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue-intake-receipt\"; issueId: string; identifier: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueIntake.submit(organizationId: string, formId: string, body: { requestId: string; title: string; answers: Record<string, string>; }, options?: IssueIntakeActorOptions): Promise<Result<{ object: \"projects.issue-intake-receipt\"; issueId: string; identifier: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `formId` | `string` | Yes |  |\n| `body` | `{ requestId: string; title: string; answers: Record<string, string>; }` | Yes |  |\n| `options` | `IssueIntakeActorOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue-intake-receipt\"; issueId: string; identifier: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-intake.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

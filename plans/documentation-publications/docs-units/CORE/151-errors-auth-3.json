@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-auth-3",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred during authentication. Please try again later.",
+      "fields": {
+        "code": "auth/internal-error",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred during authentication. Please try again later."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/internal-error` · HTTP 500\n\nAn unexpected error occurred during authentication. Please try again later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-code",
+      "kind": "error",
+      "title": "Invalid code",
+      "summary": "The verification code you entered is invalid. Please try again.",
+      "fields": {
+        "code": "auth/invalid-code",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The verification code you entered is invalid. Please try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-code` · HTTP 400\n\nThe verification code you entered is invalid. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-code"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-credentials",
+      "kind": "error",
+      "title": "Invalid credentials",
+      "summary": "The sign-in information you entered is incorrect.",
+      "fields": {
+        "code": "auth/invalid-credentials",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The sign-in information you entered is incorrect.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-credentials` · HTTP 401\n\nThe sign-in information you entered is incorrect."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-credentials"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-email",
+      "kind": "error",
+      "title": "Invalid email",
+      "summary": "Please enter a valid email address.",
+      "fields": {
+        "code": "auth/invalid-email",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter a valid email address.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-email` · HTTP 400\n\nPlease enter a valid email address."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-first-name",
+      "kind": "error",
+      "title": "Invalid first name",
+      "summary": "Please enter a valid first name.",
+      "fields": {
+        "code": "auth/invalid-first-name",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter a valid first name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-first-name` · HTTP 400\n\nPlease enter a valid first name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-first-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-identifier",
+      "kind": "error",
+      "title": "Invalid identifier",
+      "summary": "Please enter a valid username or email.",
+      "fields": {
+        "code": "auth/invalid-identifier",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter a valid username or email.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-identifier` · HTTP 400\n\nPlease enter a valid username or email."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-identifier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-input",
+      "kind": "error",
+      "title": "Invalid input",
+      "summary": "Please check your input.",
+      "fields": {
+        "code": "auth/invalid-input",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check your input.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-input` · HTTP 400\n\nPlease check your input."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-input"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-last-name",
+      "kind": "error",
+      "title": "Invalid last name",
+      "summary": "Please enter a valid last name.",
+      "fields": {
+        "code": "auth/invalid-last-name",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter a valid last name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-last-name` · HTTP 400\n\nPlease enter a valid last name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-last-name"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

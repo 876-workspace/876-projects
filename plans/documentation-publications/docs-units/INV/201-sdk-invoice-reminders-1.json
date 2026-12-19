@@ -1,0 +1,354 @@
+{
+  "batchId": "docs-inv-sdk-invoice-reminders-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/reminders",
+      "kind": "sdk-resource",
+      "title": "Reminders",
+      "summary": "The reminders resource of the 876 Invoice SDK, with 9 methods.",
+      "fields": {
+        "name": "reminders",
+        "package": "@876/invoice",
+        "methods": [
+          "reminders.retrievePolicy",
+          "reminders.updatePolicy",
+          "reminders.preview",
+          "reminders.forInvoice",
+          "reminders.stop",
+          "reminders.resume",
+          "reminders.pauseUntil",
+          "reminders.prepareEmail",
+          "reminders.sendEmail"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reminders` is a resource of `@876/invoice`. Call its methods on the client as `client.reminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reminders.retrievePolicy`\n- `reminders.updatePolicy`\n- `reminders.preview`\n- `reminders.forInvoice`\n- `reminders.stop`\n- `reminders.resume`\n- `reminders.pauseUntil`\n- `reminders.prepareEmail`\n- `reminders.sendEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "reminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.retrievePolicy",
+      "kind": "sdk-method",
+      "title": "Retrieve policy",
+      "summary": "Retrieve policy with reminders.retrievePolicy in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.retrievePolicy",
+        "parameters": [],
+        "signature": "reminders.retrievePolicy(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.retrievePolicy(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "retrievePolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.updatePolicy",
+      "kind": "sdk-method",
+      "title": "Update policy",
+      "summary": "Update policy with reminders.updatePolicy in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.updatePolicy",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ReminderPolicyUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.updatePolicy(params: ReminderPolicyUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.updatePolicy(params: ReminderPolicyUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ReminderPolicyUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "updatePolicy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.preview",
+      "kind": "sdk-method",
+      "title": "Preview reminders",
+      "summary": "Preview reminders with reminders.preview in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.preview",
+        "parameters": [
+          {
+            "name": "dueDate",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.preview(dueDate: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.preview(dueDate: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `dueDate` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.forInvoice",
+      "kind": "sdk-method",
+      "title": "For invoice",
+      "summary": "For invoice with reminders.forInvoice in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.forInvoice",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.forInvoice(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.forInvoice(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "forInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.stop",
+      "kind": "sdk-method",
+      "title": "Stop reminders",
+      "summary": "Stop reminders with reminders.stop in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.stop",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.stop(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.stop(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "stop"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.resume",
+      "kind": "sdk-method",
+      "title": "Resume reminders",
+      "summary": "Resume reminders with reminders.resume in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.resume",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.resume(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.resume(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "resume"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/reminders.pauseUntil",
+      "kind": "sdk-method",
+      "title": "Pause until",
+      "summary": "Pause until with reminders.pauseUntil in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.pauseUntil",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "date",
+            "type": "string | null",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.pauseUntil(invoiceId: string, date: string | null): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.pauseUntil(invoiceId: string, date: string | null): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `date` | `string \\| null` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/reminders.ts",
+          "symbol": "pauseUntil"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

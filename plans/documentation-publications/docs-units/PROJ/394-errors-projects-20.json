@@ -1,0 +1,469 @@
+{
+  "batchId": "docs-proj-errors-projects-20",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/delegation-capability-invalid",
+      "kind": "error",
+      "title": "Delegation capability invalid",
+      "summary": "Delegated capabilities must be a subset of the launcher’s capabilities.",
+      "fields": {
+        "code": "projects/delegation-capability-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens"
+        ],
+        "status": 422,
+        "meaning": "Delegated capabilities must be a subset of the launcher’s capabilities.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-capability-invalid` · HTTP 422\n\nDelegated capabilities must be a subset of the launcher’s capabilities."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-capability-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delegation-execution-terminal",
+      "kind": "error",
+      "title": "Delegation execution terminal",
+      "summary": "Delegation tokens cannot be issued for terminal executions.",
+      "fields": {
+        "code": "projects/delegation-execution-terminal",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions"
+        ],
+        "status": 422,
+        "meaning": "Delegation tokens cannot be issued for terminal executions.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-execution-terminal` · HTTP 422\n\nDelegation tokens cannot be issued for terminal executions."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-execution-terminal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delegation-limit-reached",
+      "kind": "error",
+      "title": "Delegation limit reached",
+      "summary": "This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.",
+      "fields": {
+        "code": "projects/delegation-limit-reached",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations"
+        ],
+        "status": 409,
+        "meaning": "This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-limit-reached` · HTTP 409\n\nThis delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-limit-reached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delegation-source-conflict",
+      "kind": "error",
+      "title": "Delegation source conflict",
+      "summary": "This delegation source reference is already used by another execution.",
+      "fields": {
+        "code": "projects/delegation-source-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens",
+          "POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens"
+        ],
+        "status": 409,
+        "meaning": "This delegation source reference is already used by another execution.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-source-conflict` · HTTP 409\n\nThis delegation source reference is already used by another execution."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/executions/:executionId/delegation-tokens`\n- `POST /v1/organizations/:organizationId/runs/delivery/executions/:executionId/delegation-tokens`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-source-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delegation-token-invalid",
+      "kind": "error",
+      "title": "Delegation token invalid",
+      "summary": "The delegation token is invalid, expired, or revoked.",
+      "fields": {
+        "code": "projects/delegation-token-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/refresh",
+          "POST /v1/organizations/:organizationId/delivery/delegation-tokens/verify",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/refresh",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/verify"
+        ],
+        "status": 401,
+        "meaning": "The delegation token is invalid, expired, or revoked.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegation-tokens/verify.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/verify."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-token-invalid` · HTTP 401\n\nThe delegation token is invalid, expired, or revoked."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/refresh`\n- `POST /v1/organizations/:organizationId/delivery/delegation-tokens/verify`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/refresh`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/verify`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-token-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delegation-token-not-found",
+      "kind": "error",
+      "title": "Delegation token not found",
+      "summary": "The delegation token could not be found.",
+      "fields": {
+        "code": "projects/delegation-token-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/revoke",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/revoke"
+        ],
+        "status": 404,
+        "meaning": "The delegation token could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/revoke.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/revoke."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delegation-token-not-found` · HTTP 404\n\nThe delegation token could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegation-tokens/:tokenId/revoke`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegation-tokens/:tokenId/revoke`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delegation-token-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delivery-disabled",
+      "kind": "error",
+      "title": "Delivery disabled",
+      "summary": "The delivery module is disabled for this organization.",
+      "fields": {
+        "code": "projects/delivery-disabled",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/corrections",
+          "DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "GET /v1/organizations/:organizationId/delivery/access-requests/:requestId",
+          "POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision",
+          "POST /v1/organizations/:organizationId/delivery/account-instances",
+          "GET /v1/organizations/:organizationId/delivery/accounts",
+          "POST /v1/organizations/:organizationId/delivery/accounts",
+          "GET /v1/organizations/:organizationId/delivery/accounts/:accountRef",
+          "PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef",
+          "POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim",
+          "PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/fail",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions",
+          "POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/path-check",
+          "POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-routes",
+          "POST /v1/organizations/:organizationId/delivery/ai-catalog/resolve",
+          "GET /v1/organizations/:organizationId/delivery/ai-plans",
+          "GET /v1/organizations/:organizationId/delivery/ai-plans/:planId",
+          "PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId",
+          "POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire",
+          "GET /v1/organizations/:organizationId/delivery/attribution",
+          "DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions",
+          "GET /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId"
+        ],
+        "status": 403,
+        "meaning": "The delivery module is disabled for this organization.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/access-requests/:requestId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/account-instances.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/accounts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/accounts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/accounts/:accountRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim.",
+          "Returned by PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/fail.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/path-check.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-routes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-catalog/resolve.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-plans.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-plans/:planId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/attribution.",
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delivery-disabled` · HTTP 403\n\nThe delivery module is disabled for this organization."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "360 endpoints return it, among them:\n- `POST /v1/organizations/:organizationId/corrections`\n- `DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `GET /v1/organizations/:organizationId/delivery/access-requests/:requestId`\n- `POST /v1/organizations/:organizationId/delivery/access-requests/:requestId/decision`\n- `POST /v1/organizations/:organizationId/delivery/account-instances`\n- `GET /v1/organizations/:organizationId/delivery/accounts`\n- `POST /v1/organizations/:organizationId/delivery/accounts`\n- `GET /v1/organizations/:organizationId/delivery/accounts/:accountRef`\n- `PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef`\n- `POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim`\n- `PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/fail`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/captures/:captureId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions`\n- `POST /v1/organizations/:organizationId/delivery/agent-artifacts/sessions/:sessionId/complete`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/path-check`\n- `POST /v1/organizations/:organizationId/delivery/agent-sessions/:sessionId/update`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-routes`\n- `POST /v1/organizations/:organizationId/delivery/ai-catalog/resolve`\n- `GET /v1/organizations/:organizationId/delivery/ai-plans`\n- `GET /v1/organizations/:organizationId/delivery/ai-plans/:planId`\n- `PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId`\n- `POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire`\n- `GET /v1/organizations/:organizationId/delivery/attribution`\n- `DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/context`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/executions`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `GET /v1/organizations/:organizationId/delivery/briefs/:briefId/revisions`\n- `GET /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delivery-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/delivery-workflow-state-missing",
+      "kind": "error",
+      "title": "Delivery workflow state missing",
+      "summary": "Add an active workflow state in the requested Delivery category.",
+      "fields": {
+        "code": "projects/delivery-workflow-state-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/delivery/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "Add an active workflow state in the requested Delivery category.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/delivery/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/delivery-workflow-state-missing` · HTTP 409\n\nAdd an active workflow state in the requested Delivery category."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/delivery/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/delivery-workflow-state-missing"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+{
+  "batchId": "docs-inv-sdk-invoice-items-4",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/items.reorderVariantMedia",
+      "kind": "sdk-method",
+      "title": "Reorder variant media",
+      "summary": "Reorder variant media with items.reorderVariantMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.reorderVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.reorderVariantMedia(itemId: string, variantId: string, fileIds: string[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.reorderVariantMedia(itemId: string, variantId: string, fileIds: string[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `fileIds` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "reorderVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.removeVariantMedia",
+      "kind": "sdk-method",
+      "title": "Remove variant media",
+      "summary": "Remove variant media with items.removeVariantMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.removeVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.removeVariantMedia(itemId: string, variantId: string, fileId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.removeVariantMedia(itemId: string, variantId: string, fileId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "removeVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.listUnits",
+      "kind": "sdk-method",
+      "title": "List units",
+      "summary": "List units with items.listUnits in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listUnits",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ active?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "items.listUnits(params?: { active?: boolean | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listUnits(params?: { active?: boolean | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ active?: boolean \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "listUnits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.createUnit",
+      "kind": "sdk-method",
+      "title": "Create unit",
+      "summary": "Create unit with items.createUnit in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.createUnit",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ItemUnitCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.createUnit(params: ItemUnitCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.createUnit(params: ItemUnitCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ItemUnitCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "createUnit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.updateUnit",
+      "kind": "sdk-method",
+      "title": "Update unit",
+      "summary": "Update unit with items.updateUnit in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updateUnit",
+        "parameters": [
+          {
+            "name": "unitId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemUnitUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.updateUnit(unitId: string, params: ItemUnitUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updateUnit(unitId: string, params: ItemUnitUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `unitId` | `string` | Yes |  |\n| `params` | `ItemUnitUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "updateUnit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.listStockLevels",
+      "kind": "sdk-method",
+      "title": "List stock levels",
+      "summary": "List stock levels with items.listStockLevels in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listStockLevels",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.listStockLevels(itemId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listStockLevels(itemId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "listStockLevels"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.setStockLevel",
+      "kind": "sdk-method",
+      "title": "Set stock level",
+      "summary": "Set stock level with items.setStockLevel in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.setStockLevel",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemStockLevelSetParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.setStockLevel(itemId: string, locationId: string, params: ItemStockLevelSetParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.setStockLevel(itemId: string, locationId: string, params: ItemStockLevelSetParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `locationId` | `string` | Yes |  |\n| `params` | `ItemStockLevelSetParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "setStockLevel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.setVariantStockLevel",
+      "kind": "sdk-method",
+      "title": "Set variant stock level",
+      "summary": "Set variant stock level with items.setVariantStockLevel in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.setVariantStockLevel",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemStockLevelSetParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.setVariantStockLevel(itemId: string, variantId: string, locationId: string, params: ItemStockLevelSetParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.setVariantStockLevel(itemId: string, variantId: string, locationId: string, params: ItemStockLevelSetParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `locationId` | `string` | Yes |  |\n| `params` | `ItemStockLevelSetParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "setVariantStockLevel"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

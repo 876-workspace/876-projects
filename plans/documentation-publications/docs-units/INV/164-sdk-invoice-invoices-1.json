@@ -1,0 +1,362 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invoices-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/invoices",
+      "kind": "sdk-resource",
+      "title": "Invoices",
+      "summary": "The invoices resource of the 876 Invoice SDK, with 17 methods.",
+      "fields": {
+        "name": "invoices",
+        "package": "@876/invoice",
+        "methods": [
+          "invoices.list",
+          "invoices.counts",
+          "invoices.viewFields",
+          "invoices.retrieve",
+          "invoices.create",
+          "invoices.update",
+          "invoices.delete",
+          "invoices.issue",
+          "invoices.send",
+          "invoices.markSent",
+          "invoices.void",
+          "invoices.writeOff",
+          "invoices.applyCredits",
+          "invoices.clone",
+          "invoices.makeRecurring",
+          "invoices.bulkSend",
+          "invoices.bulkMarkSent"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invoices` is a resource of `@876/invoice`. Call its methods on the client as `client.invoices.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invoices.list`\n- `invoices.counts`\n- `invoices.viewFields`\n- `invoices.retrieve`\n- `invoices.create`\n- `invoices.update`\n- `invoices.delete`\n- `invoices.issue`\n- `invoices.send`\n- `invoices.markSent`\n- `invoices.void`\n- `invoices.writeOff`\n- `invoices.applyCredits`\n- `invoices.clone`\n- `invoices.makeRecurring`\n- `invoices.bulkSend`\n- `invoices.bulkMarkSent`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.list",
+      "kind": "sdk-method",
+      "title": "List invoices",
+      "summary": "List invoices with invoices.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "InvoiceListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "invoices.list(params?: InvoiceListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.list(params?: InvoiceListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `InvoiceListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.counts",
+      "kind": "sdk-method",
+      "title": "Counts invoices",
+      "summary": "Counts invoices with invoices.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<ResourceViewCountsParams, \"definition\">",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<ResourceViewCountsParams, \"definition\">` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with invoices.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.viewFields",
+        "parameters": [],
+        "signature": "invoices.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an invoice",
+      "summary": "Retrieve an invoice with invoices.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.create",
+      "kind": "sdk-method",
+      "title": "Create an invoice",
+      "summary": "Create an invoice with invoices.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.create(params: DocumentCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.create(params: DocumentCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.update",
+      "kind": "sdk-method",
+      "title": "Update an invoice",
+      "summary": "Update an invoice with invoices.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.update",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.update(invoiceId: string, params: DocumentUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.update(invoiceId: string, params: DocumentUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.delete",
+      "kind": "sdk-method",
+      "title": "Delete an invoice",
+      "summary": "Delete an invoice with invoices.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.delete",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.delete(invoiceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.delete(invoiceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

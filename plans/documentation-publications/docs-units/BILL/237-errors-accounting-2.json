@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-errors-accounting-2",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/accounting/period-locked",
+      "kind": "error",
+      "title": "Period locked",
+      "summary": "The accounting period covering this date is closed.",
+      "fields": {
+        "code": "accounting/period-locked",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The accounting period covering this date is closed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/period-locked` · HTTP 409\n\nThe accounting period covering this date is closed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/period-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/period-not-found",
+      "kind": "error",
+      "title": "Period not found",
+      "summary": "The accounting period was not found.",
+      "fields": {
+        "code": "accounting/period-not-found",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The accounting period was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/period-not-found` · HTTP 404\n\nThe accounting period was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/period-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/period-overlap",
+      "kind": "error",
+      "title": "Period overlap",
+      "summary": "The accounting period overlaps an existing period.",
+      "fields": {
+        "code": "accounting/period-overlap",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The accounting period overlaps an existing period.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/period-overlap` · HTTP 409\n\nThe accounting period overlaps an existing period."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/period-overlap"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/posted-immutable",
+      "kind": "error",
+      "title": "Posted immutable",
+      "summary": "A posted journal entry cannot be changed. Reverse it instead.",
+      "fields": {
+        "code": "accounting/posted-immutable",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A posted journal entry cannot be changed. Reverse it instead.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/posted-immutable` · HTTP 409\n\nA posted journal entry cannot be changed. Reverse it instead."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/posted-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/source-already-posted",
+      "kind": "error",
+      "title": "Source already posted",
+      "summary": "This source was already posted with different lines.",
+      "fields": {
+        "code": "accounting/source-already-posted",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This source was already posted with different lines.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/source-already-posted` · HTTP 409\n\nThis source was already posted with different lines."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/source-already-posted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/unbalanced-entry",
+      "kind": "error",
+      "title": "Unbalanced entry",
+      "summary": "Debits must equal credits in both the entry and base currencies.",
+      "fields": {
+        "code": "accounting/unbalanced-entry",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Debits must equal credits in both the entry and base currencies.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/unbalanced-entry` · HTTP 422\n\nDebits must equal credits in both the entry and base currencies."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/unbalanced-entry"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

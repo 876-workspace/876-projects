@@ -1,0 +1,423 @@
+{
+  "batchId": "docs-inv-api-forms",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/forms",
+      "kind": "endpoint",
+      "title": "List forms",
+      "summary": "List forms through the Invoice app's forms operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/forms",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/forms\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `list`, served by `crm`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `forms.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/forms",
+      "kind": "endpoint",
+      "title": "Create a form",
+      "summary": "Create a form through the Invoice app's forms operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/forms",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/forms\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `create`, served by `crm`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `forms.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.create"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/forms/:id",
+      "kind": "endpoint",
+      "title": "Delete a form",
+      "summary": "Delete a form through the Invoice app's forms operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/forms/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/forms/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `delete`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `forms.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.delete"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/forms/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a form",
+      "summary": "Retrieve a form through the Invoice app's forms operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/forms/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/forms/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `retrieve`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `forms.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.retrieve"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/forms/:id",
+      "kind": "endpoint",
+      "title": "Update a form",
+      "summary": "Update a form through the Invoice app's forms operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/forms/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/forms/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `update`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `forms.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.update"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/forms/:id/requests",
+      "kind": "endpoint",
+      "title": "List requests",
+      "summary": "List requests through the Invoice app's forms operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/forms/:id/requests",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/forms/:id/requests\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `list`, served by `crm`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `formRequests.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/forms/:id/submissions",
+      "kind": "endpoint",
+      "title": "List submissions",
+      "summary": "List submissions through the Invoice app's forms operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/forms/:id/submissions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/forms/:id/submissions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `list`, served by `crm`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `formSubmissions.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.controller.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/forms/:id/submissions",
+      "kind": "endpoint",
+      "title": "Create a submission",
+      "summary": "Create a submission through the Invoice app's forms operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/forms/:id/submissions",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/forms/:id/submissions\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `forms`, operation `submissions`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `formSubmissions.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "forms.submissions"
+        },
+        {
+          "path": "apps/crm-api/src/modules/forms/forms.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

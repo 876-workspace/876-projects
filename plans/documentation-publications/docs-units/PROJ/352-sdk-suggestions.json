@@ -1,0 +1,105 @@
+{
+  "batchId": "docs-proj-sdk-suggestions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/suggestions",
+      "kind": "sdk-resource",
+      "title": "Suggestions",
+      "summary": "The suggestions resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "suggestions",
+        "package": "@876/projects",
+        "methods": [
+          "suggestions.nextIssues"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`suggestions` is a resource of `@876/projects`. Call its methods on the client as `client.suggestions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `suggestions.nextIssues`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "suggestions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/suggestions.nextIssues",
+      "kind": "sdk-method",
+      "title": "Next issues",
+      "summary": "Next issues with suggestions.nextIssues in the 876 Projects SDK.",
+      "fields": {
+        "resource": "suggestions",
+        "qualifiedName": "suggestions.nextIssues",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "NextIssuesQuery",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "suggestions.nextIssues(organizationId: string, query: NextIssuesQuery, options?: RequestOptions): Promise<Result<{ object: \"projects.next-issue-suggestions\"; data: { issue: { id: string; identifier: string; title: string; priority: string; projectKey: string | null; }; unblocks: number; chain: string[]; reason: string; }[]; cycles: string[][]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.next-issue-suggestions\"; data: { issue: { id: string; identifier: string; title: string; priority: string; projectKey: string | null; }; unblocks: number; chain: string[]; reason: string; }[]; cycles: string[][]; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/suggestions/next-issues",
+        "errors": [
+          {
+            "code": "projects/forbidden"
+          },
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsuggestions.nextIssues(organizationId: string, query: NextIssuesQuery, options?: RequestOptions): Promise<Result<{ object: \"projects.next-issue-suggestions\"; data: { issue: { id: string; identifier: string; title: string; priority: string; projectKey: string | null; }; unblocks: number; chain: string[]; reason: string; }[]; cycles: string[][]; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/suggestions/next-issues` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `NextIssuesQuery` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.next-issue-suggestions\"; data: { issue: { id: string; identifier: string; title: string; priority: string; projectKey: string | null; }; unblocks: number; chain: string[]; reason: string; }[]; cycles: string[][]; }>`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/suggestions.ts",
+          "symbol": "nextIssues"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

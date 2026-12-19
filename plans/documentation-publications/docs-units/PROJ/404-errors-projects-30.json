@@ -1,0 +1,368 @@
+{
+  "batchId": "docs-proj-errors-projects-30",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/github-repository-not-connected",
+      "kind": "error",
+      "title": "Github repository not connected",
+      "summary": "Connect an authorized GitHub repository first.",
+      "fields": {
+        "code": "projects/github-repository-not-connected",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/resume",
+          "POST /v1/organizations/:organizationId/import-jobs/github",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/code/branch",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "Connect an authorized GitHub repository first.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/resume.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/github.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/code/branch.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-repository-not-connected` · HTTP 422\n\nConnect an authorized GitHub repository first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/resume`\n- `POST /v1/organizations/:organizationId/import-jobs/github`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/code/branch`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-repository-not-connected"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-repository-selection-required",
+      "kind": "error",
+      "title": "Github repository selection required",
+      "summary": "Select an associated repository explicitly.",
+      "fields": {
+        "code": "projects/github-repository-selection-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/code/branch",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 422,
+        "meaning": "Select an associated repository explicitly.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/code/branch.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-repository-selection-required` · HTTP 422\n\nSelect an associated repository explicitly."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/code/branch`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-repository-selection-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-repository-unauthorized",
+      "kind": "error",
+      "title": "Github repository unauthorized",
+      "summary": "The installation cannot access this repository.",
+      "fields": {
+        "code": "projects/github-repository-unauthorized",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/github/installation",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/github"
+        ],
+        "status": 403,
+        "meaning": "The installation cannot access this repository.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/github/installation.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/github."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-repository-unauthorized` · HTTP 403\n\nThe installation cannot access this repository."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/github/installation`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/github`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-repository-unauthorized"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-sensitive-content",
+      "kind": "error",
+      "title": "Github sensitive content",
+      "summary": "Sensitive work cannot be published through normal GitHub issues.",
+      "fields": {
+        "code": "projects/github-sensitive-content",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 422,
+        "meaning": "Sensitive work cannot be published through normal GitHub issues.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-sensitive-content` · HTTP 422\n\nSensitive work cannot be published through normal GitHub issues."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-sensitive-content"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-type-mapping-required",
+      "kind": "error",
+      "title": "Github type mapping required",
+      "summary": "Select a formal Bug, Feature or Task type or configure a mapping.",
+      "fields": {
+        "code": "projects/github-type-mapping-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 422,
+        "meaning": "Select a formal Bug, Feature or Task type or configure a mapping.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-type-mapping-required` · HTTP 422\n\nSelect a formal Bug, Feature or Task type or configure a mapping."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-type-mapping-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-unavailable",
+      "kind": "error",
+      "title": "Github unavailable",
+      "summary": "GitHub is temporarily unavailable. Retry the operation.",
+      "fields": {
+        "code": "projects/github-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "GitHub is temporarily unavailable. Retry the operation.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-unavailable` · HTTP 502\n\nGitHub is temporarily unavailable. Retry the operation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-user-link-conflict",
+      "kind": "error",
+      "title": "Github user link conflict",
+      "summary": "That Projects user or GitHub account is already linked in this workspace.",
+      "fields": {
+        "code": "projects/github-user-link-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/github-user-links",
+          "PATCH /v1/organizations/:organizationId/code/github-user-links/:id"
+        ],
+        "status": 409,
+        "meaning": "That Projects user or GitHub account is already linked in this workspace.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/github-user-links.",
+          "Returned by PATCH /v1/organizations/:organizationId/code/github-user-links/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-user-link-conflict` · HTTP 409\n\nThat Projects user or GitHub account is already linked in this workspace."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/github-user-links`\n- `PATCH /v1/organizations/:organizationId/code/github-user-links/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-user-link-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-user-link-not-found",
+      "kind": "error",
+      "title": "Github user link not found",
+      "summary": "The GitHub user link could not be found.",
+      "fields": {
+        "code": "projects/github-user-link-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/code/github-user-links/:id",
+          "PATCH /v1/organizations/:organizationId/code/github-user-links/:id"
+        ],
+        "status": 404,
+        "meaning": "The GitHub user link could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/code/github-user-links/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/code/github-user-links/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-user-link-not-found` · HTTP 404\n\nThe GitHub user link could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/code/github-user-links/:id`\n- `PATCH /v1/organizations/:organizationId/code/github-user-links/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-user-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

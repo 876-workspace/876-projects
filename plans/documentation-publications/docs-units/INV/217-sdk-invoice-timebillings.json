@@ -1,0 +1,381 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timebillings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/timeBillings",
+      "kind": "sdk-resource",
+      "title": "Time billings",
+      "summary": "The timeBillings resource of the 876 Invoice SDK, with 7 methods.",
+      "fields": {
+        "name": "timeBillings",
+        "package": "@876/invoice",
+        "methods": [
+          "timeBillings.list",
+          "timeBillings.unbilledSummary",
+          "timeBillings.writeOff",
+          "timeBillings.unbilledWork",
+          "timeBillings.attachTime",
+          "timeBillings.detachTime",
+          "timeBillings.invoiceCustomerWork"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timeBillings` is a resource of `@876/invoice`. Call its methods on the client as `client.timeBillings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timeBillings.list`\n- `timeBillings.unbilledSummary`\n- `timeBillings.writeOff`\n- `timeBillings.unbilledWork`\n- `timeBillings.attachTime`\n- `timeBillings.detachTime`\n- `timeBillings.invoiceCustomerWork`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "timeBillings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.list",
+      "kind": "sdk-method",
+      "title": "List time billings",
+      "summary": "List time billings with timeBillings.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimeBillingsListParams | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.list(params?: TimeBillingsListParams | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.list(params?: TimeBillingsListParams | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimeBillingsListParams \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.unbilledSummary",
+      "kind": "sdk-method",
+      "title": "Unbilled summary",
+      "summary": "Unbilled summary with timeBillings.unbilledSummary in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.unbilledSummary",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimeBillingsUnbilledSummaryParams | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.unbilledSummary(params?: TimeBillingsUnbilledSummaryParams | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.unbilledSummary(params?: TimeBillingsUnbilledSummaryParams | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimeBillingsUnbilledSummaryParams \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "unbilledSummary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.writeOff",
+      "kind": "sdk-method",
+      "title": "Write off",
+      "summary": "Write off with timeBillings.writeOff in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.writeOff",
+        "parameters": [
+          {
+            "name": "ids",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.writeOff(ids: string[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.writeOff(ids: string[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ids` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "writeOff"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.unbilledWork",
+      "kind": "sdk-method",
+      "title": "Unbilled work",
+      "summary": "Unbilled work with timeBillings.unbilledWork in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.unbilledWork",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "UnbilledWorkParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeBillings.unbilledWork(customerId: string, params?: UnbilledWorkParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.unbilledWork(customerId: string, params?: UnbilledWorkParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `UnbilledWorkParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "unbilledWork"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.attachTime",
+      "kind": "sdk-method",
+      "title": "Attach time",
+      "summary": "Attach time with timeBillings.attachTime in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.attachTime",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceTimeParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.attachTime(invoiceId: string, params: InvoiceTimeParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.attachTime(invoiceId: string, params: InvoiceTimeParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceTimeParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "attachTime"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.detachTime",
+      "kind": "sdk-method",
+      "title": "Detach time",
+      "summary": "Detach time with timeBillings.detachTime in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.detachTime",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ timeBillingIds: string[]; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.detachTime(invoiceId: string, params: { timeBillingIds: string[]; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.detachTime(invoiceId: string, params: { timeBillingIds: string[]; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `{ timeBillingIds: string[]; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "detachTime"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeBillings.invoiceCustomerWork",
+      "kind": "sdk-method",
+      "title": "Invoice customer work",
+      "summary": "Invoice customer work with timeBillings.invoiceCustomerWork in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeBillings",
+        "qualifiedName": "timeBillings.invoiceCustomerWork",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceCustomerWorkParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeBillings.invoiceCustomerWork(customerId: string, params: InvoiceCustomerWorkParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeBillings.invoiceCustomerWork(customerId: string, params: InvoiceCustomerWorkParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `InvoiceCustomerWorkParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-billings.ts",
+          "symbol": "invoiceCustomerWork"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

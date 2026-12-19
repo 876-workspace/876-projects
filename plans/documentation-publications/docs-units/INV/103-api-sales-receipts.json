@@ -1,0 +1,489 @@
+{
+  "batchId": "docs-inv-api-sales-receipts",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/sales-receipts",
+      "kind": "endpoint",
+      "title": "List sales receipts",
+      "summary": "List sales receipts through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/sales-receipts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches number, customerName, referenceNumber."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales-receipts:read",
+          "billing.sales-receipts.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/sales-receipts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales-receipts:read`, `billing.sales-receipts.read`.\n\nResource `sales-receipts`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches number, customerName, referenceNumber. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `status` | query |  | No |  |\n| `customerId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationSalesReceipts.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/sales-receipts",
+      "kind": "endpoint",
+      "title": "Create a sales receipt",
+      "summary": "Create a sales receipt through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/sales-receipts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales-receipts:write",
+          "billing.sales-receipts.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/sales-receipts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales-receipts:write`, `billing.sales-receipts.write`.\n\nResource `sales-receipts`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationSalesReceipts.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/sales-receipts/:salesReceiptId",
+      "kind": "endpoint",
+      "title": "Retrieve a sales receipt",
+      "summary": "Retrieve a sales receipt through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/sales-receipts/:salesReceiptId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales-receipts:read",
+          "billing.sales-receipts.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/sales-receipts/:salesReceiptId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales-receipts:read`, `billing.sales-receipts.read`.\n\nResource `sales-receipts`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationSalesReceipts.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/sales-receipts/:salesReceiptId/email",
+      "kind": "endpoint",
+      "title": "List email",
+      "summary": "List email through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/sales-receipts/:salesReceiptId/email",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.sales-receipts.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/sales-receipts/:salesReceiptId/email\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.sales-receipts.read`.\n\nResource `sales-receipts`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.prepareEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/sales-receipts/:salesReceiptId/email",
+      "kind": "endpoint",
+      "title": "Run email",
+      "summary": "Run email through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/sales-receipts/:salesReceiptId/email",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.sales-receipts.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/sales-receipts/:salesReceiptId/email\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.sales-receipts.write`.\n\nResource `sales-receipts`, operation `email`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.sendEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.email"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/sales-receipts/:salesReceiptId/email/test",
+      "kind": "endpoint",
+      "title": "Run test",
+      "summary": "Run test through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/sales-receipts/:salesReceiptId/email/test",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.sales-receipts.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/sales-receipts/:salesReceiptId/email/test\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.sales-receipts.write`.\n\nResource `sales-receipts`, operation `test`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documentDeliveries.sendTestEmail`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.test"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/sales-receipts/:salesReceiptId/refund",
+      "kind": "endpoint",
+      "title": "Run refund",
+      "summary": "Run refund through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/sales-receipts/:salesReceiptId/refund",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales-receipts:write",
+          "billing.sales-receipts.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/sales-receipts/:salesReceiptId/refund\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales-receipts:write`, `billing.sales-receipts.write`.\n\nResource `sales-receipts`, operation `refund`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationSalesReceipts.refund`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.refund"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/sales-receipts/:salesReceiptId/void",
+      "kind": "endpoint",
+      "title": "Run void",
+      "summary": "Run void through the Invoice app's sales-receipts operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/sales-receipts/:salesReceiptId/void",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales-receipts:void",
+          "billing.sales-receipts.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/sales-receipts/:salesReceiptId/void\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales-receipts:void`, `billing.sales-receipts.write`.\n\nResource `sales-receipts`, operation `void`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationSalesReceipts.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "sales-receipts.void"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/sales-receipts.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

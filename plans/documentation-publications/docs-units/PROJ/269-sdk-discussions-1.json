@@ -1,0 +1,505 @@
+{
+  "batchId": "docs-proj-sdk-discussions-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/discussions",
+      "kind": "sdk-resource",
+      "title": "Discussions",
+      "summary": "The discussions resource of the 876 Projects SDK, with 11 methods.",
+      "fields": {
+        "name": "discussions",
+        "package": "@876/projects",
+        "methods": [
+          "discussions.setIssueLink",
+          "discussions.list",
+          "discussions.create",
+          "discussions.retrieve",
+          "discussions.update",
+          "discussions.delete",
+          "discussions.setClientVisibility",
+          "discussions.listPosts",
+          "discussions.createPost",
+          "discussions.updatePost",
+          "discussions.deletePost"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`discussions` is a resource of `@876/projects`. Call its methods on the client as `client.discussions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `discussions.setIssueLink`\n- `discussions.list`\n- `discussions.create`\n- `discussions.retrieve`\n- `discussions.update`\n- `discussions.delete`\n- `discussions.setClientVisibility`\n- `discussions.listPosts`\n- `discussions.createPost`\n- `discussions.updatePost`\n- `discussions.deletePost`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "discussions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.setIssueLink",
+      "kind": "sdk-method",
+      "title": "Set issue link",
+      "summary": "Set issue link with discussions.setIssueLink in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.setIssueLink",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ref",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linked",
+            "type": "boolean",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.setIssueLink(organizationId: string, projectId: string, discussionId: string, ref: string, linked: boolean, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-issue-link\"; discussionId: string; issueId: string; linked: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion-issue-link\"; discussionId: string; issueId: string; linked: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.setIssueLink(organizationId: string, projectId: string, discussionId: string, ref: string, linked: boolean, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-issue-link\"; discussionId: string; issueId: string; linked: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `ref` | `string` | Yes |  |\n| `linked` | `boolean` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion-issue-link\"; discussionId: string; issueId: string; linked: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "setIssueLink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.list",
+      "kind": "sdk-method",
+      "title": "List discussions",
+      "summary": "List discussions with discussions.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListDiscussionsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.list(organizationId: string, projectId: string, query?: ListDiscussionsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.list(organizationId: string, projectId: string, query?: ListDiscussionsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `ListDiscussionsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.create",
+      "kind": "sdk-method",
+      "title": "Create a discussion",
+      "summary": "Create a discussion with discussions.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateDiscussionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.create(organizationId: string, projectId: string, input: CreateDiscussionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.create(organizationId: string, projectId: string, input: CreateDiscussionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateDiscussionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a discussion",
+      "summary": "Retrieve a discussion with discussions.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.retrieve(organizationId: string, projectId: string, discussionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.retrieve(organizationId: string, projectId: string, discussionId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.update",
+      "kind": "sdk-method",
+      "title": "Update a discussion",
+      "summary": "Update a discussion with discussions.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateDiscussionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.update(organizationId: string, projectId: string, discussionId: string, input: UpdateDiscussionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.update(organizationId: string, projectId: string, discussionId: string, input: UpdateDiscussionInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `input` | `UpdateDiscussionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion\"; id: string; tenantId: string; projectId: string; title: string | null; body: string; pinned: boolean; locked: boolean; clientVisible: boolean; authorUserId: string | null; postCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; lastReplyAt?: number | null | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.delete",
+      "kind": "sdk-method",
+      "title": "Delete a discussion",
+      "summary": "Delete a discussion with discussions.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.delete(organizationId: string, projectId: string, discussionId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.delete(organizationId: string, projectId: string, discussionId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.setClientVisibility",
+      "kind": "sdk-method",
+      "title": "Set client visibility",
+      "summary": "Set client visibility with discussions.setClientVisibility in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.setClientVisibility",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "clientVisible",
+            "type": "boolean",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.setClientVisibility(organizationId: string, projectId: string, discussionId: string, clientVisible: boolean, options?: RequestOptions): Promise<Result<{ object: string; id: string; clientVisible: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; clientVisible: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.setClientVisibility(organizationId: string, projectId: string, discussionId: string, clientVisible: boolean, options?: RequestOptions): Promise<Result<{ object: string; id: string; clientVisible: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `clientVisible` | `boolean` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; clientVisible: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "setClientVisibility"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

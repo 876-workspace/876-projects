@@ -1,0 +1,422 @@
+{
+  "batchId": "docs-bill-sdk-customers-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/customers",
+      "kind": "sdk-resource",
+      "title": "Customers",
+      "summary": "The customers resource of the 876 Billing SDK, with 12 methods.",
+      "fields": {
+        "name": "customers",
+        "package": "@876/billing",
+        "methods": [
+          "customers.import",
+          "customers.create",
+          "customers.account",
+          "customers.link",
+          "customers.unlink",
+          "customers.recordOpeningBalance",
+          "customers.list",
+          "customers.counts",
+          "customers.viewFields",
+          "customers.retrieve",
+          "customers.update",
+          "customers.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customers` is a resource of `@876/billing`. Call its methods on the client as `client.customers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customers.import`\n- `customers.create`\n- `customers.account`\n- `customers.link`\n- `customers.unlink`\n- `customers.recordOpeningBalance`\n- `customers.list`\n- `customers.counts`\n- `customers.viewFields`\n- `customers.retrieve`\n- `customers.update`\n- `customers.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "customers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.import",
+      "kind": "sdk-method",
+      "title": "Import customers",
+      "summary": "Import customers with customers.import in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.import",
+        "parameters": [
+          {
+            "name": "rows",
+            "type": "Partial<Record<\"name\" | \"companyName\" | \"customerKind\" | \"salutation\" | \"firstName\" | \"lastName\" | \"customerNumber\" | \"email\" | \"phone\" | \"workPhone\" | \"taxRegistrationNumber\" | \"currency\" | \"language\" | \"externalReference\" | \"addressCompany\" | \"addressLine1\" | \"addressLine2\" | \"addressCity\" | \"addressCountryCode\" | \"addressPhone\", string>>[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.import(rows: Partial<Record<\"name\" | \"companyName\" | \"customerKind\" | \"salutation\" | \"firstName\" | \"lastName\" | \"customerNumber\" | \"email\" | \"phone\" | \"workPhone\" | \"taxRegistrationNumber\" | \"currency\" | \"language\" | \"externalReference\" | \"addressCompany\" | \"addressLine1\" | \"addressLine2\" | \"addressCity\" | \"addressCountryCode\" | \"addressPhone\", string>>[], options?: RequestOptions | undefined): Promise<Result<CustomerImportResult>>",
+        "returns": {
+          "type": "Result<CustomerImportResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.import(rows: Partial<Record<\"name\" | \"companyName\" | \"customerKind\" | \"salutation\" | \"firstName\" | \"lastName\" | \"customerNumber\" | \"email\" | \"phone\" | \"workPhone\" | \"taxRegistrationNumber\" | \"currency\" | \"language\" | \"externalReference\" | \"addressCompany\" | \"addressLine1\" | \"addressLine2\" | \"addressCity\" | \"addressCountryCode\" | \"addressPhone\", string>>[], options?: RequestOptions | undefined): Promise<Result<CustomerImportResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `rows` | `Partial<Record<\"name\" \\| \"companyName\" \\| \"customerKind\" \\| \"salutation\" \\| \"firstName\" \\| \"lastName\" \\| \"customerNumber\" \\| \"email\" \\| \"phone\" \\| \"workPhone\" \\| \"taxRegistrationNumber\" \\| \"currency\" \\| \"language\" \\| \"externalReference\" \\| \"addressCompany\" \\| \"addressLine1\" \\| \"addressLine2\" \\| \"addressCity\" \\| \"addressCountryCode\" \\| \"addressPhone\", string>>[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomerImportResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "import"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.create",
+      "kind": "sdk-method",
+      "title": "Create a customer",
+      "summary": "Create a customer with customers.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomerCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.create(params: CustomerCreateParams, options?: RequestOptions | undefined): Promise<Result<CustomerCreated>>",
+        "returns": {
+          "type": "Result<CustomerCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.create(params: CustomerCreateParams, options?: RequestOptions | undefined): Promise<Result<CustomerCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomerCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomerCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.account",
+      "kind": "sdk-method",
+      "title": "Account customers",
+      "summary": "Account customers with customers.account in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.account",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerAccountParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.account(customerId: string, params?: CustomerAccountParams, options?: RequestOptions | undefined): Promise<Result<CustomerAccountProjection>>",
+        "returns": {
+          "type": "Result<CustomerAccountProjection>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.account(customerId: string, params?: CustomerAccountParams, options?: RequestOptions | undefined): Promise<Result<CustomerAccountProjection>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerAccountParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomerAccountProjection>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "account"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.link",
+      "kind": "sdk-method",
+      "title": "Link customers",
+      "summary": "Link customers with customers.link in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.link",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.link(customerId: string, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<Customer>>",
+        "returns": {
+          "type": "Result<Customer>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.link(customerId: string, params: z.infer<any>, options?: RequestOptions | undefined): Promise<Result<Customer>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Customer>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.unlink",
+      "kind": "sdk-method",
+      "title": "Unlink customers",
+      "summary": "Unlink customers with customers.unlink in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.unlink",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.unlink(customerId: string, options?: RequestOptions | undefined): Promise<Result<Customer>>",
+        "returns": {
+          "type": "Result<Customer>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.unlink(customerId: string, options?: RequestOptions | undefined): Promise<Result<Customer>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Customer>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "unlink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.recordOpeningBalance",
+      "kind": "sdk-method",
+      "title": "Record opening balance",
+      "summary": "Record opening balance with customers.recordOpeningBalance in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.recordOpeningBalance",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerOpeningBalanceParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.recordOpeningBalance(customerId: string, params: CustomerOpeningBalanceParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.recordOpeningBalance(customerId: string, params: CustomerOpeningBalanceParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerOpeningBalanceParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "recordOpeningBalance"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customers.list",
+      "kind": "sdk-method",
+      "title": "List customers",
+      "summary": "List customers with customers.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomerListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.list(params?: CustomerListParams, options?: RequestOptions | undefined): Promise<Result<List<Customer>>>",
+        "returns": {
+          "type": "Result<List<Customer>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.list(params?: CustomerListParams, options?: RequestOptions | undefined): Promise<Result<List<Customer>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomerListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Customer>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/customers.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

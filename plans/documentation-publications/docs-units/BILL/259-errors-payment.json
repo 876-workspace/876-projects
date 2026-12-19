@@ -1,0 +1,29 @@
+{
+  "batchId": "docs-bill-errors-payment",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/payment/provider-unavailable",
+      "kind": "error",
+      "title": "Provider unavailable",
+      "summary": "The payment/provider-unavailable error of the Billing API.",
+      "fields": {
+        "code": "payment/provider-unavailable",
+        "namespace": "payment",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment/provider-unavailable`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-intents/payment-intents.service.ts",
+          "symbol": "payment/provider-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

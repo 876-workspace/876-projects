@@ -1,0 +1,82 @@
+{
+  "batchId": "docs-proj-sdk-integrationmetrics",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/integrationMetrics",
+      "kind": "sdk-resource",
+      "title": "Integration metrics",
+      "summary": "The integrationMetrics resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "integrationMetrics",
+        "package": "@876/projects",
+        "methods": [
+          "integrationMetrics.summary"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`integrationMetrics` is a resource of `@876/projects`. Call its methods on the client as `client.integrationMetrics.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `integrationMetrics.summary`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/operator.ts",
+          "symbol": "integrationMetrics"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/integrationMetrics.summary",
+      "kind": "sdk-method",
+      "title": "Summary integration metrics",
+      "summary": "Summary integration metrics with integrationMetrics.summary in the 876 Projects SDK.",
+      "fields": {
+        "resource": "integrationMetrics",
+        "qualifiedName": "integrationMetrics.summary",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "integrationMetrics.summary(options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.metrics-summary\"; windowDays: number; generatedAt: number; automationRuns: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; webhookDeliveries: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; importJobs: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.metrics-summary\"; windowDays: number; generatedAt: number; automationRuns: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; webhookDeliveries: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; importJobs: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; }>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:apps/api/GET /internal/metrics/summary",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nintegrationMetrics.summary(options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.metrics-summary\"; windowDays: number; generatedAt: number; automationRuns: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; webhookDeliveries: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; importJobs: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; }>>\n```\n\nCalls the `GET /internal/metrics/summary` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.metrics-summary\"; windowDays: number; generatedAt: number; automationRuns: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; webhookDeliveries: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; importJobs: { last24h: { total: number; failed: number; failureRate: number; }; last7d: { total: number; failed: number; failureRate: number; }; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/integration-metrics.ts",
+          "symbol": "summary"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "batchId": "docs-core-api-activity",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /activity",
+      "kind": "endpoint",
+      "title": "List activity",
+      "summary": "List activity through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(activityWireSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.read`.\n\nThe query is validated by `listActivityQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(activityWireSchema)` | Activity events |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "GET /activity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /activity/ingest",
+      "kind": "endpoint",
+      "title": "Ingest activity",
+      "summary": "Ingest activity through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/activity/ingest",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "ingestBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('activity_ingest_result'), accepted: z.number(), duplicates: z.number(), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /activity/ingest\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.write`.\n\nThe request body is validated by `ingestBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('activity_ingest_result'), accepted: z.number(), duplicates: z.number(), })` | Ingest result |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "POST /activity/ingest"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /activity/resources/:resourceType/:resourceId",
+      "kind": "endpoint",
+      "title": "List resource activity",
+      "summary": "List resource activity through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity/resources/:resourceType/:resourceId",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "resourceType",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(activityWireSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity/resources/:resourceType/:resourceId\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.read`.\n\nThe query is validated by `listActivityQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resourceType` | path | `string` | Yes |  |\n| `resourceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(activityWireSchema)` | Resource activity events |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "GET /activity/resources/:resourceType/:resourceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /activity/view-counts",
+      "kind": "endpoint",
+      "title": "Count audit events in a view",
+      "summary": "Count audit events in a view through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "resourceCountsSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.read`.\n\nThe query is validated by `countAuditViewQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `resourceCountsSchema` | Audit view counts for the authorized viewer |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "GET /activity/view-counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /activity/view-fields",
+      "kind": "endpoint",
+      "title": "List audit view fields",
+      "summary": "List audit view fields through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity/view-fields",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "resourceViewFieldsSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity/view-fields\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `resourceViewFieldsSchema` | Fields available to the audit view compiler |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "GET /activity/view-fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /activity/view-list",
+      "kind": "endpoint",
+      "title": "List audit events in a view",
+      "summary": "List audit events in a view through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity/view-list",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(activityWireSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.activity.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity/view-list\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.activity.read`.\n\nThe query is validated by `listAuditViewQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(activityWireSchema)` | Audit events for the authorized viewer |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/activity/activity.routes.ts",
+          "symbol": "GET /activity/view-list"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

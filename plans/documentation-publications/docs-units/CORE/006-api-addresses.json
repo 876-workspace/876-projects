@@ -1,0 +1,259 @@
+{
+  "batchId": "docs-core-api-addresses",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /addresses",
+      "kind": "endpoint",
+      "title": "List addresses",
+      "summary": "Returns addresses for a user or organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/addresses",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(addressSchema)"
+          },
+          "400": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.addresses.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /addresses\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.addresses.read`.\n\nThe query is validated by `listAddressesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(addressSchema)` |  |\n| 400 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/addresses/addresses.routes.ts",
+          "symbol": "addresses-list_addresses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /addresses",
+      "kind": "endpoint",
+      "title": "Create address",
+      "summary": "Creates a new address for a user or organization.",
+      "fields": {
+        "method": "POST",
+        "path": "/addresses",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createAddressBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "addressSchema"
+          },
+          "400": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.addresses.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /addresses\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.addresses.write`.\n\nThe request body is validated by `createAddressBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `addressSchema` |  |\n| 400 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/addresses/addresses.routes.ts",
+          "symbol": "addresses-create_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /addresses/:address_id",
+      "kind": "endpoint",
+      "title": "Delete address",
+      "summary": "Permanently deletes an address.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/addresses/:address_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "address_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "addressDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.addresses.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /addresses/:address_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.addresses.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `address_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `addressDeletedSchema` |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/addresses/addresses.routes.ts",
+          "symbol": "addresses-delete_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /addresses/:address_id",
+      "kind": "endpoint",
+      "title": "Retrieve address",
+      "summary": "Retrieves a single address by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/addresses/:address_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "address_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "addressSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.addresses.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /addresses/:address_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.addresses.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `address_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `addressSchema` |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/addresses/addresses.routes.ts",
+          "symbol": "addresses-retrieve_address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /addresses/:address_id",
+      "kind": "endpoint",
+      "title": "Update address",
+      "summary": "Updates an existing address.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/addresses/:address_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "address_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateAddressBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "addressSchema"
+          },
+          "400": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.addresses.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /addresses/:address_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.addresses.write`.\n\nThe request body is validated by `updateAddressBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `address_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `addressSchema` |  |\n| 400 |  | No fields to update. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/addresses/addresses.routes.ts",
+          "symbol": "addresses-update_address"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

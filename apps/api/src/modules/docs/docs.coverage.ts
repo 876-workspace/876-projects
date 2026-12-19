@@ -1,18 +1,23 @@
 import {
-  DOCS_DEPTHS,
+  type DocsContractCoverage,
+  type DocsContractCoverageQuery,
   type DocsCoverage,
   type DocsCoverageEntry,
   type DocsCoverageState,
   type DocsDepth,
 } from '@876/projects/contracts'
+import { resolveDocsPolicy } from './docs.policy.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { resolveForProject } from '../preferences/index.js'
 import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as contextRepository from './docs.context.repository.js'
 import { computeDocsGaps, type DocsGapState } from './docs.gaps.js'
 import * as resolverRepository from './docs.resolver.repository.js'
+import {
+  loadContractItems,
+  summarizeContractCoverage,
+} from './docs.contract-coverage.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -29,6 +34,27 @@ export async function getCoverage(
     return { data: null, error: getError('projects/project-not-found') }
   return {
     data: await getProjectDocsCoverage(tenant.id, project.id),
+    error: null,
+  }
+}
+
+/** Coverage of discovered contracts by state, publication, kind and resource (D11). */
+export async function getContractCoverage(
+  organizationId: string,
+  projectRef: string,
+  query: DocsContractCoverageQuery
+): Promise<ServiceResult<DocsContractCoverage>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return {
+    data: summarizeContractCoverage(
+      await loadContractItems(tenant.id, project.id),
+      query
+    ),
     error: null,
   }
 }
@@ -57,25 +83,7 @@ async function resolveProjectDocsDepth(
   tenantId: string,
   projectId: string
 ): Promise<DocsDepth> {
-  try {
-    const organizationId =
-      (await tenants.resolveOrganizationId?.(tenantId)) ?? tenantId
-    const preferences = await resolveForProject?.(organizationId, projectId, [
-      'docs.depth',
-    ])
-    const raw = (preferences ?? []).find(
-      (preference) => preference.key === 'docs.depth'
-    )?.value
-    if (
-      typeof raw === 'string' &&
-      (DOCS_DEPTHS as readonly string[]).includes(raw)
-    ) {
-      return raw as DocsDepth
-    }
-  } catch {
-    // Default to standard when preference resolution is unavailable
-  }
-  return 'standard'
+  return (await resolveDocsPolicy(tenantId, projectId)).depth
 }
 
 /**
@@ -88,13 +96,15 @@ export async function getProjectDocsCoverage(
   tenantId: string,
   projectId: string
 ): Promise<DocsCoverage> {
-  const rows = await software.listEntities(
-    tenantId,
-    projectId,
-    DOCS_COVERAGE_ENTITY_LIMIT
-  )
+  const [rows, totalsByKind] = await Promise.all([
+    software.listEntities(tenantId, projectId, DOCS_COVERAGE_ENTITY_LIMIT),
+    software.countEntitiesByKind(tenantId, projectId),
+  ])
   const truncated = rows.length > DOCS_COVERAGE_ENTITY_LIMIT
-  const entities = truncated ? rows.slice(0, DOCS_COVERAGE_ENTITY_LIMIT) : rows
+  // A contract that left the source stays on the map as removed and owes no Docs.
+  const entities = (
+    truncated ? rows.slice(0, DOCS_COVERAGE_ENTITY_LIMIT) : rows
+  ).filter((entity) => entity.lifecycle !== 'removed')
   const entityIds = entities.map((entity) => entity.id)
   const [pages, freshness, unboundPages, depth] = await Promise.all([
     contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
@@ -169,6 +179,14 @@ export async function getProjectDocsCoverage(
     documented: 0,
   }
   for (const entry of entries) counts[entry.state] += 1
+  const byKind: DocsCoverage['byKind'] = {}
+  for (const [kind, total] of Object.entries(totalsByKind))
+    byKind[kind] = { total, listed: 0 }
+  for (const entry of entries) {
+    const bucket = (byKind[entry.kind] ??= { total: 0, listed: 0 })
+    bucket.listed += 1
+    bucket.total = Math.max(bucket.total, bucket.listed)
+  }
   const backfillQueue = entries
     .filter((entry) => entry.state !== 'documented')
     .sort((a, b) => {
@@ -186,6 +204,7 @@ export async function getProjectDocsCoverage(
     entries,
     backfillQueue,
     truncated,
+    byKind,
     unboundPages,
     conceptualAdvisories,
   }

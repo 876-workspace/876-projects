@@ -1,0 +1,222 @@
+{
+  "batchId": "docs-core-errors-app-role",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app-role/default-required",
+      "kind": "error",
+      "title": "Default required",
+      "summary": "This app must keep exactly one default role.",
+      "fields": {
+        "code": "app-role/default-required",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This app must keep exactly one default role.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/default-required` · HTTP 409\n\nThis app must keep exactly one default role."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/default-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/duplicate-key",
+      "kind": "error",
+      "title": "Duplicate key",
+      "summary": "An app role with this key already exists.",
+      "fields": {
+        "code": "app-role/duplicate-key",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An app role with this key already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/duplicate-key` · HTTP 409\n\nAn app role with this key already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/duplicate-key"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/in-use",
+      "kind": "error",
+      "title": "In use",
+      "summary": "This app role is currently assigned to one or more members.",
+      "fields": {
+        "code": "app-role/in-use",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This app role is currently assigned to one or more members.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/in-use` · HTTP 409\n\nThis app role is currently assigned to one or more members."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/last-admin",
+      "kind": "error",
+      "title": "Last admin",
+      "summary": "The app must keep at least one active administrator.",
+      "fields": {
+        "code": "app-role/last-admin",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The app must keep at least one active administrator.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/last-admin` · HTTP 409\n\nThe app must keep at least one active administrator."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/last-admin"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "App role not found.",
+      "fields": {
+        "code": "app-role/not-found",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App role not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/not-found` · HTTP 404\n\nApp role not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/system-immutable",
+      "kind": "error",
+      "title": "System immutable",
+      "summary": "This role is managed by 876 and cannot be changed.",
+      "fields": {
+        "code": "app-role/system-immutable",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This role is managed by 876 and cannot be changed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/system-immutable` · HTTP 409\n\nThis role is managed by 876 and cannot be changed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/system-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-role/unknown-permission",
+      "kind": "error",
+      "title": "Unknown permission",
+      "summary": "One or more app permissions are not registered for this app.",
+      "fields": {
+        "code": "app-role/unknown-permission",
+        "namespace": "app-role",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "One or more app permissions are not registered for this app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-role/unknown-permission` · HTTP 400\n\nOne or more app permissions are not registered for this app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-role/unknown-permission"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

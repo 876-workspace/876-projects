@@ -1,0 +1,894 @@
+{
+  "batchId": "docs-bill-api-catalog-15",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /price-lists/{priceListId}/entries",
+      "kind": "endpoint",
+      "title": "Replace price-list entries",
+      "summary": "Atomically replaces every fixed or volume-tiered price override entry on a custom price list.",
+      "fields": {
+        "method": "PUT",
+        "path": "/price-lists/{priceListId}/entries",
+        "auth": "Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceListEntriesReplace"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceListResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /price-lists/{priceListId}/entries\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `entries` | `PriceListEntry[]` | Yes | Complete replacement list of price overrides for this custom price list. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Replaced |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_price_lists_priceListId_entries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists/{priceListId}/entries/export.csv",
+      "kind": "endpoint",
+      "title": "Export price-list entries as CSV",
+      "summary": "Exports every custom fixed-amount and volume-tiered entry on the price list as a downloadable CSV attachment.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists/{priceListId}/entries/export.csv",
+        "auth": "Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists/{priceListId}/entries/export.csv\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | CSV download with attachment filename price-list-entries.csv |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists_priceListId_entries_export_csv"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /price-lists/{priceListId}/entries/import",
+      "kind": "endpoint",
+      "title": "Import price-list entries from CSV rows",
+      "summary": "Validates and imports mapped spreadsheet or CSV rows atomically into a custom price list in replace or merge mode.",
+      "fields": {
+        "method": "POST",
+        "path": "/price-lists/{priceListId}/entries/import",
+        "auth": "Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceListEntryImportRequest"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PriceListEntryImportResult"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /price-lists/{priceListId}/entries/import\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:write` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `rows` | `object[]` | Yes | Non-empty array of mapped CSV row objects (up to 2,000 rows) specifying price IDs or item SKUs, optional volume bounds, and integer minor-unit amounts. |\n| `mode` | `\"replace\" \\| \"merge\"` | No | Import strategy controlling how imported rows interact with existing entries; defaults to `replace`. - `replace`: Overwrites all entries on the price list. - `merge`: Upserts imported prices while preserving others. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Price-list entry import result |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_price_lists_priceListId_entries_import"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /price-lists/{priceListId}/resolve",
+      "kind": "endpoint",
+      "title": "Resolve a price-list amount",
+      "summary": "Evaluates a catalog price and positive unit quantity against this price list and returns the resolved currency and minor-unit amount.",
+      "fields": {
+        "method": "POST",
+        "path": "/price-lists/{priceListId}/resolve",
+        "auth": "Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled.",
+        "params": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer price list."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PriceListResolve"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PriceResolution"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /price-lists/{priceListId}/resolve\n```\n\nWho can call it: Requires an authenticated tenant session with `price-lists:read` permission and the Price Lists module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `priceListId` | path | `string` | Yes | Opaque identifier of the target customer price list. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `priceId` | `string` | Yes | Opaque identifier of the catalog price to evaluate against this price list. |\n| `quantity` | `integer` | Yes | Positive whole unit quantity used to evaluate volume tiers and final price. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resolved |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_price_lists_priceListId_resolve"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists/export.csv",
+      "kind": "endpoint",
+      "title": "Export price lists",
+      "summary": "Downloads matching price lists from the workspace as CSV.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists/export.csv",
+        "auth": "Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists/export.csv\n```\n\nWho can call it: Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | CSV download |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists_export_csv"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists/view-counts",
+      "kind": "endpoint",
+      "title": "Count price list views",
+      "summary": "Counts price lists in each requested standard view or by group value for the selected view.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists/view-counts",
+        "auth": "Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "views",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "view_counts",
+                        "description": "Identifies counts by view.",
+                        "examples": [
+                          "view_counts"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string",
+                              "description": "Reference identifying the counted selection.",
+                              "examples": [
+                                "system:active"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each requested view.",
+                        "examples": [
+                          [
+                            {
+                              "view": "system:active",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "group_counts",
+                        "description": "Identifies counts by group.",
+                        "examples": [
+                          "group_counts"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "Field used to group records.",
+                        "examples": [
+                          "status"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Group value, or null for an empty value.",
+                              "examples": [
+                                "DRAFT"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records in this group.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each group value.",
+                        "examples": [
+                          [
+                            {
+                              "value": "DRAFT",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "group",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists/view-counts\n```\n\nWho can call it: Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `views` | query | `string` | No | Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND. |\n| `group` | query | `string` | No | Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists_view_counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /price-lists/view-fields",
+      "kind": "endpoint",
+      "title": "List price list view fields",
+      "summary": "Lists field metadata available for price lists views in the workspace, including accepted value types, options and grouping support where configured.",
+      "fields": {
+        "method": "GET",
+        "path": "/price-lists/view-fields",
+        "auth": "Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /price-lists/view-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `price-lists:read` permission and the `price-lists` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_price_lists_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /prices",
+      "kind": "endpoint",
+      "title": "List prices",
+      "summary": "Returns catalog prices in the active organization filtered by owning item, plan, add-on, or active state.",
+      "fields": {
+        "method": "GET",
+        "path": "/prices",
+        "auth": "Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search substring matching names, codes, or SKUs."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of matching catalog records returned in this response (1 to 100, default 100)."
+          },
+          {
+            "name": "itemId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional catalog item identifier filtering prices linked to that item."
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional subscription plan identifier filtering prices linked to that plan."
+          },
+          {
+            "name": "addonId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional subscription add-on identifier filtering prices linked to that add-on."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /prices\n```\n\nWho can call it: Requires an authenticated tenant session with `catalog:read` permission and the owning catalog billing module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `q` | query | `string` | No | Optional case-insensitive search substring matching names, codes, or SKUs. |\n| `limit` | query | `integer` | No | Maximum number of matching catalog records returned in this response (1 to 100, default 100). Default 100. |\n| `itemId` | query | `string` | No | Optional catalog item identifier filtering prices linked to that item. |\n| `planId` | query | `string` | No | Optional subscription plan identifier filtering prices linked to that plan. |\n| `addonId` | query | `string` | No | Optional subscription add-on identifier filtering prices linked to that add-on. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_prices"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "batchId": "docs-proj-api-milestone-promotions",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/milestone-promotions/:goalId",
+      "kind": "endpoint",
+      "title": "Retrieve a milestone promotion",
+      "summary": "Retrieve a milestone promotion through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/milestone-promotions/:goalId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/milestone-promotions/:goalId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `goalId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/milestone-promotion.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/milestone-promotions/:goalId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+      "kind": "endpoint",
+      "title": "Update a milestone promotion",
+      "summary": "Update a milestone promotion through the Projects API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/milestone-promotions/:goalId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/cycle-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/invalid-request",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/milestone-promotion-conflict",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/milestone-promotions/:goalId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `goalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/cycle-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/invalid-request`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/milestone-promotion-conflict`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/milestone-promotion.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+      "kind": "endpoint",
+      "title": "Run milestone promotions",
+      "summary": "Run milestone promotions through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/milestone-promotions/:goalId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/identity-unavailable",
+          "projects/invalid-project-key",
+          "projects/invalid-project-lead",
+          "projects/layout-field-disabled",
+          "projects/layout-required-fields",
+          "projects/milestone-promotion-conflict",
+          "projects/project-key-taken",
+          "projects/team-not-found",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/milestone-promotions/:goalId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `goalId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/identity-unavailable`\n- `projects/invalid-project-key`\n- `projects/invalid-project-lead`\n- `projects/layout-field-disabled`\n- `projects/layout-required-fields`\n- `projects/milestone-promotion-conflict`\n- `projects/project-key-taken`\n- `projects/team-not-found`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/milestone-promotion.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/milestone-promotions/:goalId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/milestone-promotions/:goalId/receipt",
+      "kind": "endpoint",
+      "title": "List receipt",
+      "summary": "List receipt through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/milestone-promotions/:goalId/receipt",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "goalId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/milestone-promotions/:goalId/receipt\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `goalId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/milestone-promotion.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/milestone-promotions/:goalId/receipt"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/milestone-promotions/origin/:projectId",
+      "kind": "endpoint",
+      "title": "Retrieve an origin",
+      "summary": "Retrieve an origin through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/milestone-promotions/origin/:projectId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/milestone-promotions/origin/:projectId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/projects/milestone-promotion.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/milestone-promotions/origin/:projectId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

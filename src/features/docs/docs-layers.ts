@@ -42,7 +42,13 @@ export const DOCS_LAYER_DEFINITIONS: readonly DocsLayerMeta[] = [
   {
     key: 'reference',
     label: 'Reference',
-    setKeys: ['api-reference', 'sdk-reference', 'cli-reference', 'mcp-tools'],
+    setKeys: [
+      'api-reference',
+      'sdk-reference',
+      'error-reference',
+      'cli-reference',
+      'mcp-tools',
+    ],
     visibleInUsingMode: true,
   },
   {
@@ -146,7 +152,7 @@ export type DocsLayerGroup<T> = {
  * (`Guides`, `Reference`, `Internals`, `Operations`), respecting layer mode
  * gating for `Internals`.
  */
-export function groupSetsByLayer<T extends { key: string }>(
+export function groupSetsByLayer<T extends { key: string; layerKey?: string }>(
   sets: readonly T[],
   options: {
     mode?: DocsLayerMode
@@ -159,8 +165,9 @@ export function groupSetsByLayer<T extends { key: string }>(
     DOCS_LAYERS.map((layer) => [layer, []])
   )
   for (const set of sets) {
-    if (!isSetVisibleInLayerMode(set.key, mode, activeSetKey)) continue
-    const layer = layerForDocSet(set.key)
+    const setKey = set.layerKey ?? set.key
+    if (!isSetVisibleInLayerMode(setKey, mode, activeSetKey)) continue
+    const layer = layerForDocSet(setKey)
     buckets.get(layer)!.push(set)
   }
   const groups: DocsLayerGroup<T>[] = []

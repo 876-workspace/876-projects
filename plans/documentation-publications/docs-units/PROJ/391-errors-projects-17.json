@@ -1,0 +1,262 @@
+{
+  "batchId": "docs-proj-errors-projects-17",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-primary-conflict",
+      "kind": "error",
+      "title": "Customers primary conflict",
+      "summary": "This project already has a primary customer.",
+      "fields": {
+        "code": "projects/customers-primary-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This project already has a primary customer.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-primary-conflict` · HTTP 409\n\nThis project already has a primary customer."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-primary-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-project-not-found",
+      "kind": "error",
+      "title": "Customers project not found",
+      "summary": "The project could not be found.",
+      "fields": {
+        "code": "projects/customers-project-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The project could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-project-not-found` · HTTP 404\n\nThe project could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-project-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-quote-conflict",
+      "kind": "error",
+      "title": "Customers quote conflict",
+      "summary": "A Billing quote conflict prevents this change order operation.",
+      "fields": {
+        "code": "projects/customers-quote-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A Billing quote conflict prevents this change order operation.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-quote-conflict` · HTTP 409\n\nA Billing quote conflict prevents this change order operation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-quote-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-request-conflict",
+      "kind": "error",
+      "title": "Customers request conflict",
+      "summary": "This client request conflicts with an existing record.",
+      "fields": {
+        "code": "projects/customers-request-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This client request conflicts with an existing record.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-request-conflict` · HTTP 409\n\nThis client request conflicts with an existing record."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-request-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-request-not-found",
+      "kind": "error",
+      "title": "Customers request not found",
+      "summary": "The client request could not be found.",
+      "fields": {
+        "code": "projects/customers-request-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The client request could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-request-not-found` · HTTP 404\n\nThe client request could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-request-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-storage-unavailable",
+      "kind": "error",
+      "title": "Customers storage unavailable",
+      "summary": "The Storage service is unavailable.",
+      "fields": {
+        "code": "projects/customers-storage-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The Storage service is unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-storage-unavailable` · HTTP 502\n\nThe Storage service is unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-storage-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-unaccepted-deliverables",
+      "kind": "error",
+      "title": "Customers unaccepted deliverables",
+      "summary": "An engagement cannot be closed while any deliverable has not been accepted.",
+      "fields": {
+        "code": "projects/customers-unaccepted-deliverables",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An engagement cannot be closed while any deliverable has not been accepted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-unaccepted-deliverables` · HTTP 422\n\nAn engagement cannot be closed while any deliverable has not been accepted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-unaccepted-deliverables"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/cycle-has-assigned-issues",
+      "kind": "error",
+      "title": "Cycle has assigned issues",
+      "summary": "Move or unassign all Issues before deleting this cycle.",
+      "fields": {
+        "code": "projects/cycle-has-assigned-issues",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/cycles/:id"
+        ],
+        "status": 409,
+        "meaning": "Move or unassign all Issues before deleting this cycle.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/cycle-has-assigned-issues` · HTTP 409\n\nMove or unassign all Issues before deleting this cycle."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/cycles/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/cycle-has-assigned-issues"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

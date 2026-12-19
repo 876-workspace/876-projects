@@ -1,0 +1,173 @@
+{
+  "batchId": "docs-bill-sdk-activity",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/activity",
+      "kind": "sdk-resource",
+      "title": "Activity",
+      "summary": "The activity resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "activity",
+        "package": "@876/billing",
+        "methods": [
+          "activity.listWorkspace",
+          "activity.recordAccess",
+          "activity.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`activity` is a resource of `@876/billing`. Call its methods on the client as `client.activity.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `activity.listWorkspace`\n- `activity.recordAccess`\n- `activity.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "activity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/activity.listWorkspace",
+      "kind": "sdk-method",
+      "title": "List workspace",
+      "summary": "List workspace with activity.listWorkspace in the 876 Billing SDK.",
+      "fields": {
+        "resource": "activity",
+        "qualifiedName": "activity.listWorkspace",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "WorkspaceActivityListQuery",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "activity.listWorkspace(query?: WorkspaceActivityListQuery): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nactivity.listWorkspace(query?: WorkspaceActivityListQuery): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `WorkspaceActivityListQuery` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/activity.ts",
+          "symbol": "listWorkspace"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/activity.recordAccess",
+      "kind": "sdk-method",
+      "title": "Record access",
+      "summary": "Record access with activity.recordAccess in the 876 Billing SDK.",
+      "fields": {
+        "resource": "activity",
+        "qualifiedName": "activity.recordAccess",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "AccessEventParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "activity.recordAccess(params: AccessEventParams): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nactivity.recordAccess(params: AccessEventParams): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `AccessEventParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/activity.ts",
+          "symbol": "recordAccess"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/activity.list",
+      "kind": "sdk-method",
+      "title": "List activity",
+      "summary": "List activity with activity.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "activity",
+        "qualifiedName": "activity.list",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ActivityListQuery",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "activity.list(query?: ActivityListQuery): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nactivity.list(query?: ActivityListQuery): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ActivityListQuery` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/activity.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

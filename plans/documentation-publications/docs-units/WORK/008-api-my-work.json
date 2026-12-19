@@ -1,0 +1,51 @@
+{
+  "batchId": "docs-work-api-my-work",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/my-work",
+      "kind": "endpoint",
+      "title": "List my work",
+      "summary": "List my work through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/my-work",
+        "auth": "A credential with the `work.my-work.read` scope for the organization; a signed-in member also needs `my-work.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.my-work.read",
+          "my-work.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/my-work\n```\n\nWho can call it: A credential with the `work.my-work.read` scope for the organization; a signed-in member also needs `my-work.view`.\n\nPermissions: `work.my-work.read`, `my-work.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/my-work/my-work.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/my-work"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

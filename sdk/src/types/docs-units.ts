@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { docsEffectivePolicySchema } from './docs-policy.js'
 import { DOCS_GATES, DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
 import {
   DOCS_DEPTHS,
@@ -164,6 +165,8 @@ export type DocsUnitFinding = z.infer<typeof docsUnitFindingSchema>
 export const docsCheckUnitsResultSchema = z.object({
   depth: z.enum(DOCS_DEPTHS).default('standard'),
   gate: z.enum(DOCS_GATES).default('off'),
+  /** The effective documentation policy for the project (D08). */
+  policy: docsEffectivePolicySchema.optional(),
   profile: docsProjectProfileSchema.nullable(),
   repoWrites: z.boolean(),
   covered: z.array(
@@ -225,6 +228,54 @@ export const docsCheckUnitsResultSchema = z.object({
   rejected: z
     .array(z.object({ path: z.string(), message: z.string() }))
     .default([]),
+  /** Contract entities the changed paths bind to, from discovery (D05). */
+  affectedEntities: z
+    .array(
+      z.object({
+        entityKey: z.string(),
+        kind: z.string(),
+        name: z.string(),
+        paths: z.array(z.string()),
+      })
+    )
+    .default([]),
+  /**
+   * The exact documentation work (D09): each affected entity, plus the
+   * types, endpoint and new error codes an affected SDK method or endpoint
+   * needs and that have no page yet.
+   */
+  requiredChanges: z
+    .array(
+      z.object({
+        entityKey: z.string(),
+        kind: z.string(),
+        unitKind: z.enum(DOCS_UNIT_KINDS),
+        action: z.enum(['create', 'update', 'verify']),
+        publication: z.object({
+          kind: z.string(),
+          slug: z.string(),
+          exists: z.boolean(),
+        }),
+        pageKey: z.string().nullable(),
+        missingFields: z.array(z.string()),
+        template: z.string(),
+        reason: z.string(),
+        /** A draft for this entity exists, so the change is in hand. */
+        satisfied: z.boolean(),
+      })
+    )
+    .default([]),
+  /** Gaps outside this change: counted and listed, never blocking (D10). */
+  unrelatedGaps: z
+    .object({
+      count: z.number().int().nonnegative(),
+      items: z.array(
+        z.object({ entityKey: z.string(), kind: z.string(), state: z.string() })
+      ),
+    })
+    .default({ count: 0, items: [] }),
+  /** True when the policy gate is on and a required change has no draft. */
+  completionBlocked: z.boolean().default(false),
   decisions: z
     .array(
       z.object({
@@ -293,4 +344,5 @@ export const docsWriteUnitsResultSchema = z.object({
   replayed: z.boolean(),
 })
 export type DocsCheckUnitsInput = z.input<typeof docsCheckUnitsInputSchema>
+export type DocsCheckUnitsResult = z.infer<typeof docsCheckUnitsResultSchema>
 export type DocsWriteUnitsInput = z.input<typeof docsWriteUnitsInputSchema>

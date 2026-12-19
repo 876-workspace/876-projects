@@ -1,0 +1,221 @@
+{
+  "batchId": "docs-bill-sdk-documentdeliveries-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.bulkSend",
+      "kind": "sdk-method",
+      "title": "Bulk send",
+      "summary": "Bulk send with documentDeliveries.bulkSend in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.bulkSend",
+        "parameters": [
+          {
+            "name": "invoiceIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.bulkSend(invoiceIds: string[], options?: RequestOptions | undefined): Promise<Result<InvoiceBulkResult>>",
+        "returns": {
+          "type": "Result<InvoiceBulkResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.bulkSend(invoiceIds: string[], options?: RequestOptions | undefined): Promise<Result<InvoiceBulkResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceBulkResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "bulkSend"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.bulkMarkSent",
+      "kind": "sdk-method",
+      "title": "Bulk mark sent",
+      "summary": "Bulk mark sent with documentDeliveries.bulkMarkSent in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.bulkMarkSent",
+        "parameters": [
+          {
+            "name": "invoiceIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.bulkMarkSent(invoiceIds: string[], options?: RequestOptions | undefined): Promise<Result<InvoiceBulkResult>>",
+        "returns": {
+          "type": "Result<InvoiceBulkResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.bulkMarkSent(invoiceIds: string[], options?: RequestOptions | undefined): Promise<Result<InvoiceBulkResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceBulkResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "bulkMarkSent"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.timeline",
+      "kind": "sdk-method",
+      "title": "Timeline document deliveries",
+      "summary": "Timeline document deliveries with documentDeliveries.timeline in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.timeline",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.timeline(type: EmailableDocumentType, id: string, options?: RequestOptions | undefined): Promise<Result<DocumentTimeline>>",
+        "returns": {
+          "type": "Result<DocumentTimeline>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.timeline(type: EmailableDocumentType, id: string, options?: RequestOptions | undefined): Promise<Result<DocumentTimeline>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentTimeline>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "timeline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/documentDeliveries.customerEmailHistory",
+      "kind": "sdk-method",
+      "title": "Customer email history",
+      "summary": "Customer email history with documentDeliveries.customerEmailHistory in the 876 Billing SDK.",
+      "fields": {
+        "resource": "documentDeliveries",
+        "qualifiedName": "documentDeliveries.customerEmailHistory",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerEmailHistoryParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "documentDeliveries.customerEmailHistory(customerId: string, params?: CustomerEmailHistoryParams, options?: RequestOptions | undefined): Promise<Result<CustomerEmailHistory>>",
+        "returns": {
+          "type": "Result<CustomerEmailHistory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentDeliveries.customerEmailHistory(customerId: string, params?: CustomerEmailHistoryParams, options?: RequestOptions | undefined): Promise<Result<CustomerEmailHistory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerEmailHistoryParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomerEmailHistory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/document-deliveries.ts",
+          "symbol": "customerEmailHistory"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

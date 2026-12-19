@@ -1,0 +1,1554 @@
+{
+  "batchId": "docs-bill-api-billing-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /banking/accounts/{accountId}/transactions/{transactionId}",
+      "kind": "endpoint",
+      "title": "Update a bank account transaction",
+      "summary": "Update a bank account transaction through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/banking/accounts/{accountId}/transactions/{transactionId}",
+        "auth": "Requires a tenant OAuth token with the `banking:write` permission.",
+        "params": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "transactionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
+            },
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ]
+            },
+            "date": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "UNCATEGORIZED",
+                "CATEGORIZED",
+                "EXCLUDED"
+              ]
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank_transaction"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": "string"
+                  },
+                  "paymentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "CREDIT",
+                      "DEBIT"
+                    ]
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "UNCATEGORIZED",
+                      "CATEGORIZED",
+                      "MATCHED",
+                      "EXCLUDED"
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "accountId",
+                  "paymentId",
+                  "type",
+                  "amount",
+                  "date",
+                  "description",
+                  "status",
+                  "reference",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /banking/accounts/{accountId}/transactions/{transactionId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `accountId` | path | `string` | Yes |  |\n| `transactionId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `type` | `\"CREDIT\" \\| \"DEBIT\"` | No |  |\n| `amount` | `string \\| integer` | No |  |\n| `date` | `integer` | No |  |\n| `description` | `string \\| null` | No |  |\n| `status` | `\"UNCATEGORIZED\" \\| \"CATEGORIZED\" \\| \"EXCLUDED\"` | No |  |\n| `reference` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_banking_accounts_accountId_transactions_transactionId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/deposits",
+      "kind": "endpoint",
+      "title": "List bank deposits",
+      "summary": "List bank deposits through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/deposits",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-deposit"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "sourceAccountId": {
+                          "type": "string"
+                        },
+                        "destinationAccountId": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "depositedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reference": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "posted",
+                            "reversed"
+                          ]
+                        },
+                        "reversedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "transactionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "sourceAccountId",
+                        "destinationAccountId",
+                        "amount",
+                        "currency",
+                        "depositedAt",
+                        "description",
+                        "reference",
+                        "status",
+                        "reversedAt",
+                        "createdAt",
+                        "updatedAt",
+                        "transactionIds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/deposits\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_list_deposits"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /banking/deposits",
+      "kind": "endpoint",
+      "title": "Record a deposit from a holding account",
+      "summary": "Record a deposit from a holding account through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/banking/deposits",
+        "auth": "Requires a tenant OAuth token with the `banking:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "sourceAccountId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "destinationAccountId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transactionIds": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            },
+            "depositedAt": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "sourceAccountId",
+            "destinationAccountId",
+            "transactionIds",
+            "amount",
+            "currency",
+            "depositedAt"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank-deposit"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "sourceAccountId": {
+                    "type": "string"
+                  },
+                  "destinationAccountId": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "depositedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "posted",
+                      "reversed"
+                    ]
+                  },
+                  "reversedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "transactionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "sourceAccountId",
+                  "destinationAccountId",
+                  "amount",
+                  "currency",
+                  "depositedAt",
+                  "description",
+                  "reference",
+                  "status",
+                  "reversedAt",
+                  "createdAt",
+                  "updatedAt",
+                  "transactionIds"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /banking/deposits\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sourceAccountId` | `string` | Yes |  |\n| `destinationAccountId` | `string` | Yes |  |\n| `transactionIds` | `string[]` | Yes |  |\n| `amount` | `string` | Yes |  |\n| `currency` | `string` | Yes |  |\n| `depositedAt` | `integer` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `reference` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_create_deposit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/deposits/{depositId}",
+      "kind": "endpoint",
+      "title": "Retrieve a bank deposit",
+      "summary": "Retrieve a bank deposit through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/deposits/{depositId}",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [
+          {
+            "name": "depositId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank-deposit"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "sourceAccountId": {
+                    "type": "string"
+                  },
+                  "destinationAccountId": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "depositedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "posted",
+                      "reversed"
+                    ]
+                  },
+                  "reversedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "transactionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "sourceAccountId",
+                  "destinationAccountId",
+                  "amount",
+                  "currency",
+                  "depositedAt",
+                  "description",
+                  "reference",
+                  "status",
+                  "reversedAt",
+                  "createdAt",
+                  "updatedAt",
+                  "transactionIds"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/deposits/{depositId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `depositId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_retrieve_deposit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /banking/deposits/{depositId}/void",
+      "kind": "endpoint",
+      "title": "Void a recorded bank deposit",
+      "summary": "Void a recorded bank deposit through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/banking/deposits/{depositId}/void",
+        "auth": "Requires a tenant OAuth token with the `banking:write` permission.",
+        "params": [
+          {
+            "name": "depositId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "bank-deposit"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "sourceAccountId": {
+                    "type": "string"
+                  },
+                  "destinationAccountId": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "depositedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "posted",
+                      "reversed"
+                    ]
+                  },
+                  "reversedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "transactionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "sourceAccountId",
+                  "destinationAccountId",
+                  "amount",
+                  "currency",
+                  "depositedAt",
+                  "description",
+                  "reference",
+                  "status",
+                  "reversedAt",
+                  "createdAt",
+                  "updatedAt",
+                  "transactionIds"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /banking/deposits/{depositId}/void\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `depositId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_void_deposit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/directory/banks",
+      "kind": "endpoint",
+      "title": "List banks from the shared financial directory",
+      "summary": "List banks from the shared financial directory through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/directory/banks",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [
+          {
+            "name": "countryCode",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": "\"JM\"",
+            "description": ""
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-directory-bank"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "countryCode": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 2
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "shortName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "bankCode": {
+                          "type": "string"
+                        },
+                        "clearingSystem": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "institutionType": {
+                          "type": "string"
+                        },
+                        "logoUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "countryCode",
+                        "name",
+                        "shortName",
+                        "bankCode",
+                        "clearingSystem",
+                        "institutionType",
+                        "logoUrl"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/directory/banks\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `countryCode` | query | `string` | No | Default \"JM\". |\n| `ids` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Bank directory list returned. |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_list_directory_banks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/directory/banks/{bankId}/branches",
+      "kind": "endpoint",
+      "title": "List branches for a shared-directory bank",
+      "summary": "List branches for a shared-directory bank through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/directory/banks/{bankId}/branches",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [
+          {
+            "name": "bankId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-directory-branch"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "bankId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "transitNumber": {
+                          "type": "string"
+                        },
+                        "routingNumber": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "bankId",
+                        "name",
+                        "transitNumber",
+                        "routingNumber"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/directory/banks/{bankId}/branches\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `bankId` | path | `string` | Yes |  |\n| `ids` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Bank branch directory list returned. |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_list_directory_branches"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/directory/branches",
+      "kind": "endpoint",
+      "title": "List shared-directory branches across banks by ids",
+      "summary": "List shared-directory branches across banks by ids through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/directory/branches",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [
+          {
+            "name": "ids",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank-directory-branch"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "bankId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "transitNumber": {
+                          "type": "string"
+                        },
+                        "routingNumber": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "bankId",
+                        "name",
+                        "transitNumber",
+                        "routingNumber"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/directory/branches\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `ids` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Bank branch directory list returned. |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-banking_list_directory_branches_by_ids"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

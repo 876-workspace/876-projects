@@ -1,0 +1,406 @@
+{
+  "batchId": "docs-core-api-access-requests-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /operator/access-grants",
+      "kind": "endpoint",
+      "title": "List access grants",
+      "summary": "List access grants through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/operator/access-grants",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(accessGrantSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-grants.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /operator/access-grants\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-grants.read`.\n\nThe query is validated by `accessGrantListQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(accessGrantSchema)` | Access grants. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-list_access_grants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-grants/:id/acknowledge",
+      "kind": "endpoint",
+      "title": "Acknowledge break-glass access",
+      "summary": "Acknowledge break-glass access through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-grants/:id/acknowledge",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessGrantSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-grants.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-grants/:id/acknowledge\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-grants.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessGrantSchema` | The grant. |\n| 404 |  |  |\n| 409 |  | `access-grant/not-break-glass`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-acknowledge_access_grant"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-grants/:id/revoke",
+      "kind": "endpoint",
+      "title": "Revoke an access grant",
+      "summary": "Revoke an access grant through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-grants/:id/revoke",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessGrantSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-grants.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-grants/:id/revoke\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-grants.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessGrantSchema` | The grant. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-revoke_access_grant"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-grants/:id/verify",
+      "kind": "endpoint",
+      "title": "Verify an access grant",
+      "summary": "Verify an access grant through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-grants/:id/verify",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessGrantVerificationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-grants.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-grants/:id/verify\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-grants.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessGrantVerificationSchema` | The grant check. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-verify_access_grant"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /operator/access-requests",
+      "kind": "endpoint",
+      "title": "List access requests",
+      "summary": "List access requests through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/operator/access-requests",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(accessRequestSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /operator/access-requests\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.read`.\n\nThe query is validated by `accessRequestListQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(accessRequestSchema)` | Access requests. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-list_access_requests"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-requests",
+      "kind": "endpoint",
+      "title": "Request temporary access",
+      "summary": "Request temporary access through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-requests",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "accessRequestCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "accessRequestSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-requests\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.write`.\n\nThe request body is validated by `accessRequestCreateBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `accessRequestSchema` | Created. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-create_access_request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /operator/access-requests/:id",
+      "kind": "endpoint",
+      "title": "Retrieve an access request",
+      "summary": "**Operator tier.** Send Console's platform key and the acting operator in `x-876-operator-user-id`.",
+      "fields": {
+        "method": "GET",
+        "path": "/operator/access-requests/:id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessRequestSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /operator/access-requests/:id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessRequestSchema` | The access request. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-retrieve_access_request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/access-requests/:id/approve",
+      "kind": "endpoint",
+      "title": "Approve an access request",
+      "summary": "Approve an access request through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/access-requests/:id/approve",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "accessRequestApproveBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessGrantSchema"
+          },
+          "404": {},
+          "409": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-requests.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/access-requests/:id/approve\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.access-requests.write`.\n\nThe request body is validated by `accessRequestApproveBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessGrantSchema` | The new grant. |\n| 404 |  |  |\n| 409 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-requests/access-requests.routes.ts",
+          "symbol": "operator-approve_access_request"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

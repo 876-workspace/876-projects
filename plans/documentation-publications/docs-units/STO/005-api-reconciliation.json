@@ -1,0 +1,91 @@
+{
+  "batchId": "docs-sto-api-reconciliation",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/admin/reconciliation",
+      "kind": "endpoint",
+      "title": "Queue an object reconciliation",
+      "summary": "Commits a queued reconciliation report and schedules a dry-run bucket comparison under an advisory lock, committing progress per page.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/admin/reconciliation",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "responses": {
+          "202": {
+            "$ref": "#/components/schemas/ReconciliationReportResponse"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/admin/reconciliation\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 202 | `ReconciliationReportResponse` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/reconciliation/router.py",
+          "symbol": "create_reconciliation"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/reconciliation/latest",
+      "kind": "endpoint",
+      "title": "Retrieve the latest reconciliation report",
+      "summary": "Returns the most recently started reconciliation report.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/reconciliation/latest",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/ReconciliationReportResponse"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/reconciliation-report-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/reconciliation/latest\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `ReconciliationReportResponse` | Successful response |\n| 404 | `ErrorEnvelope` | No report has been recorded yet. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/reconciliation-report-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/reconciliation/router.py",
+          "symbol": "retrieve_latest_reconciliation"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

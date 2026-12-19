@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-61",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-forbidden",
+      "kind": "error",
+      "title": "Team hierarchy forbidden",
+      "summary": "Organization permission is required to change Team hierarchy.",
+      "fields": {
+        "code": "projects/team-hierarchy-forbidden",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Organization permission is required to change Team hierarchy.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-forbidden` · HTTP 403\n\nOrganization permission is required to change Team hierarchy."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-preview-stale",
+      "kind": "error",
+      "title": "Team hierarchy preview stale",
+      "summary": "The Team changed after the preview. Refresh the preview and try again.",
+      "fields": {
+        "code": "projects/team-hierarchy-preview-stale",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The Team changed after the preview. Refresh the preview and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-preview-stale` · HTTP 409\n\nThe Team changed after the preview. Refresh the preview and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-preview-stale"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-private-parent",
+      "kind": "error",
+      "title": "Team hierarchy private parent",
+      "summary": "A private parent requires an explicit restrictive child visibility policy.",
+      "fields": {
+        "code": "projects/team-hierarchy-private-parent",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A private parent requires an explicit restrictive child visibility policy.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-private-parent` · HTTP 409\n\nA private parent requires an explicit restrictive child visibility policy."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-private-parent"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-key-taken",
+      "kind": "error",
+      "title": "Team key taken",
+      "summary": "The Team key or slug is already in use.",
+      "fields": {
+        "code": "projects/team-key-taken",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The Team key or slug is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-key-taken` · HTTP 409\n\nThe Team key or slug is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-limit-reached",
+      "kind": "error",
+      "title": "Team limit reached",
+      "summary": "The organization has reached its Team entitlement limit.",
+      "fields": {
+        "code": "projects/team-limit-reached",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The organization has reached its Team entitlement limit.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-limit-reached` · HTTP 403\n\nThe organization has reached its Team entitlement limit."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-limit-reached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-member-ineligible",
+      "kind": "error",
+      "title": "Team member ineligible",
+      "summary": "An active Core Membership and Projects assignment are required. Guests cannot own Teams.",
+      "fields": {
+        "code": "projects/team-member-ineligible",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An active Core Membership and Projects assignment are required. Guests cannot own Teams.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-member-ineligible` · HTTP 422\n\nAn active Core Membership and Projects assignment are required. Guests cannot own Teams."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-member-ineligible"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-member-not-found",
+      "kind": "error",
+      "title": "Team member not found",
+      "summary": "Team member not found.",
+      "fields": {
+        "code": "projects/team-member-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Team member not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-member-not-found` · HTTP 404\n\nTeam member not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-member-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-membership-type-unavailable",
+      "kind": "error",
+      "title": "Team membership type unavailable",
+      "summary": "Core must provide the Membership member type before this Team operation.",
+      "fields": {
+        "code": "projects/team-membership-type-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Core must provide the Membership member type before this Team operation.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-membership-type-unavailable` · HTTP 503\n\nCore must provide the Membership member type before this Team operation."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-membership-type-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

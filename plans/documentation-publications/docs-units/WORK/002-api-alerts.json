@@ -1,0 +1,263 @@
+{
+  "batchId": "docs-work-api-alerts",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/alerts",
+      "kind": "endpoint",
+      "title": "List alerts",
+      "summary": "List alerts through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/alerts",
+        "auth": "A credential with the `work.alerts.read` scope for the organization; a signed-in member also needs `reminders.view` or `events.view` or `tasks.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.alerts.read",
+          "reminders.view",
+          "events.view",
+          "tasks.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/alerts\n```\n\nWho can call it: A credential with the `work.alerts.read` scope for the organization; a signed-in member also needs `reminders.view` or `events.view` or `tasks.view`.\n\nPermissions: `work.alerts.read`, `reminders.view`, `events.view`, `tasks.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/alerts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/alerts",
+      "kind": "endpoint",
+      "title": "Create an alert",
+      "summary": "Create an alert through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/alerts",
+        "auth": "A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.create` or `events.edit` or `tasks.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.alerts.write",
+          "reminders.create",
+          "events.edit",
+          "tasks.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/alerts\n```\n\nWho can call it: A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.create` or `events.edit` or `tasks.edit`.\n\nPermissions: `work.alerts.write`, `reminders.create`, `events.edit`, `tasks.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/alerts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Delete an alert",
+      "summary": "Delete an alert through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/alerts/:alertId",
+        "auth": "A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.delete` or `events.edit` or `tasks.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.alerts.write",
+          "reminders.delete",
+          "events.edit",
+          "tasks.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/alerts/:alertId\n```\n\nWho can call it: A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.delete` or `events.edit` or `tasks.edit`.\n\nPermissions: `work.alerts.write`, `reminders.delete`, `events.edit`, `tasks.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/alerts/:alertId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Retrieve an alert",
+      "summary": "Retrieve an alert through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/alerts/:alertId",
+        "auth": "A credential with the `work.alerts.read` scope for the organization; a signed-in member also needs `reminders.view` or `events.view` or `tasks.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.alerts.read",
+          "reminders.view",
+          "events.view",
+          "tasks.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/alerts/:alertId\n```\n\nWho can call it: A credential with the `work.alerts.read` scope for the organization; a signed-in member also needs `reminders.view` or `events.view` or `tasks.view`.\n\nPermissions: `work.alerts.read`, `reminders.view`, `events.view`, `tasks.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/alerts/:alertId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Update an alert",
+      "summary": "Update an alert through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/alerts/:alertId",
+        "auth": "A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.edit` or `events.edit` or `tasks.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.alerts.write",
+          "reminders.edit",
+          "events.edit",
+          "tasks.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/alerts/:alertId\n```\n\nWho can call it: A credential with the `work.alerts.write` scope for the organization; a signed-in member also needs `reminders.edit` or `events.edit` or `tasks.edit`.\n\nPermissions: `work.alerts.write`, `reminders.edit`, `events.edit`, `tasks.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/alerts/:alertId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

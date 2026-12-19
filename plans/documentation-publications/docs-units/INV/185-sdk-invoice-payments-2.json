@@ -1,0 +1,101 @@
+{
+  "batchId": "docs-inv-sdk-invoice-payments-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.apply",
+      "kind": "sdk-method",
+      "title": "Apply payments",
+      "summary": "Apply payments with payments.apply in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.apply",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentApplyParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.apply(paymentId: string, params: PaymentApplyParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.apply(paymentId: string, params: PaymentApplyParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `params` | `PaymentApplyParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "apply"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment",
+      "summary": "Delete a payment with payments.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.delete",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.delete(paymentId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.delete(paymentId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

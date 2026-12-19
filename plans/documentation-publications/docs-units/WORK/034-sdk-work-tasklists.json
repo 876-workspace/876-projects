@@ -1,0 +1,307 @@
+{
+  "batchId": "docs-work-sdk-work-tasklists",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/taskLists",
+      "kind": "sdk-resource",
+      "title": "Task lists",
+      "summary": "The taskLists resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "taskLists",
+        "package": "@876/work",
+        "methods": [
+          "taskLists.list",
+          "taskLists.retrieve",
+          "taskLists.create",
+          "taskLists.update",
+          "taskLists.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taskLists` is a resource of `@876/work`. Call its methods on the client as `client.taskLists.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taskLists.list`\n- `taskLists.retrieve`\n- `taskLists.create`\n- `taskLists.update`\n- `taskLists.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "taskLists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLists.list",
+      "kind": "sdk-method",
+      "title": "List task lists",
+      "summary": "List task lists with taskLists.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkTaskListResourceFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.list(organizationId: string, filter?: WorkTaskListResourceFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.list(organizationId: string, filter?: WorkTaskListResourceFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkTaskListResourceFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-lists.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLists.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a task list",
+      "summary": "Retrieve a task list with taskLists.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLists.retrieve(organizationId: string, listId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.retrieve(organizationId: string, listId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `listId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-lists.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLists.create",
+      "kind": "sdk-method",
+      "title": "Create a task list",
+      "summary": "Create a task list with taskLists.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLists.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-lists.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLists.update",
+      "kind": "sdk-method",
+      "title": "Update a task list",
+      "summary": "Update a task list with taskLists.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLists.update(organizationId: string, listId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.update(organizationId: string, listId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `listId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-lists.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLists.delete",
+      "kind": "sdk-method",
+      "title": "Delete a task list",
+      "summary": "Delete a task list with taskLists.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "listId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLists.delete(organizationId: string, listId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.delete(organizationId: string, listId: string, deletedBy: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `listId` | `string` | Yes |  |\n| `deletedBy` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-lists.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

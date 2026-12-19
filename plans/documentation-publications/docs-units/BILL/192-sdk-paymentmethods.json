@@ -1,0 +1,411 @@
+{
+  "batchId": "docs-bill-sdk-paymentmethods",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/paymentMethods",
+      "kind": "sdk-resource",
+      "title": "Payment methods",
+      "summary": "The paymentMethods resource of the 876 Billing SDK, with 7 methods.",
+      "fields": {
+        "name": "paymentMethods",
+        "package": "@876/billing",
+        "methods": [
+          "paymentMethods.list",
+          "paymentMethods.create",
+          "paymentMethods.retrieve",
+          "paymentMethods.update",
+          "paymentMethods.delete",
+          "paymentMethods.setDefault",
+          "paymentMethods.listForCustomer"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentMethods` is a resource of `@876/billing`. Call its methods on the client as `client.paymentMethods.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentMethods.list`\n- `paymentMethods.create`\n- `paymentMethods.retrieve`\n- `paymentMethods.update`\n- `paymentMethods.delete`\n- `paymentMethods.setDefault`\n- `paymentMethods.listForCustomer`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "paymentMethods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.list",
+      "kind": "sdk-method",
+      "title": "List payment methods",
+      "summary": "List payment methods with paymentMethods.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentMethodListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.list(params?: PaymentMethodListParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethodList>>",
+        "returns": {
+          "type": "Result<PaymentMethodList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.list(params?: PaymentMethodListParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethodList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentMethodListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethodList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.create",
+      "kind": "sdk-method",
+      "title": "Create a payment method",
+      "summary": "Create a payment method with paymentMethods.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentMethodCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.create(params: PaymentMethodCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>",
+        "returns": {
+          "type": "Result<PaymentMethod>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.create(params: PaymentMethodCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentMethodCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethod>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment method",
+      "summary": "Retrieve a payment method with paymentMethods.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.retrieve",
+        "parameters": [
+          {
+            "name": "paymentMethodId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.retrieve(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>",
+        "returns": {
+          "type": "Result<PaymentMethod>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.retrieve(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentMethodId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethod>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.update",
+      "kind": "sdk-method",
+      "title": "Update a payment method",
+      "summary": "Update a payment method with paymentMethods.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.update",
+        "parameters": [
+          {
+            "name": "paymentMethodId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentMethodUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.update(paymentMethodId: string, params: PaymentMethodUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>",
+        "returns": {
+          "type": "Result<PaymentMethod>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.update(paymentMethodId: string, params: PaymentMethodUpdateParams, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentMethodId` | `string` | Yes |  |\n| `params` | `PaymentMethodUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethod>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment method",
+      "summary": "Delete a payment method with paymentMethods.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.delete",
+        "parameters": [
+          {
+            "name": "paymentMethodId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.delete(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<DeletedPaymentMethod>>",
+        "returns": {
+          "type": "Result<DeletedPaymentMethod>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.delete(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<DeletedPaymentMethod>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentMethodId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedPaymentMethod>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with paymentMethods.setDefault in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.setDefault",
+        "parameters": [
+          {
+            "name": "paymentMethodId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.setDefault(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>",
+        "returns": {
+          "type": "Result<PaymentMethod>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.setDefault(paymentMethodId: string, options?: RequestOptions | undefined): Promise<Result<PaymentMethod>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentMethodId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethod>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentMethods.listForCustomer",
+      "kind": "sdk-method",
+      "title": "List for customer",
+      "summary": "List for customer with paymentMethods.listForCustomer in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentMethods",
+        "qualifiedName": "paymentMethods.listForCustomer",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<PaymentMethodListParams, \"customerId\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentMethods.listForCustomer(customerId: string, params?: Omit<PaymentMethodListParams, \"customerId\">, options?: RequestOptions | undefined): Promise<Result<PaymentMethodList>>",
+        "returns": {
+          "type": "Result<PaymentMethodList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentMethods.listForCustomer(customerId: string, params?: Omit<PaymentMethodListParams, \"customerId\">, options?: RequestOptions | undefined): Promise<Result<PaymentMethodList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `Omit<PaymentMethodListParams, \"customerId\">` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentMethodList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-methods.ts",
+          "symbol": "listForCustomer"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

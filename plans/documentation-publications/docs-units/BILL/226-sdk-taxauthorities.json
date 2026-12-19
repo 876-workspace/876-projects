@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-taxauthorities",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/taxAuthorities",
+      "kind": "sdk-resource",
+      "title": "Tax authorities",
+      "summary": "The taxAuthorities resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "taxAuthorities",
+        "package": "@876/billing",
+        "methods": [
+          "taxAuthorities.list",
+          "taxAuthorities.create",
+          "taxAuthorities.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxAuthorities` is a resource of `@876/billing`. Call its methods on the client as `client.taxAuthorities.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxAuthorities.list`\n- `taxAuthorities.create`\n- `taxAuthorities.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "taxAuthorities"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxAuthorities.list",
+      "kind": "sdk-method",
+      "title": "List tax authorities",
+      "summary": "List tax authorities with taxAuthorities.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxAuthorities.list(options?: RequestOptions | undefined): Promise<Result<List<TaxAuthority>>>",
+        "returns": {
+          "type": "Result<List<TaxAuthority>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.list(options?: RequestOptions | undefined): Promise<Result<List<TaxAuthority>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<TaxAuthority>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-authorities.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxAuthorities.create",
+      "kind": "sdk-method",
+      "title": "Create a tax authority",
+      "summary": "Create a tax authority with taxAuthorities.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxAuthorityCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxAuthorities.create(params: TaxAuthorityCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxAuthorityCreated>>",
+        "returns": {
+          "type": "Result<TaxAuthorityCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.create(params: TaxAuthorityCreateParams, options?: RequestOptions | undefined): Promise<Result<TaxAuthorityCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxAuthorityCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxAuthorityCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-authorities.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/taxAuthorities.update",
+      "kind": "sdk-method",
+      "title": "Update a tax authority",
+      "summary": "Update a tax authority with taxAuthorities.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "taxAuthorities",
+        "qualifiedName": "taxAuthorities.update",
+        "parameters": [
+          {
+            "name": "authorityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxAuthorityUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "taxAuthorities.update(authorityId: string, params: TaxAuthorityUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxAuthorityCreated>>",
+        "returns": {
+          "type": "Result<TaxAuthorityCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxAuthorities.update(authorityId: string, params: TaxAuthorityUpdateParams, options?: RequestOptions | undefined): Promise<Result<TaxAuthorityCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `authorityId` | `string` | Yes |  |\n| `params` | `TaxAuthorityUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<TaxAuthorityCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/tax-authorities.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

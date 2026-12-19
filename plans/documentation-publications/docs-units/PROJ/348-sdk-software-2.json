@@ -1,0 +1,536 @@
+{
+  "batchId": "docs-proj-sdk-software-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/software.seed",
+      "kind": "sdk-method",
+      "title": "Seed software",
+      "summary": "Seed software with software.seed in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.seed",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ application: { key: string; name: string; path?: string | undefined; }; roots: { path: string; rootKind: \"sdk\" | \"package\" | \"service\" | \"api\" | \"app\"; name: string; kind?: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; profile?: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\" | undefined; }[]; repositoryId?: string | null | undefined; commit?: string | null | undefined; complete?: boolean | undefined; entities?: { key: string; name: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; path: string; sourceKind: \"workspace-package\" | \"express-route\" | \"prisma-model\" | \"job\" | \"nextjs-route\" | \"product-module\" | \"import-dependency\"; parentKey?: string | null | undefined; summary?: string | null | undefined; bindingKind?: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\" | undefined; bindingLocator?: string | undefined; bindingRole?: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\" | undefined; symbolName?: string | null | undef…",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.seed(organizationId: string, projectId: string, input: { application: { key: string; name: string; path?: string | undefined; }; roots: { path: string; rootKind: \"sdk\" | \"package\" | \"service\" | \"api\" | \"app\"; name: string; kind?: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; profile?: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\" | undefined; }[]; repositoryId?: string | null | undefined; commit?: string | null | undefined; complete?: boolean | undefined; entities?: { key: string; name: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; path: string; sourceKind: \"workspace-package\" | \"express-route\" | \"prisma-model\" | \"job\" | \"nextjs-route\" | \"product-module\" | \"import-dependency\"; parentKey?: string | null | undefined; summary?: string | null | undefined; bindingKind?: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\" | undefined; bindingLocator?: string | undefined; bindingRole?: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\" | undefined; symbolName?: string | null | undef…, options?: RequestOptions): Promise<Result<{ object: \"projects.software-seed\"; application: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summary: string | null; lifecycle: \"removed\" | \"planned\" | \"active\" | \"deprecated\"; docDepth: \"stub\" | \"outline\" | \"documented\"; reviewState: \"accepted\" | \"proposed\"; origin: \"agent\" | \"seed\" | \"manual\" | \"import\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; parentEntityId: string | null; docPageId: string | null; attributes: Record<string, unknown> | null; clientVisible: boolean; revision: number; archivedAt: number | null; createdAt: number; updatedAt: number; }; created: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"pr…",
+        "returns": {
+          "type": "Result<{ object: \"projects.software-seed\"; application: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summary: string | null; lifecycle: \"removed\" | \"planned\" | \"active\" | \"deprecated\"; docDepth: \"stub\" | \"outline\" | \"documented\"; reviewState: \"accepted\" | \"proposed\"; origin: \"agent\" | \"seed\" | \"manual\" | \"import\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; parentEntityId: string | null; docPageId: string | null; attributes: Record<string, unknown> | null; clientVisible: boolean; revision: number; archivedAt: number | null; createdAt: number; updatedAt: number; }; created: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summ…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.seed(organizationId: string, projectId: string, input: { application: { key: string; name: string; path?: string | undefined; }; roots: { path: string; rootKind: \"sdk\" | \"package\" | \"service\" | \"api\" | \"app\"; name: string; kind?: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\" | undefined; profile?: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\" | undefined; }[]; repositoryId?: string | null | undefined; commit?: string | null | undefined; complete?: boolean | undefined; entities?: { key: string; name: string; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; path: string; sourceKind: \"workspace-package\" | \"express-route\" | \"prisma-model\" | \"job\" | \"nextjs-route\" | \"product-module\" | \"import-dependency\"; parentKey?: string | null | undefined; summary?: string | null | undefined; bindingKind?: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\" | undefined; bindingLocator?: string | undefined; bindingRole?: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\" | undefined; symbolName?: string | null | undef…, options?: RequestOptions): Promise<Result<{ object: \"projects.software-seed\"; application: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summary: string | null; lifecycle: \"removed\" | \"planned\" | \"active\" | \"deprecated\"; docDepth: \"stub\" | \"outline\" | \"documented\"; reviewState: \"accepted\" | \"proposed\"; origin: \"agent\" | \"seed\" | \"manual\" | \"import\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; parentEntityId: string | null; docPageId: string | null; attributes: Record<string, unknown> | null; clientVisible: boolean; revision: number; archivedAt: number | null; createdAt: number; updatedAt: number; }; created: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"pr…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ application: { key: string; name: string; path?: string \\| undefined; }; roots: { path: string; rootKind: \"sdk\" \\| \"package\" \\| \"service\" \\| \"api\" \\| \"app\"; name: string; kind?: \"type\" \\| \"error\" \\| \"feature\" \\| \"component\" \\| \"application\" \\| \"integration\" \\| \"system\" \\| \"sdk\" \\| \"worker\" \\| \"package\" \\| \"capability\" \\| \"service\" \\| \"area\" \\| \"data-model\" \\| \"lifecycle\" \\| \"setting\" \\| \"subsystem\" \\| \"module\" \\| \"api-resource\" \\| \"workflow\" \\| \"business-rule\" \\| \"ui-surface\" \\| \"api-endpoint\" \\| \"sdk-resource\" \\| \"sdk-method\" \\| undefined; profile?: \"cli\" \\| \"http-api\" \\| \"config\" \\| \"data-model\" \\| \"workflow\" \\| \"business-rule\" \\| \"ui-surface\" \\| \"product-feature\" \\| \"sdk-library\" \\| \"service-runtime\" \\| \"worker-job\" \\| \"tool-contract\" \\| \"generic\" \\| undefined; }[]; repositoryId?: string \\| null \\| undefined; commit?: string \\| null \\| undefined; complete?: boolean \\| undefined; entities?: { key: string; name: string; kind: \"type\" \\| \"error\" \\| \"feature\" \\| \"component\" \\| \"application\" \\| \"integration\" \\| \"system\" \\| \"sdk\" \\| \"worker\" \\| \"package\" \\| \"capability\" \\| \"service\" \\| \"area\" \\| \"data-model\" \\| \"lifecycle\" \\| \"setting\" \\| \"subsystem\" \\| \"module\" \\| \"api-resource\" \\| \"workflow\" \\| \"business-rule\" \\| \"ui-surface\" \\| \"api-endpoint\" \\| \"sdk-resource\" \\| \"sdk-method\"; profile: \"cli\" \\| \"http-api\" \\| \"config\" \\| \"data-model\" \\| \"workflow\" \\| \"business-rule\" \\| \"ui-surface\" \\| \"product-feature\" \\| \"sdk-library\" \\| \"service-runtime\" \\| \"worker-job\" \\| \"tool-contract\" \\| \"generic\"; path: string; sourceKind: \"workspace-package\" \\| \"express-route\" \\| \"prisma-model\" \\| \"job\" \\| \"nextjs-route\" \\| \"product-module\" \\| \"import-dependency\"; parentKey?: string \\| null \\| undefined; summary?: string \\| null \\| undefined; bindingKind?: \"symbol\" \\| \"path\" \\| \"queue\" \\| \"package\" \\| \"http-route\" \\| \"database-object\" \\| \"event\" \\| \"deployment-unit\" \\| undefined; bindingLocator?: string \\| undefined; bindingRole?: \"test\" \\| \"config\" \\| \"example\" \\| \"implementation\" \\| \"tests\" \\| \"entry-point\" \\| \"contract\" \\| \"implements\" \\| \"enforces\" \\| undefined; symbolName?: string \\| null \\| undef…` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.software-seed\"; application: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summary: string | null; lifecycle: \"removed\" | \"planned\" | \"active\" | \"deprecated\"; docDepth: \"stub\" | \"outline\" | \"documented\"; reviewState: \"accepted\" | \"proposed\"; origin: \"agent\" | \"seed\" | \"manual\" | \"import\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; parentEntityId: string | null; docPageId: string | null; attributes: Record<string, unknown> | null; clientVisible: boolean; revision: number; archivedAt: number | null; createdAt: number; updatedAt: number; }; created: { object: \"projects.software-entity\"; id: string; projectId: string; key: string; name: string; aliases: string[]; kind: \"type\" | \"error\" | \"feature\" | \"component\" | \"application\" | \"integration\" | \"system\" | \"sdk\" | \"worker\" | \"package\" | \"capability\" | \"service\" | \"area\" | \"data-model\" | \"lifecycle\" | \"setting\" | \"subsystem\" | \"module\" | \"api-resource\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"api-endpoint\" | \"sdk-resource\" | \"sdk-method\"; profile: \"cli\" | \"http-api\" | \"config\" | \"data-model\" | \"workflow\" | \"business-rule\" | \"ui-surface\" | \"product-feature\" | \"sdk-library\" | \"service-runtime\" | \"worker-job\" | \"tool-contract\" | \"generic\"; summ…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "seed"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.systemMap",
+      "kind": "sdk-method",
+      "title": "System map",
+      "summary": "System map with software.systemMap in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.systemMap",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.systemMap(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.system-map\"; applications: { entityId: string; projectId: string; projectKey: string; projectName: string; key: string; name: string; purpose: string | null; docDepth: \"stub\" | \"outline\" | \"documented\"; parts: { entityId: string; kind: \"worker\" | \"package\" | \"service\"; key: string; name: string; summary: string | null; }[]; }[]; relations: { fromEntityId: string; toEntityId: string | null; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; crossProject: boolean; }[]; endToEndWorkflows: { entityId: string; projectKey: string; name: string; applications: string[]; }[]; truncated: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.system-map\"; applications: { entityId: string; projectId: string; projectKey: string; projectName: string; key: string; name: string; purpose: string | null; docDepth: \"stub\" | \"outline\" | \"documented\"; parts: { entityId: string; kind: \"worker\" | \"package\" | \"service\"; key: string; name: string; summary: string | null; }[]; }[]; relations: { fromEntityId: string; toEntityId: string | null; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; crossProject: boolean; }[]; endToEndWorkflows: { entityId: string; projectKey: string; name: string; applications: string[]; }[]; truncated: boolean; }>"
+        },
+        "delivery": "discriminated-result",
+        "endpoint": "endpoint:apps/api/GET /v1/organizations/:organizationId/docs/system-map",
+        "errors": [
+          {
+            "code": "projects/tenant-not-found"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.systemMap(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.system-map\"; applications: { entityId: string; projectId: string; projectKey: string; projectName: string; key: string; name: string; purpose: string | null; docDepth: \"stub\" | \"outline\" | \"documented\"; parts: { entityId: string; kind: \"worker\" | \"package\" | \"service\"; key: string; name: string; summary: string | null; }[]; }[]; relations: { fromEntityId: string; toEntityId: string | null; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; crossProject: boolean; }[]; endToEndWorkflows: { entityId: string; projectKey: string; name: string; applications: string[]; }[]; truncated: boolean; }>>\n```\n\nCalls the `GET /v1/organizations/:organizationId/docs/system-map` endpoint of the Projects API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.system-map\"; applications: { entityId: string; projectId: string; projectKey: string; projectName: string; key: string; name: string; purpose: string | null; docDepth: \"stub\" | \"outline\" | \"documented\"; parts: { entityId: string; kind: \"worker\" | \"package\" | \"service\"; key: string; name: string; summary: string | null; }[]; }[]; relations: { fromEntityId: string; toEntityId: string | null; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; crossProject: boolean; }[]; endToEndWorkflows: { entityId: string; projectKey: string; name: string; applications: string[]; }[]; truncated: boolean; }>`. The result is a union told apart by its status field."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "systemMap"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.relate",
+      "kind": "sdk-method",
+      "title": "Relate software",
+      "summary": "Relate software with software.relate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.relate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ toEntityId: string; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; toProject?: string | undefined; confidence?: \"confirmed\" | \"inferred\" | undefined; note?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.relate(organizationId: string, projectId: string, entityId: string, input: { toEntityId: string; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; toProject?: string | undefined; confidence?: \"confirmed\" | \"inferred\" | undefined; note?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; fromEntityId: string; toEntityId: string; type: string; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ id: string; fromEntityId: string; toEntityId: string; type: string; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.relate(organizationId: string, projectId: string, entityId: string, input: { toEntityId: string; type: \"contains\" | \"implements\" | \"depends-on\" | \"uses\" | \"calls\" | \"exposes\" | \"consumes\" | \"owns-data\" | \"reads-from\" | \"writes-to\" | \"integrates-with\" | \"related\" | \"configures\" | \"authorizes\" | \"triggers\" | \"handles\" | \"verifies\" | \"documents\" | \"replaces\" | \"raises\" | \"uses-type\"; toProject?: string | undefined; confidence?: \"confirmed\" | \"inferred\" | undefined; note?: string | null | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; fromEntityId: string; toEntityId: string; type: string; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `entityId` | `string` | Yes |  |\n| `input` | `{ toEntityId: string; type: \"contains\" \\| \"implements\" \\| \"depends-on\" \\| \"uses\" \\| \"calls\" \\| \"exposes\" \\| \"consumes\" \\| \"owns-data\" \\| \"reads-from\" \\| \"writes-to\" \\| \"integrates-with\" \\| \"related\" \\| \"configures\" \\| \"authorizes\" \\| \"triggers\" \\| \"handles\" \\| \"verifies\" \\| \"documents\" \\| \"replaces\" \\| \"raises\" \\| \"uses-type\"; toProject?: string \\| undefined; confidence?: \"confirmed\" \\| \"inferred\" \\| undefined; note?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; fromEntityId: string; toEntityId: string; type: string; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "relate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.removeRelation",
+      "kind": "sdk-method",
+      "title": "Remove relation",
+      "summary": "Remove relation with software.removeRelation in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.removeRelation",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "relationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.removeRelation(organizationId: string, projectId: string, entityId: string, relationId: string, options?: RequestOptions): Promise<Result<{ id: string; }>>",
+        "returns": {
+          "type": "Result<{ id: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.removeRelation(organizationId: string, projectId: string, entityId: string, relationId: string, options?: RequestOptions): Promise<Result<{ id: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `entityId` | `string` | Yes |  |\n| `relationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "removeRelation"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.bind",
+      "kind": "sdk-method",
+      "title": "Bind software",
+      "summary": "Bind software with software.bind in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.bind",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ kind: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\"; locator: string; role: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; owner?: { type: \"transition\" | \"example\" | \"statement\"; id: string; } | undefined; repositoryId?: string | null | undefined; symbolName?: string | null | undefined; symbolKind?: string | null | undefined; language?: string | null | undefined; label?: string | null | undefined; observedRevision?: string | null | undefined; observedContentHash?: string | null | undefined; rangeStart?: number | null | undefined; rangeEnd?: number | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.bind(organizationId: string, projectId: string, entityId: string, input: { kind: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\"; locator: string; role: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; owner?: { type: \"transition\" | \"example\" | \"statement\"; id: string; } | undefined; repositoryId?: string | null | undefined; symbolName?: string | null | undefined; symbolKind?: string | null | undefined; language?: string | null | undefined; label?: string | null | undefined; observedRevision?: string | null | undefined; observedContentHash?: string | null | undefined; rangeStart?: number | null | undefined; rangeEnd?: number | null | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; bindingId: string; ownerId: string; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ id: string; bindingId: string; ownerId: string; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.bind(organizationId: string, projectId: string, entityId: string, input: { kind: \"symbol\" | \"path\" | \"queue\" | \"package\" | \"http-route\" | \"database-object\" | \"event\" | \"deployment-unit\"; locator: string; role: \"test\" | \"config\" | \"example\" | \"implementation\" | \"tests\" | \"entry-point\" | \"contract\" | \"implements\" | \"enforces\"; evidenceSource: \"external\" | \"generated\" | \"repository\" | \"issue\" | \"human\" | \"agent-inference\"; confidence: \"low\" | \"high\" | \"medium\"; verificationState: \"confirmed\" | \"inferred\" | \"observed\"; owner?: { type: \"transition\" | \"example\" | \"statement\"; id: string; } | undefined; repositoryId?: string | null | undefined; symbolName?: string | null | undefined; symbolKind?: string | null | undefined; language?: string | null | undefined; label?: string | null | undefined; observedRevision?: string | null | undefined; observedContentHash?: string | null | undefined; rangeStart?: number | null | undefined; rangeEnd?: number | null | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; bindingId: string; ownerId: string; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `entityId` | `string` | Yes |  |\n| `input` | `{ kind: \"symbol\" \\| \"path\" \\| \"queue\" \\| \"package\" \\| \"http-route\" \\| \"database-object\" \\| \"event\" \\| \"deployment-unit\"; locator: string; role: \"test\" \\| \"config\" \\| \"example\" \\| \"implementation\" \\| \"tests\" \\| \"entry-point\" \\| \"contract\" \\| \"implements\" \\| \"enforces\"; evidenceSource: \"external\" \\| \"generated\" \\| \"repository\" \\| \"issue\" \\| \"human\" \\| \"agent-inference\"; confidence: \"low\" \\| \"high\" \\| \"medium\"; verificationState: \"confirmed\" \\| \"inferred\" \\| \"observed\"; owner?: { type: \"transition\" \\| \"example\" \\| \"statement\"; id: string; } \\| undefined; repositoryId?: string \\| null \\| undefined; symbolName?: string \\| null \\| undefined; symbolKind?: string \\| null \\| undefined; language?: string \\| null \\| undefined; label?: string \\| null \\| undefined; observedRevision?: string \\| null \\| undefined; observedContentHash?: string \\| null \\| undefined; rangeStart?: number \\| null \\| undefined; rangeEnd?: number \\| null \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; bindingId: string; ownerId: string; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "bind"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.link",
+      "kind": "sdk-method",
+      "title": "Link software",
+      "summary": "Link software with software.link in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.link",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "entityId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ subjectType: \"goal\" | \"decision\" | \"report\" | \"issue\" | \"run\" | \"docs-page\"; subjectId: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.link(organizationId: string, projectId: string, entityId: string, input: { subjectType: \"goal\" | \"decision\" | \"report\" | \"issue\" | \"run\" | \"docs-page\"; subjectId: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; }, options?: RequestOptions): Promise<Result<{ id: string; entityId: string; subjectId: string; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ id: string; entityId: string; subjectId: string; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.link(organizationId: string, projectId: string, entityId: string, input: { subjectType: \"goal\" | \"decision\" | \"report\" | \"issue\" | \"run\" | \"docs-page\"; subjectId: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; }, options?: RequestOptions): Promise<Result<{ id: string; entityId: string; subjectId: string; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `entityId` | `string` | Yes |  |\n| `input` | `{ subjectType: \"goal\" \\| \"decision\" \\| \"report\" \\| \"issue\" \\| \"run\" \\| \"docs-page\"; subjectId: string; relation: \"planned\" \\| \"primary\" \\| \"implements\" \\| \"documents\" \\| \"affects\" \\| \"migrates\" \\| \"deprecates\" \\| \"touched\"; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; entityId: string; subjectId: string; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.reconcile",
+      "kind": "sdk-method",
+      "title": "Reconcile software",
+      "summary": "Reconcile software with software.reconcile in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.reconcile",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ runId: string; sourceRef: string; entities: { entityRef: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; rereadPaths: string[]; }[]; changes: { repositoryId: string; headRevision: string; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | \"renamed-edited\"; oldPath?: string | undefined; }[]; baseRevision?: string | undefined; }[]; contracts: { path: string; type: string; fingerprint: string; identity?: string | undefined; }[]; behavioralHints: { path: string; note: string; }[]; executionId?: string | undefined; newFeature?: boolean | undefined; behaviorChange?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.reconcile(organizationId: string, projectId: string, input: { runId: string; sourceRef: string; entities: { entityRef: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; rereadPaths: string[]; }[]; changes: { repositoryId: string; headRevision: string; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | \"renamed-edited\"; oldPath?: string | undefined; }[]; baseRevision?: string | undefined; }[]; contracts: { path: string; type: string; fingerprint: string; identity?: string | undefined; }[]; behavioralHints: { path: string; note: string; }[]; executionId?: string | undefined; newFeature?: boolean | undefined; behaviorChange?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.software-reconciliation\"; runId: string; docsStatus: string; units: { covered: number; missing: string[]; stale: string[]; }; linkedEntities: number; staleBindings: number; warnings: string[]; docsHealth?: \"needs-attention\" | \"clean\" | \"failing\" | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.software-reconciliation\"; runId: string; docsStatus: string; units: { covered: number; missing: string[]; stale: string[]; }; linkedEntities: number; staleBindings: number; warnings: string[]; docsHealth?: \"needs-attention\" | \"clean\" | \"failing\" | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.reconcile(organizationId: string, projectId: string, input: { runId: string; sourceRef: string; entities: { entityRef: string; relation: \"planned\" | \"primary\" | \"implements\" | \"documents\" | \"affects\" | \"migrates\" | \"deprecates\" | \"touched\"; rereadPaths: string[]; }[]; changes: { repositoryId: string; headRevision: string; paths: { path: string; status: \"added\" | \"modified\" | \"deleted\" | \"renamed\" | \"renamed-edited\"; oldPath?: string | undefined; }[]; baseRevision?: string | undefined; }[]; contracts: { path: string; type: string; fingerprint: string; identity?: string | undefined; }[]; behavioralHints: { path: string; note: string; }[]; executionId?: string | undefined; newFeature?: boolean | undefined; behaviorChange?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.software-reconciliation\"; runId: string; docsStatus: string; units: { covered: number; missing: string[]; stale: string[]; }; linkedEntities: number; staleBindings: number; warnings: string[]; docsHealth?: \"needs-attention\" | \"clean\" | \"failing\" | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ runId: string; sourceRef: string; entities: { entityRef: string; relation: \"planned\" \\| \"primary\" \\| \"implements\" \\| \"documents\" \\| \"affects\" \\| \"migrates\" \\| \"deprecates\" \\| \"touched\"; rereadPaths: string[]; }[]; changes: { repositoryId: string; headRevision: string; paths: { path: string; status: \"added\" \\| \"modified\" \\| \"deleted\" \\| \"renamed\" \\| \"renamed-edited\"; oldPath?: string \\| undefined; }[]; baseRevision?: string \\| undefined; }[]; contracts: { path: string; type: string; fingerprint: string; identity?: string \\| undefined; }[]; behavioralHints: { path: string; note: string; }[]; executionId?: string \\| undefined; newFeature?: boolean \\| undefined; behaviorChange?: boolean \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.software-reconciliation\"; runId: string; docsStatus: string; units: { covered: number; missing: string[]; stale: string[]; }; linkedEntities: number; staleBindings: number; warnings: string[]; docsHealth?: \"needs-attention\" | \"clean\" | \"failing\" | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "reconcile"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/software.changeTour",
+      "kind": "sdk-method",
+      "title": "Change tour",
+      "summary": "Change tour with software.changeTour in the 876 Projects SDK.",
+      "fields": {
+        "resource": "software",
+        "qualifiedName": "software.changeTour",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "runId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "software.changeTour(organizationId: string, projectId: string, issueRef: string, runId?: string | undefined, options?: RequestOptions): Promise<Result<{ object: \"projects.change-tour\"; issue: { id: string; identifier: string; title: string; }; run: { id: string; number: number; status: string; docsStatus: string | null; }; otherRuns: { id: string; number: number; status: string; }[]; plan: { planId: string; planRevisionId: string; goal: string; } | null; whatChanged: string; why: string; howItWorksNow: string; codeAreas: string[]; decisions: { id: string; title: string; explanation: string; }[]; deviations: { id: string; title: string; explanation: string; }[]; verification: { name: string; status: string; summary: string; }[]; followUp: string[]; links: { kind: string; url: string; label: string | null; }[]; entities: { id: string; key: string; name: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; unexpectedBehaviourChanges: { changeId: string; entityId: string | null; entityKey: string | null; summary: string; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; reason: string; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk:…",
+        "returns": {
+          "type": "Result<{ object: \"projects.change-tour\"; issue: { id: string; identifier: string; title: string; }; run: { id: string; number: number; status: string; docsStatus: string | null; }; otherRuns: { id: string; number: number; status: string; }[]; plan: { planId: string; planRevisionId: string; goal: string; } | null; whatChanged: string; why: string; howItWorksNow: string; codeAreas: string[]; decisions: { id: string; title: string; explanation: string; }[]; deviations: { id: string; title: string; explanation: string; }[]; verification: { name: string; status: string; summary: string; }[]; followUp: string[]; links: { kind: string; url: string; label: string | null; }[]; entities: { id: string; key: string; name: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; unexpectedBehaviourChanges: { changeId: string; entityId: string | null; entityKey: string | null; summary: string; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; reason: string; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" |…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsoftware.changeTour(organizationId: string, projectId: string, issueRef: string, runId?: string | undefined, options?: RequestOptions): Promise<Result<{ object: \"projects.change-tour\"; issue: { id: string; identifier: string; title: string; }; run: { id: string; number: number; status: string; docsStatus: string | null; }; otherRuns: { id: string; number: number; status: string; }[]; plan: { planId: string; planRevisionId: string; goal: string; } | null; whatChanged: string; why: string; howItWorksNow: string; codeAreas: string[]; decisions: { id: string; title: string; explanation: string; }[]; deviations: { id: string; title: string; explanation: string; }[]; verification: { name: string; status: string; summary: string; }[]; followUp: string[]; links: { kind: string; url: string; label: string | null; }[]; entities: { id: string; key: string; name: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; unexpectedBehaviourChanges: { changeId: string; entityId: string | null; entityKey: string | null; summary: string; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; reason: string; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk:…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `runId` | `string \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.change-tour\"; issue: { id: string; identifier: string; title: string; }; run: { id: string; number: number; status: string; docsStatus: string | null; }; otherRuns: { id: string; number: number; status: string; }[]; plan: { planId: string; planRevisionId: string; goal: string; } | null; whatChanged: string; why: string; howItWorksNow: string; codeAreas: string[]; decisions: { id: string; title: string; explanation: string; }[]; deviations: { id: string; title: string; explanation: string; }[]; verification: { name: string; status: string; summary: string; }[]; followUp: string[]; links: { kind: string; url: string; label: string | null; }[]; entities: { id: string; key: string; name: string; }[]; behaviourChanges: { object: \"projects.behaviour-change\"; id: string; projectId: string; entityId: string | null; statementId: string | null; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; summary: string; before: string | null; after: string | null; risk: \"low\" | \"high\" | \"medium\" | \"critical\"; pullRequest: string | null; commit: string | null; issueId: string | null; needsReview: boolean; reviewedByUserId: string | null; reviewedAt: number | null; surprised: boolean; createdAt: number; updatedAt: number; }[]; unexpectedBehaviourChanges: { changeId: string; entityId: string | null; entityKey: string | null; summary: string; category: \"added\" | \"removed\" | \"fixed\" | \"changed\"; reason: string; }[]; statements: { object: \"projects.software-statement\"; id: string; projectId: string; entityId: string; key: string; kind: \"unknown\" | \"default\" | \"rule\" | \"failure\" | \"criterion\" | \"permission\" | \"invariant\" | \"limitation\" | \"risk\"; title: string; statement: string; why: string | null; scope: \"record\" | \"customer\" | \"user\" | \"organization\" | \"platform\"; intent: \"rejected\" | \"proposed\" | \"agreed\" | \"retired\" | \"undecided\"; observed: \"unknown\" | \"matches\" | \"differs\" | \"absent\"; observedText: string | null; observedCommit: string | null; risk: \"low\" |…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/software.ts",
+          "symbol": "changeTour"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-inv-sdk-invoice-salesreceipts-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.void",
+      "kind": "sdk-method",
+      "title": "Void sales receipts",
+      "summary": "Void sales receipts with salesReceipts.void in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.void",
+        "parameters": [
+          {
+            "name": "salesReceiptId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesReceiptVoidParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "salesReceipts.void(salesReceiptId: string, params?: SalesReceiptVoidParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.void(salesReceiptId: string, params?: SalesReceiptVoidParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesReceiptId` | `string` | Yes |  |\n| `params` | `SalesReceiptVoidParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

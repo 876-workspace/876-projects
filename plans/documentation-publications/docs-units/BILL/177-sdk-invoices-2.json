@@ -1,0 +1,443 @@
+{
+  "batchId": "docs-bill-sdk-invoices-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.finalize",
+      "kind": "sdk-method",
+      "title": "Finalize invoices",
+      "summary": "Finalize invoices with invoices.finalize in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.finalize",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceFinalizeParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.finalize(invoiceId: string, params?: InvoiceFinalizeParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.finalize(invoiceId: string, params?: InvoiceFinalizeParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceFinalizeParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "finalize"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.send",
+      "kind": "sdk-method",
+      "title": "Send invoices",
+      "summary": "Send invoices with invoices.send in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.send",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.send(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.send(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "send"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.prepareEmail",
+      "kind": "sdk-method",
+      "title": "Prepare email",
+      "summary": "Prepare email with invoices.prepareEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.prepareEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.prepareEmail(invoiceId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>",
+        "returns": {
+          "type": "Result<DocumentEmailComposition>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.prepareEmail(invoiceId: string, params?: DocumentEmailPrepareParams, options?: RequestOptions | undefined): Promise<Result<DocumentEmailComposition>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailComposition>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "prepareEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.sendEmail",
+      "kind": "sdk-method",
+      "title": "Send email",
+      "summary": "Send email with invoices.sendEmail in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.sendEmail",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "DocumentEmailSendOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.sendEmail(invoiceId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>",
+        "returns": {
+          "type": "Result<DocumentEmailDelivery>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.sendEmail(invoiceId: string, params: DocumentEmailSendParams, options: DocumentEmailSendOptions): Promise<Result<DocumentEmailDelivery>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |\n| `options` | `DocumentEmailSendOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocumentEmailDelivery>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "sendEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.void",
+      "kind": "sdk-method",
+      "title": "Void invoices",
+      "summary": "Void invoices with invoices.void in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.void",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceVoidParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.void(invoiceId: string, params?: InvoiceVoidParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.void(invoiceId: string, params?: InvoiceVoidParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceVoidParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "void"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.writeOff",
+      "kind": "sdk-method",
+      "title": "Write off",
+      "summary": "Write off with invoices.writeOff in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.writeOff",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceWriteOffParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.writeOff(invoiceId: string, params: InvoiceWriteOffParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.writeOff(invoiceId: string, params: InvoiceWriteOffParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceWriteOffParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "writeOff"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.applyCredits",
+      "kind": "sdk-method",
+      "title": "Apply credits",
+      "summary": "Apply credits with invoices.applyCredits in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.applyCredits",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "(RequestOptions & { idempotencyKey?: string | undefined; }) | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.applyCredits(invoiceId: string, options?: (RequestOptions & { idempotencyKey?: string | undefined; }) | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.applyCredits(invoiceId: string, options?: (RequestOptions & { idempotencyKey?: string | undefined; }) | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `(RequestOptions & { idempotencyKey?: string \\| undefined; }) \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "applyCredits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.clone",
+      "kind": "sdk-method",
+      "title": "Clone invoices",
+      "summary": "Clone invoices with invoices.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.clone",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.clone(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.clone(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

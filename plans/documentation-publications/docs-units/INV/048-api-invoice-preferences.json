@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-inv-api-invoice-preferences",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoice-preferences",
+      "kind": "endpoint",
+      "title": "List invoice preferences",
+      "summary": "List invoice preferences through the Invoice app's invoice-preferences operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoice-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoice-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`.\n\nResource `invoice-preferences`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `invoicePreferences.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoice-preferences.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoice-preferences",
+      "kind": "endpoint",
+      "title": "Update invoice preferences",
+      "summary": "Update invoice preferences through the Invoice app's invoice-preferences operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoice-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoice-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`.\n\nResource `invoice-preferences`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `invoicePreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoice-preferences.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoice-preferences/assess-late-fees",
+      "kind": "endpoint",
+      "title": "Create an assess late fee",
+      "summary": "Create an assess late fee through the Invoice app's invoice-preferences operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoice-preferences/assess-late-fees",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoice-preferences/assess-late-fees\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`.\n\nResource `invoice-preferences`, operation `assessLateFees`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `invoicePreferences.assessLateFees`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoice-preferences.assessLateFees"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-inv-api-tax-settings",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/tax-settings",
+      "kind": "endpoint",
+      "title": "List tax settings",
+      "summary": "List tax settings through the Invoice app's tax-settings operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/tax-settings",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant' as const, permission: 'taxes:read' as const }",
+          "billing.taxes.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/tax-settings\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant' as const, permission: 'taxes:read' as const }`, `billing.taxes.read`.\n\nResource `tax-settings`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationTaxSettings.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "tax-settings.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/tax-settings",
+      "kind": "endpoint",
+      "title": "Update tax settings",
+      "summary": "Update tax settings through the Invoice app's tax-settings operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/tax-settings",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant' as const, permission: 'taxes:write' as const }",
+          "billing.taxes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/tax-settings\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant' as const, permission: 'taxes:write' as const }`, `billing.taxes.write`.\n\nResource `tax-settings`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationTaxSettings.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "tax-settings.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tax/tax.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

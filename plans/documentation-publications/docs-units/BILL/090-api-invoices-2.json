@@ -1,0 +1,1188 @@
+{
+  "batchId": "docs-bill-api-invoices-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /credit-notes/{creditNoteId}/issue",
+      "kind": "endpoint",
+      "title": "Issue a draft credit note",
+      "summary": "Finalizes a draft credit note into `OPEN` status, posts its receivable and tax reversal journal entry, and triggers document-issued automation hooks.",
+      "fields": {
+        "method": "POST",
+        "path": "/credit-notes/{creditNoteId}/issue",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /credit-notes/{creditNoteId}/issue\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Issued |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_credit_notes_creditNoteId_issue"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /credit-notes/{creditNoteId}/void",
+      "kind": "endpoint",
+      "title": "Void a credit note",
+      "summary": "Voids an issued credit note (`OPEN` or `CLOSED`), reversing its allocations, remaining balance, and general ledger postings.",
+      "fields": {
+        "method": "POST",
+        "path": "/credit-notes/{creditNoteId}/void",
+        "auth": "Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer credit note within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CreditNote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /credit-notes/{creditNoteId}/void\n```\n\nWho can call it: Requires an authenticated tenant session with `credit-notes:read`, `credit-notes:write`, `credit-notes:delete`, or `credit-notes:void` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `creditNoteId` | path | `string` | Yes | Opaque identifier of the target customer credit note within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Voided |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_credit_notes_creditNoteId_void"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /credit-notes/export.csv",
+      "kind": "endpoint",
+      "title": "Export credit notes",
+      "summary": "Downloads matching credit notes from the workspace as CSV.",
+      "fields": {
+        "method": "GET",
+        "path": "/credit-notes/export.csv",
+        "auth": "Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /credit-notes/export.csv\n```\n\nWho can call it: Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | CSV download |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_credit_notes_export_csv"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /credit-notes/view-counts",
+      "kind": "endpoint",
+      "title": "Count credit note views",
+      "summary": "Counts credit notes in each requested standard view or by group value for the selected view.",
+      "fields": {
+        "method": "GET",
+        "path": "/credit-notes/view-counts",
+        "auth": "Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "views",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "view_counts",
+                        "description": "Identifies counts by view.",
+                        "examples": [
+                          "view_counts"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string",
+                              "description": "Reference identifying the counted selection.",
+                              "examples": [
+                                "system:active"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each requested view.",
+                        "examples": [
+                          [
+                            {
+                              "view": "system:active",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "group_counts",
+                        "description": "Identifies counts by group.",
+                        "examples": [
+                          "group_counts"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "Field used to group records.",
+                        "examples": [
+                          "status"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Group value, or null for an empty value.",
+                              "examples": [
+                                "DRAFT"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records in this group.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each group value.",
+                        "examples": [
+                          [
+                            {
+                              "value": "DRAFT",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "group",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /credit-notes/view-counts\n```\n\nWho can call it: Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `views` | query | `string` | No | Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND. |\n| `group` | query | `string` | No | Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | View counts |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_credit_notes_view_counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /credit-notes/view-fields",
+      "kind": "endpoint",
+      "title": "List credit note view fields",
+      "summary": "Lists field metadata available for credit notes views in the workspace, including accepted value types, options and grouping support where configured.",
+      "fields": {
+        "method": "GET",
+        "path": "/credit-notes/view-fields",
+        "auth": "Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /credit-notes/view-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `credit-notes:read` permission and the `credit-notes` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | View fields |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_credit_notes_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /document-sequences",
+      "kind": "endpoint",
+      "title": "List document number sequences",
+      "summary": "Returns tenant sequences, including recurring profiles independently of the invoices they generate.",
+      "fields": {
+        "method": "GET",
+        "path": "/document-sequences",
+        "auth": "Requires tenant sales:read.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "document-sequence"
+                        },
+                        "documentType": {
+                          "type": "string",
+                          "enum": [
+                            "INVOICE",
+                            "RECURRING_INVOICE",
+                            "QUOTE",
+                            "SALES_RECEIPT",
+                            "PAYMENT",
+                            "CREDIT_NOTE",
+                            "REFUND",
+                            "EXPENSE",
+                            "SALES_ORDER"
+                          ],
+                          "description": "Sequence family. Recurring profile numbers are separate from generated invoice numbers.",
+                          "examples": [
+                            "RECURRING_INVOICE"
+                          ],
+                          "x-enum-descriptions": {
+                            "INVOICE": "Numbers for invoices, including those a recurring profile generates.",
+                            "RECURRING_INVOICE": "Numbers for recurring invoice profiles.",
+                            "QUOTE": "Numbers for quotes.",
+                            "SALES_RECEIPT": "Numbers for sales receipts.",
+                            "PAYMENT": "Numbers for payments received.",
+                            "CREDIT_NOTE": "Numbers for credit notes.",
+                            "REFUND": "Numbers for refunds.",
+                            "EXPENSE": "Numbers for expenses.",
+                            "SALES_ORDER": "Numbers for sales orders."
+                          }
+                        },
+                        "prefix": {
+                          "type": "string"
+                        },
+                        "nextNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "paddingLength": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12
+                        },
+                        "suffix": {
+                          "type": "string"
+                        },
+                        "restartYearly": {
+                          "type": "boolean",
+                          "description": "Whether the number sequence restarts at 1 each UTC calendar year.",
+                          "examples": [
+                            false
+                          ]
+                        },
+                        "preview": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "documentType",
+                        "prefix",
+                        "nextNumber",
+                        "paddingLength",
+                        "suffix",
+                        "restartYearly",
+                        "preview"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "hasMore": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "url": {
+                    "type": "string",
+                    "const": "/api/v1/document-sequences"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "totalCount",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /document-sequences\n```\n\nWho can call it: Requires tenant sales:read."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sequences |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_document_sequences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /document-sequences/{documentType}",
+      "kind": "endpoint",
+      "title": "Update a document number sequence",
+      "summary": "Updates the presentation and next allocation for the selected document family without renumbering existing records.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/document-sequences/{documentType}",
+        "auth": "Requires tenant sales:write.",
+        "params": [
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"INVOICE\" | \"RECURRING_INVOICE\" | \"QUOTE\" | \"SALES_RECEIPT\" | \"PAYMENT\" | \"CREDIT_NOTE\" | \"REFUND\" | \"EXPENSE\" | \"SALES_ORDER\"",
+            "required": true,
+            "default": null,
+            "description": "The document family whose sequence will be updated."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "pattern": "^(?:[A-Za-z0-9-]|\\{YYYY\\}|\\{YY\\})+$"
+            },
+            "nextNumber": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999
+            },
+            "paddingLength": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "suffix": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "restartYearly": {
+              "description": "Restart at 1 each UTC calendar year. The prefix or suffix must contain a year token.",
+              "examples": [
+                true
+              ],
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "document-sequence"
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "INVOICE",
+                      "RECURRING_INVOICE",
+                      "QUOTE",
+                      "SALES_RECEIPT",
+                      "PAYMENT",
+                      "CREDIT_NOTE",
+                      "REFUND",
+                      "EXPENSE",
+                      "SALES_ORDER"
+                    ],
+                    "description": "Sequence family. Recurring profile numbers are separate from generated invoice numbers.",
+                    "examples": [
+                      "RECURRING_INVOICE"
+                    ],
+                    "x-enum-descriptions": {
+                      "INVOICE": "Numbers for invoices, including those a recurring profile generates.",
+                      "RECURRING_INVOICE": "Numbers for recurring invoice profiles.",
+                      "QUOTE": "Numbers for quotes.",
+                      "SALES_RECEIPT": "Numbers for sales receipts.",
+                      "PAYMENT": "Numbers for payments received.",
+                      "CREDIT_NOTE": "Numbers for credit notes.",
+                      "REFUND": "Numbers for refunds.",
+                      "EXPENSE": "Numbers for expenses.",
+                      "SALES_ORDER": "Numbers for sales orders."
+                    }
+                  },
+                  "prefix": {
+                    "type": "string"
+                  },
+                  "nextNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "paddingLength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "suffix": {
+                    "type": "string"
+                  },
+                  "restartYearly": {
+                    "type": "boolean",
+                    "description": "Whether the number sequence restarts at 1 each UTC calendar year.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "preview": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "documentType",
+                  "prefix",
+                  "nextNumber",
+                  "paddingLength",
+                  "suffix",
+                  "restartYearly",
+                  "preview"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /document-sequences/{documentType}\n```\n\nWho can call it: Requires tenant sales:write."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `documentType` | path | `\"INVOICE\" \\| \"RECURRING_INVOICE\" \\| \"QUOTE\" \\| \"SALES_RECEIPT\" \\| \"PAYMENT\" \\| \"CREDIT_NOTE\" \\| \"REFUND\" \\| \"EXPENSE\" \\| \"SALES_ORDER\"` | Yes | The document family whose sequence will be updated. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `prefix` | `string` | No |  |\n| `nextNumber` | `integer` | No |  |\n| `paddingLength` | `integer` | No |  |\n| `suffix` | `string \\| null` | No |  |\n| `restartYearly` | `boolean` | No | Restart at 1 each UTC calendar year. The prefix or suffix must contain a year token. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Updated sequence |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_document_sequences_by_document_type"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/invoices",
+      "kind": "endpoint",
+      "title": "List organization Billing invoices",
+      "summary": "Returns a cursor-paginated page of customer invoices for the target organization workspace scoped to the calling integration credential.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/invoices",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"OPEN\" | \"SENT\" | \"PARTIALLY_PAID\" | \"OVERDUE\" | \"PAID\" | \"UNCOLLECTIBLE\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": "Optional lifecycle filter restricting returned invoices to one status:\n- `DRAFT`: Editable draft invoice not yet finalized.\n- `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization.\n- `OPEN`: Finalized invoice awaiting payment without a send record.\n- `SENT`: Finalized invoice delivered to the customer with a balance due.\n- `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining.\n- `OVERDUE`: Past its dueAt date with an unpaid balance.\n- `PAID`: Fully settled with zero amountDue.\n- `UNCOLLECTIBLE`: Remaining receivable written off as bad debt.\n- `VOID`: Voided after finalization with postings reversed."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier returning only invoices belonging to that customer."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional three-letter ISO 4217 currency code returning only invoices billed in that currency."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional recurring invoice profile identifier returning only invoices generated by that profile."
+          },
+          {
+            "name": "billingProjectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional billing project identifier returning only invoices linked to that project: tagged with it, or holding time or a fixed-amount charge of it that is still invoiced."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/invoices\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"OPEN\" \\| \"SENT\" \\| \"PARTIALLY_PAID\" \\| \"OVERDUE\" \\| \"PAID\" \\| \"UNCOLLECTIBLE\" \\| \"VOID\"` | No | Optional lifecycle filter restricting returned invoices to one status: - `DRAFT`: Editable draft invoice not yet finalized. - `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization. - `OPEN`: Finalized invoice awaiting payment without a send record. - `SENT`: Finalized invoice delivered to the customer with a balance due. - `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining. - `OVERDUE`: Past its dueAt date with an unpaid balance. - `PAID`: Fully settled with zero amountDue. - `UNCOLLECTIBLE`: Remaining receivable written off as bad debt. - `VOID`: Voided after finalization with postings reversed. |\n| `customerId` | query | `string` | No | Optional customer identifier returning only invoices belonging to that customer. |\n| `currency` | query | `string` | No | Optional three-letter ISO 4217 currency code returning only invoices billed in that currency. |\n| `recurringInvoiceId` | query | `string` | No | Optional recurring invoice profile identifier returning only invoices generated by that profile. |\n| `billingProjectId` | query | `string` | No | Optional billing project identifier returning only invoices linked to that project: tagged with it, or holding time or a fixed-amount charge of it that is still invoiced. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Invoice list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_invoices"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "batchId": "docs-proj-errors-plan",
+  "units": [
+    {
+      "unitKey": "error:apps/api/plan/completed",
+      "kind": "error",
+      "title": "Completed in plan",
+      "summary": "This plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow.",
+      "fields": {
+        "code": "plan/completed",
+        "namespace": "plan",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/plan",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes",
+          "POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "This plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/plan.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`plan/completed` · HTTP 422\n\nThis plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/plan`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/attempts`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes`\n- `POST /v1/organizations/:organizationId/runs/delivery/briefs/:briefId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "plan/completed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

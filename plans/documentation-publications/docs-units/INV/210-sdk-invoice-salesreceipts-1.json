@@ -1,0 +1,353 @@
+{
+  "batchId": "docs-inv-sdk-invoice-salesreceipts-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/salesReceipts",
+      "kind": "sdk-resource",
+      "title": "Sales receipts",
+      "summary": "The salesReceipts resource of the 876 Invoice SDK, with 8 methods.",
+      "fields": {
+        "name": "salesReceipts",
+        "package": "@876/invoice",
+        "methods": [
+          "salesReceipts.list",
+          "salesReceipts.counts",
+          "salesReceipts.viewFields",
+          "salesReceipts.exportCsv",
+          "salesReceipts.retrieve",
+          "salesReceipts.create",
+          "salesReceipts.refund",
+          "salesReceipts.void"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`salesReceipts` is a resource of `@876/invoice`. Call its methods on the client as `client.salesReceipts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `salesReceipts.list`\n- `salesReceipts.counts`\n- `salesReceipts.viewFields`\n- `salesReceipts.exportCsv`\n- `salesReceipts.retrieve`\n- `salesReceipts.create`\n- `salesReceipts.refund`\n- `salesReceipts.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "salesReceipts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.list",
+      "kind": "sdk-method",
+      "title": "List sales receipts",
+      "summary": "List sales receipts with salesReceipts.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "SalesReceiptListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "salesReceipts.list(__0?: SalesReceiptListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.list(__0?: SalesReceiptListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `SalesReceiptListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.counts",
+      "kind": "sdk-method",
+      "title": "Counts sales receipts",
+      "summary": "Counts sales receipts with salesReceipts.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "salesReceipts.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with salesReceipts.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.viewFields",
+        "parameters": [],
+        "signature": "salesReceipts.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with salesReceipts.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "salesReceipts.exportCsv(__0?: any): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.exportCsv(__0?: any): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a sales receipt",
+      "summary": "Retrieve a sales receipt with salesReceipts.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.create",
+      "kind": "sdk-method",
+      "title": "Create a sales receipt",
+      "summary": "Create a sales receipt with salesReceipts.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalesReceiptCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.create(params: SalesReceiptCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.create(params: SalesReceiptCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalesReceiptCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salesReceipts.refund",
+      "kind": "sdk-method",
+      "title": "Refund sales receipts",
+      "summary": "Refund sales receipts with salesReceipts.refund in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salesReceipts",
+        "qualifiedName": "salesReceipts.refund",
+        "parameters": [
+          {
+            "name": "salesReceiptId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalesReceiptRefundParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salesReceipts.refund(salesReceiptId: string, params: SalesReceiptRefundParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesReceipts.refund(salesReceiptId: string, params: SalesReceiptRefundParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesReceiptId` | `string` | Yes |  |\n| `params` | `SalesReceiptRefundParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/sales-receipts.ts",
+          "symbol": "refund"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

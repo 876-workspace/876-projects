@@ -1,0 +1,68 @@
+{
+  "batchId": "docs-proj-sdk-events-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/events.removeAttendee",
+      "kind": "sdk-method",
+      "title": "Remove attendee",
+      "summary": "Remove attendee with events.removeAttendee in the 876 Projects SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.removeAttendee",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "events.removeAttendee(organizationId: string, eventId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.removeAttendee(organizationId: string, eventId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/events.ts",
+          "symbol": "removeAttendee"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

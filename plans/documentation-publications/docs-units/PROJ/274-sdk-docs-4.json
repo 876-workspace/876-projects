@@ -1,0 +1,515 @@
+{
+  "batchId": "docs-proj-sdk-docs-4",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/docs.pages",
+      "kind": "sdk-method",
+      "title": "Pages docs",
+      "summary": "Pages docs with docs.pages in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.pages",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.pages(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ id: string; key: string; title: string; summary: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; entityId: string | null; parentPageId: string | null; navigationOrder: number | null; incomplete?: boolean | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; archivedAt?: string | null | undefined; }[]>>",
+        "returns": {
+          "type": "Result<{ id: string; key: string; title: string; summary: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; entityId: string | null; parentPageId: string | null; navigationOrder: number | null; incomplete?: boolean | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; archivedAt?: string | null | undefined; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.pages(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ id: string; key: string; title: string; summary: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; entityId: string | null; parentPageId: string | null; navigationOrder: number | null; incomplete?: boolean | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; archivedAt?: string | null | undefined; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; key: string; title: string; summary: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; entityId: string | null; parentPageId: string | null; navigationOrder: number | null; incomplete?: boolean | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; archivedAt?: string | null | undefined; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "pages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.pageByKey",
+      "kind": "sdk-method",
+      "title": "Page by key",
+      "summary": "Page by key with docs.pageByKey in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.pageByKey",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { includePending?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.pageByKey(organizationId: string, projectId: string, key: string, options?: RequestOptions & { includePending?: boolean | undefined; }): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…",
+        "returns": {
+          "type": "Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.pageByKey(organizationId: string, projectId: string, key: string, options?: RequestOptions & { includePending?: boolean | undefined; }): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `key` | `string` | Yes |  |\n| `options` | `RequestOptions & { includePending?: boolean \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "pageByKey"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.page",
+      "kind": "sdk-method",
+      "title": "Page docs",
+      "summary": "Page docs with docs.page in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.page",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & { includePending?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.page(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions & { includePending?: boolean | undefined; }): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…",
+        "returns": {
+          "type": "Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.page(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions & { includePending?: boolean | undefined; }): Promise<Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derive…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageRef` | `string` | Yes |  |\n| `options` | `RequestOptions & { includePending?: boolean \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ approval: { awaiting: boolean; since: number | null; approvedBy: { id: string; name: string; } | null; approvedAt: number | null; }; object: \"projects.docs-page-detail\"; placement: { product: { entityId: string; key: string; name: string; } | null; set: { key: \"metrics\" | \"overview\" | \"mcp-tools\" | \"get-started\" | \"guides\" | \"knowledge-base\" | \"api-reference\" | \"sdk-reference\" | \"error-reference\" | \"cli-reference\" | \"configuration\" | \"changelog\" | \"internals\"; label: string; reference: boolean; }; } | null; page: { object: \"projects.docs-page\"; id: string; tenantId: string; projectId: string; key: string; title: string; summary: string | null; entityId: string | null; mode: \"reference\" | \"architecture\" | \"runbook\" | \"overview\" | \"how-to\" | \"tutorial\" | \"explanation\"; audience: \"internal\" | \"user\" | \"developer\" | \"operator\" | \"administrator\"; visibility: \"internal\" | \"customer\"; lifecycle: \"active\" | \"deprecated\" | \"archived\"; parentPageId: string | null; navigationOrder: number | null; publishedRevisionId: string | null; structureVersion: number; createdAt: number; updatedAt: number; sourceReferences?: string[] | undefined; unitKind?: string | null | undefined; unitKey?: string | null | undefined; unitStatus?: string | null | undefined; sourcePaths?: string[] | undefined; archivedAt?: string | null | undefined; }; sections: { object: \"projects.docs-section\"; id: string; tenantId: string; projectId: string; pageId: string; key: string; title: string; order: number; owner: \"authored\" | \"generated-openapi\" | \"generated-typedoc\" | \"generated-storybook\" | \"generated-schema\" | \"generated-cli\" | \"generated-tool-registry\" | \"generated-job-registry\" | \"hybrid\"; bodyMarkdown: string | null; sourceFingerprint: string | null; verifiedRevision: string | null; verifiedAt: number | null; visibility: \"internal\" | \"customer\"; version: number; createdAt: number; updatedAt: number; possiblyStale?: boolean | undefined; provenance?: { origin: \"generated\" | \"code-derived\" | \"us…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "page"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.revisions",
+      "kind": "sdk-method",
+      "title": "Revisions docs",
+      "summary": "Revisions docs with docs.revisions in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.revisions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.revisions(organizationId: string, projectId: string, pageRef: string, query?: { limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }[]>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }[]>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.revisions(organizationId: string, projectId: string, pageRef: string, query?: { limit?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageRef` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }[]>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "revisions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.reviewDraft",
+      "kind": "sdk-method",
+      "title": "Review draft",
+      "summary": "Review draft with docs.reviewDraft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.reviewDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "runId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.reviewDraft(organizationId: string, projectId: string, pageRef: string, runId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-review-draft\"; revision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }; baseRevision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullR…",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-review-draft\"; revision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }; baseRevision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUr…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.reviewDraft(organizationId: string, projectId: string, pageRef: string, runId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-review-draft\"; revision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }; baseRevision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullR…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageRef` | `string` | Yes |  |\n| `runId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-review-draft\"; revision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUrl: string | null; baseRevision: string | null; headRevision: string | null; mergeRevision: string | null; draftedBy: { id: string | null; kind: \"user\" | \"execution\" | \"generator\"; }; reason: string | null; createdAt: number; publishedAt: number | null; publicationEvidence?: { boundary: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\"; sourceId?: string | null | undefined; sourceKey?: string | null | undefined; observedAt?: number | null | undefined; vcs?: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null | undefined; worktree?: { clean: boolean; scope: string | null; } | null | undefined; runId?: string | null | undefined; runCompletedAt?: number | null | undefined; providerMergeRevision?: string | null | undefined; observationFingerprint?: string | null | undefined; completionSource?: { key: string; rootPath: string | null; vcs: { provider: \"other\" | \"github\" | \"gitlab\" | \"bitbucket\" | null; branch: string | null; revision: string | null; } | null; trust: \"client-observed\"; observedAt: number; worktree?: { clean: boolean; scope: string | null; } | null | undefined; } | undefined; sourceStateChanged?: boolean | undefined; } | null | undefined; publicationBoundary?: \"local-commit\" | \"run-completion\" | \"workspace-observation\" | \"provider-merge\" | null | undefined; publicationRevision?: string | null | undefined; }; baseRevision: { object: \"projects.docs-revision\"; id: string; tenantId: string; projectId: string; pageId: string; state: \"draft\" | \"superseded\" | \"published\" | \"discarded\"; runId: string | null; executionId: string | null; branch: string | null; pullRequestUr…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "reviewDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.search",
+      "kind": "sdk-method",
+      "title": "Search docs",
+      "summary": "Search docs with docs.search in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.search",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "q",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.search(organizationId: string, projectId: string, q: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-search-results\"; items: { pageId: string; pageKey: string; pageTitle: string; sectionId: string | null; sectionKey: string | null; sectionTitle: string | null; match: \"title\" | \"summary\" | \"section-title\" | \"section-body\"; pageSummary?: string | null | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-search-results\"; items: { pageId: string; pageKey: string; pageTitle: string; sectionId: string | null; sectionKey: string | null; sectionTitle: string | null; match: \"title\" | \"summary\" | \"section-title\" | \"section-body\"; pageSummary?: string | null | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.search(organizationId: string, projectId: string, q: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-search-results\"; items: { pageId: string; pageKey: string; pageTitle: string; sectionId: string | null; sectionKey: string | null; sectionTitle: string | null; match: \"title\" | \"summary\" | \"section-title\" | \"section-body\"; pageSummary?: string | null | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `q` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-search-results\"; items: { pageId: string; pageKey: string; pageTitle: string; sectionId: string | null; sectionKey: string | null; sectionTitle: string | null; match: \"title\" | \"summary\" | \"section-title\" | \"section-body\"; pageSummary?: string | null | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "search"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.merge",
+      "kind": "sdk-method",
+      "title": "Merge docs",
+      "summary": "Merge docs with docs.merge in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.merge",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ runId: string; baseRevision: string; mergeRevision: string; contracts: { path: string; type: string; fingerprint: string; source?: string | null | undefined; identity?: string | undefined; }[]; pullRequestUrl?: string | null | undefined; repositoryId?: string | null | undefined; mcpSnapshot?: unknown; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.merge(organizationId: string, projectId: string, input: { runId: string; baseRevision: string; mergeRevision: string; contracts: { path: string; type: string; fingerprint: string; source?: string | null | undefined; identity?: string | undefined; }[]; pullRequestUrl?: string | null | undefined; repositoryId?: string | null | undefined; mcpSnapshot?: unknown; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-merge\"; runId: string; promotedRevisions: string[]; outdatedDrafts: string[]; skippedDrafts: string[]; refreshedSections: string[]; pendingGeneratedSections: string[]; updatedBindings: string[]; docsHealth: \"needs-attention\" | \"clean\" | \"failing\"; units: { covered: number; missing: string[]; stale: string[]; }; warnings: string[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-merge\"; runId: string; promotedRevisions: string[]; outdatedDrafts: string[]; skippedDrafts: string[]; refreshedSections: string[]; pendingGeneratedSections: string[]; updatedBindings: string[]; docsHealth: \"needs-attention\" | \"clean\" | \"failing\"; units: { covered: number; missing: string[]; stale: string[]; }; warnings: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.merge(organizationId: string, projectId: string, input: { runId: string; baseRevision: string; mergeRevision: string; contracts: { path: string; type: string; fingerprint: string; source?: string | null | undefined; identity?: string | undefined; }[]; pullRequestUrl?: string | null | undefined; repositoryId?: string | null | undefined; mcpSnapshot?: unknown; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-merge\"; runId: string; promotedRevisions: string[]; outdatedDrafts: string[]; skippedDrafts: string[]; refreshedSections: string[]; pendingGeneratedSections: string[]; updatedBindings: string[]; docsHealth: \"needs-attention\" | \"clean\" | \"failing\"; units: { covered: number; missing: string[]; stale: string[]; }; warnings: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ runId: string; baseRevision: string; mergeRevision: string; contracts: { path: string; type: string; fingerprint: string; source?: string \\| null \\| undefined; identity?: string \\| undefined; }[]; pullRequestUrl?: string \\| null \\| undefined; repositoryId?: string \\| null \\| undefined; mcpSnapshot?: unknown; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-merge\"; runId: string; promotedRevisions: string[]; outdatedDrafts: string[]; skippedDrafts: string[]; refreshedSections: string[]; pendingGeneratedSections: string[]; updatedBindings: string[]; docsHealth: \"needs-attention\" | \"clean\" | \"failing\"; units: { covered: number; missing: string[]; stale: string[]; }; warnings: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "merge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.recordPageRead",
+      "kind": "sdk-method",
+      "title": "Record page read",
+      "summary": "Record page read with docs.recordPageRead in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.recordPageRead",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.recordPageRead(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-page-read\"; id: string; pageId: string; day: number; count: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-page-read\"; id: string; pageId: string; day: number; count: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.recordPageRead(organizationId: string, projectId: string, pageRef: string, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-page-read\"; id: string; pageId: string; day: number; count: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-page-read\"; id: string; pageId: string; day: number; count: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "recordPageRead"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

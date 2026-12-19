@@ -1,8 +1,9 @@
 import type { z } from 'zod'
 import {
   compactDocsTemplate,
-  DOCS_DEPTHS,
-  DOCS_GATES,
+  DOCS_DISCOVERED_UNIT_KINDS,
+  docsSetForPage,
+  type DocsSetKey,
   docsCheckUnitsResultSchema,
   docsGapsResponseSchema,
   docsUnitKey,
@@ -10,8 +11,6 @@ import {
   resolveDocsRequirements,
   validateNoImpact,
   type DocsCheckUnitsInput,
-  type DocsDepth,
-  type DocsGate,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
   type DocsProjectProfile,
@@ -21,6 +20,7 @@ import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as repository from './docs.units.repository.js'
+import { resolveDocsPolicy } from './docs.policy.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
@@ -29,20 +29,9 @@ import { listForTarget } from '../delivery/delivery.decision-references.js'
 import { findEntityById, findEntityByKey } from '../software/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { computeDocsGaps } from './docs.gaps.js'
-
-function parseDocsDepth(value: unknown): DocsDepth | null {
-  return typeof value === 'string' &&
-    (DOCS_DEPTHS as readonly string[]).includes(value)
-    ? (value as DocsDepth)
-    : null
-}
-
-function parseDocsGate(value: unknown): DocsGate | null {
-  return typeof value === 'string' &&
-    (DOCS_GATES as readonly string[]).includes(value)
-    ? (value as DocsGate)
-    : null
-}
+import { entityCheck } from './docs.requirements.entities.js'
+import { provisionPublicationTx } from './docs.publications.repository.js'
+import { docsSetByKey } from './docs.catalog.js'
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -88,14 +77,7 @@ export async function gaps(
     : null
   if (query.entity && !entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
-  const preferences = await resolveForProject(organizationId, projectId, [
-    'docs.depth',
-  ])
-  const depth =
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
+  const { depth } = await resolveDocsPolicy(tenantId, projectId)
   const result = await computeDocsGaps({
     tenantId,
     projectId,
@@ -159,21 +141,11 @@ export async function checkUnits(
     ? ((await requirementsRepository.runIsFeature(tenantId, input.runId)) ??
       false)
     : false
-  const preferences = await resolveForProject(organizationId, projectId, [
-    'docs.depth',
-    'docs.gate',
-    'docs.stoppedKinds',
+  const [preferences, policy] = await Promise.all([
+    resolveForProject(organizationId, projectId, ['docs.stoppedKinds']),
+    resolveDocsPolicy(tenantId, projectId),
   ])
-  const depth =
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
-  const gate =
-    parseDocsGate(
-      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
-        ?.value
-    ) ?? 'off'
+  const { depth, gate } = policy
   const rawStoppedKinds = (preferences ?? []).find(
     (preference) => preference.key === 'docs.stoppedKinds'
   )?.value
@@ -212,6 +184,23 @@ export async function checkUnits(
     })),
     featureIssue,
   }).filter((req) => !stoppedKinds.has(req.kind))
+  // D05: contract kinds come from discovered entities; path rules stay for
+  // what discovery does not cover (business rules, permissions, runbooks).
+  const entities = await entityCheck({
+    tenantId,
+    projectId,
+    paths: pathStrings,
+    depth,
+    gate,
+    pages: state.pages,
+  })
+  const ruleRequirements = requirements.filter(
+    (req) =>
+      !(
+        DOCS_DISCOVERED_UNIT_KINDS.has(req.kind) &&
+        req.paths.every((path) => entities.boundPaths.has(path))
+      )
+  )
   const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))
   const pages = state.pages.map((page) => ({
     unitKey: page.unitKey,
@@ -224,7 +213,7 @@ export async function checkUnits(
         : {},
   }))
   const evaluated = evaluateRequirements(
-    requirements,
+    ruleRequirements,
     pages.map((p) => ({
       unitKey: p.unitKey,
       unitKind: p.unitKind,
@@ -491,6 +480,7 @@ export async function checkUnits(
     data: docsCheckUnitsResultSchema.parse({
       depth,
       gate,
+      policy,
       profile: state.profile,
       repoWrites: state.repoWrites,
       covered,
@@ -499,6 +489,10 @@ export async function checkUnits(
       owners,
       requirements: evaluated.map(({ container: _c, ...r }) => r),
       rejected,
+      affectedEntities: entities.affectedEntities,
+      requiredChanges: entities.requiredChanges,
+      unrelatedGaps: entities.unrelatedGaps,
+      completionBlocked: entities.completionBlocked,
       decisions,
       staleFromDecisions,
       releaseNotices,
@@ -506,6 +500,41 @@ export async function checkUnits(
     error: null,
   }
 }
+/** Review and depth for docs.write come from the documentation policy (D08). */
+async function policyWriteOptions(tenantId: string, projectId: string) {
+  const policy = await resolveDocsPolicy(tenantId, projectId)
+  return {
+    requireReview: policy.publishing.requireReview,
+    depth: policy.depth,
+  }
+}
+
+/** Reference publications a batch of unit kinds writes into (D02). */
+export function referencePublicationKinds(
+  kinds: readonly DocsUnitKind[]
+): DocsSetKey[] {
+  const out = new Set<DocsSetKey>()
+  for (const kind of kinds) {
+    const set = docsSetForPage({ unitKind: kind, generator: null })
+    if (set && docsSetByKey(set).reference) out.add(set)
+  }
+  return [...out]
+}
+
+async function ensureReferencePublications(
+  tenantId: string,
+  projectId: string,
+  kinds: readonly DocsUnitKind[]
+) {
+  for (const kind of referencePublicationKinds(kinds))
+    await provisionPublicationTx(prisma, {
+      tenantId,
+      projectId,
+      kind,
+      subjectEntityId: null,
+    })
+}
+
 export async function writeUnits(
   organizationId: string,
   projectRef: string,
@@ -522,13 +551,26 @@ export async function writeUnits(
       }),
     }
   try {
+    // D09: a required change names its publication; the first page of a
+    // reference kind provisions that publication if it is absent.
+    await ensureReferencePublications(
+      resolved.data.tenantId,
+      resolved.data.projectId,
+      input.units.map((unit) => unit.kind)
+    )
     return {
       data: await repository.writeBatch(
         organizationId,
         resolved.data.tenantId,
         resolved.data.projectId,
         input,
-        { draftOnly: options.draftOnly === true }
+        {
+          draftOnly: options.draftOnly === true,
+          ...(await policyWriteOptions(
+            resolved.data.tenantId,
+            resolved.data.projectId
+          )),
+        }
       ),
       error: null,
     }

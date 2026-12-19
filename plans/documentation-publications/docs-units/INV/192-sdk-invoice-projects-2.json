@@ -1,0 +1,50 @@
+{
+  "batchId": "docs-inv-sdk-invoice-projects-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/projects.profitability",
+      "kind": "sdk-method",
+      "title": "Profitability projects",
+      "summary": "Profitability projects with projects.profitability in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.profitability",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projects.profitability(projectId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.profitability(projectId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/projects.ts",
+          "symbol": "profitability"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

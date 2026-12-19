@@ -1,0 +1,95 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invoices-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.bulkSend",
+      "kind": "sdk-method",
+      "title": "Bulk send",
+      "summary": "Bulk send with invoices.bulkSend in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.bulkSend",
+        "parameters": [
+          {
+            "name": "invoiceIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.bulkSend(invoiceIds: string[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.bulkSend(invoiceIds: string[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "bulkSend"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoices.bulkMarkSent",
+      "kind": "sdk-method",
+      "title": "Bulk mark sent",
+      "summary": "Bulk mark sent with invoices.bulkMarkSent in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.bulkMarkSent",
+        "parameters": [
+          {
+            "name": "invoiceIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.bulkMarkSent(invoiceIds: string[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.bulkMarkSent(invoiceIds: string[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceIds` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoices.ts",
+          "symbol": "bulkMarkSent"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

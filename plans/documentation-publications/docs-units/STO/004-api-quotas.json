@@ -1,0 +1,219 @@
+{
+  "batchId": "docs-sto-api-quotas",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/admin/quotas",
+      "kind": "endpoint",
+      "title": "List storage quotas",
+      "summary": "Returns quotas and current usage, filtered by subject type or usage band.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/admin/quotas",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "subject_type",
+            "in": "query",
+            "type": "\"organization\" | \"user\" | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "usage_band",
+            "in": "query",
+            "type": "UsageBand | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/StorageQuotaListItem"
+            }
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/admin/quotas\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subject_type` | query | `\"organization\" \\| \"user\" \\| null` | No |  |\n| `usage_band` | query | `UsageBand \\| null` | No |  |\n| `limit` | query | `integer` | No |  |\n| `starting_after` | query | `string \\| null` | No |  |\n| `ending_before` | query | `string \\| null` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 400 | `ErrorEnvelope` | Invalid filter. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "list_quotas"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+      "kind": "endpoint",
+      "title": "Apply an organization storage entitlement",
+      "summary": "Idempotently applies an entitlement snapshot delivered by the identity API's outbox.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/admin/quotas/organizations/{organization_id}/entitlement",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/StorageQuotaResponse"
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/admin/quotas/organizations/{organization_id}/entitlement\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `StorageQuotaResponse` | Successful response |\n| 400 | `ErrorEnvelope` | Invalid entitlement snapshot. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "put_entitlement"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/quotas/{subject_type}/{subject_id}",
+      "kind": "endpoint",
+      "title": "Retrieve a subject's quota and usage",
+      "summary": "Returns the enforced limit alongside current consumption so a product app can render remaining space without deriving it from a rejection message.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/quotas/{subject_type}/{subject_id}",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "subject_type",
+            "in": "path",
+            "type": "\"organization\" | \"user\"",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "subject_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/StorageQuotaUsageResponse"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/quota-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/quotas/{subject_type}/{subject_id}\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subject_type` | path | `\"organization\" \\| \"user\"` | Yes |  |\n| `subject_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `StorageQuotaUsageResponse` | Successful response |\n| 404 | `ErrorEnvelope` | No quota for that subject. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/quota-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/quotas/router.py",
+          "symbol": "retrieve_quota"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

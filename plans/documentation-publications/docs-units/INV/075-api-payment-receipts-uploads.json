@@ -1,0 +1,97 @@
+{
+  "batchId": "docs-inv-api-payment-receipts-uploads",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/payment-receipts/uploads",
+      "kind": "endpoint",
+      "title": "Delete uploads",
+      "summary": "Delete uploads through the Invoice app's payment-receipts-uploads operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/payment-receipts/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/payment-receipts/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `payment-receipts-uploads`, operation `uploads`, served by `storage`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-receipts-uploads.uploads"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/payment-receipts/uploads",
+      "kind": "endpoint",
+      "title": "List uploads",
+      "summary": "List uploads through the Invoice app's payment-receipts-uploads operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/payment-receipts/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/payment-receipts/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `payment-receipts-uploads`, operation `retrieve`, served by `storage`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-receipts-uploads.retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/payment-receipts/uploads",
+      "kind": "endpoint",
+      "title": "Create an upload",
+      "summary": "Create an upload through the Invoice app's payment-receipts-uploads operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/payment-receipts/uploads",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/payment-receipts/uploads\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `payment-receipts-uploads`, operation `uploads`, served by `storage`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "payment-receipts-uploads.uploads"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

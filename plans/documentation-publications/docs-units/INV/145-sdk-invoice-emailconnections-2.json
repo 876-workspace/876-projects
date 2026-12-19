@@ -1,0 +1,281 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailconnections-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.createProviderAccount",
+      "kind": "sdk-method",
+      "title": "Create provider account",
+      "summary": "Create provider account with emailConnections.createProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.createProviderAccount",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CreateEmailOrganizationProviderAccountInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.createProviderAccount(params: CreateEmailOrganizationProviderAccountInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.createProviderAccount(params: CreateEmailOrganizationProviderAccountInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CreateEmailOrganizationProviderAccountInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "createProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.updateProviderAccount",
+      "kind": "sdk-method",
+      "title": "Update provider account",
+      "summary": "Update provider account with emailConnections.updateProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.updateProviderAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "UpdateEmailOrganizationProviderAccountInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.updateProviderAccount(accountId: string, params: UpdateEmailOrganizationProviderAccountInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.updateProviderAccount(accountId: string, params: UpdateEmailOrganizationProviderAccountInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `UpdateEmailOrganizationProviderAccountInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "updateProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.testProviderAccount",
+      "kind": "sdk-method",
+      "title": "Test provider account",
+      "summary": "Test provider account with emailConnections.testProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.testProviderAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.testProviderAccount(accountId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.testProviderAccount(accountId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "testProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.enableProviderAccount",
+      "kind": "sdk-method",
+      "title": "Enable provider account",
+      "summary": "Enable provider account with emailConnections.enableProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.enableProviderAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.enableProviderAccount(accountId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.enableProviderAccount(accountId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "enableProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.disableProviderAccount",
+      "kind": "sdk-method",
+      "title": "Disable provider account",
+      "summary": "Disable provider account with emailConnections.disableProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.disableProviderAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.disableProviderAccount(accountId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.disableProviderAccount(accountId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "disableProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.deleteProviderAccount",
+      "kind": "sdk-method",
+      "title": "Delete provider account",
+      "summary": "Delete provider account with emailConnections.deleteProviderAccount in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.deleteProviderAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.deleteProviderAccount(accountId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.deleteProviderAccount(accountId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "deleteProviderAccount"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

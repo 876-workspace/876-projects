@@ -1,0 +1,399 @@
+{
+  "batchId": "docs-proj-errors-projects-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/acceptance-criterion-not-found",
+      "kind": "error",
+      "title": "Acceptance criterion not found",
+      "summary": "The acceptance criterion could not be found.",
+      "fields": {
+        "code": "projects/acceptance-criterion-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId",
+          "DELETE /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId",
+          "GET /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId"
+        ],
+        "status": 404,
+        "meaning": "The acceptance criterion could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId.",
+          "Returned by DELETE /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/acceptance-criterion-not-found` · HTTP 404\n\nThe acceptance criterion could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `GET /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `PATCH /v1/organizations/:organizationId/delivery/acceptance-criteria/:criterionId`\n- `DELETE /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId`\n- `GET /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/acceptance-criteria/:criterionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/acceptance-criterion-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/account-not-found",
+      "kind": "error",
+      "title": "Account not found",
+      "summary": "Account not found.",
+      "fields": {
+        "code": "projects/account-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/account-instances",
+          "GET /v1/organizations/:organizationId/delivery/accounts/:accountRef",
+          "PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef",
+          "POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim",
+          "PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive",
+          "POST /v1/organizations/:organizationId/delivery/subscriptions",
+          "POST /v1/organizations/:organizationId/runs/delivery/account-instances",
+          "GET /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef",
+          "POST /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/claim",
+          "PUT /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/keep-alive",
+          "POST /v1/organizations/:organizationId/runs/delivery/subscriptions"
+        ],
+        "status": 404,
+        "meaning": "Account not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/account-instances.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/accounts/:accountRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim.",
+          "Returned by PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/subscriptions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/account-instances.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/claim.",
+          "Returned by PUT /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/keep-alive.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/subscriptions."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/account-not-found` · HTTP 404\n\nAccount not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/account-instances`\n- `GET /v1/organizations/:organizationId/delivery/accounts/:accountRef`\n- `PATCH /v1/organizations/:organizationId/delivery/accounts/:accountRef`\n- `POST /v1/organizations/:organizationId/delivery/accounts/:accountRef/claim`\n- `PUT /v1/organizations/:organizationId/delivery/accounts/:accountRef/keep-alive`\n- `POST /v1/organizations/:organizationId/delivery/subscriptions`\n- `POST /v1/organizations/:organizationId/runs/delivery/account-instances`\n- `GET /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef`\n- `POST /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/claim`\n- `PUT /v1/organizations/:organizationId/runs/delivery/accounts/:accountRef/keep-alive`\n- `POST /v1/organizations/:organizationId/runs/delivery/subscriptions`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/account-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-catalog-entry-not-found",
+      "kind": "error",
+      "title": "AI catalog entry not found",
+      "summary": "The requested AI catalogue entry could not be found.",
+      "fields": {
+        "code": "projects/ai-catalog-entry-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/developers/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/families/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-models/:id",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/harnesses/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key/prices",
+          "POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/lookup",
+          "POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/reconcile",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/organizations/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/providers/:key",
+          "GET /v1/organizations/:organizationId/delivery/ai-catalog/routes/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/developers/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/families/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harness-models/:id",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices",
+          "POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup",
+          "POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/organizations/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/providers/:key",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/routes/:key",
+          "PATCH /v1/platform/ai-catalog/families/:key",
+          "PATCH /v1/platform/ai-catalog/models/:key"
+        ],
+        "status": 404,
+        "meaning": "The requested AI catalogue entry could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/developers/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/families/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-models/:id.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/harnesses/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key/prices.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/lookup.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/reconcile.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/organizations/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/providers/:key.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-catalog/routes/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/developers/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/families/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harness-models/:id.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/organizations/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/providers/:key.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/routes/:key.",
+          "Returned by PATCH /v1/platform/ai-catalog/families/:key.",
+          "Returned by PATCH /v1/platform/ai-catalog/models/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-catalog-entry-not-found` · HTTP 404\n\nThe requested AI catalogue entry could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/developers/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/families/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/harness-models/:id`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/harnesses/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/models/:key/prices`\n- `POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/lookup`\n- `POST /v1/organizations/:organizationId/delivery/ai-catalog/observations/:id/reconcile`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/organizations/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/providers/:key`\n- `GET /v1/organizations/:organizationId/delivery/ai-catalog/routes/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/developers/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/families/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harness-models/:id`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices`\n- `POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup`\n- `POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/organizations/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/providers/:key`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/routes/:key`\n- `PATCH /v1/platform/ai-catalog/families/:key`\n- `PATCH /v1/platform/ai-catalog/models/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-catalog-entry-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-catalog-seed-failed",
+      "kind": "error",
+      "title": "AI catalog seed failed",
+      "summary": "The AI catalogue bootstrap could not be applied. No catalogue changes were committed.",
+      "fields": {
+        "code": "projects/ai-catalog-seed-failed",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "The AI catalogue bootstrap could not be applied. No catalogue changes were committed."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-catalog-seed-failed` · HTTP 500\n\nThe AI catalogue bootstrap could not be applied. No catalogue changes were committed."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-catalog-seed-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-catalog-seed-invalid",
+      "kind": "error",
+      "title": "AI catalog seed invalid",
+      "summary": "The AI catalogue bootstrap dataset failed validation.",
+      "fields": {
+        "code": "projects/ai-catalog-seed-invalid",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "The AI catalogue bootstrap dataset failed validation."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-catalog-seed-invalid` · HTTP 500\n\nThe AI catalogue bootstrap dataset failed validation."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-catalog-seed-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-family-cycle",
+      "kind": "error",
+      "title": "AI family cycle",
+      "summary": "A model family cannot be placed under itself or one of its descendants.",
+      "fields": {
+        "code": "projects/ai-family-cycle",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/platform/ai-catalog/families/:key"
+        ],
+        "status": 422,
+        "meaning": "A model family cannot be placed under itself or one of its descendants.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/platform/ai-catalog/families/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-family-cycle` · HTTP 422\n\nA model family cannot be placed under itself or one of its descendants."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/platform/ai-catalog/families/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-family-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-plan-not-found",
+      "kind": "error",
+      "title": "AI plan not found",
+      "summary": "Plan not found.",
+      "fields": {
+        "code": "projects/ai-plan-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/ai-plans/:planId",
+          "PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId",
+          "POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire",
+          "POST /v1/organizations/:organizationId/delivery/subscriptions",
+          "PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId",
+          "GET /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId",
+          "POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire",
+          "POST /v1/organizations/:organizationId/runs/delivery/subscriptions",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId"
+        ],
+        "status": 404,
+        "meaning": "Plan not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/ai-plans/:planId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/subscriptions.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/subscriptions.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-plan-not-found` · HTTP 404\n\nPlan not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/ai-plans/:planId`\n- `PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId`\n- `POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire`\n- `POST /v1/organizations/:organizationId/delivery/subscriptions`\n- `PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId`\n- `GET /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId`\n- `POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire`\n- `POST /v1/organizations/:organizationId/runs/delivery/subscriptions`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-plan-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/ai-plan-shared",
+      "kind": "error",
+      "title": "AI plan shared",
+      "summary": "Shared plans can't be changed. Create a private plan instead.",
+      "fields": {
+        "code": "projects/ai-plan-shared",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId",
+          "POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId",
+          "POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire"
+        ],
+        "status": 403,
+        "meaning": "Shared plans can't be changed. Create a private plan instead.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/ai-plan-shared` · HTTP 403\n\nShared plans can't be changed. Create a private plan instead."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/ai-plans/:planId`\n- `POST /v1/organizations/:organizationId/delivery/ai-plans/:planId/retire`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId`\n- `POST /v1/organizations/:organizationId/runs/delivery/ai-plans/:planId/retire`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/ai-plan-shared"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

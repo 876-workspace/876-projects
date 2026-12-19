@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-work-sdk-work-alerts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/alerts",
+      "kind": "sdk-resource",
+      "title": "Alerts",
+      "summary": "The alerts resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "alerts",
+        "package": "@876/work",
+        "methods": [
+          "alerts.list",
+          "alerts.retrieve",
+          "alerts.create",
+          "alerts.update",
+          "alerts.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`alerts` is a resource of `@876/work`. Call its methods on the client as `client.alerts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `alerts.list`\n- `alerts.retrieve`\n- `alerts.create`\n- `alerts.update`\n- `alerts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "alerts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/alerts.list",
+      "kind": "sdk-method",
+      "title": "List alerts",
+      "summary": "List alerts with alerts.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "alerts",
+        "qualifiedName": "alerts.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkAlertListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "alerts.list(organizationId: string, filter?: WorkAlertListFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nalerts.list(organizationId: string, filter?: WorkAlertListFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkAlertListFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/alerts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/alerts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an alert",
+      "summary": "Retrieve an alert with alerts.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "alerts",
+        "qualifiedName": "alerts.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "alerts.retrieve(organizationId: string, alertId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nalerts.retrieve(organizationId: string, alertId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `alertId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/alerts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/alerts.create",
+      "kind": "sdk-method",
+      "title": "Create an alert",
+      "summary": "Create an alert with alerts.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "alerts",
+        "qualifiedName": "alerts.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "alerts.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nalerts.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/alerts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/alerts.update",
+      "kind": "sdk-method",
+      "title": "Update an alert",
+      "summary": "Update an alert with alerts.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "alerts",
+        "qualifiedName": "alerts.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "alerts.update(organizationId: string, alertId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nalerts.update(organizationId: string, alertId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `alertId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/alerts.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/alerts.delete",
+      "kind": "sdk-method",
+      "title": "Delete an alert",
+      "summary": "Delete an alert with alerts.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "alerts",
+        "qualifiedName": "alerts.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "alertId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "alerts.delete(organizationId: string, alertId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nalerts.delete(organizationId: string, alertId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `alertId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/alerts.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

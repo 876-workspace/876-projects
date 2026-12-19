@@ -1,0 +1,254 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailtemplates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.clone",
+      "kind": "sdk-method",
+      "title": "Clone email templates",
+      "summary": "Clone email templates with emailTemplates.clone in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.clone",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ name?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "emailTemplates.clone(templateId: string, params?: { name?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.clone(templateId: string, params?: { name?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `params` | `{ name?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.reset",
+      "kind": "sdk-method",
+      "title": "Reset email templates",
+      "summary": "Reset email templates with emailTemplates.reset in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.reset",
+        "parameters": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.reset(category: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.reset(category: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `category` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "reset"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.preview",
+      "kind": "sdk-method",
+      "title": "Preview email templates",
+      "summary": "Preview email templates with emailTemplates.preview in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.preview",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "draft",
+            "type": "EmailTemplateDraft",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "emailTemplates.preview(templateId: string, draft?: EmailTemplateDraft): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.preview(templateId: string, draft?: EmailTemplateDraft): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `draft` | `EmailTemplateDraft` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.previewDraft",
+      "kind": "sdk-method",
+      "title": "Preview draft",
+      "summary": "Preview draft with emailTemplates.previewDraft in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.previewDraft",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ category: string; subject: string; html: string; senderId?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.previewDraft(params: { category: string; subject: string; html: string; senderId?: string | null | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.previewDraft(params: { category: string; subject: string; html: string; senderId?: string | null | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ category: string; subject: string; html: string; senderId?: string \\| null \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "previewDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailTemplates.test",
+      "kind": "sdk-method",
+      "title": "Test email templates",
+      "summary": "Test email templates with emailTemplates.test in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailTemplates",
+        "qualifiedName": "emailTemplates.test",
+        "parameters": [
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "draft",
+            "type": "EmailTemplateDraft",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailTemplates.test(templateId: string, draft: EmailTemplateDraft, idempotencyKey: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailTemplates.test(templateId: string, draft: EmailTemplateDraft, idempotencyKey: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `templateId` | `string` | Yes |  |\n| `draft` | `EmailTemplateDraft` | Yes |  |\n| `idempotencyKey` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-templates.ts",
+          "symbol": "test"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,674 @@
+{
+  "batchId": "docs-bill-api-billing-8",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /custom-field-values",
+      "kind": "endpoint",
+      "title": "Retrieve the custom field values of a record",
+      "summary": "Retrieve the custom field values of a record through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/custom-field-values",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "resource",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice."
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomFieldRecordValues"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /custom-field-values\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource` | query | `string` | Yes | One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n| `recordId` | query | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | The record custom field values |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_custom_field_values"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /custom-field-values",
+      "kind": "endpoint",
+      "title": "Update the custom field values of a record",
+      "summary": "Only the supplied keys change; `null` clears a value.",
+      "fields": {
+        "method": "PUT",
+        "path": "/custom-field-values",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomFieldValuesUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomFieldRecordValues"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /custom-field-values\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `resource` | `string` | Yes | One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n| `recordId` | `string` | Yes |  |\n| `values` | `object` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | The record custom field values |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_custom_field_values"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /custom-field-values/related",
+      "kind": "endpoint",
+      "title": "List records that reference a target record via a lookup custom field",
+      "summary": "List records that reference a target record via a lookup custom field through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/custom-field-values/related",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "targetResource",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "targetRecordId",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CustomFieldRelatedRecord"
+                    }
+                  },
+                  "hasMore": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "totalCount",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /custom-field-values/related\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `targetResource` | query | `string` | Yes |  |\n| `targetRecordId` | query | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Records referencing the target record via lookup custom fields |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_custom_field_values_related"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /custom-fields",
+      "kind": "endpoint",
+      "title": "List the custom fields of a resource",
+      "summary": "List the custom fields of a resource through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/custom-fields",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "resource",
+            "in": "query",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Selects the kind of Billing record bearing these definitions. One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Identifies this payload as a collection.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CustomField"
+                    },
+                    "description": "Matching definitions in display order.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "hasMore": {
+                    "type": "boolean",
+                    "const": false,
+                    "description": "Always false because the response is not paginated.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "totalCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of matching definitions returned in the collection.",
+                    "examples": [
+                      0
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "API path and resource query identifying the requested collection.",
+                    "examples": [
+                      "/api/v1/custom-fields/deleted?resource=invoice"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "hasMore",
+                  "totalCount",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /custom-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource` | query | `string` | Yes | Selects the kind of Billing record bearing these definitions. One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom fields in display order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_custom_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /custom-fields",
+      "kind": "endpoint",
+      "title": "Create a custom field",
+      "summary": "Create a custom field through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/custom-fields",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomFieldCreateParams"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomField"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /custom-fields\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `resource` | `string` | Yes | One of: customer, item, quote, invoice, sales-receipt, payment, credit-note, expense, project, recurring-invoice. |\n| `key` | `string` | Yes |  |\n| `label` | `string` | Yes |  |\n| `dataType` | `\"text\" \\| \"textarea\" \\| \"integer\" \\| \"decimal\" \\| \"currency\" \\| \"date\" \\| \"datetime\" \\| \"boolean\" \\| \"select\" \\| \"multi-select\" \\| \"email\" \\| \"phone\" \\| \"url\" \\| \"lookup\"` | Yes |  |\n| `helpText` | `string \\| null` | No |  |\n| `required` | `boolean` | No |  |\n| `isActive` | `boolean` | No |  |\n| `defaultValue` | `string \\| number \\| boolean \\| string[] \\| null` | No |  |\n| `showOnPdf` | `boolean` | No |  |\n| `options` | `object[]` | No |  |\n| `lookupTargetResource` | `\"user\" \\| \"project\" \\| \"customer\" \\| \"item\" \\| null` | No |  |\n| `relatedListLabel` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Custom field created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_custom_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /custom-fields/{customFieldId}",
+      "kind": "endpoint",
+      "title": "Delete a custom field",
+      "summary": "Soft-deletes the definition.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/custom-fields/{customFieldId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the custom field definition in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "custom-field"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /custom-fields/{customFieldId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes | Opaque identifier of the custom field definition in the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom field deleted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_custom_fields_customFieldId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /custom-fields/{customFieldId}",
+      "kind": "endpoint",
+      "title": "Retrieve a custom field",
+      "summary": "Retrieve a custom field through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/custom-fields/{customFieldId}",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the custom field definition in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomField"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /custom-fields/{customFieldId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes | Opaque identifier of the custom field definition in the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom field |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_custom_fields_customFieldId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /custom-fields/{customFieldId}",
+      "kind": "endpoint",
+      "title": "Update a custom field",
+      "summary": "The data type is fixed at creation.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/custom-fields/{customFieldId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the custom field definition in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/CustomFieldUpdateParams"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomField"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /custom-fields/{customFieldId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes | Opaque identifier of the custom field definition in the authorized workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `label` | `string` | No |  |\n| `dataType` | `\"text\" \\| \"textarea\" \\| \"integer\" \\| \"decimal\" \\| \"currency\" \\| \"date\" \\| \"datetime\" \\| \"boolean\" \\| \"select\" \\| \"multi-select\" \\| \"email\" \\| \"phone\" \\| \"url\" \\| \"lookup\"` | No |  |\n| `helpText` | `string \\| null` | No |  |\n| `required` | `boolean` | No |  |\n| `isActive` | `boolean` | No |  |\n| `defaultValue` | `string \\| number \\| boolean \\| string[] \\| null` | No |  |\n| `showOnPdf` | `boolean` | No |  |\n| `options` | `object[]` | No |  |\n| `lookupTargetResource` | `\"user\" \\| \"project\" \\| \"customer\" \\| \"item\" \\| null` | No |  |\n| `relatedListLabel` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Custom field updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_custom_fields_customFieldId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

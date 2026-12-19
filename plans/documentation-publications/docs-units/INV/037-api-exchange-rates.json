@@ -1,0 +1,236 @@
+{
+  "batchId": "docs-inv-api-exchange-rates",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/exchange-rates",
+      "kind": "endpoint",
+      "title": "Delete exchange rates",
+      "summary": "Delete exchange rates through the Invoice app's exchange-rates operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/exchange-rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "currencies:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/exchange-rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `currencies:write`.\n\nResource `exchange-rates`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exchangeRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exchange-rates.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/currencies.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/exchange-rates",
+      "kind": "endpoint",
+      "title": "List exchange rates",
+      "summary": "List exchange rates through the Invoice app's exchange-rates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/exchange-rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "currencies:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/exchange-rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `currencies:read`.\n\nResource `exchange-rates`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exchangeRates.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exchange-rates.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/currencies.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/exchange-rates",
+      "kind": "endpoint",
+      "title": "Update exchange rates",
+      "summary": "Update exchange rates through the Invoice app's exchange-rates operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/exchange-rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "currencies:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/exchange-rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `currencies:write`.\n\nResource `exchange-rates`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exchangeRates.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exchange-rates.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/currencies.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/exchange-rates",
+      "kind": "endpoint",
+      "title": "Create an exchange rate",
+      "summary": "Create an exchange rate through the Invoice app's exchange-rates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/exchange-rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "currencies:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/exchange-rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `currencies:write`.\n\nResource `exchange-rates`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exchangeRates.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exchange-rates.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/currencies.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/exchange-rates/lookup",
+      "kind": "endpoint",
+      "title": "List lookup",
+      "summary": "List lookup through the Invoice app's exchange-rates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/exchange-rates/lookup",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "currencies:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/exchange-rates/lookup\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `currencies:read`.\n\nResource `exchange-rates`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `exchangeRates.lookup`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "exchange-rates.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/exchange-rates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/currencies/currencies.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

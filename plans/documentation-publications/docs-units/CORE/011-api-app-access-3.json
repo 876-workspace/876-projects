@@ -1,0 +1,525 @@
+{
+  "batchId": "docs-core-api-app-access-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/apps/:app_id/members/me",
+      "kind": "endpoint",
+      "title": "Retrieve the acting member app permissions",
+      "summary": "An app membership is the per-member app assignment profile, role, overrides, and lifecycle.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/apps/:app_id/members/me",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appMembershipSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/apps/:app_id/members/me\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appMembershipSchema` | Acting member app access returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-retrieve_app_member_me"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/apps/:app_id/permissions",
+      "kind": "endpoint",
+      "title": "List the entitled application permission catalog for an organization",
+      "summary": "App permission keys are permanent product-declared capabilities registered in core.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/apps/:app_id/permissions",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appPermissionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/apps/:app_id/permissions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appPermissionSchema)` | Live application permission catalog returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-list_org_app_permissions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/apps/:app_id/roles",
+      "kind": "endpoint",
+      "title": "List organization app roles",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/apps/:app_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appRoleSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/apps/:app_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appRoleSchema)` | Organization app roles returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-list_org_app_roles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/apps/:app_id/roles",
+      "kind": "endpoint",
+      "title": "Create an organization app role",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/apps/:app_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "createAppRoleBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "appRoleSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/apps/:app_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `createAppRoleBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `appRoleSchema` | Organization app role created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-create_org_app_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/apps/:app_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Delete an organization app role",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/apps/:app_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appRoleDeleteSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/apps/:app_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appRoleDeleteSchema` | Organization app role deleted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-delete_org_app_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/apps/:app_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Retrieve an organization app role",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/apps/:app_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appRoleSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/apps/:app_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appRoleSchema` | Organization app role returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-retrieve_org_app_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/apps/:app_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Update an organization app role",
+      "summary": "App roles bundle registered app permissions without merging organization-role permissions.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/apps/:app_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateAppRoleBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appRoleSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/apps/:app_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.write`.\n\nThe request body is validated by `updateAppRoleBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `app_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appRoleSchema` | Organization app role updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-update_org_app_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/members/:membership_id/app-memberships",
+      "kind": "endpoint",
+      "title": "List app memberships for an organization member",
+      "summary": "An app membership is the per-member app assignment profile, role, overrides, and lifecycle.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/members/:membership_id/app-memberships",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appMembershipSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.app-access.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/members/:membership_id/app-memberships\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.app-access.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `membership_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appMembershipSchema)` | Member app memberships returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts",
+          "symbol": "app-access-list_member_app_memberships"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

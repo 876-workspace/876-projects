@@ -25,6 +25,20 @@ export type DocsRequirementTier = (typeof DOCS_REQUIREMENT_TIERS)[number]
 export const DOCS_GATES = ['off', 'contracts', 'all'] as const
 export type DocsGate = (typeof DOCS_GATES)[number]
 
+/**
+ * Unit kinds whose requirements come from discovered entities (D05): a
+ * changed path bound to one of these entities is mapped through discovery,
+ * and the path rules below apply only to what discovery does not cover,
+ * such as business rules, permissions and runbooks.
+ */
+export const DOCS_DISCOVERED_UNIT_KINDS: ReadonlySet<string> = new Set([
+  'endpoint',
+  'sdk-resource',
+  'sdk-method',
+  'type',
+  'error',
+])
+
 export interface DocsRule {
   id: string
   tier: DocsRequirementTier
@@ -421,7 +435,7 @@ export const DOCS_STATE_RULES = {
 /** Agent-facing messages, served verbatim. `{n}` is a count. */
 export const DOCS_MESSAGES = {
   contractBlocker:
-    'Public contract changed without documentation ({n}). Publish the required pages with the docs.write workflow. No-impact is not accepted for contracts.',
+    'Public contract changed without documentation ({n}). The code stays merged; Issue completion waits until each required page has a draft from the docs.write workflow, or until someone who maintains Docs records an exception. No-impact is not accepted for contracts.',
   behaviourBlocker:
     'Docs assessment open ({n}). Update the required pages with the docs.write workflow, or record a specific no-impact reason with the docs.check workflow.',
   gateAll:

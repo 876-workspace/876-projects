@@ -1539,6 +1539,21 @@ export async function listReportsByExecution(req: Request, res: Response) {
   )
 }
 
+/** Moves a report's docs receipts into its artifact metadata (D10). */
+export function withDocsMetadata<
+  T extends {
+    docs?: unknown
+    artifactMetadata?: Record<string, unknown> | null
+  },
+>(body: T): Omit<T, 'docs'> {
+  const { docs, ...rest } = body
+  if (docs == null) return rest
+  return {
+    ...rest,
+    artifactMetadata: { ...(rest.artifactMetadata ?? {}), docs },
+  }
+}
+
 export async function createExecutionReport(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -1546,7 +1561,7 @@ export async function createExecutionReport(req: Request, res: Response) {
     await reportService.createExecutionReport(
       params.organizationId,
       params.executionId,
-      createExecutionReportBodySchema.parse(req.body)
+      withDocsMetadata(createExecutionReportBodySchema.parse(req.body))
     ),
     201
   )

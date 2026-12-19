@@ -1,0 +1,370 @@
+{
+  "batchId": "docs-proj-api-portal-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices",
+      "kind": "endpoint",
+      "title": "List invoices",
+      "summary": "List invoices through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/billing-unavailable",
+          "projects/portal-forbidden",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/billing-unavailable`\n- `projects/portal-forbidden`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues",
+      "kind": "endpoint",
+      "title": "List issues",
+      "summary": "List issues through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef",
+      "kind": "endpoint",
+      "title": "Retrieve an issue",
+      "summary": "Retrieve an issue through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+      "kind": "endpoint",
+      "title": "List comments",
+      "summary": "List comments through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/issue-not-found",
+          "projects/portal-forbidden",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/issue-not-found`\n- `projects/portal-forbidden`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+      "kind": "endpoint",
+      "title": "Create a comment",
+      "summary": "Create a comment through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "issueRef",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/client-grant-not-found",
+          "projects/comment-not-found",
+          "projects/invalid-request",
+          "projects/issue-not-found",
+          "projects/portal-forbidden",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `issueRef` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/client-grant-not-found`\n- `projects/comment-not-found`\n- `projects/invalid-request`\n- `projects/issue-not-found`\n- `projects/portal-forbidden`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal",
+      "kind": "endpoint",
+      "title": "List time by goal",
+      "summary": "List time by goal through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/portal-forbidden",
+          "projects/project-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/portal-forbidden`\n- `projects/project-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/portal/portal.routes.ts",
+          "symbol": "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

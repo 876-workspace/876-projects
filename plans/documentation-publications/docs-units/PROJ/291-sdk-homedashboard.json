@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-proj-sdk-homedashboard",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/homeDashboard",
+      "kind": "sdk-resource",
+      "title": "Home dashboard",
+      "summary": "The homeDashboard resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "homeDashboard",
+        "package": "@876/projects",
+        "methods": [
+          "homeDashboard.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`homeDashboard` is a resource of `@876/projects`. Call its methods on the client as `client.homeDashboard.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `homeDashboard.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "homeDashboard"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/homeDashboard.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a home dashboard",
+      "summary": "Retrieve a home dashboard with homeDashboard.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "homeDashboard",
+        "qualifiedName": "homeDashboard.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "HomeDashboardQuery",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "homeDashboard.retrieve(organizationId: string, query: HomeDashboardQuery, options?: RequestOptions): Promise<Result<{ object: \"projects.home-dashboard\"; generatedAt: number; summary: { mine: number; open: number; dueSoon: number; }; recentlyCompleted: { windowSeconds: 86400; scope: \"projects\" | \"everyone\" | \"mine\"; counts: { total: number; agents: number; people: number; }; rows: { kind: \"issue\" | \"group\"; actor: { userId: string; name: string; avatar: string | null; kind: \"person\"; } | { kind: \"agent\"; model: { key: string; name: string; }; harness: { key: string; name: string; } | null; } | null; project: { id: string; name: string; key: string; } | null; completedAt: number; count: number; issues: { id: string; identifier: string; title: string; completedAt: number; }[]; }[]; }; myIssues: { id: string; identifier: string; title: string; status: string; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; dueDate: number | null; startedAt: number | null; updatedAt: number; blocked: boolean; }[]; projects: { id: string; key: string; name: string; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; targetDate: number | null; updatedAt: number; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.home-dashboard\"; generatedAt: number; summary: { mine: number; open: number; dueSoon: number; }; recentlyCompleted: { windowSeconds: 86400; scope: \"projects\" | \"everyone\" | \"mine\"; counts: { total: number; agents: number; people: number; }; rows: { kind: \"issue\" | \"group\"; actor: { userId: string; name: string; avatar: string | null; kind: \"person\"; } | { kind: \"agent\"; model: { key: string; name: string; }; harness: { key: string; name: string; } | null; } | null; project: { id: string; name: string; key: string; } | null; completedAt: number; count: number; issues: { id: string; identifier: string; title: string; completedAt: number; }[]; }[]; }; myIssues: { id: string; identifier: string; title: string; status: string; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; dueDate: number | null; startedAt: number | null; updatedAt: number; blocked: boolean; }[]; projects: { id: string; key: string; name: string; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; targetDate: number | null; updatedAt: number; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhomeDashboard.retrieve(organizationId: string, query: HomeDashboardQuery, options?: RequestOptions): Promise<Result<{ object: \"projects.home-dashboard\"; generatedAt: number; summary: { mine: number; open: number; dueSoon: number; }; recentlyCompleted: { windowSeconds: 86400; scope: \"projects\" | \"everyone\" | \"mine\"; counts: { total: number; agents: number; people: number; }; rows: { kind: \"issue\" | \"group\"; actor: { userId: string; name: string; avatar: string | null; kind: \"person\"; } | { kind: \"agent\"; model: { key: string; name: string; }; harness: { key: string; name: string; } | null; } | null; project: { id: string; name: string; key: string; } | null; completedAt: number; count: number; issues: { id: string; identifier: string; title: string; completedAt: number; }[]; }[]; }; myIssues: { id: string; identifier: string; title: string; status: string; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; dueDate: number | null; startedAt: number | null; updatedAt: number; blocked: boolean; }[]; projects: { id: string; key: string; name: string; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; targetDate: number | null; updatedAt: number; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `HomeDashboardQuery` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.home-dashboard\"; generatedAt: number; summary: { mine: number; open: number; dueSoon: number; }; recentlyCompleted: { windowSeconds: 86400; scope: \"projects\" | \"everyone\" | \"mine\"; counts: { total: number; agents: number; people: number; }; rows: { kind: \"issue\" | \"group\"; actor: { userId: string; name: string; avatar: string | null; kind: \"person\"; } | { kind: \"agent\"; model: { key: string; name: string; }; harness: { key: string; name: string; } | null; } | null; project: { id: string; name: string; key: string; } | null; completedAt: number; count: number; issues: { id: string; identifier: string; title: string; completedAt: number; }[]; }[]; }; myIssues: { id: string; identifier: string; title: string; status: string; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; dueDate: number | null; startedAt: number | null; updatedAt: number; blocked: boolean; }[]; projects: { id: string; key: string; name: string; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; targetDate: number | null; updatedAt: number; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/home-dashboard.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

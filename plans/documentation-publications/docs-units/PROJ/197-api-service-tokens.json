@@ -1,0 +1,30 @@
+{
+  "batchId": "docs-proj-api-service-tokens",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /service-tokens",
+      "kind": "endpoint",
+      "title": "Create a service token",
+      "summary": "Create a service token through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/service-tokens",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /service-tokens\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/host-services/service-token.routes.ts",
+          "symbol": "POST /service-tokens"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "batchId": "docs-inv-api-item-units",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/item-units",
+      "kind": "endpoint",
+      "title": "List item units",
+      "summary": "List item units through the Invoice app's item-units operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/item-units",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "active",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "catalog:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/item-units\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `catalog:read`.\n\nResource `item-units`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `active` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `items.listUnits`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "item-units.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/__tests__/item-units.test.ts"
+        },
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/item-units",
+      "kind": "endpoint",
+      "title": "Create an item unit",
+      "summary": "Create an item unit through the Invoice app's item-units operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/item-units",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "catalog:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/item-units\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `catalog:write`.\n\nResource `item-units`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `items.createUnit`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "item-units.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/__tests__/item-units.test.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/item-units/:unitId",
+      "kind": "endpoint",
+      "title": "Update an item unit",
+      "summary": "Update an item unit through the Invoice app's item-units operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/item-units/:unitId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "unitId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "catalog:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/item-units/:unitId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `catalog:write`.\n\nResource `item-units`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `unitId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `items.updateUnit`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "item-units.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/catalog.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/catalog/__tests__/item-units.test.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

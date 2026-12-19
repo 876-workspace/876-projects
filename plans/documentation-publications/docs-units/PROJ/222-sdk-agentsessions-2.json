@@ -1,0 +1,131 @@
+{
+  "batchId": "docs-proj-sdk-agentsessions-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.update",
+      "kind": "sdk-method",
+      "title": "Update an agent session",
+      "summary": "Update an agent session with agentSessions.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateAgentSessionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.update(organizationId: string, id: string, input: UpdateAgentSessionInput, options?: RequestOptions): Promise<Result<AgentSession>>",
+        "returns": {
+          "type": "Result<AgentSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.update(organizationId: string, id: string, input: UpdateAgentSessionInput, options?: RequestOptions): Promise<Result<AgentSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateAgentSessionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AgentSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/agentSessions.end",
+      "kind": "sdk-method",
+      "title": "End agent sessions",
+      "summary": "End agent sessions with agentSessions.end in the 876 Projects SDK.",
+      "fields": {
+        "resource": "agentSessions",
+        "qualifiedName": "agentSessions.end",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "EndAgentSessionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "agentSessions.end(organizationId: string, id: string, input: EndAgentSessionInput, options?: RequestOptions): Promise<Result<AgentSession>>",
+        "returns": {
+          "type": "Result<AgentSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nagentSessions.end(organizationId: string, id: string, input: EndAgentSessionInput, options?: RequestOptions): Promise<Result<AgentSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `EndAgentSessionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AgentSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/agent-sessions.ts",
+          "symbol": "end"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

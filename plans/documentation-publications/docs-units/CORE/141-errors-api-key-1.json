@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-api-key-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/api-key/boundary-denied",
+      "kind": "error",
+      "title": "Boundary denied",
+      "summary": "The API key cannot act on this organization.",
+      "fields": {
+        "code": "api-key/boundary-denied",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The API key cannot act on this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/boundary-denied` · HTTP 403\n\nThe API key cannot act on this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/boundary-denied"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/disabled",
+      "kind": "error",
+      "title": "Disabled in API key",
+      "summary": "This API key is disabled.",
+      "fields": {
+        "code": "api-key/disabled",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "This API key is disabled.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/disabled` · HTTP 401\n\nThis API key is disabled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/duplicate",
+      "kind": "error",
+      "title": "Duplicate in API key",
+      "summary": "An API key with this identifier already exists.",
+      "fields": {
+        "code": "api-key/duplicate",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An API key with this identifier already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/duplicate` · HTTP 409\n\nAn API key with this identifier already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/expired",
+      "kind": "error",
+      "title": "Expired in API key",
+      "summary": "This API key has expired. Please generate a new key.",
+      "fields": {
+        "code": "api-key/expired",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This API key has expired. Please generate a new key.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/expired` · HTTP 403\n\nThis API key has expired. Please generate a new key."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/immutable-field",
+      "kind": "error",
+      "title": "Immutable field",
+      "summary": "This API key field cannot be changed.",
+      "fields": {
+        "code": "api-key/immutable-field",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "This API key field cannot be changed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/immutable-field` · HTTP 400\n\nThis API key field cannot be changed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/immutable-field"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/insufficient-scope",
+      "kind": "error",
+      "title": "Insufficient scope",
+      "summary": "The API key does not grant the required scope.",
+      "fields": {
+        "code": "api-key/insufficient-scope",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The API key does not grant the required scope.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/insufficient-scope` · HTTP 403\n\nThe API key does not grant the required scope."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/insufficient-scope"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while processing the API key.",
+      "fields": {
+        "code": "api-key/internal-error",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while processing the API key."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/internal-error` · HTTP 500\n\nAn unexpected error occurred while processing the API key."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/api-key/invalid",
+      "kind": "error",
+      "title": "Invalid in API key",
+      "summary": "The API key provided is invalid.",
+      "fields": {
+        "code": "api-key/invalid",
+        "namespace": "api-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The API key provided is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`api-key/invalid` · HTTP 401\n\nThe API key provided is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "api-key/invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

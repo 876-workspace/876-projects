@@ -1,0 +1,128 @@
+{
+  "batchId": "docs-sto-api-uploads",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/uploads",
+      "kind": "endpoint",
+      "title": "Open an upload session",
+      "summary": "Creates pending file metadata and returns a presigned R2 PUT bound to size and media type.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/uploads",
+        "auth": "The `x-876-service-token` header",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/UploadCreate"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/schemas/UploadSessionResponse"
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "403": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "409": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "413": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "502": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/uploads\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `route_key` | `string` | Yes | Server-declared upload route key. |\n| `owner_type` | `\"organization\" \\| \"user\" \\| \"platform\"` | Yes | Type of owning entity. |\n| `owner_id` | `string` | Yes | Opaque identifier for the owning entity. |\n| `actor_user_id` | `string` | Yes | Opaque identifier for the authorized actor. |\n| `source_app_id` | `string` | Yes | Opaque identifier for the calling app. |\n| `quota_org_id` | `string \\| null` | No | Opaque organization identifier whose pool also applies. |\n| `file_name` | `string` | Yes | Original filename retained as metadata only. |\n| `content_type` | `string` | Yes | Declared media type. |\n| `size_bytes` | `integer` | Yes | Declared byte size. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `UploadSessionResponse` | Successful response |\n| 400 | `ErrorEnvelope` | Invalid owner or request. |\n| 403 | `ErrorEnvelope` | Storage uploads are suspended. |\n| 404 | `ErrorEnvelope` | Upload route not found. |\n| 409 | `ErrorEnvelope` | The applicable storage quota is full. |\n| 413 | `ErrorEnvelope` | File is too large. |\n| 502 | `ErrorEnvelope` | Storage provider failure. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/uploads/router.py",
+          "symbol": "create_upload"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/uploads/{session_id}/complete",
+      "kind": "endpoint",
+      "title": "Complete an upload",
+      "summary": "Verifies the uploaded R2 object with HEAD and finalizes the file idempotently.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/uploads/{session_id}/complete",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/UploadComplete"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/FileResponse"
+          },
+          "409": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "410": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "502": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/uploads/{session_id}/complete\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `session_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `FileResponse` | Successful response |\n| 409 | `ErrorEnvelope` | The object has not been uploaded. |\n| 410 | `ErrorEnvelope` | The upload session expired. |\n| 422 | `ErrorEnvelope` | The uploaded object did not match the signed declaration. |\n| 502 | `ErrorEnvelope` | Storage provider failure. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/uploads/router.py",
+          "symbol": "complete_upload"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

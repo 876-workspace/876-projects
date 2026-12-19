@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-bill-sdk-accountingimports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/accountingImports",
+      "kind": "sdk-resource",
+      "title": "Accounting imports",
+      "summary": "The accountingImports resource of the 876 Billing SDK, with 1 method.",
+      "fields": {
+        "name": "accountingImports",
+        "package": "@876/billing",
+        "methods": [
+          "accountingImports.preview"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`accountingImports` is a resource of `@876/billing`. Call its methods on the client as `client.accountingImports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `accountingImports.preview`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "accountingImports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/accountingImports.preview",
+      "kind": "sdk-method",
+      "title": "Preview accounting imports",
+      "summary": "Preview accounting imports with accountingImports.preview in the 876 Billing SDK.",
+      "fields": {
+        "resource": "accountingImports",
+        "qualifiedName": "accountingImports.preview",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "MigrationPreviewParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "accountingImports.preview(__0: MigrationPreviewParams, options?: RequestOptions | undefined): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naccountingImports.preview(__0: MigrationPreviewParams, options?: RequestOptions | undefined): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `MigrationPreviewParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/accounting-imports.ts",
+          "symbol": "preview"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

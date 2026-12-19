@@ -1,0 +1,1406 @@
+{
+  "batchId": "docs-bill-api-metrics",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/billing/dispatcher-health",
+      "kind": "endpoint",
+      "title": "Read Billing job dispatcher health",
+      "summary": "Read Billing job dispatcher health through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/billing/dispatcher-health",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-dispatcher-health"
+                  },
+                  "lastRunAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lagSeconds": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "dueJobs": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "parkedJobs": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "outcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "outcome": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "windowSeconds": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "computedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "lastRunAt",
+                  "lagSeconds",
+                  "dueJobs",
+                  "parkedJobs",
+                  "outcomes",
+                  "windowSeconds",
+                  "computedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/billing/dispatcher-health\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Last run, lag and attempt outcomes of the job dispatcher |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_billing_dispatcher_health"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/metrics/query",
+      "kind": "endpoint",
+      "title": "Query Billing metrics for one organization or all organizations",
+      "summary": "Query Billing metrics for one organization or all organizations through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/metrics/query",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "metrics": {
+              "minItems": 1,
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "window": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "period"
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "today",
+                              "yesterday",
+                              "this-week",
+                              "previous-week",
+                              "this-month",
+                              "previous-month",
+                              "this-quarter",
+                              "previous-quarter",
+                              "this-fiscal-quarter",
+                              "previous-fiscal-quarter",
+                              "this-year",
+                              "previous-year",
+                              "year-to-date",
+                              "this-fiscal-year",
+                              "previous-fiscal-year",
+                              "last-24-hours",
+                              "last-7-days",
+                              "last-30-days",
+                              "last-90-days",
+                              "last-12-months",
+                              "custom"
+                            ]
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "period"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "as-of"
+                          },
+                          "asOf": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    ],
+                    "type": "object"
+                  },
+                  "compare": {
+                    "type": "string",
+                    "enum": [
+                      "previous-period",
+                      "same-period-last-year"
+                    ]
+                  },
+                  "granularity": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "hour",
+                          "day",
+                          "week",
+                          "month"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "const": "auto"
+                      }
+                    ]
+                  },
+                  "breakdown": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "filters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            },
+            "organizationId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "metrics"
+          ]
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "object": {
+                              "type": "string",
+                              "const": "metric-result"
+                            },
+                            "status": {
+                              "type": "string",
+                              "const": "ok"
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "money",
+                                "count",
+                                "percent",
+                                "duration"
+                              ]
+                            },
+                            "temporal": {
+                              "type": "string",
+                              "enum": [
+                                "flow",
+                                "snapshot",
+                                "cohort"
+                              ]
+                            },
+                            "window": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "period"
+                                    },
+                                    "period": {
+                                      "type": "string",
+                                      "enum": [
+                                        "today",
+                                        "yesterday",
+                                        "this-week",
+                                        "previous-week",
+                                        "this-month",
+                                        "previous-month",
+                                        "this-quarter",
+                                        "previous-quarter",
+                                        "this-fiscal-quarter",
+                                        "previous-fiscal-quarter",
+                                        "this-year",
+                                        "previous-year",
+                                        "year-to-date",
+                                        "this-fiscal-year",
+                                        "previous-fiscal-year",
+                                        "last-24-hours",
+                                        "last-7-days",
+                                        "last-30-days",
+                                        "last-90-days",
+                                        "last-12-months",
+                                        "custom"
+                                      ]
+                                    },
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "period",
+                                    "from",
+                                    "to",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "as-of"
+                                    },
+                                    "asOf": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "asOf",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ],
+                              "type": "object"
+                            },
+                            "comparisonWindow": {
+                              "anyOf": [
+                                {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "period"
+                                        },
+                                        "period": {
+                                          "type": "string",
+                                          "enum": [
+                                            "today",
+                                            "yesterday",
+                                            "this-week",
+                                            "previous-week",
+                                            "this-month",
+                                            "previous-month",
+                                            "this-quarter",
+                                            "previous-quarter",
+                                            "this-fiscal-quarter",
+                                            "previous-fiscal-quarter",
+                                            "this-year",
+                                            "previous-year",
+                                            "year-to-date",
+                                            "this-fiscal-year",
+                                            "previous-fiscal-year",
+                                            "last-24-hours",
+                                            "last-7-days",
+                                            "last-30-days",
+                                            "last-90-days",
+                                            "last-12-months",
+                                            "custom"
+                                          ]
+                                        },
+                                        "from": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "to": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "timezone": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "period",
+                                        "from",
+                                        "to",
+                                        "timezone"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "as-of"
+                                        },
+                                        "asOf": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "timezone": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "asOf",
+                                        "timezone"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "granularity": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "hour",
+                                    "day",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "groups": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+$"
+                                  },
+                                  "previous": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "series": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "start": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "end": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "value": {
+                                              "type": "string",
+                                              "pattern": "^-?\\d+$"
+                                            },
+                                            "previous": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+$"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "start",
+                                            "end",
+                                            "value",
+                                            "previous"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "breakdown": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string"
+                                            },
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string",
+                                              "pattern": "^-?\\d+$"
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "label",
+                                            "value"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "value",
+                                  "previous",
+                                  "series",
+                                  "breakdown"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "computedAt": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "dataAsOf": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "object",
+                            "status",
+                            "key",
+                            "unit",
+                            "temporal",
+                            "window",
+                            "comparisonWindow",
+                            "granularity",
+                            "groups",
+                            "computedAt",
+                            "dataAsOf"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "object": {
+                              "type": "string",
+                              "const": "metric-result"
+                            },
+                            "status": {
+                              "type": "string",
+                              "const": "unavailable"
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "error": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "object",
+                            "status",
+                            "key",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "type": "object"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/metrics/query\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `metrics` | `object[]` | Yes |  |\n| `organizationId` | `string` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Metric results, in request order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_metrics_query"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /metrics/query",
+      "kind": "endpoint",
+      "title": "Query finance metrics",
+      "summary": "Query finance metrics through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/metrics/query",
+        "auth": "Requires a tenant OAuth token with the `reports:read` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "metrics": {
+              "minItems": 1,
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "window": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "period"
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "today",
+                              "yesterday",
+                              "this-week",
+                              "previous-week",
+                              "this-month",
+                              "previous-month",
+                              "this-quarter",
+                              "previous-quarter",
+                              "this-fiscal-quarter",
+                              "previous-fiscal-quarter",
+                              "this-year",
+                              "previous-year",
+                              "year-to-date",
+                              "this-fiscal-year",
+                              "previous-fiscal-year",
+                              "last-24-hours",
+                              "last-7-days",
+                              "last-30-days",
+                              "last-90-days",
+                              "last-12-months",
+                              "custom"
+                            ]
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "period"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "as-of"
+                          },
+                          "asOf": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    ],
+                    "type": "object"
+                  },
+                  "compare": {
+                    "type": "string",
+                    "enum": [
+                      "previous-period",
+                      "same-period-last-year"
+                    ]
+                  },
+                  "granularity": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "hour",
+                          "day",
+                          "week",
+                          "month"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "const": "auto"
+                      }
+                    ]
+                  },
+                  "breakdown": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "filters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          },
+          "required": [
+            "metrics"
+          ]
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "object": {
+                              "type": "string",
+                              "const": "metric-result"
+                            },
+                            "status": {
+                              "type": "string",
+                              "const": "ok"
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "money",
+                                "count",
+                                "percent",
+                                "duration"
+                              ]
+                            },
+                            "temporal": {
+                              "type": "string",
+                              "enum": [
+                                "flow",
+                                "snapshot",
+                                "cohort"
+                              ]
+                            },
+                            "window": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "period"
+                                    },
+                                    "period": {
+                                      "type": "string",
+                                      "enum": [
+                                        "today",
+                                        "yesterday",
+                                        "this-week",
+                                        "previous-week",
+                                        "this-month",
+                                        "previous-month",
+                                        "this-quarter",
+                                        "previous-quarter",
+                                        "this-fiscal-quarter",
+                                        "previous-fiscal-quarter",
+                                        "this-year",
+                                        "previous-year",
+                                        "year-to-date",
+                                        "this-fiscal-year",
+                                        "previous-fiscal-year",
+                                        "last-24-hours",
+                                        "last-7-days",
+                                        "last-30-days",
+                                        "last-90-days",
+                                        "last-12-months",
+                                        "custom"
+                                      ]
+                                    },
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "period",
+                                    "from",
+                                    "to",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "as-of"
+                                    },
+                                    "asOf": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "timezone": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "asOf",
+                                    "timezone"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ],
+                              "type": "object"
+                            },
+                            "comparisonWindow": {
+                              "anyOf": [
+                                {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "period"
+                                        },
+                                        "period": {
+                                          "type": "string",
+                                          "enum": [
+                                            "today",
+                                            "yesterday",
+                                            "this-week",
+                                            "previous-week",
+                                            "this-month",
+                                            "previous-month",
+                                            "this-quarter",
+                                            "previous-quarter",
+                                            "this-fiscal-quarter",
+                                            "previous-fiscal-quarter",
+                                            "this-year",
+                                            "previous-year",
+                                            "year-to-date",
+                                            "this-fiscal-year",
+                                            "previous-fiscal-year",
+                                            "last-24-hours",
+                                            "last-7-days",
+                                            "last-30-days",
+                                            "last-90-days",
+                                            "last-12-months",
+                                            "custom"
+                                          ]
+                                        },
+                                        "from": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "to": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "timezone": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "period",
+                                        "from",
+                                        "to",
+                                        "timezone"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "as-of"
+                                        },
+                                        "asOf": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "timezone": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "asOf",
+                                        "timezone"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "granularity": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "hour",
+                                    "day",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "groups": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+$"
+                                  },
+                                  "previous": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "series": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "start": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "end": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "value": {
+                                              "type": "string",
+                                              "pattern": "^-?\\d+$"
+                                            },
+                                            "previous": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+$"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "start",
+                                            "end",
+                                            "value",
+                                            "previous"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "breakdown": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string"
+                                            },
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string",
+                                              "pattern": "^-?\\d+$"
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "label",
+                                            "value"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "value",
+                                  "previous",
+                                  "series",
+                                  "breakdown"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "computedAt": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "dataAsOf": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "object",
+                            "status",
+                            "key",
+                            "unit",
+                            "temporal",
+                            "window",
+                            "comparisonWindow",
+                            "granularity",
+                            "groups",
+                            "computedAt",
+                            "dataAsOf"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "object": {
+                              "type": "string",
+                              "const": "metric-result"
+                            },
+                            "status": {
+                              "type": "string",
+                              "const": "unavailable"
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "error": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "object",
+                            "status",
+                            "key",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "type": "object"
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /metrics/query\n```\n\nWho can call it: Requires a tenant OAuth token with the `reports:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `metrics` | `object[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Metric results, in request order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_metrics_query"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

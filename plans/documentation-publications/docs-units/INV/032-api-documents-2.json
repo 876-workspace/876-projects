@@ -1,0 +1,80 @@
+{
+  "batchId": "docs-inv-api-documents-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/documents/pdf",
+      "kind": "endpoint",
+      "title": "Run PDF",
+      "summary": "Run PDF through the Invoice app's documents operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/documents/pdf",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/documents/pdf\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `documents`, operation `pdf`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `documents.pdf.batch`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.pdf"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/documents/pdf/batch",
+      "kind": "endpoint",
+      "title": "Run batch",
+      "summary": "Run batch through the Invoice app's documents operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/documents/pdf/batch",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{\n      ...access,\n      read: { kind: 'tenant', permission: 'sales:export' },\n    }.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/documents/pdf/batch\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{\n      ...access,\n      read: { kind: 'tenant', permission: 'sales:export' },\n    }.read`.\n\nResource `documents`, operation `batch`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationDocuments.pdf.batch`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "documents.batch"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/document-rendering.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/route-pair.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

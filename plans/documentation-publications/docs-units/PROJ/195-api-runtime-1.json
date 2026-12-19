@@ -1,0 +1,444 @@
+{
+  "batchId": "docs-proj-api-runtime-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runtime/events",
+      "kind": "endpoint",
+      "title": "Create an event",
+      "summary": "Create an event through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runtime/events",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/runtime-binding-invalid",
+          "projects/runtime-credential-expired",
+          "projects/runtime-credential-invalid",
+          "projects/runtime-cross-session-denied",
+          "projects/runtime-observer-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runtime/events\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/runtime-binding-invalid`\n- `projects/runtime-credential-expired`\n- `projects/runtime-credential-invalid`\n- `projects/runtime-cross-session-denied`\n- `projects/runtime-observer-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runtime/events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runtime/executions/:executionId/items",
+      "kind": "endpoint",
+      "title": "List items",
+      "summary": "List items through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runtime/executions/:executionId/items",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "executionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/execution-not-found",
+          "projects/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runtime/executions/:executionId/items\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `executionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/execution-not-found`\n- `projects/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runtime/executions/:executionId/items"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline",
+      "kind": "endpoint",
+      "title": "List timeline",
+      "summary": "List timeline through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runtime/executions/:executionId/timeline",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "executionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/execution-not-found",
+          "projects/execution-report-not-found",
+          "projects/invalid-request",
+          "projects/run-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `executionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/execution-not-found`\n- `projects/execution-report-not-found`\n- `projects/invalid-request`\n- `projects/run-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runtime/executions/:executionId/timeline"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runtime/executions/:executionId/turns",
+      "kind": "endpoint",
+      "title": "List turns",
+      "summary": "List turns through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runtime/executions/:executionId/turns",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "executionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/execution-not-found",
+          "projects/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runtime/executions/:executionId/turns\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `executionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/execution-not-found`\n- `projects/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runtime/executions/:executionId/turns"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runtime/observer-credentials/:credentialId/revoke",
+      "kind": "endpoint",
+      "title": "Run revoke",
+      "summary": "Run revoke through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runtime/observer-credentials/:credentialId/revoke",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "credentialId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runtime/observer-credentials/:credentialId/revoke\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `credentialId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runtime/observer-credentials/:credentialId/revoke"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runtime/observers",
+      "kind": "endpoint",
+      "title": "Create an observer",
+      "summary": "Create an observer through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runtime/observers",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/harness-session-not-found",
+          "projects/invalid-request",
+          "projects/runtime-binding-invalid",
+          "projects/runtime-cross-session-denied",
+          "projects/runtime-observer-conflict",
+          "projects/runtime-observer-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runtime/observers\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/harness-session-not-found`\n- `projects/invalid-request`\n- `projects/runtime-binding-invalid`\n- `projects/runtime-cross-session-denied`\n- `projects/runtime-observer-conflict`\n- `projects/runtime-observer-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runtime/observers"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials",
+      "kind": "endpoint",
+      "title": "Create a credential",
+      "summary": "Create a credential through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runtime/observers/:observerId/credentials",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "observerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/runtime-credential-invalid",
+          "projects/runtime-observer-not-found",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `observerId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/runtime-credential-invalid`\n- `projects/runtime-observer-not-found`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runtime/observers/:observerId/credentials"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runtime/otlp",
+      "kind": "endpoint",
+      "title": "Run otlp",
+      "summary": "Run otlp through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runtime/otlp",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/delivery-disabled",
+          "projects/invalid-request",
+          "projects/runtime-binding-invalid",
+          "projects/runtime-credential-expired",
+          "projects/runtime-credential-invalid",
+          "projects/runtime-cross-session-denied",
+          "projects/runtime-harness-version-unsupported",
+          "projects/runtime-observer-not-found",
+          "projects/runtime-otlp-empty",
+          "projects/runtime-otlp-unsupported-media",
+          "projects/runtime-payload-too-large",
+          "projects/runtime-session-missing",
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runtime/otlp\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/delivery-disabled`\n- `projects/invalid-request`\n- `projects/runtime-binding-invalid`\n- `projects/runtime-credential-expired`\n- `projects/runtime-credential-invalid`\n- `projects/runtime-cross-session-denied`\n- `projects/runtime-harness-version-unsupported`\n- `projects/runtime-observer-not-found`\n- `projects/runtime-otlp-empty`\n- `projects/runtime-otlp-unsupported-media`\n- `projects/runtime-payload-too-large`\n- `projects/runtime-session-missing`\n- `projects/tenant-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/runtime/runtime.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runtime/otlp"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

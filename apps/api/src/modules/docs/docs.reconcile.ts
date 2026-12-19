@@ -10,10 +10,12 @@ import {
   docsProjectProfileSchema,
   missingDocsFields,
   resolveDocsRequirements,
+  stricterDocsGate,
   type DocsUnitKind,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
-import { resolveForProject } from '../preferences/index.js'
+import { resolveDocsPolicy } from './docs.policy.js'
+import { softwareModuleEnabled } from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import {
   anchoredPathSet,
@@ -24,6 +26,10 @@ import * as requirementsRepository from './docs.requirements.repository.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import { computeDocsGaps, deriveEntityDocDepth } from './docs.gaps.js'
 import { loadStoppedPageKinds } from './docs.page-reads.js'
+import {
+  runDocsException,
+  runUnresolvedRequiredChanges,
+} from './docs.duties.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -189,32 +195,23 @@ async function resolveRunDocsDepth(
     const fromBrief = extractSnapshotDocsDepth(brief)
     if (fromBrief) return fromBrief
   } catch {
-    // Fall through to effective preference
+    // Fall through to the documentation policy
   }
-  let organizationId: string | null = null
-  try {
-    organizationId = await tenants.resolveOrganizationId(tenantId)
-  } catch {
-    organizationId = null
-  }
-  const preferences = await resolveForProject(
-    organizationId ?? tenantId,
-    projectId,
-    ['docs.depth']
-  )
-  return (
-    parseDocsDepth(
-      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
-        ?.value
-    ) ?? 'standard'
-  )
+  return (await resolveDocsPolicy(tenantId, projectId)).depth
 }
 
+/**
+ * The Run's documentation gate: the documentation policy's gate (D08), or a
+ * stricter one pinned by the Run's tracking snapshot or its Brief snapshots.
+ * A snapshot never weakens the policy, and an unset policy resolves to the
+ * organization default, never silently to `off`.
+ */
 export async function resolveRunDocsGate(
   tenantId: string,
   projectId: string,
   runId: string
 ): Promise<DocsGate> {
+  let pinned: DocsGate | null = null
   try {
     const run = await prisma.run?.findFirst?.({
       where: { tenantId, id: runId },
@@ -232,39 +229,12 @@ export async function resolveRunDocsGate(
         },
       },
     })
-    const fromRun = extractSnapshotDocsGate(run)
-    if (fromRun) return fromRun
+    pinned = extractSnapshotDocsGate(run)
   } catch {
-    // Fall through to brief lookup or effective preference
+    pinned = null
   }
-  try {
-    const brief = await prisma.brief?.findFirst?.({
-      where: { tenantId, runId },
-      select: { snapshot: true },
-      orderBy: { createdAt: 'asc' },
-    })
-    const fromBrief = extractSnapshotDocsGate(brief)
-    if (fromBrief) return fromBrief
-  } catch {
-    // Fall through to effective preference
-  }
-  let organizationId: string | null = null
-  try {
-    organizationId = await tenants.resolveOrganizationId(tenantId)
-  } catch {
-    organizationId = null
-  }
-  const preferences = await resolveForProject(
-    organizationId ?? tenantId,
-    projectId,
-    ['docs.gate']
-  )
-  return (
-    parseDocsGate(
-      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
-        ?.value
-    ) ?? 'off'
-  )
+  const policy = await resolveDocsPolicy(tenantId, projectId)
+  return stricterDocsGate(pinned, policy.gate) ?? policy.gate
 }
 
 export async function evaluateRunDocs(
@@ -537,12 +507,34 @@ export async function docsDebtForRun(
 ) {
   const [{ debt, requirements }, gate, depth] = await Promise.all([
     evaluateRunDocs(tenantId, projectId, runId),
-    resolveRunDocsGate(tenantId, projectId, runId),
+    // With the Documentation module off nothing blocks; gaps are still counted.
+    softwareModuleEnabled(tenantId).then((enabled) =>
+      enabled
+        ? resolveRunDocsGate(tenantId, projectId, runId)
+        : ('off' as const)
+    ),
     resolveRunDocsDepth(tenantId, projectId, runId),
   ])
   const required = requirements.filter((item) => item.tier !== 'informational')
   const open = required.filter((item) => item.status === 'open')
   const incomplete = open.filter((item) => item.state === 'incomplete')
+  // D10: under a gate, the Run's required entity changes without a draft
+  // hold completion like contract debt, unless an exception is recorded.
+  const [requiredChangesUnresolved, exception] = await Promise.all([
+    gate === 'off'
+      ? Promise.resolve([] as string[])
+      : runUnresolvedRequiredChanges({
+          tenantId,
+          projectId,
+          runId,
+          depth,
+          gate,
+        }),
+    runDocsException(tenantId, runId),
+  ])
+  const contractIds = exception
+    ? []
+    : [...new Set([...debt.contract, ...requiredChangesUnresolved])]
   return {
     required: {
       total: required.length,
@@ -551,12 +543,14 @@ export async function docsDebtForRun(
       incompleteUnitKeys: incomplete.map((item) => item.suggestedUnitKey),
       depth,
     },
-    blocked: debt.contract.length + debt.behaviour.length,
+    blocked: contractIds.length + (exception ? 0 : debt.behaviour.length),
     oldestBlockedAt: debt.oldestObservedAt,
-    contract: debt.contract.length,
-    behaviour: debt.behaviour.length,
-    tier1Unresolved: debt.contract,
-    behaviourUnresolved: debt.behaviourUnresolved,
+    contract: contractIds.length,
+    behaviour: exception ? 0 : debt.behaviour.length,
+    tier1Unresolved: contractIds,
+    behaviourUnresolved: exception ? [] : debt.behaviourUnresolved,
+    requiredChangesUnresolved,
+    exception,
     gate,
   }
 }

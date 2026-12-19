@@ -1,0 +1,391 @@
+{
+  "batchId": "docs-bill-sdk-invoices-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/invoices",
+      "kind": "sdk-resource",
+      "title": "Invoices",
+      "summary": "The invoices resource of the 876 Billing SDK, with 16 methods.",
+      "fields": {
+        "name": "invoices",
+        "package": "@876/billing",
+        "methods": [
+          "invoices.list",
+          "invoices.counts",
+          "invoices.viewFields",
+          "invoices.create",
+          "invoices.retrieve",
+          "invoices.update",
+          "invoices.delete",
+          "invoices.finalize",
+          "invoices.send",
+          "invoices.prepareEmail",
+          "invoices.sendEmail",
+          "invoices.void",
+          "invoices.writeOff",
+          "invoices.applyCredits",
+          "invoices.clone",
+          "invoices.makeRecurring"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invoices` is a resource of `@876/billing`. Call its methods on the client as `client.invoices.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invoices.list`\n- `invoices.counts`\n- `invoices.viewFields`\n- `invoices.create`\n- `invoices.retrieve`\n- `invoices.update`\n- `invoices.delete`\n- `invoices.finalize`\n- `invoices.send`\n- `invoices.prepareEmail`\n- `invoices.sendEmail`\n- `invoices.void`\n- `invoices.writeOff`\n- `invoices.applyCredits`\n- `invoices.clone`\n- `invoices.makeRecurring`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.list",
+      "kind": "sdk-method",
+      "title": "List invoices",
+      "summary": "List invoices with invoices.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "InvoiceListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.list(params?: InvoiceListParams, options?: RequestOptions | undefined): Promise<Result<List<Invoice>>>",
+        "returns": {
+          "type": "Result<List<Invoice>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.list(params?: InvoiceListParams, options?: RequestOptions | undefined): Promise<Result<List<Invoice>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `InvoiceListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Invoice>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.counts",
+      "kind": "sdk-method",
+      "title": "Counts invoices",
+      "summary": "Counts invoices with invoices.counts in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<ResourceViewCountsParams, \"definition\">",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoices.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<ResourceViewCountsParams, \"definition\">` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with invoices.viewFields in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.viewFields",
+        "parameters": [],
+        "signature": "invoices.viewFields(): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.viewFields(): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.create",
+      "kind": "sdk-method",
+      "title": "Create an invoice",
+      "summary": "Create an invoice with invoices.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "InvoiceCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.create(params: InvoiceCreateParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.create(params: InvoiceCreateParams, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `InvoiceCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an invoice",
+      "summary": "Retrieve an invoice with invoices.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.retrieve",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.retrieve(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceDetail>>",
+        "returns": {
+          "type": "Result<InvoiceDetail>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.retrieve(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceDetail>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceDetail>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.update",
+      "kind": "sdk-method",
+      "title": "Update an invoice",
+      "summary": "Update an invoice with invoices.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.update",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "InvoiceUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.update(invoiceId: string, params: InvoiceUpdateParams, options?: RequestOptions | undefined): Promise<Result<Invoice>>",
+        "returns": {
+          "type": "Result<Invoice>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.update(invoiceId: string, params: InvoiceUpdateParams, options?: RequestOptions | undefined): Promise<Result<Invoice>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `InvoiceUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Invoice>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.delete",
+      "kind": "sdk-method",
+      "title": "Delete an invoice",
+      "summary": "Delete an invoice with invoices.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.delete",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.delete(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<DeletedInvoice>>",
+        "returns": {
+          "type": "Result<DeletedInvoice>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.delete(invoiceId: string, options?: RequestOptions | undefined): Promise<Result<DeletedInvoice>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedInvoice>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

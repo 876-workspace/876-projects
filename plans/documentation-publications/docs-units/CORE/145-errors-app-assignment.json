@@ -1,0 +1,160 @@
+{
+  "batchId": "docs-core-errors-app-assignment",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app-assignment/app-not-found",
+      "kind": "error",
+      "title": "App not found",
+      "summary": "App not found.",
+      "fields": {
+        "code": "app-assignment/app-not-found",
+        "namespace": "app-assignment",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-assignment/app-not-found` · HTTP 404\n\nApp not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-assignments.ts",
+          "symbol": "app-assignment/app-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-assignment/member-not-found",
+      "kind": "error",
+      "title": "Member not found",
+      "summary": "Member not found.",
+      "fields": {
+        "code": "app-assignment/member-not-found",
+        "namespace": "app-assignment",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Member not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-assignment/member-not-found` · HTTP 404\n\nMember not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-assignments.ts",
+          "symbol": "app-assignment/member-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-assignment/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "App assignment not found.",
+      "fields": {
+        "code": "app-assignment/not-found",
+        "namespace": "app-assignment",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App assignment not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-assignment/not-found` · HTTP 404\n\nApp assignment not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-assignments.ts",
+          "symbol": "app-assignment/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-assignment/not-provisioned",
+      "kind": "error",
+      "title": "Not provisioned",
+      "summary": "This app has not been provisioned.",
+      "fields": {
+        "code": "app-assignment/not-provisioned",
+        "namespace": "app-assignment",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This app has not been provisioned.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-assignment/not-provisioned` · HTTP 409\n\nThis app has not been provisioned."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-assignments.ts",
+          "symbol": "app-assignment/not-provisioned"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-assignment/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the app assignment input and try again.",
+      "fields": {
+        "code": "app-assignment/validation-failed",
+        "namespace": "app-assignment",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the app assignment input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-assignment/validation-failed` · HTTP 400\n\nPlease check the app assignment input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-assignments.ts",
+          "symbol": "app-assignment/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

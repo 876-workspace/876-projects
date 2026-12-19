@@ -1,0 +1,361 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestactions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestActions",
+      "kind": "sdk-resource",
+      "title": "Request actions",
+      "summary": "The requestActions resource of the 876 CRM SDK, with 5 methods.",
+      "fields": {
+        "name": "requestActions",
+        "package": "@876/crm",
+        "methods": [
+          "requestActions.list",
+          "requestActions.propose",
+          "requestActions.approve",
+          "requestActions.reject",
+          "requestActions.execute"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestActions` is a resource of `@876/crm`. Call its methods on the client as `client.requestActions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestActions.list`\n- `requestActions.propose`\n- `requestActions.approve`\n- `requestActions.reject`\n- `requestActions.execute`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestActions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestActions.list",
+      "kind": "sdk-method",
+      "title": "List request actions",
+      "summary": "List request actions with requestActions.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestActions",
+        "qualifiedName": "requestActions.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestActions.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestActions.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-actions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestActions.propose",
+      "kind": "sdk-method",
+      "title": "Propose request actions",
+      "summary": "Propose request actions with requestActions.propose in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestActions",
+        "qualifiedName": "requestActions.propose",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ProposeRequestActionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestActions.propose(organizationId: string, requestId: string, input: ProposeRequestActionInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestActions.propose(organizationId: string, requestId: string, input: ProposeRequestActionInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `ProposeRequestActionInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-actions.ts",
+          "symbol": "propose"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestActions.approve",
+      "kind": "sdk-method",
+      "title": "Approve request actions",
+      "summary": "Approve request actions with requestActions.approve in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestActions",
+        "qualifiedName": "requestActions.approve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "decidedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestActions.approve(organizationId: string, requestId: string, actionId: string, decidedBy: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestActions.approve(organizationId: string, requestId: string, actionId: string, decidedBy: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `actionId` | `string` | Yes |  |\n| `decidedBy` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-actions.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestActions.reject",
+      "kind": "sdk-method",
+      "title": "Reject request actions",
+      "summary": "Reject request actions with requestActions.reject in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestActions",
+        "qualifiedName": "requestActions.reject",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "decidedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestActions.reject(organizationId: string, requestId: string, actionId: string, decidedBy: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestActions.reject(organizationId: string, requestId: string, actionId: string, decidedBy: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `actionId` | `string` | Yes |  |\n| `decidedBy` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-actions.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestActions.execute",
+      "kind": "sdk-method",
+      "title": "Execute request actions",
+      "summary": "Execute request actions with requestActions.execute in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestActions",
+        "qualifiedName": "requestActions.execute",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestActions.execute(organizationId: string, requestId: string, actionId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestActions.execute(organizationId: string, requestId: string, actionId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `actionId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-actions.ts",
+          "symbol": "execute"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

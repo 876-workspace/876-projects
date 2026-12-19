@@ -1,0 +1,363 @@
+{
+  "batchId": "docs-inv-sdk-invoice-workreminders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/workReminders",
+      "kind": "sdk-resource",
+      "title": "Work reminders",
+      "summary": "The workReminders resource of the 876 Invoice SDK, with 7 methods.",
+      "fields": {
+        "name": "workReminders",
+        "package": "@876/invoice",
+        "methods": [
+          "workReminders.list",
+          "workReminders.retrieve",
+          "workReminders.create",
+          "workReminders.update",
+          "workReminders.delete",
+          "workReminders.retrieveRecurrence",
+          "workReminders.clearRecurrence"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workReminders` is a resource of `@876/invoice`. Call its methods on the client as `client.workReminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workReminders.list`\n- `workReminders.retrieve`\n- `workReminders.create`\n- `workReminders.update`\n- `workReminders.delete`\n- `workReminders.retrieveRecurrence`\n- `workReminders.clearRecurrence`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "workReminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.list",
+      "kind": "sdk-method",
+      "title": "List work reminders",
+      "summary": "List work reminders with workReminders.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkReminderListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workReminders.list(params?: WorkReminderListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.list(params?: WorkReminderListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkReminderListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a work reminder",
+      "summary": "Retrieve a work reminder with workReminders.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.retrieve",
+        "parameters": [
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.retrieve(reminderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.retrieve(reminderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `reminderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.create",
+      "kind": "sdk-method",
+      "title": "Create a work reminder",
+      "summary": "Create a work reminder with workReminders.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkReminderCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.create(params: WorkReminderCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.create(params: WorkReminderCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkReminderCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.update",
+      "kind": "sdk-method",
+      "title": "Update a work reminder",
+      "summary": "Update a work reminder with workReminders.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.update",
+        "parameters": [
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "WorkReminderUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.update(reminderId: string, params: WorkReminderUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.update(reminderId: string, params: WorkReminderUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `reminderId` | `string` | Yes |  |\n| `params` | `WorkReminderUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.delete",
+      "kind": "sdk-method",
+      "title": "Delete a work reminder",
+      "summary": "Delete a work reminder with workReminders.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.delete",
+        "parameters": [
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.delete(reminderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.delete(reminderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `reminderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.retrieveRecurrence",
+      "kind": "sdk-method",
+      "title": "Retrieve recurrence",
+      "summary": "Retrieve recurrence with workReminders.retrieveRecurrence in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.retrieveRecurrence",
+        "parameters": [
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.retrieveRecurrence(reminderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.retrieveRecurrence(reminderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `reminderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "retrieveRecurrence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/workReminders.clearRecurrence",
+      "kind": "sdk-method",
+      "title": "Clear recurrence",
+      "summary": "Clear recurrence with workReminders.clearRecurrence in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workReminders",
+        "qualifiedName": "workReminders.clearRecurrence",
+        "parameters": [
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "workReminders.clearRecurrence(reminderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkReminders.clearRecurrence(reminderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `reminderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/work-reminders.ts",
+          "symbol": "clearRecurrence"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

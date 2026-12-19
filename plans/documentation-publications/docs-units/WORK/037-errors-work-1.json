@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-work-errors-work-1",
+  "units": [
+    {
+      "unitKey": "error:apps/work-api/work/alert-not-found",
+      "kind": "error",
+      "title": "Alert not found",
+      "summary": "Alert not found.",
+      "fields": {
+        "code": "work/alert-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Alert not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/alert-not-found` · HTTP 404\n\nAlert not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/alert-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/assignment-not-found",
+      "kind": "error",
+      "title": "Assignment not found",
+      "summary": "Task assignment not found.",
+      "fields": {
+        "code": "work/assignment-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Task assignment not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/assignment-not-found` · HTTP 404\n\nTask assignment not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/assignment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/calendar-not-found",
+      "kind": "error",
+      "title": "Calendar not found",
+      "summary": "Calendar not found.",
+      "fields": {
+        "code": "work/calendar-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Calendar not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/calendar-not-found` · HTTP 404\n\nCalendar not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/calendar-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/calendar-primary-delete-forbidden",
+      "kind": "error",
+      "title": "Calendar primary delete forbidden",
+      "summary": "A primary calendar cannot be deleted.",
+      "fields": {
+        "code": "work/calendar-primary-delete-forbidden",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A primary calendar cannot be deleted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/calendar-primary-delete-forbidden` · HTTP 409\n\nA primary calendar cannot be deleted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/calendar-primary-delete-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/calendar-subscription-not-found",
+      "kind": "error",
+      "title": "Calendar subscription not found",
+      "summary": "Calendar subscription not found.",
+      "fields": {
+        "code": "work/calendar-subscription-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Calendar subscription not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/calendar-subscription-not-found` · HTTP 404\n\nCalendar subscription not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/calendar-subscription-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/connection-forbidden",
+      "kind": "error",
+      "title": "Connection forbidden",
+      "summary": "The app Work connection lacks the required scope.",
+      "fields": {
+        "code": "work/connection-forbidden",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The app Work connection lacks the required scope.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/connection-forbidden` · HTTP 403\n\nThe app Work connection lacks the required scope."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/connection-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/event-not-found",
+      "kind": "error",
+      "title": "Event not found",
+      "summary": "Event not found.",
+      "fields": {
+        "code": "work/event-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Event not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/event-not-found` · HTTP 404\n\nEvent not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/event-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/event-participant-not-found",
+      "kind": "error",
+      "title": "Event participant not found",
+      "summary": "Event participant not found.",
+      "fields": {
+        "code": "work/event-participant-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Event participant not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/event-participant-not-found` · HTTP 404\n\nEvent participant not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/event-participant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

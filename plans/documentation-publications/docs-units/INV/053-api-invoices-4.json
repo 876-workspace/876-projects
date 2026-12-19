@@ -1,0 +1,510 @@
+{
+  "batchId": "docs-inv-api-invoices-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/events/:eventId/alerts",
+      "kind": "endpoint",
+      "title": "Create an alert",
+      "summary": "Create an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/alerts",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/events/:eventId/alerts\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `alerts`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.alerts"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Delete an alert",
+      "summary": "Delete an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.delete"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId",
+      "kind": "endpoint",
+      "title": "Update an alert",
+      "summary": "Update an alert through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "alertId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/events/:eventId/alerts/:alertId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `alertId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `alerts.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.update"
+        },
+        {
+          "path": "apps/work-api/src/modules/alerts/alerts.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "List participants",
+      "summary": "List participants through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/participants",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/events/:eventId/participants\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `eventParticipants.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "Create a participant",
+      "summary": "Create a participant through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/participants",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/events/:eventId/participants\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `participants`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `eventParticipants.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.participants"
+        },
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId",
+      "kind": "endpoint",
+      "title": "Delete a participant",
+      "summary": "Delete a participant through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/participants/:participantId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `eventParticipants.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.delete"
+        },
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId",
+      "kind": "endpoint",
+      "title": "Update a participant",
+      "summary": "Update a participant through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/participants/:participantId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `eventParticipants.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.update"
+        },
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId/response",
+      "kind": "endpoint",
+      "title": "Update response",
+      "summary": "Update response through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/participants/:participantId/response",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/events/:eventId/participants/:participantId/response\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `response`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `eventParticipants.respond`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.response"
+        },
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

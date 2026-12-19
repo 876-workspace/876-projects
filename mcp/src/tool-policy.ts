@@ -168,6 +168,15 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'Project profile',
   },
   'docs_gap.list': read('documentation.read'),
+  'docs_publication.list': read('documentation.read'),
+  'docs_policy.get': read('documentation.read'),
+  'docs_publication.get': read('documentation.read'),
+  'docs_reference.list': read('documentation.read'),
+  'docs_reference.get': read('documentation.read'),
+  'docs_error.list': read('documentation.read'),
+  'docs_error.get': read('documentation.read'),
+  'docs_page.search': read('documentation.read'),
+  'docs_coverage.get': read('documentation.read'),
   'docs.write': {
     access: 'write',
     capability: 'documentation.manage',
@@ -303,10 +312,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'documentation.manage',
     'authorize args.projectId against the project grant'
   ),
-  'docs.annotate_error': orchestratorWrite(
-    'documentation.manage',
-    'authorize args.projectId against the project grant'
-  ),
+  // Workers holding documentation.propose annotate as drafts (D11).
+  'docs.annotate_error': {
+    access: 'write',
+    capability: 'documentation.manage',
+    resource: 'authorize args.projectId against the project grant',
+  },
 
   'change_tour.get': read('run.read'),
 

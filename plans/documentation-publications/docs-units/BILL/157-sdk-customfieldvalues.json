@@ -1,0 +1,191 @@
+{
+  "batchId": "docs-bill-sdk-customfieldvalues",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/customFieldValues",
+      "kind": "sdk-resource",
+      "title": "Custom field values",
+      "summary": "The customFieldValues resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "customFieldValues",
+        "package": "@876/billing",
+        "methods": [
+          "customFieldValues.list",
+          "customFieldValues.update",
+          "customFieldValues.listRelated"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFieldValues` is a resource of `@876/billing`. Call its methods on the client as `client.customFieldValues.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFieldValues.list`\n- `customFieldValues.update`\n- `customFieldValues.listRelated`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "customFieldValues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFieldValues.list",
+      "kind": "sdk-method",
+      "title": "List custom field values",
+      "summary": "List custom field values with customFieldValues.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; recordId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.list(params: { resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; recordId: string; }, options?: RequestOptions | undefined): Promise<Result<CustomFieldRecordValues>>",
+        "returns": {
+          "type": "Result<CustomFieldRecordValues>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.list(params: { resource: \"customer\" | \"item\" | \"quote\" | \"invoice\" | \"sales-receipt\" | \"payment\" | \"credit-note\" | \"expense\" | \"project\" | \"recurring-invoice\"; recordId: string; }, options?: RequestOptions | undefined): Promise<Result<CustomFieldRecordValues>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ resource: \"customer\" \\| \"item\" \\| \"quote\" \\| \"invoice\" \\| \"sales-receipt\" \\| \"payment\" \\| \"credit-note\" \\| \"expense\" \\| \"project\" \\| \"recurring-invoice\"; recordId: string; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomFieldRecordValues>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFieldValues.update",
+      "kind": "sdk-method",
+      "title": "Update a custom field value",
+      "summary": "Update a custom field value with customFieldValues.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldValuesUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.update(params: CustomFieldValuesUpdateParams, options?: RequestOptions | undefined): Promise<Result<CustomFieldRecordValues>>",
+        "returns": {
+          "type": "Result<CustomFieldRecordValues>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.update(params: CustomFieldValuesUpdateParams, options?: RequestOptions | undefined): Promise<Result<CustomFieldRecordValues>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldValuesUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CustomFieldRecordValues>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/customFieldValues.listRelated",
+      "kind": "sdk-method",
+      "title": "List related",
+      "summary": "List related with customFieldValues.listRelated in the 876 Billing SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.listRelated",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ targetResource: \"customer\" | \"item\" | \"project\" | \"user\"; targetRecordId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.listRelated(params: { targetResource: \"customer\" | \"item\" | \"project\" | \"user\"; targetRecordId: string; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>",
+        "returns": {
+          "type": "Result<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.listRelated(params: { targetResource: \"customer\" | \"item\" | \"project\" | \"user\"; targetRecordId: string; }, options?: RequestOptions | undefined): Promise<Result<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ targetResource: \"customer\" \\| \"item\" \\| \"project\" \\| \"user\"; targetRecordId: string; }` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/custom-fields.ts",
+          "symbol": "listRelated"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

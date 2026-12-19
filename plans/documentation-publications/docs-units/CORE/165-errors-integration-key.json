@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-integration-key",
+  "units": [
+    {
+      "unitKey": "error:apps/api/integration-key/invalid",
+      "kind": "error",
+      "title": "Invalid in integration key",
+      "summary": "The integration key provided is invalid.",
+      "fields": {
+        "code": "integration-key/invalid",
+        "namespace": "integration-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The integration key provided is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`integration-key/invalid` · HTTP 401\n\nThe integration key provided is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/integration-keys.ts",
+          "symbol": "integration-key/invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/integration-key/missing",
+      "kind": "error",
+      "title": "Missing in integration key",
+      "summary": "An integration key is required.",
+      "fields": {
+        "code": "integration-key/missing",
+        "namespace": "integration-key",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "An integration key is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`integration-key/missing` · HTTP 401\n\nAn integration key is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/integration-keys.ts",
+          "symbol": "integration-key/missing"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

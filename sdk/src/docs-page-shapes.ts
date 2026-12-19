@@ -108,8 +108,24 @@ params: every parameter with name, in (path, query, header, body), type, require
 responses: each status with its body; one example response copied from a real response or the contract.
 errors: each error the call returns, with when it happens.
 sideEffects: what else happens: events emitted, messages sent, records changed.
+idempotency: whether a retry with the same Idempotency-Key repeats the effect, or that the call is safe to retry, or leave it out when the API has no idempotency.
 audience: public if callers outside this app use it; internal if only this app's own pages call it.
 Never paste validation code (z.object, schemas) into prose. Describe each field instead.`,
+  'sdk-method': `Shape of an SDK method page:
+# <client.resource.method>               e.g. "client.issues.list"
+summary: <one sentence: what the call does>
+signature: the exact exported signature.
+parameters: every parameter with name, type (naming the exported type), required and default.
+returns: the resolved return type, and delivery: object, envelope, thrown-error or discriminated-result.
+errors: each error code with when it happens.
+endpoint: the unit key of the endpoint the method calls.
+examples: a TypeScript example first.`,
+  type: `Shape of a type page:
+# <TypeName>                             e.g. "IssueCreateInput"
+summary: <one sentence: what values of this type represent>
+typeKind: interface, alias, enum, union or class.
+properties: each property with its exact type, whether it is optional, whether it can be null, and what it means.
+members: each enum value or union variant with its meaning; discriminator names the property that tells variants apart.`,
   'data-model': `Shape of an object page:
 # The <Name> object
 summary: <one sentence: what this object represents>

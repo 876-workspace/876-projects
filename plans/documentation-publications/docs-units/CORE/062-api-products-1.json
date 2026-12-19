@@ -1,0 +1,423 @@
+{
+  "batchId": "docs-core-api-products-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /products",
+      "kind": "endpoint",
+      "title": "List products",
+      "summary": "Returns an app's subscribable products (with their prices).",
+      "fields": {
+        "method": "GET",
+        "path": "/products",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(productSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /products\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.products.read`.\n\nThe query is validated by `listProductsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(productSchema)` | Products returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-list_products"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /products",
+      "kind": "endpoint",
+      "title": "Create a product",
+      "summary": "Adds a product with its initial price to the catalog.",
+      "fields": {
+        "method": "POST",
+        "path": "/products",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createProductBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "productSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /products\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`.\n\nThe request body is validated by `createProductBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `productSchema` | Product created. |\n| 404 |  | App or tax code not found. |\n| 409 |  | A product already uses this slug. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-create_product"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /products/:product_id",
+      "kind": "endpoint",
+      "title": "Archive a product",
+      "summary": "Sets a product's status to `archived` rather than deleting it, so organizations already subscribed to one of its prices keep their subscription item.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/products/:product_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "deletedObjectSchema('product')"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /products/:product_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `deletedObjectSchema('product')` | Product archived. |\n| 404 |  | Product not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-archive_product"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /products/:product_id",
+      "kind": "endpoint",
+      "title": "Retrieve a product",
+      "summary": "Retrieves a product and its prices by its ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/products/:product_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "productSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /products/:product_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.products.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `productSchema` | Product returned. |\n| 404 |  | Product not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-retrieve_product"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /products/:product_id",
+      "kind": "endpoint",
+      "title": "Update a product",
+      "summary": "Updates a product's slug, display fields, or active state.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/products/:product_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateProductBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "productSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /products/:product_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`.\n\nThe request body is validated by `updateProductBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `productSchema` | Product updated. |\n| 404 |  | Product or tax code not found. |\n| 409 |  | A product already uses this slug. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-update_product"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /products/:product_id/addons",
+      "kind": "endpoint",
+      "title": "Replace available add-ons",
+      "summary": "Replace available add-ons through the Core API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/products/:product_id/addons",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "replaceProductAddonsBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "productSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /products/:product_id/addons\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`.\n\nThe request body is validated by `replaceProductAddonsBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `productSchema` | Available add-ons updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-replace_product_addons"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /products/:product_id/modules",
+      "kind": "endpoint",
+      "title": "Replace plan modules",
+      "summary": "Replaces the durable application modules included in a plan.",
+      "fields": {
+        "method": "PUT",
+        "path": "/products/:product_id/modules",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "replaceProductModulesBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "productSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /products/:product_id/modules\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`.\n\nThe request body is validated by `replaceProductModulesBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `productSchema` | Plan modules replaced. |\n| 404 |  | Product not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-replace_product_modules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /products/:product_id/prices",
+      "kind": "endpoint",
+      "title": "Create a price",
+      "summary": "Adds an additional price to an existing product.",
+      "fields": {
+        "method": "POST",
+        "path": "/products/:product_id/prices",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "priceCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "priceSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.products.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /products/:product_id/prices\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.products.write`.\n\nThe request body is validated by `priceCreateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `product_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `priceSchema` | Price created. |\n| 404 |  | Product not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/products/products.routes.ts",
+          "symbol": "products-create_price"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

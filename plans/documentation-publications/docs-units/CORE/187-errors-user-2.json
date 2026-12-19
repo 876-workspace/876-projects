@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-user-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/user/username-unavailable",
+      "kind": "error",
+      "title": "Username unavailable",
+      "summary": "This username is not available.",
+      "fields": {
+        "code": "user/username-unavailable",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This username is not available.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/username-unavailable` · HTTP 409\n\nThis username is not available."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/username-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "Please check the user input and try again.",
+      "fields": {
+        "code": "user/validation-failed",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please check the user input and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/validation-failed` · HTTP 400\n\nPlease check the user input and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

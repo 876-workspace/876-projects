@@ -1,0 +1,127 @@
+{
+  "batchId": "docs-inv-sdk-invoice-requestnotifications",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/requestNotifications",
+      "kind": "sdk-resource",
+      "title": "Request notifications",
+      "summary": "The requestNotifications resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "requestNotifications",
+        "package": "@876/invoice",
+        "methods": [
+          "requestNotifications.list",
+          "requestNotifications.markRead"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestNotifications` is a resource of `@876/invoice`. Call its methods on the client as `client.requestNotifications.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestNotifications.list`\n- `requestNotifications.markRead`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "requestNotifications"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requestNotifications.list",
+      "kind": "sdk-method",
+      "title": "List request notifications",
+      "summary": "List request notifications with requestNotifications.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requestNotifications",
+        "qualifiedName": "requestNotifications.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RequestNotificationListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestNotifications.list(params?: RequestNotificationListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestNotifications.list(params?: RequestNotificationListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RequestNotificationListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/request-notifications.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requestNotifications.markRead",
+      "kind": "sdk-method",
+      "title": "Mark read",
+      "summary": "Mark read with requestNotifications.markRead in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requestNotifications",
+        "qualifiedName": "requestNotifications.markRead",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RequestNotificationReadParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "requestNotifications.markRead(params: RequestNotificationReadParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestNotifications.markRead(params: RequestNotificationReadParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RequestNotificationReadParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/request-notifications.ts",
+          "symbol": "markRead"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

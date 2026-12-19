@@ -1,0 +1,435 @@
+{
+  "batchId": "docs-core-api-user-security-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/console-access/restore",
+      "kind": "endpoint",
+      "title": "Restore Console access",
+      "summary": "Restore Console access through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/console-access/restore",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "consoleAccessSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/console-access/restore\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `consoleAccessSchema` | Restored. |\n| 404 |  | User or membership not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-restore_console_access"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/console-access/suspend",
+      "kind": "endpoint",
+      "title": "Suspend Console access",
+      "summary": "Suspends the person's Console membership and ends their Console sessions.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/console-access/suspend",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "consoleAccessSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/console-access/suspend\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `consoleAccessSchema` | Suspended. |\n| 404 |  | User or membership not found. |\n| 409 |  | `user-security/cannot-suspend-self`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-suspend_console_access"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/mfa/enrollment-link",
+      "kind": "endpoint",
+      "title": "Email an authenticator enrollment link",
+      "summary": "After an authenticator reset, a person with Console access can enroll a new one only through this single-use link, valid for 24 hours.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/mfa/enrollment-link",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "mfaEnrollmentLinkResultSchema"
+          },
+          "404": {},
+          "409": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/mfa/enrollment-link\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaEnrollmentLinkResultSchema` | Link sent. |\n| 404 |  | User not found. |\n| 409 |  | `user-security/cannot-reset-own-mfa`. |\n| 503 |  | `user-security/email-unavailable`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-send_mfa_enrollment_link"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/mfa/reset",
+      "kind": "endpoint",
+      "title": "Reset a person's authenticator",
+      "summary": "Removes the authenticator and ends the person's sessions; the next sign-in enrolls again.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/mfa/reset",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "mfaResetResultSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/mfa/reset\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `mfaResetResultSchema` | Authenticator reset. |\n| 404 |  | User not found. |\n| 409 |  | `user-security/cannot-reset-own-mfa`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-reset_mfa"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/password-reset",
+      "kind": "endpoint",
+      "title": "Email a password reset link",
+      "summary": "Emails the person a one-time reset link and ends their sessions and MFA reuse.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/password-reset",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "passwordResetResultSchema"
+          },
+          "404": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/password-reset\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `passwordResetResultSchema` | Link sent. |\n| 404 |  | User not found. |\n| 503 |  | `user-security/email-unavailable`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-send_password_reset"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /platform/users/:user_id/security",
+      "kind": "endpoint",
+      "title": "Read a person's sign-in security",
+      "summary": "Sign-in methods, when an authenticator code was last verified, and active sessions grouped by app.",
+      "fields": {
+        "method": "GET",
+        "path": "/platform/users/:user_id/security",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSecuritySchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /platform/users/:user_id/security\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSecuritySchema` | Security state. |\n| 404 |  | User not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-retrieve"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /platform/users/:user_id/sessions/revoke",
+      "kind": "endpoint",
+      "title": "End a person's sessions",
+      "summary": "Ends sessions in one app (`app_id`) or everywhere.",
+      "fields": {
+        "method": "POST",
+        "path": "/platform/users/:user_id/sessions/revoke",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "revokeSessionsBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "sessionsRevokedResultSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /platform/users/:user_id/sessions/revoke\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`.\n\nThe request body is validated by `revokeSessionsBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `sessionsRevokedResultSchema` | Sessions ended. |\n| 404 |  | User not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-revoke_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /platform/users/:user_id/trusted-devices",
+      "kind": "endpoint",
+      "title": "List a person's trusted devices",
+      "summary": "List a person's trusted devices through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/platform/users/:user_id/trusted-devices",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(trustedDeviceSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.security"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /platform/users/:user_id/trusted-devices\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.security`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(trustedDeviceSchema)` | Devices. |\n| 404 |  | User not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/user-security/user-security.routes.ts",
+          "symbol": "user_security-list_trusted_devices"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

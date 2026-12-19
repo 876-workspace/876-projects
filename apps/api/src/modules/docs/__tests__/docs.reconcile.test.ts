@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
   feature: vi.fn(),
   runFindFirst: vi.fn(),
   resolveForProject: vi.fn(),
+  unresolvedRequired: vi.fn(async () => [] as string[]),
+  exception: vi.fn(async () => null as unknown),
+}))
+vi.mock('../docs.duties.js', () => ({
+  runUnresolvedRequiredChanges: mocks.unresolvedRequired,
+  runDocsException: mocks.exception,
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
@@ -24,8 +30,12 @@ vi.mock('../../../db/index.js', () => ({
     softwareEntity: { findMany: mocks.entities },
   },
 }))
-vi.mock('../../preferences/index.js', () => ({
-  resolveForProject: mocks.resolveForProject,
+vi.mock('../docs.policy.js', () => ({
+  resolveDocsPolicy: mocks.resolveForProject,
+}))
+vi.mock('../../software/index.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  softwareModuleEnabled: vi.fn(async () => true),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveOrganizationId: vi.fn(async () => 'org_1'),
@@ -37,6 +47,7 @@ vi.mock('../docs.requirements.repository.js', () => ({
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
+import { effectiveDocsPolicy } from './docs.policy.fixture.js'
 import {
   docsDebtForRun,
   docsPublishedByExecution,
@@ -56,7 +67,7 @@ beforeEach(() => {
   mocks.resolutions.mockResolvedValue(new Map())
   mocks.feature.mockResolvedValue(false)
   mocks.runFindFirst.mockResolvedValue(null)
-  mocks.resolveForProject.mockResolvedValue([])
+  mocks.resolveForProject.mockResolvedValue(effectiveDocsPolicy())
 })
 it('reports changed paths without a documentation unit', async () => {
   expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({
@@ -134,6 +145,8 @@ it('resolves docsDebtForRun with behaviourUnresolved and the Run snapshotted doc
     behaviour: 1,
     tier1Unresolved: ['http-route:endpoint:./users'],
     behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+    requiredChangesUnresolved: [],
+    exception: null,
     gate: 'all',
     required: {
       total: 2,
@@ -183,7 +196,7 @@ it.each([
   }
 )
 
-it('uses the Run preference snapshot depth first, and falls back to the effective preference when the snapshot has none', async () => {
+it('uses the Run preference snapshot depth first, and falls back to the documentation policy when the snapshot has none', async () => {
   mocks.changes.mockResolvedValue([
     { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
   ])
@@ -199,9 +212,9 @@ it('uses the Run preference snapshot depth first, and falls back to the effectiv
     ],
     executions: [],
   })
-  mocks.resolveForProject.mockResolvedValue([
-    { key: 'docs.depth', value: 'extensive' },
-  ])
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ depth: 'extensive' })
+  )
   const fromSnapshot = await evaluateRunDocs('tenant', 'project', 'run')
   expect(fromSnapshot.requirements).toEqual([])
   expect(fromSnapshot.health).toBe('clean')
@@ -212,9 +225,9 @@ it('uses the Run preference snapshot depth first, and falls back to the effectiv
     briefs: [],
     executions: [],
   })
-  mocks.resolveForProject.mockResolvedValueOnce([
-    { key: 'docs.depth', value: 'basic' },
-  ])
+  mocks.resolveForProject.mockResolvedValueOnce(
+    effectiveDocsPolicy({ depth: 'basic' })
+  )
   const fromFallback = await evaluateRunDocs('tenant', 'project', 'run')
   expect(fromFallback.requirements).toEqual([])
   expect(fromFallback.health).toBe('clean')
@@ -337,4 +350,66 @@ it('excludes archived pages in evaluateRunDocs and docsPublishedByExecution', as
     })
   )
   expect(published.pages.map((p) => p.unitKey)).toEqual(['endpoint:api/live'])
+})
+
+it('never lets a snapshot weaken the policy gate and resolves an unset policy to the organization default', async () => {
+  mocks.runFindFirst.mockImplementation(async () => ({
+    trackingPolicySnapshot: null,
+    briefs: [
+      { snapshot: { preferences: [{ key: 'docs.gate', value: 'off' }] } },
+    ],
+    executions: [],
+  }))
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ enforcement: 'strict', scope: 'all' })
+  )
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe('all')
+  mocks.runFindFirst.mockImplementation(async () => null)
+  mocks.resolveForProject.mockResolvedValue(effectiveDocsPolicy())
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe(
+    'contracts'
+  )
+  mocks.resolveForProject.mockResolvedValue(
+    effectiveDocsPolicy({ enforcement: 'advisory' })
+  )
+  expect((await docsDebtForRun('tenant', 'project', 'run')).gate).toBe('off')
+})
+
+it('holds a Run for required entity changes without a draft, and an exception releases the hold (D10)', async () => {
+  mocks.changes.mockResolvedValue([
+    {
+      observedAt: 200n,
+      changedPaths: [{ path: 'packages/sdk/src/issues.ts' }],
+    },
+  ])
+  mocks.runFindFirst.mockImplementation(async () => ({
+    trackingPolicySnapshot: null,
+    briefs: [
+      { snapshot: { preferences: [{ key: 'docs.gate', value: 'contracts' }] } },
+    ],
+    executions: [],
+  }))
+  mocks.unresolvedRequired.mockResolvedValueOnce([
+    'sdk-method:packages/sdk/issues.create',
+  ])
+  const held = await docsDebtForRun('tenant', 'project', 'run')
+  expect(held.tier1Unresolved).toContain(
+    'sdk-method:packages/sdk/issues.create'
+  )
+  expect(held.requiredChangesUnresolved).toEqual([
+    'sdk-method:packages/sdk/issues.create',
+  ])
+  mocks.unresolvedRequired.mockResolvedValueOnce([
+    'sdk-method:packages/sdk/issues.create',
+  ])
+  mocks.exception.mockResolvedValueOnce({
+    reason: 'The SDK change is internal; docs follow in the next release.',
+    recordedBy: 'user_1',
+    recordedAt: 300,
+  })
+  const released = await docsDebtForRun('tenant', 'project', 'run')
+  expect(released.tier1Unresolved).toEqual([])
+  expect(released.blocked).toBe(0)
+  expect(released.exception?.recordedBy).toBe('user_1')
+  mocks.runFindFirst.mockImplementation(async () => null)
 })

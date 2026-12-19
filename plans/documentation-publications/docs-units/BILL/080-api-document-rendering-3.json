@@ -1,0 +1,604 @@
+{
+  "batchId": "docs-bill-api-document-rendering-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/reissue",
+      "kind": "endpoint",
+      "title": "Reissue a document",
+      "summary": "Captures a new immutable document snapshot revision for an already-issued document using the current template and branding without altering earlier revisions.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/reissue",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\"",
+            "required": true,
+            "default": null,
+            "description": "Customer-shareable document category:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement."
+          }
+        ],
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentSnapshot"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/reissue\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\"` | Yes | Customer-shareable document category: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_documents_documentType_resourceId_reissue"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links",
+      "kind": "endpoint",
+      "title": "List customer document links",
+      "summary": "Lists active and revoked public customer share links previously created for one shareable Billing document.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\"",
+            "required": true,
+            "default": null,
+            "description": "Customer-shareable document category:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentShareLinkList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\"` | Yes | Customer-shareable document category: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_share_links"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links",
+      "kind": "endpoint",
+      "title": "Create a customer document link",
+      "summary": "Generates a time-limited public customer portal link and one-time token for viewing a shareable Billing document.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\"",
+            "required": true,
+            "default": null,
+            "description": "Customer-shareable document category:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentShareLinkCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentShareLinkCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\"` | Yes | Customer-shareable document category: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `expiresAt` | `integer` | No | Optional Unix epoch timestamp in seconds when the share link expires; defaults to 30 days from creation when omitted and may be at most 180 days in the future. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_documents_documentType_resourceId_share_links"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links/{id}",
+      "kind": "endpoint",
+      "title": "Revoke a customer document link",
+      "summary": "Revokes one public customer document link immediately so subsequent public portal requests using that token are rejected.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links/{id}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "resourceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense whose voucher presentation or PDF is rendered."
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "type": "\"invoice\" | \"quote\" | \"sales-receipt\" | \"credit-note\" | \"payment-receipt\" | \"customer-statement\"",
+            "required": true,
+            "default": null,
+            "description": "Customer-shareable document category:\n- `invoice`: Customer invoice.\n- `quote`: Customer quote.\n- `sales-receipt`: Paid Sales Receipt.\n- `credit-note`: Customer credit note.\n- `payment-receipt`: Customer payment receipt.\n- `customer-statement`: Customer statement."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer share link to revoke."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DocumentShareLink"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links/{id}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `resourceId` | path | `string` | Yes | Opaque identifier of the target expense whose voucher presentation or PDF is rendered. |\n| `documentType` | path | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\"` | Yes | Customer-shareable document category: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. |\n| `id` | path | `string` | Yes | Opaque identifier of the customer share link to revoke. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_documents_documentType_resourceId_share_links_id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/documents/pdf/batch",
+      "kind": "endpoint",
+      "title": "Download up to 25 documents as one PDF or a ZIP",
+      "summary": "Renders between 1 and 25 unique documents of the same type and streams them either as one merged multi-page PDF or as a ZIP archive.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/documents/pdf/batch",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/DocumentPdfBatchBody"
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/documents/pdf/batch\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.invoices.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `documentType` | `\"invoice\" \\| \"quote\" \\| \"sales-receipt\" \\| \"credit-note\" \\| \"payment-receipt\" \\| \"customer-statement\" \\| \"delivery-note\" \\| \"packing-slip\"` | Yes | Document category identifying which financial record to render: - `invoice`: Customer invoice. - `quote`: Customer quote. - `sales-receipt`: Paid Sales Receipt. - `credit-note`: Customer credit note. - `payment-receipt`: Customer payment receipt. - `customer-statement`: Customer statement. - `delivery-note`: Delivery note. - `packing-slip`: Packing slip. |\n| `resourceIds` | `string[]` | Yes | One to 25 unique opaque identifiers of documents of the requested type to include in the batch export. |\n| `mode` | `\"combined\" \\| \"zip\"` | Yes | Output packaging format for the batch PDF export: - `combined`: Single merged multi-page PDF. - `zip`: ZIP archive with one PDF file per document. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | A combined PDF (`application/pdf`) or ZIP (`application/zip`). |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_documents_pdf_batch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /public/documents/{token}/accept",
+      "kind": "endpoint",
+      "title": "Accept a shared quote",
+      "summary": "Records the customer's public acceptance decision and signer evidence for a shared quote link.",
+      "fields": {
+        "method": "POST",
+        "path": "/public/documents/{token}/accept",
+        "auth": "Public token-authorized endpoint rate-limited per token; requires no bearer token.",
+        "params": [
+          {
+            "name": "token",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque bearer share token identifying the public customer document view."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PublicQuoteResponseBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PublicQuoteResponse"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /public/documents/{token}/accept\n```\n\nWho can call it: Public token-authorized endpoint rate-limited per token; requires no bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `token` | path | `string` | Yes | Opaque bearer share token identifying the public customer document view. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `signerName` | `string` | Yes | Full name of the customer representative recording the quote decision (1 through 120 characters). |\n| `comment` | `string` | No | Optional customer note recorded alongside the quote acceptance or decline (up to 1000 characters). |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote accepted |\n| 4XX | `ErrorEnvelope` | Link unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-public_post_documents_token_accept"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /public/documents/{token}/decline",
+      "kind": "endpoint",
+      "title": "Decline a shared quote",
+      "summary": "Records the customer's public decline decision and signer evidence for a shared quote link.",
+      "fields": {
+        "method": "POST",
+        "path": "/public/documents/{token}/decline",
+        "auth": "Public token-authorized endpoint rate-limited per token; requires no bearer token.",
+        "params": [
+          {
+            "name": "token",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque bearer share token identifying the public customer document view."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PublicQuoteResponseBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PublicQuoteResponse"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /public/documents/{token}/decline\n```\n\nWho can call it: Public token-authorized endpoint rate-limited per token; requires no bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `token` | path | `string` | Yes | Opaque bearer share token identifying the public customer document view. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `signerName` | `string` | Yes | Full name of the customer representative recording the quote decision (1 through 120 characters). |\n| `comment` | `string` | No | Optional customer note recorded alongside the quote acceptance or decline (up to 1000 characters). |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Quote declined |\n| 4XX | `ErrorEnvelope` | Link unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-public_post_documents_token_decline"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /public/documents/{token}/pdf",
+      "kind": "endpoint",
+      "title": "View a shared document PDF",
+      "summary": "Downloads the customer-facing PDF for an active public share link token without requiring workspace authentication.",
+      "fields": {
+        "method": "GET",
+        "path": "/public/documents/{token}/pdf",
+        "auth": "Public token-authorized endpoint rate-limited per token; requires no bearer token.",
+        "params": [
+          {
+            "name": "token",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque bearer share token identifying the public customer document view."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {},
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /public/documents/{token}/pdf\n```\n\nWho can call it: Public token-authorized endpoint rate-limited per token; requires no bearer token."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `token` | path | `string` | Yes | Opaque bearer share token identifying the public customer document view. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Shared PDF |\n| 4XX | `ErrorEnvelope` | Link unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_public_documents_token_pdf"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

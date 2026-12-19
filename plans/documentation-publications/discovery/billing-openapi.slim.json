@@ -1,0 +1,4781 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "876 Billing API",
+  "version": "0.1.0",
+  "description": "Owns Billing database access, financial business rules, provider integrations, and versioned HTTP contracts."
+ },
+ "x-slim": "paths, methods, operation ids and summaries of apps/billing-api/contracts/v1/openapi.json; discovery reads files up to 512 KB",
+ "paths": {
+  "/accounting/accounts": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_accounts",
+    "summary": "List chart accounts"
+   },
+   "post": {
+    "operationId": "billing-billing_post_accounting_accounts",
+    "summary": "Create a chart account"
+   }
+  },
+  "/accounting/accounts/tree": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_accounts_tree",
+    "summary": "Retrieve the chart-account tree"
+   }
+  },
+  "/accounting/accounts/{chartAccountId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_accounting_accounts_chartAccountId",
+    "summary": "Delete a chart account"
+   },
+   "get": {
+    "operationId": "billing-billing_get_accounting_accounts_chartAccountId",
+    "summary": "Retrieve a chart account"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_accounting_accounts_chartAccountId",
+    "summary": "Update a chart account"
+   }
+  },
+  "/accounting/accounts/{chartAccountId}/activate": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_accounts_chartAccountId_activate",
+    "summary": "Activate a chart account"
+   }
+  },
+  "/accounting/accounts/{chartAccountId}/deactivate": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_accounts_chartAccountId_deactivate",
+    "summary": "Deactivate a chart account"
+   }
+  },
+  "/accounting/accounts/{chartAccountId}/transactions": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_accounts_chartAccountId_transactions",
+    "summary": "List chart-account ledger transactions"
+   }
+  },
+  "/accounting/agreement": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_agreement",
+    "summary": "Check that the ledgers agree"
+   }
+  },
+  "/accounting/defaults": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_defaults",
+    "summary": "List accounting defaults"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_accounting_defaults",
+    "summary": "Update accounting defaults"
+   }
+  },
+  "/accounting/journals": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_journals",
+    "summary": "List journal entries"
+   },
+   "post": {
+    "operationId": "billing-billing_post_accounting_journals",
+    "summary": "Create a manual journal draft"
+   }
+  },
+  "/accounting/journals/{journalEntryId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_accounting_journals_journalEntryId",
+    "summary": "Delete a draft journal entry"
+   },
+   "get": {
+    "operationId": "billing-billing_get_accounting_journals_journalEntryId",
+    "summary": "Retrieve a journal entry"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_accounting_journals_journalEntryId",
+    "summary": "Update a draft journal entry"
+   }
+  },
+  "/accounting/journals/{journalEntryId}/post": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_journals_journalEntryId_post",
+    "summary": "Post a draft journal entry"
+   }
+  },
+  "/accounting/journals/{journalEntryId}/reverse": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_journals_journalEntryId_reverse",
+    "summary": "Reverse a posted journal entry"
+   }
+  },
+  "/accounting/periods": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_periods",
+    "summary": "List accounting periods"
+   },
+   "post": {
+    "operationId": "billing-billing_post_accounting_periods",
+    "summary": "Create an accounting period"
+   }
+  },
+  "/accounting/periods/{periodId}/close": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_periods_periodId_close",
+    "summary": "Close an accounting period"
+   }
+  },
+  "/accounting/periods/{periodId}/reopen": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_periods_periodId_reopen",
+    "summary": "Reopen an accounting period"
+   }
+  },
+  "/accounting/provision": {
+   "post": {
+    "operationId": "billing-billing_post_accounting_provision",
+    "summary": "Provision baseline accounting chart"
+   }
+  },
+  "/accounting/settings": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_settings",
+    "summary": "Retrieve accounting settings"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_accounting_settings",
+    "summary": "Update accounting settings"
+   }
+  },
+  "/accounting/trial-balance": {
+   "get": {
+    "operationId": "billing-billing_get_accounting_trial-balance",
+    "summary": "Retrieve the trial balance"
+   }
+  },
+  "/activity": {
+   "get": {
+    "operationId": "billing_get_activity",
+    "summary": "List Billing activity"
+   }
+  },
+  "/addons": {
+   "get": {
+    "operationId": "billing_get_addons",
+    "summary": "List add-ons"
+   },
+   "post": {
+    "operationId": "billing_post_addons",
+    "summary": "Create add-ons"
+   }
+  },
+  "/addons/{addonId}": {
+   "delete": {
+    "operationId": "billing_delete_addons_addonId",
+    "summary": "Delete add-ons"
+   },
+   "get": {
+    "operationId": "billing_get_addons_addonId",
+    "summary": "Retrieve add-ons"
+   },
+   "patch": {
+    "operationId": "billing_patch_addons_addonId",
+    "summary": "Update add-ons"
+   }
+  },
+  "/addons/{addonId}/associations": {
+   "put": {
+    "operationId": "billing_put_addons_addonId_associations",
+    "summary": "Save add-on plan associations"
+   }
+  },
+  "/addons/{addonId}/clone": {
+   "post": {
+    "operationId": "billing_post_addons_addonId_clone",
+    "summary": "Clone an add-on"
+   }
+  },
+  "/admin/accounting-providers": {
+   "get": {
+    "operationId": "billing_get_admin_accounting_providers",
+    "summary": "List accounting providers"
+   }
+  },
+  "/admin/addons/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_addons_ensure",
+    "summary": "Ensure a mirrored add-on"
+   }
+  },
+  "/admin/billing/core-status/reconcile": {
+   "post": {
+    "operationId": "billing_post_admin_billing_core_status_reconcile",
+    "summary": "Reconcile committed subscription status with Core without billing work"
+   }
+  },
+  "/admin/billing/dispatcher-health": {
+   "get": {
+    "operationId": "billing_get_admin_billing_dispatcher_health",
+    "summary": "Read Billing job dispatcher health"
+   }
+  },
+  "/admin/billing/jobs": {
+   "get": {
+    "operationId": "billing_get_admin_billing_jobs",
+    "summary": "List Billing jobs"
+   }
+  },
+  "/admin/billing/jobs/{jobId}": {
+   "get": {
+    "operationId": "billing_get_admin_billing_jobs_jobId",
+    "summary": "Retrieve a Billing job"
+   }
+  },
+  "/admin/billing/jobs/{jobId}/cancel": {
+   "post": {
+    "operationId": "billing_post_admin_billing_jobs_jobId_cancel",
+    "summary": "cancel a Billing job"
+   }
+  },
+  "/admin/billing/jobs/{jobId}/reschedule": {
+   "post": {
+    "operationId": "billing_post_admin_billing_jobs_jobId_reschedule",
+    "summary": "reschedule a Billing job"
+   }
+  },
+  "/admin/billing/jobs/{jobId}/retry": {
+   "post": {
+    "operationId": "billing_post_admin_billing_jobs_jobId_retry",
+    "summary": "retry a Billing job"
+   }
+  },
+  "/admin/billing/reconcile": {
+   "post": {
+    "operationId": "billing_post_admin_billing_reconcile",
+    "summary": "Reconcile Billing runtime health"
+   }
+  },
+  "/admin/billing/run": {
+   "post": {
+    "operationId": "billing_post_admin_billing_run",
+    "summary": "Run a bounded provider-independent billing sweep"
+   }
+  },
+  "/admin/customers": {
+   "get": {
+    "operationId": "billing_get_admin_customers",
+    "summary": "List customers for one organization or all organizations"
+   }
+  },
+  "/admin/customers/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_customers_ensure",
+    "summary": "Idempotently ensure a Core-linked customer"
+   }
+  },
+  "/admin/finance-connections/ensure": {
+   "post": {
+    "operationId": "billing-billing_post_admin_finance_connections_ensure",
+    "summary": "Ensure a finance connection for an organization"
+   }
+  },
+  "/admin/invoices": {
+   "get": {
+    "operationId": "billing_get_admin_invoices",
+    "summary": "List invoices for one organization or all organizations"
+   }
+  },
+  "/admin/metrics/query": {
+   "post": {
+    "operationId": "billing_post_admin_metrics_query",
+    "summary": "Query Billing metrics for one organization or all organizations"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_accounting_provider_connections",
+    "summary": "List organization accounting connections"
+   },
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_accounting_provider_connections",
+    "summary": "Create an organization accounting connection"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}": {
+   "delete": {
+    "operationId": "billing_delete_admin_organizations_organizationId_accounting_provider_connections_connectionId",
+    "summary": "Disable an accounting connection"
+   },
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_accounting_provider_connections_connectionId",
+    "summary": "Retrieve an accounting connection"
+   },
+   "patch": {
+    "operationId": "billing_patch_admin_organizations_organizationId_accounting_provider_connections_connectionId",
+    "summary": "Update an accounting connection"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/authorize": {
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_authorize",
+    "summary": "Start accounting provider authorization"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_accounting_provider_connections_connectionId_imports_resourceType",
+    "summary": "List provider resources available for adoption"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions": {
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_imports_resourceType_adoptions",
+    "summary": "Adopt a provider resource into a Billing mapping"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/imports/{resourceType}/adoptions/{resourceId}": {
+   "delete": {
+    "operationId": "billing_delete_admin_organizations_organizationId_accounting_provider_connections_connectionId_imports_resourceType_adoptions_resourceId",
+    "summary": "Release a provider resource adoption"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/reconcile": {
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_reconcile",
+    "summary": "Queue a full accounting provider reconciliation"
+   }
+  },
+  "/admin/organizations/{organizationId}/accounting-provider-connections/{connectionId}/validate": {
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_accounting_provider_connections_connectionId_validate",
+    "summary": "Validate an accounting provider connection"
+   }
+  },
+  "/admin/organizations/{organizationId}/document-deliveries": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_document_deliveries",
+    "summary": "List an organization's document delivery facts"
+   }
+  },
+  "/admin/organizations/{organizationId}/document-templates": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_document_templates",
+    "summary": "Read an organization's document templates and branding"
+   }
+  },
+  "/admin/organizations/{organizationId}/modules": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_modules",
+    "summary": "Inspect organization module toggles"
+   }
+  },
+  "/admin/organizations/{organizationId}/modules/defaults": {
+   "post": {
+    "operationId": "billing_post_admin_organizations_organizationId_modules_defaults",
+    "summary": "Apply missing organization module defaults"
+   }
+  },
+  "/admin/organizations/{organizationId}/provisioning-records": {
+   "get": {
+    "operationId": "billing_get_admin_organizations_organizationId_provisioning_records",
+    "summary": "List the record keys provisioning has applied or seen removed"
+   }
+  },
+  "/admin/payments": {
+   "get": {
+    "operationId": "billing_get_admin_payments",
+    "summary": "List payments for one organization or all organizations"
+   }
+  },
+  "/admin/plans/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_plans_ensure",
+    "summary": "Ensure a mirrored plan"
+   }
+  },
+  "/admin/prices/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_prices_ensure",
+    "summary": "Ensure a mirrored price"
+   }
+  },
+  "/admin/products/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_products_ensure",
+    "summary": "Ensure a mirrored product"
+   }
+  },
+  "/admin/reports/catalog": {
+   "get": {
+    "operationId": "billing_get_admin_reports_catalog",
+    "summary": "List platform reports"
+   }
+  },
+  "/admin/reports/{key}/run": {
+   "post": {
+    "operationId": "billing_post_admin_reports_key_run",
+    "summary": "Run a platform or organization report as an operator"
+   }
+  },
+  "/admin/stats/apps": {
+   "get": {
+    "operationId": "billing-billing_get_admin_stats_apps",
+    "summary": "List connected app billing statistics"
+   }
+  },
+  "/admin/stats/apps/{sourceAppId}": {
+   "get": {
+    "operationId": "billing-billing_get_admin_stats_apps_sourceAppId",
+    "summary": "Retrieve billing statistics for one connected app"
+   }
+  },
+  "/admin/subscriptions/ensure": {
+   "post": {
+    "operationId": "billing_post_admin_subscriptions_ensure",
+    "summary": "Idempotently ensure a subscription"
+   }
+  },
+  "/approval-rules": {
+   "get": {
+    "operationId": "billing_get_approval_rules",
+    "summary": "List approval threshold rules"
+   },
+   "post": {
+    "operationId": "billing_post_approval_rules",
+    "summary": "Create an approval threshold rule"
+   }
+  },
+  "/approval-rules/{ruleId}": {
+   "delete": {
+    "operationId": "billing_delete_approval_rules_ruleId",
+    "summary": "Delete an approval threshold rule"
+   },
+   "get": {
+    "operationId": "billing_get_approval_rules_ruleId",
+    "summary": "Retrieve an approval threshold rule"
+   },
+   "patch": {
+    "operationId": "billing_patch_approval_rules_ruleId",
+    "summary": "Update an approval threshold rule"
+   }
+  },
+  "/approvals": {
+   "get": {
+    "operationId": "billing_get_approvals",
+    "summary": "List document approval requests"
+   }
+  },
+  "/approvals/submit": {
+   "post": {
+    "operationId": "billing_post_approvals_submit",
+    "summary": "Submit a draft document for internal approval"
+   }
+  },
+  "/approvals/{requestId}": {
+   "get": {
+    "operationId": "billing_get_approvals_requestId",
+    "summary": "Retrieve a document approval request"
+   }
+  },
+  "/approvals/{requestId}/approve": {
+   "post": {
+    "operationId": "billing_post_approvals_requestId_approve",
+    "summary": "Approve a pending document approval request"
+   }
+  },
+  "/approvals/{requestId}/recall": {
+   "post": {
+    "operationId": "billing_post_approvals_requestId_recall",
+    "summary": "Recall a pending document approval request back to draft"
+   }
+  },
+  "/approvals/{requestId}/reject": {
+   "post": {
+    "operationId": "billing_post_approvals_requestId_reject",
+    "summary": "Reject a pending document approval request and return it to draft"
+   }
+  },
+  "/banking/accounts": {
+   "get": {
+    "operationId": "billing-billing_get_banking_accounts",
+    "summary": "List bank accounts"
+   },
+   "post": {
+    "operationId": "billing-billing_post_banking_accounts",
+    "summary": "Create a bank account"
+   }
+  },
+  "/banking/accounts/{accountId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_banking_accounts_accountId",
+    "summary": "Delete a bank account"
+   },
+   "get": {
+    "operationId": "billing-billing_get_banking_accounts_accountId",
+    "summary": "Retrieve a bank account"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_banking_accounts_accountId",
+    "summary": "Update a bank account"
+   }
+  },
+  "/banking/accounts/{accountId}/account-number": {
+   "get": {
+    "operationId": "billing-billing_get_banking_accounts_accountId_account_number",
+    "summary": "Reveal a bank account number"
+   }
+  },
+  "/banking/accounts/{accountId}/reconciliations": {
+   "get": {
+    "operationId": "billing-banking_list_reconciliations",
+    "summary": "List bank reconciliation periods"
+   },
+   "post": {
+    "operationId": "billing-banking_create_reconciliation",
+    "summary": "Create a bank reconciliation draft"
+   }
+  },
+  "/banking/accounts/{accountId}/statement-imports": {
+   "get": {
+    "operationId": "billing-banking_list_statement_imports",
+    "summary": "List bank statement imports"
+   },
+   "post": {
+    "operationId": "billing-banking_create_statement_import",
+    "summary": "Import normalized bank statement lines"
+   }
+  },
+  "/banking/accounts/{accountId}/statement-imports/file": {
+   "post": {
+    "operationId": "billing-banking_import_statement_file",
+    "summary": "Import a validated CSV or TSV bank statement"
+   }
+  },
+  "/banking/accounts/{accountId}/statement-imports/preview": {
+   "post": {
+    "operationId": "billing-banking_preview_statement_file",
+    "summary": "Preview a CSV or TSV bank statement"
+   }
+  },
+  "/banking/accounts/{accountId}/statement-lines": {
+   "get": {
+    "operationId": "billing-banking_list_statement_lines",
+    "summary": "List external bank statement lines"
+   }
+  },
+  "/banking/accounts/{accountId}/transactions": {
+   "get": {
+    "operationId": "billing-billing_get_banking_accounts_accountId_transactions",
+    "summary": "List bank account transactions"
+   },
+   "post": {
+    "operationId": "billing-billing_post_banking_accounts_accountId_transactions",
+    "summary": "Create a bank account transaction"
+   }
+  },
+  "/banking/accounts/{accountId}/transactions/{transactionId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_banking_accounts_accountId_transactions_transactionId",
+    "summary": "Delete a bank account transaction"
+   },
+   "get": {
+    "operationId": "billing-billing_get_banking_accounts_accountId_transactions_transactionId",
+    "summary": "Retrieve a bank account transaction"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_banking_accounts_accountId_transactions_transactionId",
+    "summary": "Update a bank account transaction"
+   }
+  },
+  "/banking/deposits": {
+   "get": {
+    "operationId": "billing-banking_list_deposits",
+    "summary": "List bank deposits"
+   },
+   "post": {
+    "operationId": "billing-banking_create_deposit",
+    "summary": "Record a deposit from a holding account"
+   }
+  },
+  "/banking/deposits/{depositId}": {
+   "get": {
+    "operationId": "billing-banking_retrieve_deposit",
+    "summary": "Retrieve a bank deposit"
+   }
+  },
+  "/banking/deposits/{depositId}/void": {
+   "post": {
+    "operationId": "billing-banking_void_deposit",
+    "summary": "Void a recorded bank deposit"
+   }
+  },
+  "/banking/directory/banks": {
+   "get": {
+    "operationId": "billing-banking_list_directory_banks",
+    "summary": "List banks from the shared financial directory"
+   }
+  },
+  "/banking/directory/banks/{bankId}/branches": {
+   "get": {
+    "operationId": "billing-banking_list_directory_branches",
+    "summary": "List branches for a shared-directory bank"
+   }
+  },
+  "/banking/directory/branches": {
+   "get": {
+    "operationId": "billing-banking_list_directory_branches_by_ids",
+    "summary": "List shared-directory branches across banks by ids"
+   }
+  },
+  "/banking/reconciliations/{reconciliationId}": {
+   "get": {
+    "operationId": "billing-banking_retrieve_reconciliation",
+    "summary": "Retrieve a bank reconciliation"
+   }
+  },
+  "/banking/reconciliations/{reconciliationId}/complete": {
+   "post": {
+    "operationId": "billing-banking_complete_reconciliation",
+    "summary": "Complete a zero-difference reconciliation"
+   }
+  },
+  "/banking/reconciliations/{reconciliationId}/reopen": {
+   "post": {
+    "operationId": "billing-banking_reopen_reconciliation",
+    "summary": "Reopen the latest completed reconciliation"
+   }
+  },
+  "/banking/rules": {
+   "get": {
+    "operationId": "billing-banking_list_rules",
+    "summary": "List bank recognition rules"
+   },
+   "post": {
+    "operationId": "billing-banking_create_rule",
+    "summary": "Create a bank recognition rule"
+   }
+  },
+  "/banking/rules/{ruleId}": {
+   "delete": {
+    "operationId": "billing-banking_delete_rule",
+    "summary": "Delete an unused bank recognition rule"
+   },
+   "get": {
+    "operationId": "billing-banking_retrieve_rule",
+    "summary": "Retrieve a bank recognition rule"
+   },
+   "patch": {
+    "operationId": "billing-banking_update_rule",
+    "summary": "Update a bank recognition rule"
+   }
+  },
+  "/banking/statement-imports/{importId}": {
+   "get": {
+    "operationId": "billing-banking_retrieve_statement_import",
+    "summary": "Retrieve a bank statement import"
+   }
+  },
+  "/banking/statement-imports/{importId}/undo": {
+   "post": {
+    "operationId": "billing-banking_undo_statement_import",
+    "summary": "Undo an unresolved bank statement import"
+   }
+  },
+  "/banking/statement-lines/{lineId}": {
+   "get": {
+    "operationId": "billing-banking_retrieve_statement_line",
+    "summary": "Retrieve an external bank statement line"
+   }
+  },
+  "/banking/statement-lines/{lineId}/categorize": {
+   "post": {
+    "operationId": "billing-banking_categorize_statement_line",
+    "summary": "Book and categorize a statement line"
+   }
+  },
+  "/banking/statement-lines/{lineId}/exclude": {
+   "post": {
+    "operationId": "billing-banking_exclude_statement_line",
+    "summary": "Exclude a statement line from review"
+   }
+  },
+  "/banking/statement-lines/{lineId}/matches": {
+   "get": {
+    "operationId": "billing-banking_list_statement_match_candidates",
+    "summary": "List candidate booked cash matches"
+   },
+   "post": {
+    "operationId": "billing-banking_match_statement_line",
+    "summary": "Match a statement line to booked cash"
+   }
+  },
+  "/banking/statement-lines/{lineId}/restore": {
+   "post": {
+    "operationId": "billing-banking_restore_statement_line",
+    "summary": "Restore an excluded statement line"
+   }
+  },
+  "/banking/statement-lines/{lineId}/unmatch": {
+   "post": {
+    "operationId": "billing-banking_unmatch_statement_line",
+    "summary": "Reverse a statement-line match"
+   }
+  },
+  "/banking/transfers": {
+   "get": {
+    "operationId": "billing-banking_list_transfers",
+    "summary": "List bank transfers"
+   },
+   "post": {
+    "operationId": "billing-banking_create_transfer",
+    "summary": "Create a same-currency bank transfer"
+   }
+  },
+  "/branding": {
+   "get": {
+    "operationId": "billing_get_branding",
+    "summary": "Retrieve branding"
+   },
+   "patch": {
+    "operationId": "billing_patch_branding",
+    "summary": "Update branding"
+   }
+  },
+  "/client-approvals": {
+   "get": {
+    "operationId": "billing_get_client_approvals",
+    "summary": "List client approvals"
+   },
+   "post": {
+    "operationId": "billing_post_client_approvals",
+    "summary": "Create a client approval"
+   }
+  },
+  "/client-approvals/{approvalId}": {
+   "delete": {
+    "operationId": "billing_delete_client_approvals_approvalId",
+    "summary": "Delete a draft client approval"
+   },
+   "get": {
+    "operationId": "billing_get_client_approvals_approvalId",
+    "summary": "Retrieve a client approval"
+   },
+   "patch": {
+    "operationId": "billing_patch_client_approvals_approvalId",
+    "summary": "Update a draft client approval"
+   }
+  },
+  "/client-approvals/{approvalId}/approve": {
+   "post": {
+    "operationId": "billing_post_client_approvals_approvalId_approve",
+    "summary": "Approve a client approval"
+   }
+  },
+  "/client-approvals/{approvalId}/recall": {
+   "post": {
+    "operationId": "billing_post_client_approvals_approvalId_recall",
+    "summary": "Recall a submitted client approval"
+   }
+  },
+  "/client-approvals/{approvalId}/reject": {
+   "post": {
+    "operationId": "billing_post_client_approvals_approvalId_reject",
+    "summary": "Reject a client approval"
+   }
+  },
+  "/client-approvals/{approvalId}/submit": {
+   "post": {
+    "operationId": "billing_post_client_approvals_approvalId_submit",
+    "summary": "Submit a client approval"
+   }
+  },
+  "/credit-notes": {
+   "get": {
+    "operationId": "billing-billing_get_credit_notes",
+    "summary": "List credit notes"
+   },
+   "post": {
+    "operationId": "billing-billing_post_credit_notes",
+    "summary": "Create a credit note"
+   }
+  },
+  "/credit-notes/export.csv": {
+   "get": {
+    "operationId": "billing_get_credit_notes_export_csv",
+    "summary": "Export credit notes"
+   }
+  },
+  "/credit-notes/view-counts": {
+   "get": {
+    "operationId": "billing_get_credit_notes_view_counts",
+    "summary": "Count credit note views"
+   }
+  },
+  "/credit-notes/view-fields": {
+   "get": {
+    "operationId": "billing_get_credit_notes_view_fields",
+    "summary": "List credit note view fields"
+   }
+  },
+  "/credit-notes/{creditNoteId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_credit_notes_creditNoteId",
+    "summary": "Delete a draft credit note"
+   },
+   "get": {
+    "operationId": "billing-billing_get_credit_notes_creditNoteId",
+    "summary": "Retrieve a credit note"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_credit_notes_creditNoteId",
+    "summary": "Update a draft credit note"
+   }
+  },
+  "/credit-notes/{creditNoteId}/apply": {
+   "post": {
+    "operationId": "billing-billing_post_credit_notes_creditNoteId_apply",
+    "summary": "Apply a credit note"
+   }
+  },
+  "/credit-notes/{creditNoteId}/clone": {
+   "post": {
+    "operationId": "billing-billing_post_credit-notes_creditNoteId_clone",
+    "summary": "Clone a credit note as a new draft"
+   }
+  },
+  "/credit-notes/{creditNoteId}/email": {
+   "get": {
+    "operationId": "billing_get_credit_notes_creditNoteId_email",
+    "summary": "Prepare a credit note email"
+   },
+   "post": {
+    "operationId": "billing_post_credit_notes_creditNoteId_email",
+    "summary": "Send a credit note by email"
+   }
+  },
+  "/credit-notes/{creditNoteId}/email/test": {
+   "post": {
+    "operationId": "billing_post_credit_notes_creditNoteId_email_test",
+    "summary": "Send a credit note email test to the acting member"
+   }
+  },
+  "/credit-notes/{creditNoteId}/issue": {
+   "post": {
+    "operationId": "billing_post_credit_notes_creditNoteId_issue",
+    "summary": "Issue a draft credit note"
+   }
+  },
+  "/credit-notes/{creditNoteId}/void": {
+   "post": {
+    "operationId": "billing-billing_post_credit_notes_creditNoteId_void",
+    "summary": "Void a credit note"
+   }
+  },
+  "/currencies": {
+   "get": {
+    "operationId": "billing-billing_get_currencies",
+    "summary": "List enabled currencies"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_currencies",
+    "summary": "Set the default workspace currency"
+   },
+   "post": {
+    "operationId": "billing-billing_post_currencies",
+    "summary": "Enable a workspace currency"
+   }
+  },
+  "/currencies/{code}": {
+   "delete": {
+    "operationId": "billing-billing_delete_currencies_code",
+    "summary": "Disable a workspace currency"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_currencies_code",
+    "summary": "Update a workspace currency"
+   }
+  },
+  "/custom-field-values": {
+   "get": {
+    "operationId": "billing_get_custom_field_values",
+    "summary": "Retrieve the custom field values of a record"
+   },
+   "put": {
+    "operationId": "billing_put_custom_field_values",
+    "summary": "Update the custom field values of a record"
+   }
+  },
+  "/custom-field-values/related": {
+   "get": {
+    "operationId": "billing_get_custom_field_values_related",
+    "summary": "List records that reference a target record via a lookup custom field"
+   }
+  },
+  "/custom-fields": {
+   "get": {
+    "operationId": "billing_get_custom_fields",
+    "summary": "List the custom fields of a resource"
+   },
+   "post": {
+    "operationId": "billing_post_custom_fields",
+    "summary": "Create a custom field"
+   }
+  },
+  "/custom-fields/deleted": {
+   "get": {
+    "operationId": "billing_get_custom_fields_deleted",
+    "summary": "List deleted custom fields of a resource"
+   }
+  },
+  "/custom-fields/reorder": {
+   "post": {
+    "operationId": "billing_post_custom_fields_reorder",
+    "summary": "Reorder the custom fields of a resource"
+   }
+  },
+  "/custom-fields/{customFieldId}": {
+   "delete": {
+    "operationId": "billing_delete_custom_fields_customFieldId",
+    "summary": "Delete a custom field"
+   },
+   "get": {
+    "operationId": "billing_get_custom_fields_customFieldId",
+    "summary": "Retrieve a custom field"
+   },
+   "patch": {
+    "operationId": "billing_patch_custom_fields_customFieldId",
+    "summary": "Update a custom field"
+   }
+  },
+  "/custom-fields/{customFieldId}/restore": {
+   "post": {
+    "operationId": "billing_post_custom_fields_customFieldId_restore",
+    "summary": "Restore a deleted custom field"
+   }
+  },
+  "/customers": {
+   "get": {
+    "operationId": "billing-billing_get_customers",
+    "summary": "List customers"
+   },
+   "post": {
+    "operationId": "billing_post_customers",
+    "summary": "Create a customer"
+   }
+  },
+  "/customers/export.csv": {
+   "get": {
+    "operationId": "billing_get_customers_export_csv",
+    "summary": "Export customers as CSV"
+   }
+  },
+  "/customers/import": {
+   "post": {
+    "operationId": "billing-billing_post_customers_import",
+    "summary": "Import customers"
+   }
+  },
+  "/customers/neighbours": {
+   "get": {
+    "operationId": "billing_get_customers_neighbours",
+    "summary": "Find adjacent customers in the current collection"
+   }
+  },
+  "/customers/view-counts": {
+   "get": {
+    "operationId": "billing_get_customers_view_counts",
+    "summary": "Count customers per view"
+   }
+  },
+  "/customers/view-fields": {
+   "get": {
+    "operationId": "billing_get_customers_view_fields",
+    "summary": "List customer view fields"
+   }
+  },
+  "/customers/{customerId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_customers_customerId",
+    "summary": "Delete a customer"
+   },
+   "get": {
+    "operationId": "billing-billing_get_customers_customerId",
+    "summary": "Retrieve a customer"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_customers_customerId",
+    "summary": "Update a customer"
+   }
+  },
+  "/customers/{customerId}/account": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_account",
+    "summary": "Retrieve a customer account statement"
+   }
+  },
+  "/customers/{customerId}/activity": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_activity",
+    "summary": "List customer activity timeline"
+   }
+  },
+  "/customers/{customerId}/contacts": {
+   "get": {
+    "operationId": "billing-billing_get_customers_customerId_contacts",
+    "summary": "List customer contacts"
+   },
+   "post": {
+    "operationId": "billing-billing_post_customers_customerId_contacts",
+    "summary": "Create a customer contact"
+   }
+  },
+  "/customers/{customerId}/contacts/{contactId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_customers_customerId_contacts_contactId",
+    "summary": "Delete a customer contact"
+   },
+   "get": {
+    "operationId": "billing-billing_get_customers_customerId_contacts_contactId",
+    "summary": "Retrieve a customer contact"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_customers_customerId_contacts_contactId",
+    "summary": "Update a customer contact"
+   }
+  },
+  "/customers/{customerId}/credit": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_credit",
+    "summary": "Retrieve customer credit"
+   },
+   "put": {
+    "operationId": "billing_put_customers_customerId_credit",
+    "summary": "Update customer credit"
+   }
+  },
+  "/customers/{customerId}/document-templates": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_document_templates",
+    "summary": "List customer document templates"
+   }
+  },
+  "/customers/{customerId}/document-templates/{documentType}": {
+   "delete": {
+    "operationId": "billing_delete_customers_customerId_document_templates_documentType",
+    "summary": "Clear customer document template"
+   },
+   "put": {
+    "operationId": "billing_put_customers_customerId_document_templates_documentType",
+    "summary": "Set customer document template"
+   }
+  },
+  "/customers/{customerId}/email-history": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_email_history",
+    "summary": "Retrieve a customer's document email history"
+   }
+  },
+  "/customers/{customerId}/link": {
+   "post": {
+    "operationId": "billing-billing_post_customers_customerId_link",
+    "summary": "Link a customer to an 876 Core identity"
+   }
+  },
+  "/customers/{customerId}/mails": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_mails",
+    "summary": "List customer outbound emails"
+   }
+  },
+  "/customers/{customerId}/opening-balance": {
+   "post": {
+    "operationId": "billing_post_customers_customerId_opening_balance",
+    "summary": "Record a dated customer opening balance"
+   }
+  },
+  "/customers/{customerId}/statement-email": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_statement_email",
+    "summary": "Prepare a customer statement email"
+   },
+   "post": {
+    "operationId": "billing_post_customers_customerId_statement_email",
+    "summary": "Send a customer statement by email"
+   }
+  },
+  "/customers/{customerId}/statement-email/test": {
+   "post": {
+    "operationId": "billing_post_customers_customerId_statement_email_test",
+    "summary": "Send a customer statement email test to the acting member"
+   }
+  },
+  "/customers/{customerId}/statement/pdf": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_statement_pdf",
+    "summary": "Download a live customer statement PDF"
+   }
+  },
+  "/customers/{customerId}/statement/presentation": {
+   "get": {
+    "operationId": "billing_get_customers_customerId_statement_presentation",
+    "summary": "Retrieve a live customer statement presentation"
+   }
+  },
+  "/customers/{customerId}/unbilled-expenses": {
+   "get": {
+    "operationId": "billing-billing_get_customers_customerId_unbilled-expenses",
+    "summary": "List unbilled expenses for a customer"
+   }
+  },
+  "/customers/{customerId}/unlink": {
+   "post": {
+    "operationId": "billing-billing_post_customers_customerId_unlink",
+    "summary": "Unlink a customer from 876 Core"
+   }
+  },
+  "/discounts/coupons": {
+   "get": {
+    "operationId": "billing_get_discounts_coupons",
+    "summary": "List coupons"
+   },
+   "post": {
+    "operationId": "billing_post_discounts_coupons",
+    "summary": "Create a coupon"
+   }
+  },
+  "/discounts/coupons/{couponId}": {
+   "delete": {
+    "operationId": "billing_delete_discounts_coupons_couponId",
+    "summary": "Delete a coupon"
+   },
+   "get": {
+    "operationId": "billing_get_discounts_coupons_couponId",
+    "summary": "Retrieve a coupon"
+   },
+   "patch": {
+    "operationId": "billing_patch_discounts_coupons_couponId",
+    "summary": "Update a coupon"
+   }
+  },
+  "/discounts/promotion-codes": {
+   "get": {
+    "operationId": "billing_get_discounts_promotion_codes",
+    "summary": "List promotion codes"
+   },
+   "post": {
+    "operationId": "billing_post_discounts_promotion_codes",
+    "summary": "Create a promotion code"
+   }
+  },
+  "/document-preferences": {
+   "get": {
+    "operationId": "billing-billing_get_document_preferences",
+    "summary": "List document default notes and terms"
+   }
+  },
+  "/document-preferences/{documentType}": {
+   "patch": {
+    "operationId": "billing-billing_patch_document_preferences_documentType",
+    "summary": "Update document default notes and terms"
+   }
+  },
+  "/document-sequences": {
+   "get": {
+    "operationId": "billing-billing_get_document_sequences",
+    "summary": "List document number sequences"
+   }
+  },
+  "/document-sequences/{documentType}": {
+   "patch": {
+    "operationId": "billing-billing_patch_document_sequences_by_document_type",
+    "summary": "Update a document number sequence"
+   }
+  },
+  "/document-snapshots": {
+   "get": {
+    "operationId": "billing_get_document_snapshots",
+    "summary": "List document snapshots"
+   }
+  },
+  "/document-snapshots/{snapshotId}": {
+   "get": {
+    "operationId": "billing_get_document_snapshots_snapshotId",
+    "summary": "Retrieve document snapshot"
+   }
+  },
+  "/document-template-selections/{documentType}/{resourceId}": {
+   "delete": {
+    "operationId": "billing_delete_document_template_selections_documentType_resourceId",
+    "summary": "Clear document template selection"
+   },
+   "get": {
+    "operationId": "billing_get_document_template_selections_documentType_resourceId",
+    "summary": "Retrieve document template selection"
+   },
+   "put": {
+    "operationId": "billing_put_document_template_selections_documentType_resourceId",
+    "summary": "Set document template selection"
+   }
+  },
+  "/document-templates": {
+   "get": {
+    "operationId": "billing_get_document_templates",
+    "summary": "List document templates"
+   },
+   "post": {
+    "operationId": "billing_post_document_templates",
+    "summary": "Create a document template"
+   }
+  },
+  "/document-templates/preview-pdf": {
+   "post": {
+    "operationId": "previewDocumentTemplatePdf",
+    "summary": "Render an unsaved document template as a sample PDF"
+   }
+  },
+  "/document-templates/resolved": {
+   "get": {
+    "operationId": "billing_get_document_templates_resolved",
+    "summary": "Resolve a document template"
+   }
+  },
+  "/document-templates/{templateId}": {
+   "delete": {
+    "operationId": "billing_delete_document_templates_templateId",
+    "summary": "Delete a document template"
+   },
+   "get": {
+    "operationId": "billing_get_document_templates_templateId",
+    "summary": "Retrieve a document template"
+   },
+   "patch": {
+    "operationId": "billing_patch_document_templates_templateId",
+    "summary": "Update a document template"
+   }
+  },
+  "/document-templates/{templateId}/clone": {
+   "post": {
+    "operationId": "billing_post_document_templates_templateId_clone",
+    "summary": "Clone a document template"
+   }
+  },
+  "/document-templates/{templateId}/set-default": {
+   "post": {
+    "operationId": "billing_post_document_templates_templateId_set_default",
+    "summary": "Set the default document template"
+   }
+  },
+  "/document-templates/{templateId}/versions": {
+   "get": {
+    "operationId": "billing_get_document_templates_templateId_versions",
+    "summary": "List template versions"
+   }
+  },
+  "/document-templates/{templateId}/versions/{versionId}": {
+   "get": {
+    "operationId": "billing_get_document_templates_templateId_versions_versionId",
+    "summary": "Retrieve template version"
+   }
+  },
+  "/document-templates/{templateId}/versions/{versionId}/restore": {
+   "post": {
+    "operationId": "billing_post_document_templates_templateId_versions_versionId_restore",
+    "summary": "Restore template version"
+   }
+  },
+  "/documents/draft-seller-address": {
+   "post": {
+    "operationId": "billing_post_documents_draft_seller_address",
+    "summary": "Apply or preserve seller address on open draft documents"
+   }
+  },
+  "/documents/email-preview": {
+   "post": {
+    "operationId": "billing_post_documents_email_preview",
+    "summary": "Preview a document email with the organization branding"
+   }
+  },
+  "/documents/expense/{resourceId}/pdf": {
+   "get": {
+    "operationId": "billing_get_documents_expense_resourceId_pdf",
+    "summary": "Download an expense voucher PDF"
+   }
+  },
+  "/documents/expense/{resourceId}/presentation": {
+   "get": {
+    "operationId": "billing_get_documents_expense_resourceId_presentation",
+    "summary": "Retrieve an expense voucher presentation"
+   }
+  },
+  "/documents/pdf/batch": {
+   "post": {
+    "operationId": "billing_post_documents_pdf_batch",
+    "summary": "Download up to 25 documents as one PDF or a ZIP"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/pdf": {
+   "get": {
+    "operationId": "billing_get_documents_documentType_resourceId_pdf",
+    "summary": "Download a document as PDF"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/presentation": {
+   "get": {
+    "operationId": "billing_get_documents_documentType_resourceId_presentation",
+    "summary": "Retrieve a document presentation"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/reissue": {
+   "post": {
+    "operationId": "billing_post_documents_documentType_resourceId_reissue",
+    "summary": "Reissue a document"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/share-links": {
+   "get": {
+    "operationId": "billing_get_documents_documentType_resourceId_share_links",
+    "summary": "List customer document links"
+   },
+   "post": {
+    "operationId": "billing_post_documents_documentType_resourceId_share_links",
+    "summary": "Create a customer document link"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/share-links/{id}": {
+   "delete": {
+    "operationId": "billing_delete_documents_documentType_resourceId_share_links_id",
+    "summary": "Revoke a customer document link"
+   }
+  },
+  "/documents/{documentType}/{resourceId}/timeline": {
+   "get": {
+    "operationId": "billing_get_documents_documentType_resourceId_timeline",
+    "summary": "Retrieve a document timeline"
+   }
+  },
+  "/exchange-rates": {
+   "delete": {
+    "operationId": "billing_delete_exchange_rates",
+    "summary": "Delete a manual exchange rate"
+   },
+   "get": {
+    "operationId": "billing_get_exchange_rates",
+    "summary": "List recent exchange rates"
+   },
+   "patch": {
+    "operationId": "billing_patch_exchange_rates",
+    "summary": "Update a manual exchange rate"
+   },
+   "post": {
+    "operationId": "billing_post_exchange_rates",
+    "summary": "Create a manual exchange rate"
+   }
+  },
+  "/exchange-rates/lookup": {
+   "get": {
+    "operationId": "billing_get_exchange_rates_lookup",
+    "summary": "Find the exchange rate on a date"
+   }
+  },
+  "/expense-categories": {
+   "get": {
+    "operationId": "billing-billing_get_expense-categories",
+    "summary": "List expense categories"
+   },
+   "post": {
+    "operationId": "billing-billing_post_expense-categories",
+    "summary": "Create an expense category"
+   }
+  },
+  "/expense-categories/{categoryId}": {
+   "get": {
+    "operationId": "billing-billing_get_expense-categories_categoryId",
+    "summary": "Retrieve an expense category"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_expense-categories_categoryId",
+    "summary": "Update an expense category"
+   }
+  },
+  "/expense-categories/{categoryId}/activate": {
+   "post": {
+    "operationId": "billing-billing_post_expense-categories_categoryId_activate",
+    "summary": "Activate an expense category"
+   }
+  },
+  "/expense-categories/{categoryId}/deactivate": {
+   "post": {
+    "operationId": "billing-billing_post_expense-categories_categoryId_deactivate",
+    "summary": "Deactivate an expense category"
+   }
+  },
+  "/expenses": {
+   "get": {
+    "operationId": "billing-billing_get_expenses",
+    "summary": "List expenses"
+   },
+   "post": {
+    "operationId": "billing-billing_post_expenses",
+    "summary": "Create a draft expense"
+   }
+  },
+  "/expenses/{expenseId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_expenses_expenseId",
+    "summary": "Delete a draft expense"
+   },
+   "get": {
+    "operationId": "billing-billing_get_expenses_expenseId",
+    "summary": "Retrieve an expense"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_expenses_expenseId",
+    "summary": "Update a draft expense"
+   }
+  },
+  "/expenses/{expenseId}/activity": {
+   "get": {
+    "operationId": "billing-billing_get_expenses_expenseId_activity",
+    "summary": "List expense activity"
+   }
+  },
+  "/expenses/{expenseId}/attachments": {
+   "post": {
+    "operationId": "billing-billing_post_expenses_expenseId_attachments",
+    "summary": "Attach a file to an expense"
+   }
+  },
+  "/expenses/{expenseId}/attachments/{attachmentId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_expenses_expenseId_attachments_attachmentId",
+    "summary": "Remove an expense attachment"
+   }
+  },
+  "/expenses/{expenseId}/duplicate": {
+   "post": {
+    "operationId": "billing-billing_post_expenses_expenseId_duplicate",
+    "summary": "Duplicate an expense"
+   }
+  },
+  "/expenses/{expenseId}/journal": {
+   "get": {
+    "operationId": "billing-billing_get_expenses_expenseId_journal",
+    "summary": "Retrieve the journal entry for an expense"
+   }
+  },
+  "/expenses/{expenseId}/post": {
+   "post": {
+    "operationId": "billing-billing_post_expenses_expenseId_post",
+    "summary": "Post a draft expense to the ledger"
+   }
+  },
+  "/expenses/{expenseId}/void": {
+   "post": {
+    "operationId": "billing-billing_post_expenses_expenseId_void",
+    "summary": "Void a posted expense"
+   }
+  },
+  "/export-field-templates": {
+   "get": {
+    "operationId": "billing_get_export_field_templates",
+    "summary": "List saved export layout templates for a module"
+   },
+   "post": {
+    "operationId": "billing_post_export_field_templates",
+    "summary": "Create a saved export layout template"
+   }
+  },
+  "/export-field-templates/{id}": {
+   "delete": {
+    "operationId": "billing_delete_export_field_templates_id",
+    "summary": "Delete a saved export layout template"
+   },
+   "patch": {
+    "operationId": "billing_patch_export_field_templates_id",
+    "summary": "Update a saved export layout template"
+   }
+  },
+  "/exports/{module}": {
+   "post": {
+    "operationId": "billing_post_exports_module",
+    "summary": "Export module records as CSV, XLSX, or password-protected archive"
+   }
+  },
+  "/import-mapping-templates": {
+   "get": {
+    "operationId": "billing_get_import_mapping_templates",
+    "summary": "List saved import mapping templates for a module"
+   },
+   "post": {
+    "operationId": "billing_post_import_mapping_templates",
+    "summary": "Create a saved import mapping template"
+   }
+  },
+  "/import-mapping-templates/{id}": {
+   "delete": {
+    "operationId": "billing_delete_import_mapping_templates_id",
+    "summary": "Delete a saved import mapping template"
+   },
+   "patch": {
+    "operationId": "billing_patch_import_mapping_templates_id",
+    "summary": "Update a saved import mapping template"
+   }
+  },
+  "/insights/aggregate": {
+   "post": {
+    "operationId": "billing_post_insights_aggregate",
+    "summary": "Run a custom dashboard insight"
+   }
+  },
+  "/insights/sources": {
+   "get": {
+    "operationId": "billing_get_insights_sources",
+    "summary": "List the sources custom insights can read"
+   }
+  },
+  "/integrations/organizations/{organizationId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId",
+    "summary": "Retrieve an organization Billing workspace"
+   }
+  },
+  "/integrations/organizations/{organizationId}/bank-accounts": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_bank_accounts",
+    "summary": "List shared deposit accounts"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects",
+    "summary": "List billing projects (service)"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects",
+    "summary": "Create a billing project (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/general": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects_general",
+    "summary": "Get or create a customer's general project (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId",
+    "summary": "Delete a billing project (service)"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId",
+    "summary": "Retrieve a billing project (service)"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId",
+    "summary": "Update a billing project (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/charges/invoice": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_charges_invoice",
+    "summary": "Invoice fixed amounts"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/fixed-items": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_fixed_items",
+    "summary": "List fixed items and their charges (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/members": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_members",
+    "summary": "List project members (service)"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_members",
+    "summary": "Create project members (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/members/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_members_childId",
+    "summary": "Delete project members (service)"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_members_childId",
+    "summary": "Update project members (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/profitability": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_profitability",
+    "summary": "Read project profitability (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_rates",
+    "summary": "List project rates (service)"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_rates",
+    "summary": "Create project rates (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/rates/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_rates_childId",
+    "summary": "Delete project rates (service)"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_rates_childId",
+    "summary": "Update project rates (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_tasks",
+    "summary": "List project tasks (service)"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_tasks",
+    "summary": "Create project tasks (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_tasks_childId",
+    "summary": "Delete project tasks (service)"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_tasks_childId",
+    "summary": "Update project tasks (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/branding": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_branding",
+    "summary": "Retrieve organization branding"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_branding",
+    "summary": "Update organization branding"
+   }
+  },
+  "/integrations/organizations/{organizationId}/credit-notes/{creditNoteId}/email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_credit_notes_creditNoteId_email",
+    "summary": "Prepare a credit note email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_credit_notes_creditNoteId_email",
+    "summary": "Send a credit note by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/credit-notes/{creditNoteId}/email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_credit_notes_creditNoteId_email_test",
+    "summary": "Send a credit note email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/currencies": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_currencies",
+    "summary": "List organization Billing currencies"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_currencies",
+    "summary": "Set an organization Billing default currency"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_currencies",
+    "summary": "Enable an organization Billing currency"
+   }
+  },
+  "/integrations/organizations/{organizationId}/currencies/{code}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_currencies_code",
+    "summary": "Disable an organization Billing currency"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_currencies_code",
+    "summary": "Update an organization Billing currency"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers",
+    "summary": "List organization Billing customers"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers",
+    "summary": "Create an organization Billing customer"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/export.csv": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_export_csv",
+    "summary": "Export organization Billing customers as CSV"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/import": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers_import",
+    "summary": "Import organization Billing customers"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/neighbours": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_neighbours",
+    "summary": "Find adjacent customers in the current collection"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/view-counts": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_view_counts",
+    "summary": "Count organization customers per view"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/view-fields": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_view_fields",
+    "summary": "List organization customer view fields"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_customers_customerId",
+    "summary": "Delete an organization Billing customer"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId",
+    "summary": "Retrieve an organization Billing customer"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_customers_customerId",
+    "summary": "Update an organization Billing customer"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/document-templates": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_document_templates",
+    "summary": "List customer document templates"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/document-templates/{documentType}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_customers_customerId_document_templates_documentType",
+    "summary": "Clear customer document template"
+   },
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_customers_customerId_document_templates_documentType",
+    "summary": "Set customer document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/email-history": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_email_history",
+    "summary": "Retrieve a customer's document email history"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/link": {
+   "post": {
+    "operationId": "billing-integration_post_customers_customerId_link",
+    "summary": "Link an organization Billing customer to a Core identity"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/opening-balance": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers_customerId_opening_balance",
+    "summary": "Record a dated organization customer opening balance"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/statement-email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_statement_email",
+    "summary": "Prepare a customer statement email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers_customerId_statement_email",
+    "summary": "Send a customer statement by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/statement-email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers_customerId_statement_email_test",
+    "summary": "Send a customer statement email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/statement/pdf": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_statement_pdf",
+    "summary": "Download a live customer statement PDF"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/statement/presentation": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_statement_presentation",
+    "summary": "Retrieve a live customer statement presentation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_customers_customerId_unbilled_work",
+    "summary": "List a customer's unbilled work (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work/invoice": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_customers_customerId_unbilled_work_invoice",
+    "summary": "Invoice a customer's unbilled work (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-snapshots": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_snapshots",
+    "summary": "List document snapshots"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-snapshots/{snapshotId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_snapshots_snapshotId",
+    "summary": "Retrieve document snapshot"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-template-selections/{documentType}/{resourceId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_document_template_selections_documentType_resourceId",
+    "summary": "Clear document template selection"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_template_selections_documentType_resourceId",
+    "summary": "Retrieve document template selection"
+   },
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_document_template_selections_documentType_resourceId",
+    "summary": "Set document template selection"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_templates",
+    "summary": "List organization document templates"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_document_templates",
+    "summary": "Create an organization document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/resolved": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_templates_resolved",
+    "summary": "Resolve an organization document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_document_templates_templateId",
+    "summary": "Delete an organization document template"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_templates_templateId",
+    "summary": "Retrieve an organization document template"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_document_templates_templateId",
+    "summary": "Update an organization document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}/clone": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_document_templates_templateId_clone",
+    "summary": "Clone a document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}/set-default": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_document_templates_templateId_set_default",
+    "summary": "Set an organization default document template"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}/versions": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_templates_templateId_versions",
+    "summary": "List template versions"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}/versions/{versionId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_document_templates_templateId_versions_versionId",
+    "summary": "Retrieve template version"
+   }
+  },
+  "/integrations/organizations/{organizationId}/document-templates/{templateId}/versions/{versionId}/restore": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_document_templates_templateId_versions_versionId_restore",
+    "summary": "Restore template version"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/draft-seller-address": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_documents_draft_seller_address",
+    "summary": "Apply or preserve seller address on open draft documents"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/email-preview": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_documents_email_preview",
+    "summary": "Preview a document email with the organization branding"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/pdf/batch": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_documents_pdf_batch",
+    "summary": "Download up to 25 documents as one PDF or a ZIP"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/pdf": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_pdf",
+    "summary": "Download a document as PDF"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/presentation": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_presentation",
+    "summary": "Retrieve a document presentation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/reissue": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_documents_documentType_resourceId_reissue",
+    "summary": "Reissue a document"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_share_links",
+    "summary": "List customer document links"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_documents_documentType_resourceId_share_links",
+    "summary": "Create a customer document link"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/share-links/{id}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_documents_documentType_resourceId_share_links_id",
+    "summary": "Revoke a customer document link"
+   }
+  },
+  "/integrations/organizations/{organizationId}/documents/{documentType}/{resourceId}/timeline": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_documents_documentType_resourceId_timeline",
+    "summary": "Retrieve a document timeline"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices",
+    "summary": "List organization Billing invoices"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices",
+    "summary": "Create an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/bulk/mark-sent": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_bulk_mark_sent",
+    "summary": "Mark up to 50 invoices as sent"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/bulk/send": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_bulk_send",
+    "summary": "Send up to 50 invoices by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/view-counts": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_view_counts",
+    "summary": "Count invoices by view"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/view-fields": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_view_fields",
+    "summary": "List view fields for invoices"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId",
+    "summary": "Retrieve an organization Billing invoice"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_invoices_invoiceId",
+    "summary": "Update an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/apply-credits": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_apply_credits",
+    "summary": "Apply available customer credits to an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/clone": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_clone",
+    "summary": "Clone an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_email",
+    "summary": "Prepare an invoice email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_email",
+    "summary": "Send an invoice by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_email_test",
+    "summary": "Send an invoice email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/finalize": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_finalize",
+    "summary": "Finalize an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/make-recurring": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_make_recurring",
+    "summary": "Create a Recurring Invoice from an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/mark-sent": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_mark_sent",
+    "summary": "Mark an invoice as sent without emailing it"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminder-email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_reminder_email",
+    "summary": "Prepare a payment reminder email for an invoice"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_reminder_email",
+    "summary": "Send a payment reminder for an invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminders": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_reminders",
+    "summary": "Retrieve an invoice's planned and sent reminders"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminders/pause-until": {
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_invoices_invoiceId_reminders_pause_until",
+    "summary": "Send no automatic reminder for an invoice before a date"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminders/resume": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_reminders_resume",
+    "summary": "Resume automatic reminders for an invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/reminders/stop": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_reminders_stop",
+    "summary": "Stop automatic reminders for an invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/scheduled-send": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send",
+    "summary": "Cancel an invoice email schedule"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send",
+    "summary": "Retrieve an invoice email schedule"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_scheduled_send",
+    "summary": "Schedule an invoice email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/send": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_send",
+    "summary": "Record an organization Billing invoice send"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/time": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_invoices_invoiceId_time",
+    "summary": "Remove time from a draft invoice (service)"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_invoices_invoiceId_time",
+    "summary": "List the time on an invoice (service)"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_time",
+    "summary": "Add time to a draft invoice (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/void": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_void",
+    "summary": "Void an organization Billing invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/invoices/{invoiceId}/write-off": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_invoices_invoiceId_write_off",
+    "summary": "Write off an organization Billing invoice balance"
+   }
+  },
+  "/integrations/organizations/{organizationId}/item-preferences": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_item_preferences",
+    "summary": "Retrieve organization item preferences"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_item_preferences",
+    "summary": "Update organization item preferences"
+   }
+  },
+  "/integrations/organizations/{organizationId}/item-units": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_item_units",
+    "summary": "List organization item units"
+   }
+  },
+  "/integrations/organizations/{organizationId}/item-variants": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_item_variants",
+    "summary": "Search organization Billing item variants"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items",
+    "summary": "List organization Billing items"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items",
+    "summary": "Create an organization Billing item"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/view-counts": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_view_counts",
+    "summary": "Count integration items per view"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/view-fields": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_view_fields",
+    "summary": "List integration item view fields"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_items_itemId",
+    "summary": "Delete an organization Billing item"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId",
+    "summary": "Retrieve an organization Billing item"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_items_itemId",
+    "summary": "Update an organization Billing item"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/clone": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_clone",
+    "summary": "Clone an organization Billing item"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/identifiers": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_identifiers",
+    "summary": "List item identifiers"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_identifiers",
+    "summary": "Create an item identifier"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_items_itemId_identifiers_identifierId",
+    "summary": "Delete an item identifier"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_identifiers_identifierId",
+    "summary": "Retrieve an item identifier"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_items_itemId_identifiers_identifierId",
+    "summary": "Update an item identifier"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/media": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_media",
+    "summary": "List organization Billing item media"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_media",
+    "summary": "Attach organization Billing item media"
+   },
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_items_itemId_media",
+    "summary": "Reorder organization Billing item media"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/media/{fileId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_items_itemId_media_fileId",
+    "summary": "Detach organization Billing item media"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/sales-summary": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_sales_summary",
+    "summary": "Retrieve the sales summary for one organization item"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/stock-adjustments": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_stock_adjustments",
+    "summary": "Adjust organization Billing item stock"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/stock-levels": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_stock_levels",
+    "summary": "List item stock levels"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/stock-levels/{locationId}": {
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_items_itemId_stock_levels_locationId",
+    "summary": "Set organization Billing item stock level"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/stock-movements": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_stock_movements",
+    "summary": "List item stock movements"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_variants",
+    "summary": "List organization Billing item variants"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/generate": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_variants_generate",
+    "summary": "Generate organization Billing item variants"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId",
+    "summary": "Retrieve organization Billing item variant"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_items_itemId_variants_variantId",
+    "summary": "Update organization Billing item variant"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers",
+    "summary": "List variant identifiers"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers",
+    "summary": "Create variant identifier"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/identifiers/{identifierId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers_identifierId",
+    "summary": "Delete variant identifier"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers_identifierId",
+    "summary": "Retrieve variant identifier"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_items_itemId_variants_variantId_identifiers_identifierId",
+    "summary": "Update variant identifier"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/media": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_items_itemId_variants_variantId_media",
+    "summary": "List organization Billing item variant media"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_variants_variantId_media",
+    "summary": "Attach organization Billing item variant media"
+   },
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_items_itemId_variants_variantId_media",
+    "summary": "Reorder organization Billing item variant media"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/media/{fileId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_items_itemId_variants_variantId_media_fileId",
+    "summary": "Detach organization Billing item variant media"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/stock-adjustments": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_items_itemId_variants_variantId_stock_adjustments",
+    "summary": "Adjust organization Billing item variant stock"
+   }
+  },
+  "/integrations/organizations/{organizationId}/items/{itemId}/variants/{variantId}/stock-levels/{locationId}": {
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_items_itemId_variants_variantId_stock_levels_locationId",
+    "summary": "Set organization Billing item variant stock level"
+   }
+  },
+  "/integrations/organizations/{organizationId}/modules": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_modules",
+    "summary": "List effective Billing module states"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payment-modes": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_payment_modes",
+    "summary": "List organization Billing payment modes"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_payment_modes",
+    "summary": "Create an organization Billing payment mode"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payment-modes/{modeId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_payment_modes_modeId",
+    "summary": "Delete an organization Billing payment mode"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_payment_modes_modeId",
+    "summary": "Retrieve an organization Billing payment mode"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_payment_modes_modeId",
+    "summary": "Update an organization Billing payment mode"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payments": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_payments",
+    "summary": "List organization Billing payments"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_payments",
+    "summary": "Create an organization Billing payment"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payments/{paymentId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_payments_paymentId",
+    "summary": "Cancel an organization Billing payment"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_payments_paymentId",
+    "summary": "Retrieve an organization Billing payment"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_payments_paymentId",
+    "summary": "Update an organization Billing payment"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payments/{paymentId}/apply": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_payments_paymentId_apply",
+    "summary": "Apply an organization Billing payment"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payments/{paymentId}/email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_payments_paymentId_email",
+    "summary": "Prepare a payment receipt email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_payments_paymentId_email",
+    "summary": "Send a payment receipt by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/payments/{paymentId}/email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_payments_paymentId_email_test",
+    "summary": "Send a payment receipt email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/plans": {
+   "get": {
+    "operationId": "billing-billing_get_integrations_organizations_organizationId_plans",
+    "summary": "List organization Billing plans"
+   }
+  },
+  "/integrations/organizations/{organizationId}/price-lists/{priceListId}/entries/export.csv": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_price_lists_priceListId_entries_export_csv",
+    "summary": "Export organization Billing price-list entries as CSV"
+   }
+  },
+  "/integrations/organizations/{organizationId}/price-lists/{priceListId}/entries/import": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_price_lists_priceListId_entries_import",
+    "summary": "Import organization Billing price-list entries from CSV rows"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quote-preferences": {
+   "get": {
+    "operationId": "billing-integration_get_quote_preferences",
+    "summary": "Retrieve organization quote preferences"
+   },
+   "patch": {
+    "operationId": "billing-integration_patch_quote_preferences",
+    "summary": "Update organization quote preferences"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_quotes",
+    "summary": "List organization Billing quotes"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_quotes",
+    "summary": "Create an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/view-counts": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_quotes_view_counts",
+    "summary": "Count quotes by view"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/view-fields": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_quotes_view_fields",
+    "summary": "List view fields for quotes"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_quotes_quoteId",
+    "summary": "Retrieve an organization Billing quote"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_quotes_quoteId",
+    "summary": "Update an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/accept": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_accept",
+    "summary": "Accept an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/cancel": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_cancel",
+    "summary": "Cancel an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/convert-to-invoice": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_convert_to_invoice",
+    "summary": "Create a draft invoice from an organization quote or billing stage"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/convert-to-sales-receipt": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_convert_to_sales_receipt",
+    "summary": "Convert an organization quote to a Sales Receipt"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/decline": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_decline",
+    "summary": "Decline an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_quotes_quoteId_email",
+    "summary": "Prepare a quote email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_quotes_quoteId_email",
+    "summary": "Send a quote by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_quotes_quoteId_email_test",
+    "summary": "Send a quote email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/expire": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_expire",
+    "summary": "Expire an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/mark-sent": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_quotes_quoteId_mark_sent",
+    "summary": "Mark a quote as sent without emailing it"
+   }
+  },
+  "/integrations/organizations/{organizationId}/quotes/{quoteId}/send": {
+   "post": {
+    "operationId": "billing-integration_post_quotes_quoteId_send",
+    "summary": "Send an organization Billing quote"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices": {
+   "get": {
+    "operationId": "billing-integration_get_recurring_invoices",
+    "summary": "List organization Recurring Invoices"
+   },
+   "post": {
+    "operationId": "billing-integration_post_recurring_invoices",
+    "summary": "Create an organization Recurring Invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}": {
+   "delete": {
+    "operationId": "billing-integration_delete_recurring_invoices_recurringInvoiceId",
+    "summary": "Delete an organization Recurring Invoice"
+   },
+   "get": {
+    "operationId": "billing-integration_get_recurring_invoices_recurringInvoiceId",
+    "summary": "Retrieve an organization Recurring Invoice"
+   },
+   "patch": {
+    "operationId": "billing-integration_patch_recurring_invoices_recurringInvoiceId",
+    "summary": "Update an organization Recurring Invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/invoices": {
+   "get": {
+    "operationId": "billing-integration_get_recurring_invoices_recurringInvoiceId_invoices",
+    "summary": "List organization generated invoices"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/pause": {
+   "post": {
+    "operationId": "billing-integration_post_recurring_invoices_recurringInvoiceId_pause",
+    "summary": "Pause an organization Recurring Invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/resume": {
+   "post": {
+    "operationId": "billing-integration_post_recurring_invoices_recurringInvoiceId_resume",
+    "summary": "Resume an organization Recurring Invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/recurring-invoices/{recurringInvoiceId}/stop": {
+   "post": {
+    "operationId": "billing-integration_post_recurring_invoices_recurringInvoiceId_stop",
+    "summary": "Stop an organization Recurring Invoice"
+   }
+  },
+  "/integrations/organizations/{organizationId}/refunds": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_refunds",
+    "summary": "List organization Billing refunds"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_refunds",
+    "summary": "Create an organization Billing refund"
+   }
+  },
+  "/integrations/organizations/{organizationId}/regional-settings": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_regional_settings",
+    "summary": "Retrieve organization regional settings"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_regional_settings",
+    "summary": "Update organization regional settings"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reminder-policy": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reminder_policy",
+    "summary": "Retrieve the automatic payment reminder policy"
+   },
+   "put": {
+    "operationId": "billing_put_integrations_organizations_organizationId_reminder_policy",
+    "summary": "Replace the automatic payment reminder policy"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reminder-policy/preview": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reminder_policy_preview",
+    "summary": "Preview reminder dates for a due date"
+   }
+  },
+  "/integrations/organizations/{organizationId}/report-preferences": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_report_preferences",
+    "summary": "Retrieve organization report preferences"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_report_preferences",
+    "summary": "Update organization report preferences"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/catalog": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reports_catalog",
+    "summary": "List available organization reports"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/pins": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_reports_pins",
+    "summary": "Unpin an organization report"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reports_pins",
+    "summary": "List organization report pins"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_reports_pins",
+    "summary": "Pin an organization report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/sales-summary": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reports_sales_summary",
+    "summary": "Retrieve the organization sales summary report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/saved": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reports_saved",
+    "summary": "List organization saved reports"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_reports_saved",
+    "summary": "Save an organization report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/saved/{id}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_reports_saved_id",
+    "summary": "Delete an organization saved report"
+   },
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_reports_saved_id",
+    "summary": "Retrieve an organization saved report"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_reports_saved_id",
+    "summary": "Update an organization saved report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/saved/{id}/run": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_reports_saved_id_run",
+    "summary": "Run an organization saved report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/reports/{key}/run": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_reports_key_run",
+    "summary": "Run an organization report"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts": {
+   "get": {
+    "operationId": "billing-integration_get_sales_receipts",
+    "summary": "List organization Sales Receipts"
+   },
+   "post": {
+    "operationId": "billing-integration_post_sales_receipts",
+    "summary": "Create an organization Sales Receipt"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/export.csv": {
+   "get": {
+    "operationId": "billing-integration_get_sales_receipt_export_csv",
+    "summary": "Export the sales receipt collection"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/view-counts": {
+   "get": {
+    "operationId": "billing-integration_get_sales_receipt_view_counts",
+    "summary": "Count sales receipts in a view"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/view-fields": {
+   "get": {
+    "operationId": "billing-integration_get_sales_receipt_view_fields",
+    "summary": "List sales receipt view fields"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/{salesReceiptId}": {
+   "get": {
+    "operationId": "billing-integration_get_sales_receipts_salesReceiptId",
+    "summary": "Retrieve an organization Sales Receipt"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/{salesReceiptId}/email": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_sales_receipts_salesReceiptId_email",
+    "summary": "Prepare a sales receipt email"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_sales_receipts_salesReceiptId_email",
+    "summary": "Send a sales receipt by email"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/{salesReceiptId}/email/test": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_sales_receipts_salesReceiptId_email_test",
+    "summary": "Send a sales receipt email test to the acting member"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/{salesReceiptId}/refund": {
+   "post": {
+    "operationId": "billing-integration_post_sales_receipts_salesReceiptId_refund",
+    "summary": "Refund an organization Sales Receipt"
+   }
+  },
+  "/integrations/organizations/{organizationId}/sales-receipts/{salesReceiptId}/void": {
+   "post": {
+    "operationId": "billing-integration_post_sales_receipts_salesReceiptId_void",
+    "summary": "Void an organization Sales Receipt"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-locations": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_stock_locations",
+    "summary": "List stock locations"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_stock_locations",
+    "summary": "Create stock location"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-locations/{locationId}": {
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_stock_locations_locationId",
+    "summary": "Update stock location"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-reservations": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_stock_reservations",
+    "summary": "Create organization Billing stock reservation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/commit": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_commit",
+    "summary": "Commit organization Billing stock reservation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/fulfill": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_fulfill",
+    "summary": "Fulfill organization Billing stock reservation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/stock-reservations/{reservationId}/release": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_stock_reservations_reservationId_release",
+    "summary": "Release organization Billing stock reservation"
+   }
+  },
+  "/integrations/organizations/{organizationId}/subscriptions": {
+   "get": {
+    "operationId": "billing-billing_get_integrations_organizations_organizationId_subscriptions",
+    "summary": "List organization Billing subscriptions"
+   }
+  },
+  "/integrations/organizations/{organizationId}/subscriptions/{subscriptionId}": {
+   "get": {
+    "operationId": "billing-billing_get_integrations_organizations_organizationId_subscriptions_subscriptionId",
+    "summary": "Retrieve an organization subscription"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-authorities": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_tax_authorities",
+    "summary": "List organization tax authorities"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_tax_authorities",
+    "summary": "Create an organization tax authority"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-authorities/{taxAuthorityId}": {
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_tax_authorities_taxAuthorityId",
+    "summary": "Update an organization tax authority"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-exemptions": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_tax_exemptions",
+    "summary": "List organization tax exemptions"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_tax_exemptions",
+    "summary": "Create an organization tax exemption"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-exemptions/{taxExemptionId}": {
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_tax_exemptions_taxExemptionId",
+    "summary": "Update an organization tax exemption"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-groups": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_tax_groups",
+    "summary": "List organization tax groups"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_tax_groups",
+    "summary": "Create an organization tax group"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-groups/{taxGroupId}": {
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_tax_groups_taxGroupId",
+    "summary": "Update an organization tax group"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-rates": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_tax_rates",
+    "summary": "List organization tax rates"
+   },
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_tax_rates",
+    "summary": "Create an organization tax rate"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-rates/{taxRateId}": {
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_tax_rates_taxRateId",
+    "summary": "Update an organization tax rate"
+   }
+  },
+  "/integrations/organizations/{organizationId}/tax-settings": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_tax_settings",
+    "summary": "Retrieve organization tax settings"
+   },
+   "patch": {
+    "operationId": "billing_patch_integrations_organizations_organizationId_tax_settings",
+    "summary": "Update organization tax settings"
+   }
+  },
+  "/integrations/organizations/{organizationId}/time-billings": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_time_billings",
+    "summary": "List time billing facts (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/time-billings/unbilled-summary": {
+   "get": {
+    "operationId": "billing_get_integrations_organizations_organizationId_time_billings_unbilled_summary",
+    "summary": "Summarize unbilled time per project (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/time-billings/upsert": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_time_billings_upsert",
+    "summary": "Upsert a finished Time fact"
+   }
+  },
+  "/integrations/organizations/{organizationId}/time-billings/write-off": {
+   "post": {
+    "operationId": "billing_post_integrations_organizations_organizationId_time_billings_write_off",
+    "summary": "Write off time billings (service)"
+   }
+  },
+  "/integrations/organizations/{organizationId}/time-billings/{timeEntryId}": {
+   "delete": {
+    "operationId": "billing_delete_integrations_organizations_organizationId_time_billings_timeEntryId",
+    "summary": "Delete an unbilled Time fact"
+   }
+  },
+  "/invoice-preferences": {
+   "get": {
+    "operationId": "billing_get_invoice_preferences",
+    "summary": "Retrieve invoice preferences"
+   },
+   "patch": {
+    "operationId": "billing_patch_invoice_preferences",
+    "summary": "Update invoice preferences"
+   }
+  },
+  "/invoice-preferences/assess-late-fees": {
+   "post": {
+    "operationId": "billing_post_invoice_preferences_assess_late_fees",
+    "summary": "Assess late fees"
+   }
+  },
+  "/invoices": {
+   "get": {
+    "operationId": "billing-billing_get_invoices",
+    "summary": "List invoices"
+   },
+   "post": {
+    "operationId": "billing_post_invoices",
+    "summary": "Create an invoice"
+   }
+  },
+  "/invoices/bulk/mark-sent": {
+   "post": {
+    "operationId": "billing_post_invoices_bulk_mark_sent",
+    "summary": "Mark up to 50 invoices as sent"
+   }
+  },
+  "/invoices/bulk/send": {
+   "post": {
+    "operationId": "billing_post_invoices_bulk_send",
+    "summary": "Send up to 50 invoices by email"
+   }
+  },
+  "/invoices/view-counts": {
+   "get": {
+    "operationId": "billing_get_invoices_view_counts",
+    "summary": "Count invoices by view"
+   }
+  },
+  "/invoices/view-fields": {
+   "get": {
+    "operationId": "billing_get_invoices_view_fields",
+    "summary": "List view fields for invoices"
+   }
+  },
+  "/invoices/{invoiceId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_invoices_invoiceId",
+    "summary": "Delete an invoice"
+   },
+   "get": {
+    "operationId": "billing-billing_get_invoices_invoiceId",
+    "summary": "Retrieve an invoice"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_invoices_invoiceId",
+    "summary": "Update an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/apply-credits": {
+   "post": {
+    "operationId": "billing-billing_post_invoices_invoiceId_apply_credits",
+    "summary": "Apply available customer credits to an open invoice"
+   }
+  },
+  "/invoices/{invoiceId}/clone": {
+   "post": {
+    "operationId": "billing-billing_post_invoices_invoiceId_clone",
+    "summary": "Clone an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/email": {
+   "get": {
+    "operationId": "billing_get_invoices_invoiceId_email",
+    "summary": "Prepare an invoice email"
+   },
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_email",
+    "summary": "Send an invoice by email"
+   }
+  },
+  "/invoices/{invoiceId}/email/test": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_email_test",
+    "summary": "Send an invoice email test to the acting member"
+   }
+  },
+  "/invoices/{invoiceId}/expense-lines": {
+   "delete": {
+    "operationId": "billing-billing_delete_invoices_invoiceId_expense_lines",
+    "summary": "Detach billable expense lines from a draft invoice"
+   },
+   "post": {
+    "operationId": "billing-billing_post_invoices_invoiceId_expense_lines",
+    "summary": "Attach billable expense lines to a draft invoice"
+   }
+  },
+  "/invoices/{invoiceId}/finalize": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_finalize",
+    "summary": "Finalize an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/make-recurring": {
+   "post": {
+    "operationId": "billing-billing_post_invoices_invoiceId_make_recurring",
+    "summary": "Create a Recurring Invoice from an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/mark-sent": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_mark_sent",
+    "summary": "Mark an invoice as sent without emailing it"
+   }
+  },
+  "/invoices/{invoiceId}/reminder-email": {
+   "get": {
+    "operationId": "billing_get_invoices_invoiceId_reminder_email",
+    "summary": "Prepare a payment reminder email for an invoice"
+   },
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_reminder_email",
+    "summary": "Send a payment reminder for an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/reminders": {
+   "get": {
+    "operationId": "billing_get_invoices_invoiceId_reminders",
+    "summary": "Retrieve an invoice's planned and sent reminders"
+   }
+  },
+  "/invoices/{invoiceId}/reminders/pause-until": {
+   "put": {
+    "operationId": "billing_put_invoices_invoiceId_reminders_pause_until",
+    "summary": "Send no automatic reminder for an invoice before a date"
+   }
+  },
+  "/invoices/{invoiceId}/reminders/resume": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_reminders_resume",
+    "summary": "Resume automatic reminders for an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/reminders/stop": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_reminders_stop",
+    "summary": "Stop automatic reminders for an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/scheduled-send": {
+   "delete": {
+    "operationId": "billing_delete_invoices_invoiceId_scheduled_send",
+    "summary": "Cancel an invoice email schedule"
+   },
+   "get": {
+    "operationId": "billing_get_invoices_invoiceId_scheduled_send",
+    "summary": "Retrieve an invoice email schedule"
+   },
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_scheduled_send",
+    "summary": "Schedule an invoice email"
+   }
+  },
+  "/invoices/{invoiceId}/send": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_send",
+    "summary": "Record an invoice send"
+   }
+  },
+  "/invoices/{invoiceId}/void": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_void",
+    "summary": "Void an invoice"
+   }
+  },
+  "/invoices/{invoiceId}/write-off": {
+   "post": {
+    "operationId": "billing_post_invoices_invoiceId_write_off",
+    "summary": "Write off an invoice balance"
+   }
+  },
+  "/item-categories": {
+   "get": {
+    "operationId": "billing_get_item_categories",
+    "summary": "List item categories"
+   },
+   "post": {
+    "operationId": "billing_post_item_categories",
+    "summary": "Create item category"
+   }
+  },
+  "/item-categories/{categoryId}": {
+   "delete": {
+    "operationId": "billing_delete_item_categories_categoryId",
+    "summary": "Delete item category"
+   },
+   "get": {
+    "operationId": "billing_get_item_categories_categoryId",
+    "summary": "Retrieve item category"
+   },
+   "patch": {
+    "operationId": "billing_patch_item_categories_categoryId",
+    "summary": "Update or archive item category"
+   }
+  },
+  "/item-preferences": {
+   "get": {
+    "operationId": "billing_get_item_preferences",
+    "summary": "Retrieve item preferences"
+   },
+   "patch": {
+    "operationId": "billing_patch_item_preferences",
+    "summary": "Update item preferences"
+   }
+  },
+  "/item-units": {
+   "get": {
+    "operationId": "billing_get_item_units",
+    "summary": "List item units"
+   },
+   "post": {
+    "operationId": "billing_post_item_units",
+    "summary": "Create item unit"
+   }
+  },
+  "/item-units/{unitId}": {
+   "patch": {
+    "operationId": "billing_patch_item_units_unitId",
+    "summary": "Update or deactivate item unit"
+   }
+  },
+  "/item-variants": {
+   "get": {
+    "operationId": "billing_get_item_variants",
+    "summary": "Search item variants"
+   }
+  },
+  "/items": {
+   "get": {
+    "operationId": "billing-billing_get_items",
+    "summary": "List items"
+   },
+   "post": {
+    "operationId": "billing-billing_post_items",
+    "summary": "Create items"
+   }
+  },
+  "/items/import": {
+   "post": {
+    "operationId": "billing_post_items_import",
+    "summary": "Import items"
+   }
+  },
+  "/items/view-counts": {
+   "get": {
+    "operationId": "billing_get_items_view_counts",
+    "summary": "Count items per view"
+   }
+  },
+  "/items/view-fields": {
+   "get": {
+    "operationId": "billing_get_items_view_fields",
+    "summary": "List item view fields"
+   }
+  },
+  "/items/{itemId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_items_itemId",
+    "summary": "Delete items"
+   },
+   "get": {
+    "operationId": "billing-billing_get_items_itemId",
+    "summary": "Retrieve items"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_items_itemId",
+    "summary": "Update items"
+   }
+  },
+  "/items/{itemId}/clone": {
+   "post": {
+    "operationId": "billing_post_items_itemId_clone",
+    "summary": "Clone item"
+   }
+  },
+  "/items/{itemId}/identifiers": {
+   "get": {
+    "operationId": "billing_get_items_itemId_identifiers",
+    "summary": "List item identifiers"
+   },
+   "post": {
+    "operationId": "billing_post_items_itemId_identifiers",
+    "summary": "Create an item identifier"
+   }
+  },
+  "/items/{itemId}/identifiers/{identifierId}": {
+   "delete": {
+    "operationId": "billing_delete_items_itemId_identifiers_identifierId",
+    "summary": "Delete an item identifier"
+   },
+   "get": {
+    "operationId": "billing_get_items_itemId_identifiers_identifierId",
+    "summary": "Retrieve an item identifier"
+   },
+   "patch": {
+    "operationId": "billing_patch_items_itemId_identifiers_identifierId",
+    "summary": "Update an item identifier"
+   }
+  },
+  "/items/{itemId}/media": {
+   "get": {
+    "operationId": "billing_get_items_itemId_media",
+    "summary": "List item media"
+   },
+   "post": {
+    "operationId": "billing_post_items_itemId_media",
+    "summary": "Attach item media"
+   },
+   "put": {
+    "operationId": "billing_put_items_itemId_media",
+    "summary": "Reorder item media"
+   }
+  },
+  "/items/{itemId}/media/{fileId}": {
+   "delete": {
+    "operationId": "billing_delete_items_itemId_media_fileId",
+    "summary": "Detach item media"
+   }
+  },
+  "/items/{itemId}/price-list-prices": {
+   "get": {
+    "operationId": "billing_get_items_itemId_price_list_prices",
+    "summary": "List price list prices for an item"
+   }
+  },
+  "/items/{itemId}/sales-summary": {
+   "get": {
+    "operationId": "billing_get_items_itemId_sales_summary",
+    "summary": "Retrieve the sales summary for one item"
+   }
+  },
+  "/items/{itemId}/stock-adjustments": {
+   "post": {
+    "operationId": "billing_post_items_itemId_stock_adjustments",
+    "summary": "Adjust item stock"
+   }
+  },
+  "/items/{itemId}/transactions/credit-note": {
+   "get": {
+    "operationId": "billing_get_items_itemId_transactions_credit_note",
+    "summary": "List credit-notes referencing an item"
+   }
+  },
+  "/items/{itemId}/transactions/invoice": {
+   "get": {
+    "operationId": "billing_get_items_itemId_transactions_invoice",
+    "summary": "List invoices referencing an item"
+   }
+  },
+  "/items/{itemId}/transactions/quote": {
+   "get": {
+    "operationId": "billing_get_items_itemId_transactions_quote",
+    "summary": "List quotes referencing an item"
+   }
+  },
+  "/items/{itemId}/transactions/sales-receipt": {
+   "get": {
+    "operationId": "billing_get_items_itemId_transactions_sales_receipt",
+    "summary": "List sales-receipts referencing an item"
+   }
+  },
+  "/items/{itemId}/variants": {
+   "get": {
+    "operationId": "billing_get_items_itemId_variants",
+    "summary": "List item variants"
+   }
+  },
+  "/items/{itemId}/variants/generate": {
+   "post": {
+    "operationId": "billing_post_items_itemId_variants_generate",
+    "summary": "Generate item variants"
+   }
+  },
+  "/items/{itemId}/variants/{variantId}": {
+   "get": {
+    "operationId": "billing_get_items_itemId_variants_variantId",
+    "summary": "Retrieve item variant"
+   },
+   "patch": {
+    "operationId": "billing_patch_items_itemId_variants_variantId",
+    "summary": "Update item variant"
+   }
+  },
+  "/items/{itemId}/variants/{variantId}/media": {
+   "get": {
+    "operationId": "billing_get_items_itemId_variants_variantId_media",
+    "summary": "List item variant media"
+   },
+   "post": {
+    "operationId": "billing_post_items_itemId_variants_variantId_media",
+    "summary": "Attach item variant media"
+   },
+   "put": {
+    "operationId": "billing_put_items_itemId_variants_variantId_media",
+    "summary": "Reorder item variant media"
+   }
+  },
+  "/items/{itemId}/variants/{variantId}/media/{fileId}": {
+   "delete": {
+    "operationId": "billing_delete_items_itemId_variants_variantId_media_fileId",
+    "summary": "Detach item variant media"
+   }
+  },
+  "/items/{itemId}/variants/{variantId}/stock-adjustments": {
+   "post": {
+    "operationId": "billing_post_items_itemId_variants_variantId_stock_adjustments",
+    "summary": "Adjust item variant stock"
+   }
+  },
+  "/members/{userId}": {
+   "patch": {
+    "operationId": "billing_patch_members_userId",
+    "summary": "Update a member Billing grant"
+   }
+  },
+  "/metrics/query": {
+   "post": {
+    "operationId": "billing_post_metrics_query",
+    "summary": "Query finance metrics"
+   }
+  },
+  "/mileage": {
+   "get": {
+    "operationId": "billing-list-mileage",
+    "summary": "List mileage entries"
+   },
+   "post": {
+    "operationId": "billing-create-mileage",
+    "summary": "Create a mileage-backed expense"
+   }
+  },
+  "/mileage-rates": {
+   "get": {
+    "operationId": "billing-list-mileage-rates",
+    "summary": "List mileage rates"
+   },
+   "post": {
+    "operationId": "billing-create-mileage-rate",
+    "summary": "Create an effective-dated mileage rate"
+   }
+  },
+  "/mileage-rates/{rateId}": {
+   "delete": {
+    "operationId": "billing-delete-mileage-rate",
+    "summary": "Delete or deactivate a mileage rate"
+   },
+   "patch": {
+    "operationId": "billing-update-mileage-rate",
+    "summary": "Update a mileage rate"
+   }
+  },
+  "/mileage/{mileageEntryId}": {
+   "delete": {
+    "operationId": "billing-delete-mileage",
+    "summary": "Delete a mileage entry"
+   },
+   "get": {
+    "operationId": "billing-retrieve-mileage",
+    "summary": "Retrieve a mileage entry"
+   },
+   "patch": {
+    "operationId": "billing-update-mileage",
+    "summary": "Update a mileage entry"
+   }
+  },
+  "/modules": {
+   "get": {
+    "operationId": "billing_get_modules",
+    "summary": "List effective Billing module states"
+   }
+  },
+  "/modules/{moduleKey}": {
+   "patch": {
+    "operationId": "billing-billing_patch_modules_moduleKey",
+    "summary": "Update a Billing module state override"
+   }
+  },
+  "/modules/{moduleKey}/preferences": {
+   "get": {
+    "operationId": "billing-billing_get_modules_moduleKey_preferences",
+    "summary": "Retrieve effective module preferences"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_modules_moduleKey_preferences",
+    "summary": "Update module preferences"
+   }
+  },
+  "/organizations/{organizationId}/customers/{customerId}/payment-methods": {
+   "get": {
+    "operationId": "billing_get_organizations_organizationId_customers_customerId_payment_methods",
+    "summary": "List customer payment methods"
+   }
+  },
+  "/organizations/{organizationId}/payment-intents": {
+   "get": {
+    "operationId": "billing_get_organizations_organizationId_payment_intents",
+    "summary": "List payment intents"
+   },
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_intents",
+    "summary": "Create a payment intent"
+   }
+  },
+  "/organizations/{organizationId}/payment-intents/{paymentIntentId}": {
+   "get": {
+    "operationId": "billing_get_organizations_organizationId_payment_intents_paymentIntentId",
+    "summary": "Retrieve a payment intent"
+   }
+  },
+  "/organizations/{organizationId}/payment-intents/{paymentIntentId}/cancel": {
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_cancel",
+    "summary": "Cancel a payment intent"
+   }
+  },
+  "/organizations/{organizationId}/payment-intents/{paymentIntentId}/capture": {
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_capture",
+    "summary": "Capture a payment intent"
+   }
+  },
+  "/organizations/{organizationId}/payment-intents/{paymentIntentId}/confirm": {
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_intents_paymentIntentId_confirm",
+    "summary": "Confirm a payment intent"
+   }
+  },
+  "/organizations/{organizationId}/payment-methods": {
+   "get": {
+    "operationId": "billing_get_organizations_organizationId_payment_methods",
+    "summary": "List payment methods"
+   },
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_methods",
+    "summary": "Create a payment method"
+   }
+  },
+  "/organizations/{organizationId}/payment-methods/{paymentMethodId}": {
+   "delete": {
+    "operationId": "billing_delete_organizations_organizationId_payment_methods_paymentMethodId",
+    "summary": "Detach payment method"
+   },
+   "get": {
+    "operationId": "billing_get_organizations_organizationId_payment_methods_paymentMethodId",
+    "summary": "Retrieve a payment method"
+   },
+   "patch": {
+    "operationId": "billing_patch_organizations_organizationId_payment_methods_paymentMethodId",
+    "summary": "Update a payment method"
+   }
+  },
+  "/organizations/{organizationId}/payment-methods/{paymentMethodId}/default": {
+   "post": {
+    "operationId": "billing_post_organizations_organizationId_payment_methods_paymentMethodId_default",
+    "summary": "Set default payment method"
+   }
+  },
+  "/payment-providers": {
+   "get": {
+    "operationId": "billing-billing_get_payment_providers",
+    "summary": "List supported payment providers"
+   }
+  },
+  "/payment-providers/connections": {
+   "get": {
+    "operationId": "billing-billing_get_payment_providers_connections",
+    "summary": "List workspace payment provider connections"
+   },
+   "post": {
+    "operationId": "billing-billing_post_payment_providers_connections",
+    "summary": "Create a payment provider connection"
+   }
+  },
+  "/payment-providers/connections/{connectionId}": {
+   "patch": {
+    "operationId": "billing-billing_patch_payment_providers_connections_connectionId",
+    "summary": "Update a payment provider connection"
+   }
+  },
+  "/payment-terms": {
+   "get": {
+    "operationId": "billing-billing_get_payment_terms",
+    "summary": "List payment terms"
+   },
+   "post": {
+    "operationId": "billing-billing_post_payment_terms",
+    "summary": "Create a payment term"
+   }
+  },
+  "/payment-terms/{paymentTermId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_payment_terms_paymentTermId",
+    "summary": "Delete a payment term"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_payment_terms_paymentTermId",
+    "summary": "Update a payment term"
+   }
+  },
+  "/payment-terms/{paymentTermId}/set-default": {
+   "post": {
+    "operationId": "billing-billing_post_payment_terms_paymentTermId_set_default",
+    "summary": "Set the default payment term"
+   }
+  },
+  "/payments": {
+   "get": {
+    "operationId": "billing_get_payments",
+    "summary": "List payments"
+   },
+   "post": {
+    "operationId": "billing_post_payments",
+    "summary": "Create a payment"
+   }
+  },
+  "/payments/export.csv": {
+   "get": {
+    "operationId": "billing_get_payments_export_csv",
+    "summary": "Export Payments Received"
+   }
+  },
+  "/payments/modes": {
+   "get": {
+    "operationId": "billing_get_payments_modes",
+    "summary": "List payment modes"
+   },
+   "post": {
+    "operationId": "billing_post_payments_modes",
+    "summary": "Create a payment mode"
+   }
+  },
+  "/payments/modes/{modeId}": {
+   "delete": {
+    "operationId": "billing_delete_payments_modes_modeId",
+    "summary": "Delete a payment mode"
+   },
+   "get": {
+    "operationId": "billing_get_payments_modes_modeId",
+    "summary": "Retrieve a payment mode"
+   },
+   "patch": {
+    "operationId": "billing_patch_payments_modes_modeId",
+    "summary": "Update a payment mode"
+   }
+  },
+  "/payments/view-counts": {
+   "get": {
+    "operationId": "billing_get_payments_view_counts",
+    "summary": "Count payments by view"
+   }
+  },
+  "/payments/view-fields": {
+   "get": {
+    "operationId": "billing_get_payments_view_fields",
+    "summary": "List payment view fields"
+   }
+  },
+  "/payments/{paymentId}": {
+   "delete": {
+    "operationId": "billing_delete_payments_paymentId",
+    "summary": "Cancel a payment"
+   },
+   "get": {
+    "operationId": "billing_get_payments_paymentId",
+    "summary": "Retrieve a payment"
+   },
+   "patch": {
+    "operationId": "billing_patch_payments_paymentId",
+    "summary": "Update a payment"
+   }
+  },
+  "/payments/{paymentId}/apply": {
+   "post": {
+    "operationId": "billing_post_payments_paymentId_apply",
+    "summary": "Apply a payment"
+   }
+  },
+  "/payments/{paymentId}/attachments": {
+   "get": {
+    "operationId": "billing_get_payments_paymentId_attachments",
+    "summary": "List payment attachments"
+   },
+   "post": {
+    "operationId": "billing_post_payments_paymentId_attachments",
+    "summary": "Attach a receipt to a payment"
+   }
+  },
+  "/payments/{paymentId}/attachments/{attachmentId}": {
+   "delete": {
+    "operationId": "billing_delete_payments_paymentId_attachments_attachmentId",
+    "summary": "Remove a payment attachment"
+   }
+  },
+  "/payments/{paymentId}/email": {
+   "get": {
+    "operationId": "billing_get_payments_paymentId_email",
+    "summary": "Prepare a payment receipt email"
+   },
+   "post": {
+    "operationId": "billing_post_payments_paymentId_email",
+    "summary": "Send a payment receipt by email"
+   }
+  },
+  "/payments/{paymentId}/email/test": {
+   "post": {
+    "operationId": "billing_post_payments_paymentId_email_test",
+    "summary": "Send a payment receipt email test to the acting member"
+   }
+  },
+  "/plans": {
+   "get": {
+    "operationId": "billing_get_plans",
+    "summary": "List plans"
+   },
+   "post": {
+    "operationId": "billing_post_plans",
+    "summary": "Create plans"
+   }
+  },
+  "/plans/{planId}": {
+   "delete": {
+    "operationId": "billing_delete_plans_planId",
+    "summary": "Delete plans"
+   },
+   "get": {
+    "operationId": "billing_get_plans_planId",
+    "summary": "Retrieve plans"
+   },
+   "patch": {
+    "operationId": "billing_patch_plans_planId",
+    "summary": "Update plans"
+   }
+  },
+  "/plans/{planId}/clone": {
+   "post": {
+    "operationId": "billing_post_plans_planId_clone",
+    "summary": "Clone a plan"
+   }
+  },
+  "/price-lists": {
+   "get": {
+    "operationId": "billing_get_price_lists",
+    "summary": "List price lists"
+   },
+   "post": {
+    "operationId": "billing_post_price_lists",
+    "summary": "Create price lists"
+   }
+  },
+  "/price-lists/export.csv": {
+   "get": {
+    "operationId": "billing_get_price_lists_export_csv",
+    "summary": "Export price lists"
+   }
+  },
+  "/price-lists/view-counts": {
+   "get": {
+    "operationId": "billing_get_price_lists_view_counts",
+    "summary": "Count price list views"
+   }
+  },
+  "/price-lists/view-fields": {
+   "get": {
+    "operationId": "billing_get_price_lists_view_fields",
+    "summary": "List price list view fields"
+   }
+  },
+  "/price-lists/{priceListId}": {
+   "delete": {
+    "operationId": "billing_delete_price_lists_priceListId",
+    "summary": "Delete price lists"
+   },
+   "get": {
+    "operationId": "billing_get_price_lists_priceListId",
+    "summary": "Retrieve price lists"
+   },
+   "patch": {
+    "operationId": "billing_patch_price_lists_priceListId",
+    "summary": "Update price lists"
+   }
+  },
+  "/price-lists/{priceListId}/entries": {
+   "put": {
+    "operationId": "billing_put_price_lists_priceListId_entries",
+    "summary": "Replace price-list entries"
+   }
+  },
+  "/price-lists/{priceListId}/entries/export.csv": {
+   "get": {
+    "operationId": "billing_get_price_lists_priceListId_entries_export_csv",
+    "summary": "Export price-list entries as CSV"
+   }
+  },
+  "/price-lists/{priceListId}/entries/import": {
+   "post": {
+    "operationId": "billing_post_price_lists_priceListId_entries_import",
+    "summary": "Import price-list entries from CSV rows"
+   }
+  },
+  "/price-lists/{priceListId}/resolve": {
+   "post": {
+    "operationId": "billing_post_price_lists_priceListId_resolve",
+    "summary": "Resolve a price-list amount"
+   }
+  },
+  "/prices": {
+   "get": {
+    "operationId": "billing_get_prices",
+    "summary": "List prices"
+   },
+   "post": {
+    "operationId": "billing_post_prices",
+    "summary": "Create prices"
+   }
+  },
+  "/prices/{priceId}": {
+   "delete": {
+    "operationId": "billing_delete_prices_priceId",
+    "summary": "Delete prices"
+   },
+   "get": {
+    "operationId": "billing_get_prices_priceId",
+    "summary": "Retrieve prices"
+   },
+   "patch": {
+    "operationId": "billing_patch_prices_priceId",
+    "summary": "Update prices"
+   }
+  },
+  "/products": {
+   "get": {
+    "operationId": "billing_get_products",
+    "summary": "List products"
+   },
+   "post": {
+    "operationId": "billing_post_products",
+    "summary": "Create products"
+   }
+  },
+  "/products/{productId}": {
+   "delete": {
+    "operationId": "billing_delete_products_productId",
+    "summary": "Delete products"
+   },
+   "get": {
+    "operationId": "billing_get_products_productId",
+    "summary": "Retrieve products"
+   },
+   "patch": {
+    "operationId": "billing_patch_products_productId",
+    "summary": "Update products"
+   }
+  },
+  "/projects": {
+   "get": {
+    "operationId": "billing_get_projects",
+    "summary": "List billing projects"
+   },
+   "post": {
+    "operationId": "billing_post_projects",
+    "summary": "Create a billing project"
+   }
+  },
+  "/projects/general": {
+   "post": {
+    "operationId": "billing_post_projects_general",
+    "summary": "Get or create a customer's general project"
+   }
+  },
+  "/projects/totals": {
+   "get": {
+    "operationId": "billing_get_projects_totals",
+    "summary": "List tracked time and fixed amounts by project"
+   }
+  },
+  "/projects/{projectId}": {
+   "delete": {
+    "operationId": "billing_delete_projects_projectId",
+    "summary": "Delete a billing project"
+   },
+   "get": {
+    "operationId": "billing_get_projects_projectId",
+    "summary": "Retrieve a billing project"
+   },
+   "patch": {
+    "operationId": "billing_patch_projects_projectId",
+    "summary": "Update a billing project"
+   }
+  },
+  "/projects/{projectId}/fixed-items": {
+   "get": {
+    "operationId": "billing_get_projects_projectId_fixed_items",
+    "summary": "List fixed items and their charges"
+   }
+  },
+  "/projects/{projectId}/members": {
+   "get": {
+    "operationId": "billing_get_projects_projectId_members",
+    "summary": "List project members"
+   },
+   "post": {
+    "operationId": "billing_post_projects_projectId_members",
+    "summary": "Create project members"
+   }
+  },
+  "/projects/{projectId}/members/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_projects_projectId_members_childId",
+    "summary": "Delete project members"
+   },
+   "patch": {
+    "operationId": "billing_patch_projects_projectId_members_childId",
+    "summary": "Update project members"
+   }
+  },
+  "/projects/{projectId}/profitability": {
+   "get": {
+    "operationId": "billing_get_projects_projectId_profitability",
+    "summary": "Read project profitability"
+   }
+  },
+  "/projects/{projectId}/rates": {
+   "get": {
+    "operationId": "billing_get_projects_projectId_rates",
+    "summary": "List project rates"
+   },
+   "post": {
+    "operationId": "billing_post_projects_projectId_rates",
+    "summary": "Create project rates"
+   }
+  },
+  "/projects/{projectId}/rates/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_projects_projectId_rates_childId",
+    "summary": "Delete project rates"
+   },
+   "patch": {
+    "operationId": "billing_patch_projects_projectId_rates_childId",
+    "summary": "Update project rates"
+   }
+  },
+  "/projects/{projectId}/tasks": {
+   "get": {
+    "operationId": "billing_get_projects_projectId_tasks",
+    "summary": "List project tasks"
+   },
+   "post": {
+    "operationId": "billing_post_projects_projectId_tasks",
+    "summary": "Create project tasks"
+   }
+  },
+  "/projects/{projectId}/tasks/{childId}": {
+   "delete": {
+    "operationId": "billing_delete_projects_projectId_tasks_childId",
+    "summary": "Delete project tasks"
+   },
+   "patch": {
+    "operationId": "billing_patch_projects_projectId_tasks_childId",
+    "summary": "Update project tasks"
+   }
+  },
+  "/providers/zoho-books/oauth/callback": {
+   "get": {
+    "operationId": "billing_get_providers_zoho_books_oauth_callback",
+    "summary": "Complete Zoho Books OAuth authorization"
+   }
+  },
+  "/public/documents/{token}/accept": {
+   "post": {
+    "operationId": "billing-public_post_documents_token_accept",
+    "summary": "Accept a shared quote"
+   }
+  },
+  "/public/documents/{token}/decline": {
+   "post": {
+    "operationId": "billing-public_post_documents_token_decline",
+    "summary": "Decline a shared quote"
+   }
+  },
+  "/public/documents/{token}/pdf": {
+   "get": {
+    "operationId": "billing_get_public_documents_token_pdf",
+    "summary": "View a shared document PDF"
+   }
+  },
+  "/public/documents/{token}/presentation": {
+   "get": {
+    "operationId": "billing_get_public_documents_token_presentation",
+    "summary": "View a shared document presentation"
+   }
+  },
+  "/quote-preferences": {
+   "get": {
+    "operationId": "billing-billing_get_quote_preferences",
+    "summary": "Retrieve quote preferences"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_quote_preferences",
+    "summary": "Update quote preferences"
+   }
+  },
+  "/quotes": {
+   "get": {
+    "operationId": "billing-billing_get_quotes",
+    "summary": "List quotes"
+   },
+   "post": {
+    "operationId": "billing-billing_post_quotes",
+    "summary": "Create a draft quote"
+   }
+  },
+  "/quotes/view-counts": {
+   "get": {
+    "operationId": "billing_get_quotes_view_counts",
+    "summary": "Count quotes by view"
+   }
+  },
+  "/quotes/view-fields": {
+   "get": {
+    "operationId": "billing_get_quotes_view_fields",
+    "summary": "List view fields for quotes"
+   }
+  },
+  "/quotes/{quoteId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_quotes_quoteId",
+    "summary": "Delete a draft quote"
+   },
+   "get": {
+    "operationId": "billing-billing_get_quotes_quoteId",
+    "summary": "Retrieve a quote"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_quotes_quoteId",
+    "summary": "Update a quote"
+   }
+  },
+  "/quotes/{quoteId}/accept": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_accept",
+    "summary": "Accept a quote"
+   }
+  },
+  "/quotes/{quoteId}/cancel": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_cancel",
+    "summary": "Cancel a quote"
+   }
+  },
+  "/quotes/{quoteId}/clone": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_clone",
+    "summary": "Clone a quote as a new draft"
+   }
+  },
+  "/quotes/{quoteId}/convert-to-invoice": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_convert_to_invoice",
+    "summary": "Create a draft invoice from an accepted quote or billing stage"
+   }
+  },
+  "/quotes/{quoteId}/convert-to-sales-order": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_convert_to_sales_order",
+    "summary": "Convert an accepted quote to a Sales Order"
+   }
+  },
+  "/quotes/{quoteId}/convert-to-sales-receipt": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_convert_to_sales_receipt",
+    "summary": "Convert an accepted quote to a Sales Receipt"
+   }
+  },
+  "/quotes/{quoteId}/decline": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_decline",
+    "summary": "Decline a quote"
+   }
+  },
+  "/quotes/{quoteId}/email": {
+   "get": {
+    "operationId": "billing_get_quotes_quoteId_email",
+    "summary": "Prepare a quote email"
+   },
+   "post": {
+    "operationId": "billing_post_quotes_quoteId_email",
+    "summary": "Send a quote by email"
+   }
+  },
+  "/quotes/{quoteId}/email/test": {
+   "post": {
+    "operationId": "billing_post_quotes_quoteId_email_test",
+    "summary": "Send a quote email test to the acting member"
+   }
+  },
+  "/quotes/{quoteId}/expire": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_expire",
+    "summary": "Expire a quote whose expiry time has passed"
+   }
+  },
+  "/quotes/{quoteId}/mark-sent": {
+   "post": {
+    "operationId": "billing_post_quotes_quoteId_mark_sent",
+    "summary": "Mark a quote as sent without emailing it"
+   }
+  },
+  "/quotes/{quoteId}/send": {
+   "post": {
+    "operationId": "billing-billing_post_quotes_quoteId_send",
+    "summary": "Mark a quote as sent"
+   }
+  },
+  "/recurring-invoices": {
+   "get": {
+    "operationId": "billing-billing_get_recurring_invoices",
+    "summary": "List Recurring Invoices"
+   },
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices",
+    "summary": "Create a Recurring Invoice"
+   }
+  },
+  "/recurring-invoices/bulk-transition": {
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices_bulk_transition",
+    "summary": "Pause or stop recurring invoice profiles in bulk"
+   }
+  },
+  "/recurring-invoices/export.csv": {
+   "get": {
+    "operationId": "billing_get_recurring_invoices_export_csv",
+    "summary": "Export recurring invoices"
+   }
+  },
+  "/recurring-invoices/view-counts": {
+   "get": {
+    "operationId": "billing_get_recurring_invoices_view_counts",
+    "summary": "Count recurring invoice views"
+   }
+  },
+  "/recurring-invoices/view-fields": {
+   "get": {
+    "operationId": "billing_get_recurring_invoices_view_fields",
+    "summary": "List recurring invoice view fields"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_recurring_invoices_recurringInvoiceId",
+    "summary": "Delete a Recurring Invoice"
+   },
+   "get": {
+    "operationId": "billing-billing_get_recurring_invoices_recurringInvoiceId",
+    "summary": "Retrieve a Recurring Invoice"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_recurring_invoices_recurringInvoiceId",
+    "summary": "Update a Recurring Invoice"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/clone": {
+   "post": {
+    "operationId": "billing-billing_post_recurring-invoices_recurringInvoiceId_clone",
+    "summary": "Clone a recurring invoice profile as paused"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/invoices": {
+   "get": {
+    "operationId": "billing-billing_get_recurring_invoices_recurringInvoiceId_invoices",
+    "summary": "List generated invoices"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/pause": {
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices_recurringInvoiceId_pause",
+    "summary": "Pause a Recurring Invoice"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/restore": {
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices_recurringInvoiceId_restore",
+    "summary": "Restore a Recurring Invoice"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/resume": {
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices_recurringInvoiceId_resume",
+    "summary": "Resume a Recurring Invoice"
+   }
+  },
+  "/recurring-invoices/{recurringInvoiceId}/stop": {
+   "post": {
+    "operationId": "billing-billing_post_recurring_invoices_recurringInvoiceId_stop",
+    "summary": "Stop a Recurring Invoice"
+   }
+  },
+  "/refunds": {
+   "get": {
+    "operationId": "billing_get_refunds",
+    "summary": "List refunds"
+   },
+   "post": {
+    "operationId": "billing_post_refunds",
+    "summary": "Create a refund"
+   }
+  },
+  "/refunds/export.csv": {
+   "get": {
+    "operationId": "billing_get_refunds_export_csv",
+    "summary": "Export refunds"
+   }
+  },
+  "/refunds/view-counts": {
+   "get": {
+    "operationId": "billing_get_refunds_view_counts",
+    "summary": "Count refunds by view"
+   }
+  },
+  "/refunds/view-fields": {
+   "get": {
+    "operationId": "billing_get_refunds_view_fields",
+    "summary": "List refund view fields"
+   }
+  },
+  "/refunds/{refundId}": {
+   "get": {
+    "operationId": "billing_get_refunds_refundId",
+    "summary": "Retrieve a refund"
+   }
+  },
+  "/regional-settings": {
+   "get": {
+    "operationId": "billing_get_regional_settings",
+    "summary": "Retrieve organization regional settings"
+   },
+   "patch": {
+    "operationId": "billing_patch_regional_settings",
+    "summary": "Update organization regional settings"
+   }
+  },
+  "/reminder-policy": {
+   "get": {
+    "operationId": "billing_get_reminder_policy",
+    "summary": "Retrieve the automatic payment reminder policy"
+   },
+   "put": {
+    "operationId": "billing_put_reminder_policy",
+    "summary": "Replace the automatic payment reminder policy"
+   }
+  },
+  "/reminder-policy/preview": {
+   "get": {
+    "operationId": "billing_get_reminder_policy_preview",
+    "summary": "Preview reminder dates for a due date"
+   }
+  },
+  "/report-preferences": {
+   "get": {
+    "operationId": "billing_get_report_preferences",
+    "summary": "Retrieve report preferences"
+   },
+   "patch": {
+    "operationId": "billing_patch_report_preferences",
+    "summary": "Update report preferences"
+   }
+  },
+  "/reports/catalog": {
+   "get": {
+    "operationId": "billing_get_reports_catalog",
+    "summary": "List available reports"
+   }
+  },
+  "/reports/pins": {
+   "delete": {
+    "operationId": "billing_delete_reports_pins",
+    "summary": "Unpin a report"
+   },
+   "get": {
+    "operationId": "billing_get_reports_pins",
+    "summary": "List report pins"
+   },
+   "post": {
+    "operationId": "billing_post_reports_pins",
+    "summary": "Pin a report"
+   }
+  },
+  "/reports/sales-summary": {
+   "get": {
+    "operationId": "billing_get_reports_sales_summary",
+    "summary": "Retrieve the sales summary report"
+   }
+  },
+  "/reports/saved": {
+   "get": {
+    "operationId": "billing_get_reports_saved",
+    "summary": "List saved reports"
+   },
+   "post": {
+    "operationId": "billing_post_reports_saved",
+    "summary": "Save a report"
+   }
+  },
+  "/reports/saved/{id}": {
+   "delete": {
+    "operationId": "billing_delete_reports_saved_id",
+    "summary": "Delete a saved report"
+   },
+   "get": {
+    "operationId": "billing_get_reports_saved_id",
+    "summary": "Retrieve a saved report"
+   },
+   "patch": {
+    "operationId": "billing_patch_reports_saved_id",
+    "summary": "Update a saved report"
+   }
+  },
+  "/reports/saved/{id}/run": {
+   "post": {
+    "operationId": "billing_post_reports_saved_id_run",
+    "summary": "Run a saved report"
+   }
+  },
+  "/reports/{key}/run": {
+   "post": {
+    "operationId": "billing_post_reports_key_run",
+    "summary": "Run a report"
+   }
+  },
+  "/roles": {
+   "get": {
+    "operationId": "billing_get_roles",
+    "summary": "List Billing roles"
+   },
+   "post": {
+    "operationId": "billing_post_roles",
+    "summary": "Create a custom Billing role"
+   }
+  },
+  "/roles/{roleId}": {
+   "delete": {
+    "operationId": "billing_delete_roles_roleId",
+    "summary": "Delete a custom Billing role"
+   },
+   "get": {
+    "operationId": "billing_get_roles_roleId",
+    "summary": "Retrieve a Billing role"
+   },
+   "patch": {
+    "operationId": "billing_patch_roles_roleId",
+    "summary": "Update a custom Billing role"
+   }
+  },
+  "/sales-orders": {
+   "get": {
+    "operationId": "billing-billing_get_sales_orders",
+    "summary": "List Sales Orders"
+   },
+   "post": {
+    "operationId": "billing-billing_post_sales_orders",
+    "summary": "Create a Sales Order"
+   }
+  },
+  "/sales-orders/{salesOrderId}": {
+   "get": {
+    "operationId": "billing-billing_get_sales_orders_salesOrderId",
+    "summary": "Retrieve a Sales Order"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_sales_orders_salesOrderId",
+    "summary": "Update a draft Sales Order"
+   }
+  },
+  "/sales-orders/{salesOrderId}/cancel": {
+   "post": {
+    "operationId": "billing-billing_post_sales_orders_salesOrderId_cancel",
+    "summary": "Cancel a Sales Order"
+   }
+  },
+  "/sales-orders/{salesOrderId}/complete": {
+   "post": {
+    "operationId": "billing-billing_post_sales_orders_salesOrderId_complete",
+    "summary": "Complete a Sales Order"
+   }
+  },
+  "/sales-orders/{salesOrderId}/confirm": {
+   "post": {
+    "operationId": "billing-billing_post_sales_orders_salesOrderId_confirm",
+    "summary": "Confirm a Sales Order"
+   }
+  },
+  "/sales-orders/{salesOrderId}/convert-to-invoice": {
+   "post": {
+    "operationId": "billing-billing_post_sales_orders_salesOrderId_convert_to_invoice",
+    "summary": "Convert a confirmed Sales Order to an invoice"
+   }
+  },
+  "/sales-receipts": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipts",
+    "summary": "List Sales Receipts"
+   },
+   "post": {
+    "operationId": "billing-billing_post_sales_receipts",
+    "summary": "Create a Sales Receipt"
+   }
+  },
+  "/sales-receipts/export.csv": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipt_export_csv",
+    "summary": "Export the sales receipt collection"
+   }
+  },
+  "/sales-receipts/view-counts": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipt_view_counts",
+    "summary": "Count sales receipts in a view"
+   }
+  },
+  "/sales-receipts/view-fields": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipt_view_fields",
+    "summary": "List sales receipt view fields"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipts_salesReceiptId",
+    "summary": "Retrieve a Sales Receipt"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}/clone-preview": {
+   "get": {
+    "operationId": "billing-billing_get_sales_receipts_salesReceiptId_clone_preview",
+    "summary": "Prepare an unsaved copy of a Sales Receipt"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}/email": {
+   "get": {
+    "operationId": "billing_get_sales_receipts_salesReceiptId_email",
+    "summary": "Prepare a sales receipt email"
+   },
+   "post": {
+    "operationId": "billing_post_sales_receipts_salesReceiptId_email",
+    "summary": "Send a sales receipt by email"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}/email/test": {
+   "post": {
+    "operationId": "billing_post_sales_receipts_salesReceiptId_email_test",
+    "summary": "Send a sales receipt email test to the acting member"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}/refund": {
+   "post": {
+    "operationId": "billing-billing_post_sales_receipts_salesReceiptId_refund",
+    "summary": "Refund a Sales Receipt"
+   }
+  },
+  "/sales-receipts/{salesReceiptId}/void": {
+   "post": {
+    "operationId": "billing-billing_post_sales_receipts_salesReceiptId_void",
+    "summary": "Void a Sales Receipt"
+   }
+  },
+  "/salespeople": {
+   "get": {
+    "operationId": "billing-billing_get_salespeople",
+    "summary": "List salespeople"
+   },
+   "post": {
+    "operationId": "billing-billing_post_salespeople",
+    "summary": "Create a salesperson"
+   }
+  },
+  "/salespeople/{salespersonId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_salespeople_salespersonId",
+    "summary": "Delete a salesperson"
+   },
+   "get": {
+    "operationId": "billing-billing_get_salespeople_salespersonId",
+    "summary": "Retrieve a salesperson"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_salespeople_salespersonId",
+    "summary": "Update a salesperson"
+   }
+  },
+  "/subscription-preferences": {
+   "get": {
+    "operationId": "billing_get_subscription_preferences",
+    "summary": "Retrieve subscription defaults and automation settings"
+   },
+   "patch": {
+    "operationId": "billing_patch_subscription_preferences",
+    "summary": "Update subscription defaults and automation settings"
+   }
+  },
+  "/subscription-preferences/invoice-modes": {
+   "patch": {
+    "operationId": "billing_patch_subscription_preferences_invoice_modes",
+    "summary": "Bulk update per-subscription invoice modes"
+   }
+  },
+  "/subscription-preferences/notifications": {
+   "get": {
+    "operationId": "billing_get_subscription_preferences_notifications",
+    "summary": "Retrieve which subscription lifecycle emails are sent"
+   },
+   "patch": {
+    "operationId": "billing_patch_subscription_preferences_notifications",
+    "summary": "Turn subscription lifecycle emails on or off and set notice lead times"
+   }
+  },
+  "/subscription-views": {
+   "get": {
+    "operationId": "billing_get_subscription_views",
+    "summary": "List reusable subscription views"
+   },
+   "post": {
+    "operationId": "billing_post_subscription_views",
+    "summary": "Create a reusable subscription view"
+   }
+  },
+  "/subscription-views/{viewId}": {
+   "delete": {
+    "operationId": "billing_delete_subscription_views_viewId",
+    "summary": "Delete a reusable subscription view"
+   },
+   "put": {
+    "operationId": "billing_put_subscription_views_viewId",
+    "summary": "Update a reusable subscription view"
+   }
+  },
+  "/subscriptions": {
+   "get": {
+    "operationId": "billing-billing_get_subscriptions",
+    "summary": "List subscriptions"
+   },
+   "post": {
+    "operationId": "billing_post_subscriptions",
+    "summary": "Create a commercial subscription"
+   }
+  },
+  "/subscriptions/{subscriptionId}": {
+   "delete": {
+    "operationId": "billing_delete_subscriptions_subscriptionId",
+    "summary": "Soft-delete a subscription while retaining financial history"
+   },
+   "get": {
+    "operationId": "billing-billing_get_subscriptions_subscriptionId",
+    "summary": "Retrieve a subscription"
+   }
+  },
+  "/subscriptions/{subscriptionId}/amendments": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_amendments",
+    "summary": "Apply or schedule a subscription composition and terms change"
+   }
+  },
+  "/subscriptions/{subscriptionId}/bill": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_bill",
+    "summary": "Idempotently invoice a due subscription period"
+   }
+  },
+  "/subscriptions/{subscriptionId}/cancel": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_cancel",
+    "summary": "Cancel a subscription now, at renewal, or on a future date"
+   }
+  },
+  "/subscriptions/{subscriptionId}/charges": {
+   "get": {
+    "operationId": "billing_get_subscriptions_subscriptionId_charges",
+    "summary": "List one-time charges for a subscription"
+   },
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_charges",
+    "summary": "Add a one-time subscription charge"
+   }
+  },
+  "/subscriptions/{subscriptionId}/charges/{chargeId}": {
+   "delete": {
+    "operationId": "billing_delete_subscriptions_subscriptionId_charges_chargeId",
+    "summary": "Void an unbilled subscription charge"
+   }
+  },
+  "/subscriptions/{subscriptionId}/discounts": {
+   "get": {
+    "operationId": "billing_get_subscriptions_subscriptionId_discounts",
+    "summary": "List discounts applied to a subscription"
+   },
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_discounts",
+    "summary": "Apply a coupon or manual subscription discount"
+   }
+  },
+  "/subscriptions/{subscriptionId}/discounts/{discountId}": {
+   "delete": {
+    "operationId": "billing_delete_subscriptions_subscriptionId_discounts_discountId",
+    "summary": "End an active subscription discount"
+   }
+  },
+  "/subscriptions/{subscriptionId}/extend": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_extend",
+    "summary": "Extend the remaining subscription term"
+   }
+  },
+  "/subscriptions/{subscriptionId}/pause": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_pause",
+    "summary": "Pause a subscription now or on a future date"
+   }
+  },
+  "/subscriptions/{subscriptionId}/preview-proration": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_preview_proration",
+    "summary": "Preview a mid-period subscription item change"
+   }
+  },
+  "/subscriptions/{subscriptionId}/reactivate": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_reactivate",
+    "summary": "Reactivate a cancellation or create a successor subscription"
+   }
+  },
+  "/subscriptions/{subscriptionId}/resume": {
+   "post": {
+    "operationId": "billing_post_subscriptions_subscriptionId_resume",
+    "summary": "Resume a paused subscription"
+   }
+  },
+  "/subscriptions/{subscriptionId}/upcoming-invoice": {
+   "get": {
+    "operationId": "billing_get_subscriptions_subscriptionId_upcoming_invoice",
+    "summary": "Preview the next subscription invoice"
+   }
+  },
+  "/tax-authorities": {
+   "get": {
+    "operationId": "billing-billing_get_tax_authorities",
+    "summary": "List tax authorities"
+   },
+   "post": {
+    "operationId": "billing-billing_post_tax_authorities",
+    "summary": "Create a tax authority"
+   }
+  },
+  "/tax-authorities/{taxAuthorityId}": {
+   "patch": {
+    "operationId": "billing-billing_patch_tax_authorities_taxAuthorityId",
+    "summary": "Update a tax authority"
+   }
+  },
+  "/tax-exemptions": {
+   "get": {
+    "operationId": "billing-billing_get_tax_exemptions",
+    "summary": "List tax exemptions"
+   },
+   "post": {
+    "operationId": "billing-billing_post_tax_exemptions",
+    "summary": "Create a tax exemption"
+   }
+  },
+  "/tax-exemptions/{taxExemptionId}": {
+   "patch": {
+    "operationId": "billing-billing_patch_tax_exemptions_taxExemptionId",
+    "summary": "Update a tax exemption"
+   }
+  },
+  "/tax-groups": {
+   "get": {
+    "operationId": "billing-billing_get_tax_groups",
+    "summary": "List tax groups"
+   },
+   "post": {
+    "operationId": "billing-billing_post_tax_groups",
+    "summary": "Create a tax group"
+   }
+  },
+  "/tax-groups/{taxGroupId}": {
+   "patch": {
+    "operationId": "billing-billing_patch_tax_groups_taxGroupId",
+    "summary": "Update a tax group"
+   }
+  },
+  "/tax-rates": {
+   "get": {
+    "operationId": "billing-billing_get_tax_rates",
+    "summary": "List tax rates"
+   },
+   "post": {
+    "operationId": "billing-billing_post_tax_rates",
+    "summary": "Create a tax rate"
+   }
+  },
+  "/tax-rates/{taxRateId}": {
+   "patch": {
+    "operationId": "billing-billing_patch_tax_rates_taxRateId",
+    "summary": "Update a tax rate"
+   }
+  },
+  "/tax-settings": {
+   "get": {
+    "operationId": "billing-billing_get_tax_settings",
+    "summary": "Retrieve tax settings"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_tax_settings",
+    "summary": "Update tax settings"
+   }
+  },
+  "/tenants": {
+   "post": {
+    "operationId": "billing-billing_post_tenants",
+    "summary": "Provision a Billing workspace"
+   }
+  },
+  "/time-billings": {
+   "get": {
+    "operationId": "billing_get_time_billings",
+    "summary": "List time billing facts"
+   }
+  },
+  "/time-billings/unbilled-summary": {
+   "get": {
+    "operationId": "billing_get_time_billings_unbilled_summary",
+    "summary": "Summarize unbilled time per project"
+   }
+  },
+  "/time-billings/write-off": {
+   "post": {
+    "operationId": "billing_post_time_billings_write_off",
+    "summary": "Write off time billings"
+   }
+  },
+  "/vehicles": {
+   "get": {
+    "operationId": "billing-list-vehicles",
+    "summary": "List vehicles"
+   },
+   "post": {
+    "operationId": "billing-create-vehicle",
+    "summary": "Create a vehicle"
+   }
+  },
+  "/vehicles/{vehicleId}": {
+   "delete": {
+    "operationId": "billing-delete-vehicle",
+    "summary": "Delete or deactivate a vehicle"
+   },
+   "get": {
+    "operationId": "billing-retrieve-vehicle",
+    "summary": "Retrieve a vehicle"
+   },
+   "patch": {
+    "operationId": "billing-update-vehicle",
+    "summary": "Update a vehicle"
+   }
+  },
+  "/vendors": {
+   "get": {
+    "operationId": "billing-billing_get_vendors",
+    "summary": "List vendors"
+   },
+   "post": {
+    "operationId": "billing-billing_post_vendors",
+    "summary": "Create a vendor"
+   }
+  },
+  "/vendors/{vendorId}": {
+   "delete": {
+    "operationId": "billing-billing_delete_vendors_vendorId",
+    "summary": "Delete a vendor"
+   },
+   "get": {
+    "operationId": "billing-billing_get_vendors_vendorId",
+    "summary": "Retrieve a vendor"
+   },
+   "patch": {
+    "operationId": "billing-billing_patch_vendors_vendorId",
+    "summary": "Update a vendor"
+   }
+  },
+  "/workflow-rules": {
+   "get": {
+    "operationId": "billing_get_workflow_rules",
+    "summary": "List workflow rules"
+   },
+   "post": {
+    "operationId": "billing_post_workflow_rules",
+    "summary": "Create a workflow rule"
+   }
+  },
+  "/workflow-rules/executions": {
+   "get": {
+    "operationId": "billing_get_workflow_rules_executions",
+    "summary": "List recent workflow execution logs"
+   }
+  },
+  "/workflow-rules/{ruleId}": {
+   "delete": {
+    "operationId": "billing_delete_workflow_rules_ruleId",
+    "summary": "Delete a workflow rule"
+   },
+   "get": {
+    "operationId": "billing_get_workflow_rules_ruleId",
+    "summary": "Retrieve a workflow rule"
+   },
+   "patch": {
+    "operationId": "billing_patch_workflow_rules_ruleId",
+    "summary": "Update a workflow rule"
+   }
+  },
+  "/workflow-rules/{ruleId}/executions": {
+   "get": {
+    "operationId": "billing_get_workflow_rules_ruleId_executions",
+    "summary": "List execution logs for a workflow rule"
+   }
+  },
+  "/workflow-rules/{ruleId}/test": {
+   "post": {
+    "operationId": "billing_post_workflow_rules_ruleId_test",
+    "summary": "Dry-run a workflow rule against a sample payload or document"
+   }
+  }
+ }
+}

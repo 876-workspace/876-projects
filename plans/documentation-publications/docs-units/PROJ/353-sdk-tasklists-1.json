@@ -1,0 +1,456 @@
+{
+  "batchId": "docs-proj-sdk-tasklists-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/taskLists",
+      "kind": "sdk-resource",
+      "title": "Task lists",
+      "summary": "The taskLists resource of the 876 Projects SDK, with 10 methods.",
+      "fields": {
+        "name": "taskLists",
+        "package": "@876/projects",
+        "methods": [
+          "taskLists.list",
+          "taskLists.create",
+          "taskLists.retrieve",
+          "taskLists.update",
+          "taskLists.delete",
+          "taskLists.archive",
+          "taskLists.restore",
+          "taskLists.reorder",
+          "taskLists.moveIssues",
+          "taskLists.workBreakdown"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taskLists` is a resource of `@876/projects`. Call its methods on the client as `client.taskLists.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taskLists.list`\n- `taskLists.create`\n- `taskLists.retrieve`\n- `taskLists.update`\n- `taskLists.delete`\n- `taskLists.archive`\n- `taskLists.restore`\n- `taskLists.reorder`\n- `taskLists.moveIssues`\n- `taskLists.workBreakdown`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "taskLists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.list",
+      "kind": "sdk-method",
+      "title": "List task lists",
+      "summary": "List task lists with taskLists.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "TaskListListParams & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.list(organizationId: string, projectId: string, query?: TaskListListParams & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.list(organizationId: string, projectId: string, query?: TaskListListParams & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `TaskListListParams & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.create",
+      "kind": "sdk-method",
+      "title": "Create a task list",
+      "summary": "Create a task list with taskLists.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateTaskListInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.create(organizationId: string, projectId: string, input: CreateTaskListInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.create(organizationId: string, projectId: string, input: CreateTaskListInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateTaskListInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a task list",
+      "summary": "Retrieve a task list with taskLists.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.retrieve(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.update",
+      "kind": "sdk-method",
+      "title": "Update a task list",
+      "summary": "Update a task list with taskLists.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateTaskListInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.update(organizationId: string, id: string, input: UpdateTaskListInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.update(organizationId: string, id: string, input: UpdateTaskListInput, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateTaskListInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.delete",
+      "kind": "sdk-method",
+      "title": "Delete a task list",
+      "summary": "Delete a task list with taskLists.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.delete(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.archive",
+      "kind": "sdk-method",
+      "title": "Archive a task list",
+      "summary": "Archive a task list with taskLists.archive in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.archive",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.archive(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.archive(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "archive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/taskLists.restore",
+      "kind": "sdk-method",
+      "title": "Restore a task list",
+      "summary": "Restore a task list with taskLists.restore in the 876 Projects SDK.",
+      "fields": {
+        "resource": "taskLists",
+        "qualifiedName": "taskLists.restore",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "taskLists.restore(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLists.restore(organizationId: string, id: string, options?: RequestOptions): Promise<Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"task-list\"; id: string; tenantId: string; projectId: string; goalId: string | null; name: string; description: string | null; ownerUserId: string | null; startDate: number | null; targetDate: number | null; position: number; archivedAt: number | null; progress: { total: number; completed: number; }; createdAt: number; updatedAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/task-lists.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "batchId": "docs-bill-sdk-subscriptions-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.cancel",
+      "kind": "sdk-method",
+      "title": "Cancel a subscription",
+      "summary": "Cancel a subscription with subscriptions.cancel in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.cancel",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionCancelParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.cancel(subscriptionId: string, params: SubscriptionCancelParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.cancel(subscriptionId: string, params: SubscriptionCancelParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionCancelParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "cancel"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.reactivate",
+      "kind": "sdk-method",
+      "title": "Reactivate subscriptions",
+      "summary": "Reactivate subscriptions with subscriptions.reactivate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.reactivate",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionReactivateParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.reactivate(subscriptionId: string, params?: SubscriptionReactivateParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.reactivate(subscriptionId: string, params?: SubscriptionReactivateParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionReactivateParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "reactivate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.extend",
+      "kind": "sdk-method",
+      "title": "Extend subscriptions",
+      "summary": "Extend subscriptions with subscriptions.extend in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.extend",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SubscriptionExtendParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.extend(subscriptionId: string, params: SubscriptionExtendParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.extend(subscriptionId: string, params: SubscriptionExtendParams, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `params` | `SubscriptionExtendParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "extend"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/subscriptions.delete",
+      "kind": "sdk-method",
+      "title": "Delete a subscription",
+      "summary": "Delete a subscription with subscriptions.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "subscriptions",
+        "qualifiedName": "subscriptions.delete",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "subscriptions.delete(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>",
+        "returns": {
+          "type": "Result<SubscriptionMutationResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsubscriptions.delete(subscriptionId: string, options?: RequestOptions | undefined): Promise<Result<SubscriptionMutationResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `subscriptionId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<SubscriptionMutationResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/subscriptions.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "batchId": "docs-proj-sdk-externalworkitems-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.del",
+      "kind": "sdk-method",
+      "title": "Del external work items",
+      "summary": "Del external work items with externalWorkItems.del in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.del",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issue",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actorUserId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.del(org: string, issue: string, id: string, actorUserId?: string | undefined): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.del(org: string, issue: string, id: string, actorUserId?: string | undefined): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `issue` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `actorUserId` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "del"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.getConfig",
+      "kind": "sdk-method",
+      "title": "Get config",
+      "summary": "Get config with externalWorkItems.getConfig in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.getConfig",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.getConfig(org: string, project: string): Promise<Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.getConfig(org: string, project: string): Promise<Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "getConfig"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.setConfig",
+      "kind": "sdk-method",
+      "title": "Set config",
+      "summary": "Set config with externalWorkItems.setConfig in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.setConfig",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; primaryRepositoryId: string | null; labelMappings: Record<string, string>; branchFormat?: string | undefined; linkbacksEnabled?: boolean | undefined; cancelClosesPullRequests?: boolean | undefined; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; syncPolicies?: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy?: \"off\" | \"inbound\" | \"two-way\" | undefined; acknowledgedPublicTwoWay?: boolean | undefined; statusMappingEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; }> | undefined; actorUserId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.setConfig(org: string, project: string, input: { publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; primaryRepositoryId: string | null; labelMappings: Record<string, string>; branchFormat?: string | undefined; linkbacksEnabled?: boolean | undefined; cancelClosesPullRequests?: boolean | undefined; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; syncPolicies?: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy?: \"off\" | \"inbound\" | \"two-way\" | undefined; acknowledgedPublicTwoWay?: boolean | undefined; statusMappingEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; }> | undefined; actorUserId?: string | undefined; }): Promise<Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.setConfig(org: string, project: string, input: { publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; primaryRepositoryId: string | null; labelMappings: Record<string, string>; branchFormat?: string | undefined; linkbacksEnabled?: boolean | undefined; cancelClosesPullRequests?: boolean | undefined; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; syncPolicies?: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy?: \"off\" | \"inbound\" | \"two-way\" | undefined; acknowledgedPublicTwoWay?: boolean | undefined; statusMappingEnabled?: boolean | undefined; statusMappings?: Record<string, string> | undefined; }> | undefined; actorUserId?: string | undefined; }): Promise<Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `input` | `{ publicationPolicy: \"disabled\" \\| \"manual\" \\| \"suggest\" \\| \"automatic\"; typeMappings: Record<string, \"Bug\" \\| \"Feature\" \\| \"Task\">; primaryRepositoryId: string \\| null; labelMappings: Record<string, string>; branchFormat?: string \\| undefined; linkbacksEnabled?: boolean \\| undefined; cancelClosesPullRequests?: boolean \\| undefined; allowMergeFromProjects?: boolean \\| undefined; requireVerificationForMerge?: boolean \\| undefined; smartCommitsEnabled?: boolean \\| undefined; teamNewEnabled?: boolean \\| undefined; statusMappings?: Record<string, string> \\| undefined; syncPolicies?: Record<string, \"off\" \\| \"inbound\" \\| \"two-way\" \\| { policy?: \"off\" \\| \"inbound\" \\| \"two-way\" \\| undefined; acknowledgedPublicTwoWay?: boolean \\| undefined; statusMappingEnabled?: boolean \\| undefined; statusMappings?: Record<string, string> \\| undefined; }> \\| undefined; actorUserId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-project-config\"; projectId: string; publicationPolicy: \"disabled\" | \"manual\" | \"suggest\" | \"automatic\"; primaryRepositoryId: string | null; typeMappings: Record<string, \"Bug\" | \"Feature\" | \"Task\">; labelMappings: Record<string, string>; branchFormat: string; linkbacksEnabled: boolean; cancelClosesPullRequests: boolean; syncPolicies: Record<string, \"off\" | \"inbound\" | \"two-way\" | { policy: \"off\" | \"inbound\" | \"two-way\"; acknowledgedPublicTwoWay: boolean; statusMappingEnabled: boolean; statusMappings?: Record<string, string> | undefined; }>; statusMappings: Record<string, string>; allowMergeFromProjects?: boolean | undefined; requireVerificationForMerge?: boolean | undefined; smartCommitsEnabled?: boolean | undefined; teamNewEnabled?: boolean | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "setConfig"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/externalWorkItems.connectRepository",
+      "kind": "sdk-method",
+      "title": "Connect repository",
+      "summary": "Connect repository with externalWorkItems.connectRepository in the 876 Projects SDK.",
+      "fields": {
+        "resource": "externalWorkItems",
+        "qualifiedName": "externalWorkItems.connectRepository",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repository",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ installationId: string; githubRepositoryId: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "externalWorkItems.connectRepository(org: string, repository: string, input: { installationId: string; githubRepositoryId: string; }): Promise<Result<{ object: \"github-repository-connection\"; repositoryId: string; installationId: string; githubRepositoryId: string; fullName: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"github-repository-connection\"; repositoryId: string; installationId: string; githubRepositoryId: string; fullName: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexternalWorkItems.connectRepository(org: string, repository: string, input: { installationId: string; githubRepositoryId: string; }): Promise<Result<{ object: \"github-repository-connection\"; repositoryId: string; installationId: string; githubRepositoryId: string; fullName: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `repository` | `string` | Yes |  |\n| `input` | `{ installationId: string; githubRepositoryId: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"github-repository-connection\"; repositoryId: string; installationId: string; githubRepositoryId: string; fullName: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/external-work-items.ts",
+          "symbol": "connectRepository"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "batchId": "docs-proj-errors-projects-44",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/machine-not-found",
+      "kind": "error",
+      "title": "Machine not found",
+      "summary": "The target machine could not be found.",
+      "fields": {
+        "code": "projects/machine-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "GET /v1/organizations/:organizationId/runs/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands"
+        ],
+        "status": 404,
+        "meaning": "The target machine could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/machine-not-found` · HTTP 404\n\nThe target machine could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `GET /v1/organizations/:organizationId/runs/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/machine-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/machine-offline",
+      "kind": "error",
+      "title": "Machine offline",
+      "summary": "The target machine is offline.",
+      "fields": {
+        "code": "projects/machine-offline",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands"
+        ],
+        "status": 409,
+        "meaning": "The target machine is offline.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/machine-offline` · HTTP 409\n\nThe target machine is offline."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/machine-offline"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/member-exists",
+      "kind": "error",
+      "title": "Member exists",
+      "summary": "That person is already a member of this project.",
+      "fields": {
+        "code": "projects/member-exists",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/members"
+        ],
+        "status": 409,
+        "meaning": "That person is already a member of this project.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/members."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/member-exists` · HTTP 409\n\nThat person is already a member of this project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/members`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/member-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/member-not-found",
+      "kind": "error",
+      "title": "Member not found",
+      "summary": "That person is not a member of this project.",
+      "fields": {
+        "code": "projects/member-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId"
+        ],
+        "status": 404,
+        "meaning": "That person is not a member of this project.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/member-not-found` · HTTP 404\n\nThat person is not a member of this project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/members/:userId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/member-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/milestone-promotion-conflict",
+      "kind": "error",
+      "title": "Milestone promotion conflict",
+      "summary": "The milestone, selected issues or destination changed. Review before continuing.",
+      "fields": {
+        "code": "projects/milestone-promotion-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId"
+        ],
+        "status": 409,
+        "meaning": "The milestone, selected issues or destination changed. Review before continuing.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/milestone-promotion-conflict` · HTTP 409\n\nThe milestone, selected issues or destination changed. Review before continuing."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/milestone-promotion-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/milestone-promotion-team-unavailable",
+      "kind": "error",
+      "title": "Milestone promotion team unavailable",
+      "summary": "The source lead Team cannot keep its existing access settings on a new Project.",
+      "fields": {
+        "code": "projects/milestone-promotion-team-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The source lead Team cannot keep its existing access settings on a new Project.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/milestone-promotion-team-unavailable` · HTTP 409\n\nThe source lead Team cannot keep its existing access settings on a new Project."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/milestone-promotion-team-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/model-guide-applicability-required",
+      "kind": "error",
+      "title": "Model guide applicability required",
+      "summary": "A model guide must name at least one model developer, model family or model in its applicability.",
+      "fields": {
+        "code": "projects/model-guide-applicability-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/guidance-admin",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/releases",
+          "POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions",
+          "PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability"
+        ],
+        "status": 422,
+        "meaning": "A model guide must name at least one model developer, model family or model in its applicability.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/releases.",
+          "Returned by POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions.",
+          "Returned by PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/model-guide-applicability-required` · HTTP 422\n\nA model guide must name at least one model developer, model family or model in its applicability."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/guidance-admin`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/releases`\n- `POST /v1/organizations/:organizationId/guidance-admin/:slug/revisions`\n- `PATCH /v1/organizations/:organizationId/guidance/:guidanceId/applicability`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/model-guide-applicability-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/model-not-allowed",
+      "kind": "error",
+      "title": "Model not allowed",
+      "summary": "{model} is not allowed to work on this project. Allowed: {allowed}.",
+      "fields": {
+        "code": "projects/model-not-allowed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/delegations",
+          "POST /v1/organizations/:organizationId/runs/delivery/delegations"
+        ],
+        "status": 403,
+        "meaning": "{model} is not allowed to work on this project. Allowed: {allowed}.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/delegations.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/delegations."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/model-not-allowed` · HTTP 403\n\n{model} is not allowed to work on this project. Allowed: {allowed}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/delegations`\n- `POST /v1/organizations/:organizationId/runs/delivery/delegations`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/model-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

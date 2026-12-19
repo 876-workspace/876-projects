@@ -1,0 +1,1143 @@
+{
+  "batchId": "docs-bill-api-sales-receipts-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/sales-receipts/view-fields",
+      "kind": "endpoint",
+      "title": "List sales receipt view fields",
+      "summary": "Lists field metadata available for sales receipts views in the integration organization, including accepted value types, options and grouping support where…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/sales-receipts/view-fields",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.sales-receipts.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/sales-receipts/view-fields\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.sales-receipts.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales receipt view fields |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-integration_get_sales_receipt_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/convert-to-sales-receipt",
+      "kind": "endpoint",
+      "title": "Convert an accepted quote to a Sales Receipt",
+      "summary": "Converts an accepted quote directly into a paid Sales Receipt and books immediate payment collection to the chosen payment mode and deposit account.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/convert-to-sales-receipt",
+        "auth": "Requires an authenticated tenant session with `sales-receipts:write` permission and both the `quotes` and `sales-receipts` modules enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the accepted customer quote being converted to a Sales Receipt."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/SalesReceiptQuoteConversionBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceipt"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/convert-to-sales-receipt\n```\n\nWho can call it: Requires an authenticated tenant session with `sales-receipts:write` permission and both the `quotes` and `sales-receipts` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the accepted customer quote being converted to a Sales Receipt. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Workspace-defined custom field values stored on the generated Sales Receipt, keyed by field slug. |\n| `salespersonId` | `string \\| null` | No | Optional salesperson identifier attributed to the converted Sales Receipt. |\n| `receiptAt` | `integer` | No | Business collection date and time in Unix epoch seconds; defaults to now when omitted. |\n| `referenceNumber` | `string \\| null` | No | Optional customer order or external reference number recorded on the Sales Receipt. |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Optional tax calculation mode applied to the converted Sales Receipt. - `EXCLUSIVE`: Taxes are calculated on top of line subtotals. - `INCLUSIVE`: Line unit prices already include applicable taxes. |\n| `notes` | `string \\| null` | No | Optional customer-visible notes printed on the converted Sales Receipt. |\n| `terms` | `string \\| null` | No | Optional receipt terms and refund policy text printed on the Sales Receipt. |\n| `paymentModeId` | `string \\| null` | No | Opaque identifier of the payment mode. If omitted, uses the sales receipt default or the workspace default. |\n| `depositAccountId` | `string` | Yes | Opaque identifier of the deposit bank or cash account receiving the collected funds. |\n| `paymentDate` | `integer` | No | Optional payment receipt timestamp in Unix epoch seconds; defaults to receiptAt when omitted. |\n| `paymentReferenceNumber` | `string \\| null` | No | Optional external bank transfer, cheque, or card terminal reference for the collected payment. |\n| `bankCharges` | `integer \\| string` | No | Optional non-negative bank or processor charges incurred on collection in integer minor units; defaults to 0. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Sales Receipt created from quote |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_convert_to_sales_receipt"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-receipts",
+      "kind": "endpoint",
+      "title": "List Sales Receipts",
+      "summary": "List Sales Receipts through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-receipts",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PAID\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceiptList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-receipts\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"PAID\" \\| \"VOID\"` | No |  |\n| `customerId` | query | `string` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Receipt list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_sales_receipts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-receipts",
+      "kind": "endpoint",
+      "title": "Create a Sales Receipt",
+      "summary": "Create a Sales Receipt through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-receipts",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:write` permission and the `sales-receipts` module enabled.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "customFields": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "additionalProperties": {}
+            },
+            "number": {
+              "description": "Optional manual sales receipt number when manual document numbering is enabled in general settings.",
+              "examples": [
+                "SR-2026-0001"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "quoteId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "customerId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "salespersonId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "priceListId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$"
+            },
+            "receiptAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "referenceNumber": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxBehavior": {
+              "type": "string",
+              "enum": [
+                "EXCLUSIVE",
+                "INCLUSIVE"
+              ],
+              "description": "Tax calculation mode governing whether unit prices exclude or already include tax:\n- `EXCLUSIVE`: Calculated tax is added on top of each line subtotal.\n- `INCLUSIVE`: Line unit prices already include calculated tax.",
+              "examples": [
+                "EXCLUSIVE"
+              ],
+              "x-enum-descriptions": {
+                "EXCLUSIVE": "Calculated tax is added on top of each line subtotal.",
+                "INCLUSIVE": "Line unit prices already include calculated tax."
+              }
+            },
+            "discountAmount": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ]
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "terms": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lines": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DocumentLineCreateInput"
+              }
+            },
+            "paymentModeId": {
+              "description": "Opaque identifier of the payment mode. If omitted, uses the sales receipt default or the workspace default.",
+              "examples": [
+                "pm_01J9A4K2M8N5P7Q3R6S9"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "depositAccountId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191,
+              "description": "Opaque identifier of the deposit bank or cash account receiving the collected funds.",
+              "examples": [
+                "ba_01J9A4K2M8N5P7Q3R6S9"
+              ]
+            },
+            "paymentDate": {
+              "description": "Optional payment receipt timestamp in Unix epoch seconds; defaults to receiptAt when omitted.",
+              "examples": [
+                1788825600
+              ],
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "paymentReferenceNumber": {
+              "description": "Optional external bank transfer, cheque, or card terminal reference for the collected payment.",
+              "examples": [
+                "POS-984122"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bankCharges": {
+              "description": "Optional non-negative bank or processor charges incurred on collection in integer minor units; defaults to 0.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ],
+              "examples": [
+                "0"
+              ]
+            }
+          },
+          "required": [
+            "depositAccountId"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceipt"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-receipts\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:write` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No |  |\n| `number` | `string \\| null` | No | Optional manual sales receipt number when manual document numbering is enabled in general settings. |\n| `quoteId` | `string \\| null` | No |  |\n| `customerId` | `string \\| null` | No |  |\n| `salespersonId` | `string \\| null` | No |  |\n| `priceListId` | `string \\| null` | No |  |\n| `currency` | `string` | No |  |\n| `receiptAt` | `integer` | No |  |\n| `referenceNumber` | `string \\| null` | No |  |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Tax calculation mode governing whether unit prices exclude or already include tax: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `discountAmount` | `integer \\| string` | No |  |\n| `notes` | `string \\| null` | No |  |\n| `terms` | `string \\| null` | No |  |\n| `lines` | `DocumentLineCreateInput[]` | No |  |\n| `paymentModeId` | `string \\| null` | No | Opaque identifier of the payment mode. If omitted, uses the sales receipt default or the workspace default. |\n| `depositAccountId` | `string` | Yes | Opaque identifier of the deposit bank or cash account receiving the collected funds. |\n| `paymentDate` | `integer` | No | Optional payment receipt timestamp in Unix epoch seconds; defaults to receiptAt when omitted. |\n| `paymentReferenceNumber` | `string \\| null` | No | Optional external bank transfer, cheque, or card terminal reference for the collected payment. |\n| `bankCharges` | `integer \\| string` | No | Optional non-negative bank or processor charges incurred on collection in integer minor units; defaults to 0. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Sales Receipt created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_receipts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-receipts/{salesReceiptId}",
+      "kind": "endpoint",
+      "title": "Retrieve a Sales Receipt",
+      "summary": "Retrieve a Sales Receipt through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-receipts/{salesReceiptId}",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of a Sales Receipt in the caller’s Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceipt"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-receipts/{salesReceiptId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of a Sales Receipt in the caller’s Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Receipt |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_sales_receipts_salesReceiptId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-receipts/{salesReceiptId}/clone-preview",
+      "kind": "endpoint",
+      "title": "Prepare an unsaved copy of a Sales Receipt",
+      "summary": "Returns editable sale inputs from the tenant-owned receipt.",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-receipts/{salesReceiptId}/clone-preview",
+        "auth": "Requires sales-receipts:read and an enabled Sales Receipts module. Posting a sale separately requires sales-receipts:write.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of a Sales Receipt in the caller’s Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceiptClonePreview"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-receipts/{salesReceiptId}/clone-preview\n```\n\nWho can call it: Requires sales-receipts:read and an enabled Sales Receipts module. Posting a sale separately requires sales-receipts:write."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of a Sales Receipt in the caller’s Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Unsaved sales receipt form inputs |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_sales_receipts_salesReceiptId_clone_preview"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-receipts/{salesReceiptId}/refund",
+      "kind": "endpoint",
+      "title": "Refund a Sales Receipt",
+      "summary": "Refund a Sales Receipt through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-receipts/{salesReceiptId}/refund",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:write` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of a Sales Receipt in the caller’s Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "Positive amount to refund in the smallest currency unit.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ],
+              "examples": [
+                "2000"
+              ]
+            },
+            "reason": {
+              "description": "Why the sale is refunded.",
+              "examples": [
+                "Customer returned the goods."
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notes": {
+              "description": "Optional memo saved on the credit note and refund.",
+              "examples": [
+                "Returned at the counter."
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "refundedAt": {
+              "description": "Refund date in Unix epoch seconds; defaults to now.",
+              "examples": [
+                1788825600
+              ],
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "paymentModeId": {
+              "description": "Payment mode used; defaults to the sale's payment mode.",
+              "examples": [
+                "pmode_01J9A4K2M8N5P7Q3R6S9"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "depositAccountId": {
+              "description": "Account the money leaves; defaults to the sale's deposit account.",
+              "examples": [
+                "bacc_01J9A4K2M8N5P7Q3R6S9"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "returnLines": {
+              "default": [],
+              "description": "Lines whose stock is restored with the refund.",
+              "examples": [
+                []
+              ],
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "salesReceiptLineId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191,
+                    "description": "Sales receipt line whose stock is returned.",
+                    "examples": [
+                      "srl_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,14}(?:\\.\\d{1,4})?$",
+                    "description": "Units returned to stock; at most the quantity sold.",
+                    "examples": [
+                      "0.5"
+                    ]
+                  }
+                },
+                "required": [
+                  "salesReceiptLineId",
+                  "quantity"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "amount"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceipt"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-receipts/{salesReceiptId}/refund\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:write` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of a Sales Receipt in the caller’s Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `amount` | `integer \\| string` | Yes | Positive amount to refund in the smallest currency unit. |\n| `reason` | `string \\| null` | No | Why the sale is refunded. |\n| `notes` | `string \\| null` | No | Optional memo saved on the credit note and refund. |\n| `refundedAt` | `integer` | No | Refund date in Unix epoch seconds; defaults to now. |\n| `paymentModeId` | `string \\| null` | No | Payment mode used; defaults to the sale's payment mode. |\n| `depositAccountId` | `string \\| null` | No | Account the money leaves; defaults to the sale's deposit account. |\n| `returnLines` | `object[]` | No | Lines whose stock is restored with the refund. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Sales Receipt refunded |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_receipts_salesReceiptId_refund"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-receipts/{salesReceiptId}/void",
+      "kind": "endpoint",
+      "title": "Void a Sales Receipt",
+      "summary": "Void a Sales Receipt through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-receipts/{salesReceiptId}/void",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:void` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "salesReceiptId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of a Sales Receipt in the caller’s Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesReceipt"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-receipts/{salesReceiptId}/void\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:void` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesReceiptId` | path | `string` | Yes | Opaque identifier of a Sales Receipt in the caller’s Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `reason` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Sales Receipt voided |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_receipts_salesReceiptId_void"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

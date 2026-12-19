@@ -1,0 +1,559 @@
+{
+  "batchId": "docs-inv-api-expenses-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/expenses",
+      "kind": "endpoint",
+      "title": "List expenses",
+      "summary": "List expenses through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/expenses",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "accountingStatus",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "billingStatus",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "vendorId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "paymentAccountId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "billable",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "hasReceipt",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches description, referenceNumber."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/expenses\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `expenses`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `accountingStatus` | query |  | No |  |\n| `billingStatus` | query |  | No |  |\n| `vendorId` | query |  | No |  |\n| `customerId` | query |  | No |  |\n| `projectId` | query |  | No |  |\n| `accountId` | query |  | No |  |\n| `paymentAccountId` | query |  | No |  |\n| `source` | query |  | No |  |\n| `currency` | query |  | No |  |\n| `billable` | query |  | No |  |\n| `hasReceipt` | query |  | No |  |\n| `dateFrom` | query |  | No |  |\n| `dateTo` | query |  | No |  |\n| `q` | query |  | No | Searches description, referenceNumber. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expenses",
+      "kind": "endpoint",
+      "title": "Create an expens",
+      "summary": "Create an expens through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expenses",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expenses\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expenses`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/expenses/:expenseId",
+      "kind": "endpoint",
+      "title": "Delete an expens",
+      "summary": "Delete an expens through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/expenses/:expenseId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/expenses/:expenseId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:delete`.\n\nResource `expenses`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/expenses/:expenseId",
+      "kind": "endpoint",
+      "title": "Retrieve an expens",
+      "summary": "Retrieve an expens through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/expenses/:expenseId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/expenses/:expenseId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `expenses`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/expenses/:expenseId",
+      "kind": "endpoint",
+      "title": "Update an expens",
+      "summary": "Update an expens through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/expenses/:expenseId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/expenses/:expenseId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expenses`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expenses/:expenseId/attachments",
+      "kind": "endpoint",
+      "title": "Create an attachment",
+      "summary": "Create an attachment through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expenses/:expenseId/attachments",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expenses/:expenseId/attachments\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expenses`, operation `attachments`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.attachments.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.attachments"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/expenses/:expenseId/attachments/:attachmentId",
+      "kind": "endpoint",
+      "title": "Delete an attachment",
+      "summary": "Delete an attachment through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/expenses/:expenseId/attachments/:attachmentId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/expenses/:expenseId/attachments/:attachmentId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expenses`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |\n| `attachmentId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.attachments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expenses/:expenseId/duplicate",
+      "kind": "endpoint",
+      "title": "Run duplicate",
+      "summary": "Run duplicate through the Invoice app's expenses operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expenses/:expenseId/duplicate",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expenses/:expenseId/duplicate\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expenses`, operation `duplicate`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenses.duplicate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expenses.duplicate"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expenses.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

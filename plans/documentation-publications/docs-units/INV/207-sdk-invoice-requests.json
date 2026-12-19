@@ -1,0 +1,381 @@
+{
+  "batchId": "docs-inv-sdk-invoice-requests",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/requests",
+      "kind": "sdk-resource",
+      "title": "Requests",
+      "summary": "The requests resource of the 876 Invoice SDK, with 7 methods.",
+      "fields": {
+        "name": "requests",
+        "package": "@876/invoice",
+        "methods": [
+          "requests.list",
+          "requests.counts",
+          "requests.viewOptions",
+          "requests.retrieve",
+          "requests.create",
+          "requests.update",
+          "requests.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requests` is a resource of `@876/invoice`. Call its methods on the client as `client.requests.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requests.list`\n- `requests.counts`\n- `requests.viewOptions`\n- `requests.retrieve`\n- `requests.create`\n- `requests.update`\n- `requests.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "requests"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.list",
+      "kind": "sdk-method",
+      "title": "List requests",
+      "summary": "List requests with requests.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.list",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "requests.list(query?: any): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.list(query?: any): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.counts",
+      "kind": "sdk-method",
+      "title": "Counts requests",
+      "summary": "Counts requests with requests.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "requests.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.counts(params?: ResourceViewCountsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.viewOptions",
+      "kind": "sdk-method",
+      "title": "View options",
+      "summary": "View options with requests.viewOptions in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.viewOptions",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RequestViewOptionsParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "requests.viewOptions(params: RequestViewOptionsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.viewOptions(params: RequestViewOptionsParams, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RequestViewOptionsParams` | Yes |  |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "viewOptions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a request",
+      "summary": "Retrieve a request with requests.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.retrieve",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "requests.retrieve(requestId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.retrieve(requestId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.create",
+      "kind": "sdk-method",
+      "title": "Create a request",
+      "summary": "Create a request with requests.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RequestCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "requests.create(params: RequestCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.create(params: RequestCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RequestCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.update",
+      "kind": "sdk-method",
+      "title": "Update a request",
+      "summary": "Update a request with requests.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.update",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RequestUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "requests.update(requestId: string, params: RequestUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.update(requestId: string, params: RequestUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `params` | `RequestUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/requests.delete",
+      "kind": "sdk-method",
+      "title": "Delete a request",
+      "summary": "Delete a request with requests.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "requests",
+        "qualifiedName": "requests.delete",
+        "parameters": [
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RequestDeleteParams | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "requests.delete(requestId: string, params?: RequestDeleteParams | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequests.delete(requestId: string, params?: RequestDeleteParams | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestId` | `string` | Yes |  |\n| `params` | `RequestDeleteParams \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/requests.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

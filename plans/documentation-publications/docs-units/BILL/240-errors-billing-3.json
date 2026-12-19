@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-3",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/document-share-link-not-found",
+      "kind": "error",
+      "title": "Document share link not found",
+      "summary": "This document link is unavailable.",
+      "fields": {
+        "code": "billing/document-share-link-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This document link is unavailable.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-share-link-not-found` · HTTP 404\n\nThis document link is unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-share-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-share-link-rate-limited",
+      "kind": "error",
+      "title": "Document share link rate limited",
+      "summary": "Too many document link requests. Try again shortly.",
+      "fields": {
+        "code": "billing/document-share-link-rate-limited",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many document link requests. Try again shortly.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-share-link-rate-limited` · HTTP 429\n\nToo many document link requests. Try again shortly."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-share-link-rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-snapshot-not-found",
+      "kind": "error",
+      "title": "Document snapshot not found",
+      "summary": "Document snapshot not found.",
+      "fields": {
+        "code": "billing/document-snapshot-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Document snapshot not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-snapshot-not-found` · HTTP 404\n\nDocument snapshot not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-snapshot-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-default-inactive",
+      "kind": "error",
+      "title": "Document template default inactive",
+      "summary": "The default template cannot be made inactive.",
+      "fields": {
+        "code": "billing/document-template-default-inactive",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The default template cannot be made inactive.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-default-inactive` · HTTP 422\n\nThe default template cannot be made inactive."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-default-inactive"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-file-invalid",
+      "kind": "error",
+      "title": "Document template file invalid",
+      "summary": "The selected template file is not ready or does not meet the document requirements.",
+      "fields": {
+        "code": "billing/document-template-file-invalid",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The selected template file is not ready or does not meet the document requirements.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-file-invalid` · HTTP 422\n\nThe selected template file is not ready or does not meet the document requirements."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-file-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-layout-unsupported",
+      "kind": "error",
+      "title": "Document template layout unsupported",
+      "summary": "The selected layout does not support this document type.",
+      "fields": {
+        "code": "billing/document-template-layout-unsupported",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The selected layout does not support this document type.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-layout-unsupported` · HTTP 422\n\nThe selected layout does not support this document type."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-layout-unsupported"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-limit-reached",
+      "kind": "error",
+      "title": "Document template limit reached",
+      "summary": "This document type already has the maximum number of templates.",
+      "fields": {
+        "code": "billing/document-template-limit-reached",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This document type already has the maximum number of templates.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-limit-reached` · HTTP 409\n\nThis document type already has the maximum number of templates."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-limit-reached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-not-found",
+      "kind": "error",
+      "title": "Document template not found",
+      "summary": "Document template not found.",
+      "fields": {
+        "code": "billing/document-template-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Document template not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-not-found` · HTTP 404\n\nDocument template not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

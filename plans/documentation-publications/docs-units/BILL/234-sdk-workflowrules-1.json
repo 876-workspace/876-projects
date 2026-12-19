@@ -1,0 +1,412 @@
+{
+  "batchId": "docs-bill-sdk-workflowrules-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/workflowRules",
+      "kind": "sdk-resource",
+      "title": "Workflow rules",
+      "summary": "The workflowRules resource of the 876 Billing SDK, with 8 methods.",
+      "fields": {
+        "name": "workflowRules",
+        "package": "@876/billing",
+        "methods": [
+          "workflowRules.list",
+          "workflowRules.create",
+          "workflowRules.retrieve",
+          "workflowRules.update",
+          "workflowRules.delete",
+          "workflowRules.test",
+          "workflowRules.listExecutions",
+          "workflowRules.listRuleExecutions"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workflowRules` is a resource of `@876/billing`. Call its methods on the client as `client.workflowRules.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workflowRules.list`\n- `workflowRules.create`\n- `workflowRules.retrieve`\n- `workflowRules.update`\n- `workflowRules.delete`\n- `workflowRules.test`\n- `workflowRules.listExecutions`\n- `workflowRules.listRuleExecutions`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "workflowRules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.list",
+      "kind": "sdk-method",
+      "title": "List workflow rules",
+      "summary": "List workflow rules with workflowRules.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowRuleListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.list(params?: WorkflowRuleListParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRuleList>>",
+        "returns": {
+          "type": "Result<WorkflowRuleList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.list(params?: WorkflowRuleListParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRuleList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowRuleListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowRuleList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.create",
+      "kind": "sdk-method",
+      "title": "Create a workflow rule",
+      "summary": "Create a workflow rule with workflowRules.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowRuleCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.create(params: WorkflowRuleCreateParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>",
+        "returns": {
+          "type": "Result<WorkflowRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.create(params: WorkflowRuleCreateParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowRuleCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a workflow rule",
+      "summary": "Retrieve a workflow rule with workflowRules.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.retrieve",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.retrieve(ruleId: string, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>",
+        "returns": {
+          "type": "Result<WorkflowRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.retrieve(ruleId: string, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.update",
+      "kind": "sdk-method",
+      "title": "Update a workflow rule",
+      "summary": "Update a workflow rule with workflowRules.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.update",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "WorkflowRuleUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.update(ruleId: string, params: WorkflowRuleUpdateParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>",
+        "returns": {
+          "type": "Result<WorkflowRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.update(ruleId: string, params: WorkflowRuleUpdateParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `WorkflowRuleUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.delete",
+      "kind": "sdk-method",
+      "title": "Delete a workflow rule",
+      "summary": "Delete a workflow rule with workflowRules.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.delete",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.delete(ruleId: string, options?: RequestOptions | undefined): Promise<Result<DeletedWorkflowRule>>",
+        "returns": {
+          "type": "Result<DeletedWorkflowRule>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.delete(ruleId: string, options?: RequestOptions | undefined): Promise<Result<DeletedWorkflowRule>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedWorkflowRule>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.test",
+      "kind": "sdk-method",
+      "title": "Test workflow rules",
+      "summary": "Test workflow rules with workflowRules.test in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.test",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "WorkflowRuleTestParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.test(ruleId: string, params?: WorkflowRuleTestParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRuleTestResult>>",
+        "returns": {
+          "type": "Result<WorkflowRuleTestResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.test(ruleId: string, params?: WorkflowRuleTestParams, options?: RequestOptions | undefined): Promise<Result<WorkflowRuleTestResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `WorkflowRuleTestParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowRuleTestResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "test"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.listExecutions",
+      "kind": "sdk-method",
+      "title": "List executions",
+      "summary": "List executions with workflowRules.listExecutions in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.listExecutions",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "WorkflowExecutionListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.listExecutions(params?: WorkflowExecutionListParams, options?: RequestOptions | undefined): Promise<Result<WorkflowExecutionList>>",
+        "returns": {
+          "type": "Result<WorkflowExecutionList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.listExecutions(params?: WorkflowExecutionListParams, options?: RequestOptions | undefined): Promise<Result<WorkflowExecutionList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `WorkflowExecutionListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowExecutionList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "listExecutions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

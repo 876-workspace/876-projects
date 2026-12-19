@@ -1,0 +1,421 @@
+{
+  "batchId": "docs-core-api-directory-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/schools/:school_id",
+      "kind": "endpoint",
+      "title": "Update secondary school",
+      "summary": "Updates a secondary school.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/schools/:school_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "school_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "secondarySchoolUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "secondarySchoolSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/schools/:school_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `secondarySchoolUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `school_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `secondarySchoolSchema` | Secondary school updated. |\n| 404 |  | Secondary school not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-update_secondary_school"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/universities",
+      "kind": "endpoint",
+      "title": "List universities",
+      "summary": "Returns a paginated list of universities.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/universities",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(universitySchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/universities\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `listDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(universitySchema)` | University list returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-list_universities"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /directory/universities",
+      "kind": "endpoint",
+      "title": "Create university",
+      "summary": "Creates a new university.",
+      "fields": {
+        "method": "POST",
+        "path": "/directory/universities",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "universityCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "universitySchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /directory/universities\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `universityCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `universitySchema` | University created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-create_university"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /directory/universities/:university_id",
+      "kind": "endpoint",
+      "title": "Delete university",
+      "summary": "Deletes a university.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/directory/universities/:university_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "university_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "universityDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /directory/universities/:university_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `university_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `universityDeletedSchema` | University deleted. |\n| 404 |  | University not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-delete_university"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/universities/:university_id",
+      "kind": "endpoint",
+      "title": "Retrieve university",
+      "summary": "Returns a university by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/universities/:university_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "university_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "universitySchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/universities/:university_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `retrieveDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `university_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `universitySchema` | University returned. |\n| 404 |  | University not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-retrieve_university"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /directory/universities/:university_id",
+      "kind": "endpoint",
+      "title": "Update university",
+      "summary": "Updates a university.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/directory/universities/:university_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "university_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "universityUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "universitySchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /directory/universities/:university_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `universityUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `university_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `universitySchema` | University updated. |\n| 404 |  | University not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-update_university"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /directory/universities/:university_id/campuses",
+      "kind": "endpoint",
+      "title": "List university campuses",
+      "summary": "Returns a paginated list of campuses for a university.",
+      "fields": {
+        "method": "GET",
+        "path": "/directory/universities/:university_id/campuses",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "university_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(universityCampusSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /directory/universities/:university_id/campuses\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.directory.read`.\n\nThe query is validated by `listDirectoryQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `university_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(universityCampusSchema)` | University campus list returned. |\n| 404 |  | University not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-list_university_campuses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /directory/universities/:university_id/campuses",
+      "kind": "endpoint",
+      "title": "Create university campus",
+      "summary": "Creates a new campus for the specified university.",
+      "fields": {
+        "method": "POST",
+        "path": "/directory/universities/:university_id/campuses",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "university_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "universityCampusCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "universityCampusSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.directory.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /directory/universities/:university_id/campuses\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.directory.write`.\n\nThe request body is validated by `universityCampusCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `university_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `universityCampusSchema` | University campus created. |\n| 404 |  | University not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/directory/education.routes.ts",
+          "symbol": "directory-create_university_campus"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

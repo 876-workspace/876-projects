@@ -1,0 +1,415 @@
+{
+  "batchId": "docs-proj-errors-projects-66",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/webhook-endpoint-not-found",
+      "kind": "error",
+      "title": "Webhook endpoint not found",
+      "summary": "The webhook endpoint could not be found.",
+      "fields": {
+        "code": "projects/webhook-endpoint-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/integration/webhook-endpoints/:endpointId",
+          "GET /v1/integration/webhook-endpoints/:endpointId",
+          "PATCH /v1/integration/webhook-endpoints/:endpointId"
+        ],
+        "status": 404,
+        "meaning": "The webhook endpoint could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/integration/webhook-endpoints/:endpointId.",
+          "Returned by GET /v1/integration/webhook-endpoints/:endpointId.",
+          "Returned by PATCH /v1/integration/webhook-endpoints/:endpointId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/webhook-endpoint-not-found` · HTTP 404\n\nThe webhook endpoint could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/integration/webhook-endpoints/:endpointId`\n- `GET /v1/integration/webhook-endpoints/:endpointId`\n- `PATCH /v1/integration/webhook-endpoints/:endpointId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/webhook-endpoint-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/webhook-url-blocked",
+      "kind": "error",
+      "title": "Webhook URL blocked",
+      "summary": "That webhook URL is not allowed.",
+      "fields": {
+        "code": "projects/webhook-url-blocked",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/webhook-endpoints",
+          "PATCH /v1/integration/webhook-endpoints/:endpointId"
+        ],
+        "status": 400,
+        "meaning": "That webhook URL is not allowed.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/webhook-endpoints.",
+          "Returned by PATCH /v1/integration/webhook-endpoints/:endpointId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/webhook-url-blocked` · HTTP 400\n\nThat webhook URL is not allowed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/webhook-endpoints`\n- `PATCH /v1/integration/webhook-endpoints/:endpointId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/webhook-url-blocked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/work-item-type-in-use",
+      "kind": "error",
+      "title": "Work item type in use",
+      "summary": "This work item type is still used by an issue or is the default for an active project.",
+      "fields": {
+        "code": "projects/work-item-type-in-use",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/work-item-types/:id"
+        ],
+        "status": 409,
+        "meaning": "This work item type is still used by an issue or is the default for an active project.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/work-item-types/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/work-item-type-in-use` · HTTP 409\n\nThis work item type is still used by an issue or is the default for an active project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/work-item-types/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/work-item-type-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/work-item-type-key-taken",
+      "kind": "error",
+      "title": "Work item type key taken",
+      "summary": "Another work item type already uses that key.",
+      "fields": {
+        "code": "projects/work-item-type-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/work-item-types"
+        ],
+        "status": 409,
+        "meaning": "Another work item type already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/work-item-types."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/work-item-type-key-taken` · HTTP 409\n\nAnother work item type already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/work-item-types`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/work-item-type-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/work-item-type-not-found",
+      "kind": "error",
+      "title": "Work item type not found",
+      "summary": "The work item type could not be found.",
+      "fields": {
+        "code": "projects/work-item-type-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/projects",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values",
+          "DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "POST /v1/organizations/:organizationId/layouts",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept"
+        ],
+        "status": 404,
+        "meaning": "The work item type could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/projects.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values.",
+          "Returned by DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by POST /v1/organizations/:organizationId/layouts.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/work-item-type-not-found` · HTTP 404\n\nThe work item type could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "47 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/projects`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/initiatives/:initiativeId/projects/new`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PUT /v1/organizations/:organizationId/issues/:issueRef/custom-field-values`\n- `DELETE /v1/organizations/:organizationId/issues/:issueRef/custom-field-values/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/sub-issues`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `POST /v1/organizations/:organizationId/layouts`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/work-item-type-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-in-use",
+      "kind": "error",
+      "title": "Workflow state in use",
+      "summary": "This workflow state is still used by an issue.",
+      "fields": {
+        "code": "projects/workflow-state-in-use",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/workflow-states/:id"
+        ],
+        "status": 409,
+        "meaning": "This workflow state is still used by an issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/workflow-states/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-in-use` · HTTP 409\n\nThis workflow state is still used by an issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/workflow-states/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-invalid-for-team",
+      "kind": "error",
+      "title": "Workflow state invalid for team",
+      "summary": "The workflow state is not available for this Team.",
+      "fields": {
+        "code": "projects/workflow-state-invalid-for-team",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issue-templates",
+          "PATCH /v1/organizations/:organizationId/issue-templates/:templateId",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline"
+        ],
+        "status": 400,
+        "meaning": "The workflow state is not available for this Team.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issue-templates.",
+          "Returned by PATCH /v1/organizations/:organizationId/issue-templates/:templateId.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-invalid-for-team` · HTTP 400\n\nThe workflow state is not available for this Team."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issue-templates`\n- `PATCH /v1/organizations/:organizationId/issue-templates/:templateId`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-invalid-for-team"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/workflow-state-key-taken",
+      "kind": "error",
+      "title": "Workflow state key taken",
+      "summary": "Another workflow state already uses that key.",
+      "fields": {
+        "code": "projects/workflow-state-key-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/workflow-states"
+        ],
+        "status": 409,
+        "meaning": "Another workflow state already uses that key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/workflow-states."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/workflow-state-key-taken` · HTTP 409\n\nAnother workflow state already uses that key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/workflow-states`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/workflow-state-key-taken"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

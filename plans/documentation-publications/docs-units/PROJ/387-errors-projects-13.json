@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-13",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-contact-access-invalid-scope",
+      "kind": "error",
+      "title": "Customers contact access invalid scope",
+      "summary": "The access scope does not belong to the contact customer.",
+      "fields": {
+        "code": "projects/customers-contact-access-invalid-scope",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The access scope does not belong to the contact customer.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-contact-access-invalid-scope` · HTTP 422\n\nThe access scope does not belong to the contact customer."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-contact-access-invalid-scope"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-contact-access-not-found",
+      "kind": "error",
+      "title": "Customers contact access not found",
+      "summary": "The contact access record could not be found.",
+      "fields": {
+        "code": "projects/customers-contact-access-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The contact access record could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-contact-access-not-found` · HTTP 404\n\nThe contact access record could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-contact-access-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-contact-not-found",
+      "kind": "error",
+      "title": "Customers contact not found",
+      "summary": "The Billing contact could not be found for this customer.",
+      "fields": {
+        "code": "projects/customers-contact-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Billing contact could not be found for this customer.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-contact-not-found` · HTTP 404\n\nThe Billing contact could not be found for this customer."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-contact-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-crm-request-not-found",
+      "kind": "error",
+      "title": "Customers crm request not found",
+      "summary": "The CRM request could not be found.",
+      "fields": {
+        "code": "projects/customers-crm-request-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The CRM request could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-crm-request-not-found` · HTTP 404\n\nThe CRM request could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-crm-request-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-crm-unavailable",
+      "kind": "error",
+      "title": "Customers crm unavailable",
+      "summary": "The CRM service is currently unavailable.",
+      "fields": {
+        "code": "projects/customers-crm-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The CRM service is currently unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-crm-unavailable` · HTTP 502\n\nThe CRM service is currently unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-crm-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-deliverable-approval-required",
+      "kind": "error",
+      "title": "Customers deliverable approval required",
+      "summary": "Accepting a deliverable requires a matching granted approval record.",
+      "fields": {
+        "code": "projects/customers-deliverable-approval-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Accepting a deliverable requires a matching granted approval record.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-deliverable-approval-required` · HTTP 422\n\nAccepting a deliverable requires a matching granted approval record."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-deliverable-approval-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-deliverable-goal-mismatch",
+      "kind": "error",
+      "title": "Customers deliverable goal mismatch",
+      "summary": "The referenced goal does not belong to the deliverable project.",
+      "fields": {
+        "code": "projects/customers-deliverable-goal-mismatch",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The referenced goal does not belong to the deliverable project.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-deliverable-goal-mismatch` · HTTP 422\n\nThe referenced goal does not belong to the deliverable project."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-deliverable-goal-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-deliverable-invalid-transition",
+      "kind": "error",
+      "title": "Customers deliverable invalid transition",
+      "summary": "The requested deliverable status transition is not permitted.",
+      "fields": {
+        "code": "projects/customers-deliverable-invalid-transition",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The requested deliverable status transition is not permitted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-deliverable-invalid-transition` · HTTP 422\n\nThe requested deliverable status transition is not permitted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-deliverable-invalid-transition"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-inv-sdk-invoice-workflowrules-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/workflowRules.listRuleExecutions",
+      "kind": "sdk-method",
+      "title": "List rule executions",
+      "summary": "List rule executions with workflowRules.listRuleExecutions in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.listRuleExecutions",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<WorkflowExecutionListParams, \"ruleId\">",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "workflowRules.listRuleExecutions(ruleId: string, params?: Omit<WorkflowExecutionListParams, \"ruleId\">): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.listRuleExecutions(ruleId: string, params?: Omit<WorkflowExecutionListParams, \"ruleId\">): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `Omit<WorkflowExecutionListParams, \"ruleId\">` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/workflow-rules.ts",
+          "symbol": "listRuleExecutions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

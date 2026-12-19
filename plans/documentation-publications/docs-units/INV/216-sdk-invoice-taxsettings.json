@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-taxsettings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/taxSettings",
+      "kind": "sdk-resource",
+      "title": "Tax settings",
+      "summary": "The taxSettings resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "taxSettings",
+        "package": "@876/invoice",
+        "methods": [
+          "taxSettings.retrieve",
+          "taxSettings.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxSettings` is a resource of `@876/invoice`. Call its methods on the client as `client.taxSettings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxSettings.retrieve`\n- `taxSettings.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "taxSettings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxSettings.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a tax setting",
+      "summary": "Retrieve a tax setting with taxSettings.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxSettings",
+        "qualifiedName": "taxSettings.retrieve",
+        "parameters": [],
+        "signature": "taxSettings.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxSettings.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxSettings.update",
+      "kind": "sdk-method",
+      "title": "Update a tax setting",
+      "summary": "Update a tax setting with taxSettings.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxSettings",
+        "qualifiedName": "taxSettings.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ allowTaxOverride: boolean; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxSettings.update(params: { allowTaxOverride: boolean; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxSettings.update(params: { allowTaxOverride: boolean; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ allowTaxOverride: boolean; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

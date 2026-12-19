@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-bankaccounts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankAccounts",
+      "kind": "sdk-resource",
+      "title": "Bank accounts",
+      "summary": "The bankAccounts resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "bankAccounts",
+        "package": "@876/billing",
+        "methods": [
+          "bankAccounts.list",
+          "bankAccounts.create",
+          "bankAccounts.retrieve",
+          "bankAccounts.update",
+          "bankAccounts.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankAccounts` is a resource of `@876/billing`. Call its methods on the client as `client.bankAccounts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankAccounts.list`\n- `bankAccounts.create`\n- `bankAccounts.retrieve`\n- `bankAccounts.update`\n- `bankAccounts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "bankAccounts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankAccounts.list",
+      "kind": "sdk-method",
+      "title": "List bank accounts",
+      "summary": "List bank accounts with bankAccounts.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.list(params?: ListParams, options?: RequestOptions | undefined): Promise<Result<List<BankAccount>>>",
+        "returns": {
+          "type": "Result<List<BankAccount>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.list(params?: ListParams, options?: RequestOptions | undefined): Promise<Result<List<BankAccount>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BankAccount>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-accounts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankAccounts.create",
+      "kind": "sdk-method",
+      "title": "Create a bank account",
+      "summary": "Create a bank account with bankAccounts.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BankAccountCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.create(params: BankAccountCreateParams, options?: RequestOptions | undefined): Promise<Result<BankAccount>>",
+        "returns": {
+          "type": "Result<BankAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.create(params: BankAccountCreateParams, options?: RequestOptions | undefined): Promise<Result<BankAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BankAccountCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-accounts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankAccounts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank account",
+      "summary": "Retrieve a bank account with bankAccounts.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.retrieve",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.retrieve(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankAccount>>",
+        "returns": {
+          "type": "Result<BankAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.retrieve(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-accounts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankAccounts.update",
+      "kind": "sdk-method",
+      "title": "Update a bank account",
+      "summary": "Update a bank account with bankAccounts.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.update",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankAccountUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.update(accountId: string, params: BankAccountUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankAccount>>",
+        "returns": {
+          "type": "Result<BankAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.update(accountId: string, params: BankAccountUpdateParams, options?: RequestOptions | undefined): Promise<Result<BankAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `params` | `BankAccountUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-accounts.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankAccounts.delete",
+      "kind": "sdk-method",
+      "title": "Delete a bank account",
+      "summary": "Delete a bank account with bankAccounts.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.delete",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.delete(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankAccountDeleted>>",
+        "returns": {
+          "type": "Result<BankAccountDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.delete(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankAccountDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankAccountDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/bank-accounts.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

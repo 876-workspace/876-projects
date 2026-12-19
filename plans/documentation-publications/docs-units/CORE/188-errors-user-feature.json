@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-user-feature",
+  "units": [
+    {
+      "unitKey": "error:apps/api/user-feature/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "User feature not found.",
+      "fields": {
+        "code": "user-feature/not-found",
+        "namespace": "user-feature",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "User feature not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user-feature/not-found` · HTTP 404\n\nUser feature not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/user-features.ts",
+          "symbol": "user-feature/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user-feature/not-synced",
+      "kind": "error",
+      "title": "Not synced",
+      "summary": "User feature flags have not been synced yet.",
+      "fields": {
+        "code": "user-feature/not-synced",
+        "namespace": "user-feature",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "User feature flags have not been synced yet.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user-feature/not-synced` · HTTP 409\n\nUser feature flags have not been synced yet."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/user-features.ts",
+          "symbol": "user-feature/not-synced"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

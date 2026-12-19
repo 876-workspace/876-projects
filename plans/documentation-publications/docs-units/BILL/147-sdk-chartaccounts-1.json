@@ -1,0 +1,400 @@
+{
+  "batchId": "docs-bill-sdk-chartaccounts-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/chartAccounts",
+      "kind": "sdk-resource",
+      "title": "Chart accounts",
+      "summary": "The chartAccounts resource of the 876 Billing SDK, with 8 methods.",
+      "fields": {
+        "name": "chartAccounts",
+        "package": "@876/billing",
+        "methods": [
+          "chartAccounts.list",
+          "chartAccounts.retrieve",
+          "chartAccounts.create",
+          "chartAccounts.update",
+          "chartAccounts.tree",
+          "chartAccounts.activate",
+          "chartAccounts.deactivate",
+          "chartAccounts.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`chartAccounts` is a resource of `@876/billing`. Call its methods on the client as `client.chartAccounts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `chartAccounts.list`\n- `chartAccounts.retrieve`\n- `chartAccounts.create`\n- `chartAccounts.update`\n- `chartAccounts.tree`\n- `chartAccounts.activate`\n- `chartAccounts.deactivate`\n- `chartAccounts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "chartAccounts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.list",
+      "kind": "sdk-method",
+      "title": "List chart accounts",
+      "summary": "List chart accounts with chartAccounts.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ChartAccountListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.list(params?: ChartAccountListParams, options?: RequestOptions | undefined): Promise<Result<ChartAccountList>>",
+        "returns": {
+          "type": "Result<ChartAccountList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.list(params?: ChartAccountListParams, options?: RequestOptions | undefined): Promise<Result<ChartAccountList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ChartAccountListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccountList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a chart account",
+      "summary": "Retrieve a chart account with chartAccounts.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.retrieve",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.retrieve(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>",
+        "returns": {
+          "type": "Result<ChartAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.retrieve(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.create",
+      "kind": "sdk-method",
+      "title": "Create a chart account",
+      "summary": "Create a chart account with chartAccounts.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ChartAccountFields",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.create(params: ChartAccountFields, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>",
+        "returns": {
+          "type": "Result<ChartAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.create(params: ChartAccountFields, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ChartAccountFields` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.update",
+      "kind": "sdk-method",
+      "title": "Update a chart account",
+      "summary": "Update a chart account with chartAccounts.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.update",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ChartAccountUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.update(chartAccountId: string, params: ChartAccountUpdateParams, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>",
+        "returns": {
+          "type": "Result<ChartAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.update(chartAccountId: string, params: ChartAccountUpdateParams, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |\n| `params` | `ChartAccountUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.tree",
+      "kind": "sdk-method",
+      "title": "Tree chart accounts",
+      "summary": "Tree chart accounts with chartAccounts.tree in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.tree",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.tree(options?: RequestOptions | undefined): Promise<Result<ChartAccountTreeNode[]>>",
+        "returns": {
+          "type": "Result<ChartAccountTreeNode[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.tree(options?: RequestOptions | undefined): Promise<Result<ChartAccountTreeNode[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccountTreeNode[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "tree"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.activate",
+      "kind": "sdk-method",
+      "title": "Activate chart accounts",
+      "summary": "Activate chart accounts with chartAccounts.activate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.activate",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.activate(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>",
+        "returns": {
+          "type": "Result<ChartAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.activate(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "activate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.deactivate",
+      "kind": "sdk-method",
+      "title": "Deactivate chart accounts",
+      "summary": "Deactivate chart accounts with chartAccounts.deactivate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.deactivate",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.deactivate(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>",
+        "returns": {
+          "type": "Result<ChartAccount>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.deactivate(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccount>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccount>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "deactivate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-prices",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/prices",
+      "kind": "sdk-resource",
+      "title": "Prices",
+      "summary": "The prices resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "prices",
+        "package": "@876/billing",
+        "methods": [
+          "prices.list",
+          "prices.create",
+          "prices.retrieve",
+          "prices.update",
+          "prices.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`prices` is a resource of `@876/billing`. Call its methods on the client as `client.prices.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `prices.list`\n- `prices.create`\n- `prices.retrieve`\n- `prices.update`\n- `prices.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "prices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/prices.list",
+      "kind": "sdk-method",
+      "title": "List prices",
+      "summary": "List prices with prices.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "prices",
+        "qualifiedName": "prices.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PriceQueryParams",
+            "required": false,
+            "default": "{} as TListParams"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "prices.list(params?: PriceQueryParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>",
+        "returns": {
+          "type": "Result<List<CatalogResource>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprices.list(params?: PriceQueryParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PriceQueryParams` | No | `{} as TListParams` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<CatalogResource>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/prices.create",
+      "kind": "sdk-method",
+      "title": "Create a price",
+      "summary": "Create a price with prices.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "prices",
+        "qualifiedName": "prices.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PriceCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "prices.create(params: PriceCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprices.create(params: PriceCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PriceCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/prices.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a price",
+      "summary": "Retrieve a price with prices.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "prices",
+        "qualifiedName": "prices.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "prices.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>",
+        "returns": {
+          "type": "Result<CatalogResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprices.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/prices.update",
+      "kind": "sdk-method",
+      "title": "Update a price",
+      "summary": "Update a price with prices.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "prices",
+        "qualifiedName": "prices.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PriceUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "prices.update(id: string, params: PriceUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprices.update(id: string, params: PriceUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `PriceUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/prices.delete",
+      "kind": "sdk-method",
+      "title": "Delete a price",
+      "summary": "Delete a price with prices.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "prices",
+        "qualifiedName": "prices.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "prices.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>",
+        "returns": {
+          "type": "Result<CatalogDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprices.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

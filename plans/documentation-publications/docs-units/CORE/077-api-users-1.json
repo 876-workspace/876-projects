@@ -1,0 +1,453 @@
+{
+  "batchId": "docs-core-api-users-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /operator/users/:user_id/identifications/:type/reveal",
+      "kind": "endpoint",
+      "title": "Reveal a user's identification (operator)",
+      "summary": "Returns the full identification value to an operator holding an active access grant.",
+      "fields": {
+        "method": "POST",
+        "path": "/operator/users/:user_id/identifications/:type/reveal",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "operatorIdentificationRevealBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "identificationRevealSchema"
+          },
+          "403": {},
+          "404": {},
+          "428": {},
+          "429": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.reveal"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /operator/users/:user_id/identifications/:type/reveal\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.identifications.reveal`.\n\nThe request body is validated by `operatorIdentificationRevealBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `type` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `identificationRevealSchema` | Revealed. |\n| 403 |  |  |\n| 404 |  |  |\n| 428 |  |  |\n| 429 |  |  |\n| 503 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "operator-reveal_user_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:organization_id/customers/:user_id/identifications/:type/reveal",
+      "kind": "endpoint",
+      "title": "Reveal a customer's identification",
+      "summary": "Returns the full identification value to a member of the organization, acting through a product app.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:organization_id/customers/:user_id/identifications/:type/reveal",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "identificationRevealBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "identificationRevealSchema"
+          },
+          "403": {},
+          "404": {},
+          "428": {},
+          "429": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.identifications.reveal"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:organization_id/customers/:user_id/identifications/:type/reveal\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.identifications.reveal`.\n\nThe request body is validated by `identificationRevealBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organization_id` | path | `string` | Yes |  |\n| `user_id` | path | `string` | Yes |  |\n| `type` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `identificationRevealSchema` | Revealed. |\n| 403 |  |  |\n| 404 |  |  |\n| 428 |  |  |\n| 429 |  |  |\n| 503 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "organizations-reveal_customer_identification"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users",
+      "kind": "endpoint",
+      "title": "List users",
+      "summary": "Returns a paginated list of users, each with its `registration` (where, how and through which app it was created).",
+      "fields": {
+        "method": "GET",
+        "path": "/users",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(userSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `listUsersQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(userSchema)` | Users returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-list_users"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users",
+      "kind": "endpoint",
+      "title": "Create user",
+      "summary": "Creates a user.",
+      "fields": {
+        "method": "POST",
+        "path": "/users",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "userCreateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "userSchema"
+          },
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `userCreateBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `userSchema` | User created. |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-create_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id",
+      "kind": "endpoint",
+      "title": "Delete user",
+      "summary": "Deletes a user.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('user'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('user'), id: z.string(), deleted: z.literal(true), })` | Deleted. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-delete_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id",
+      "kind": "endpoint",
+      "title": "Retrieve user",
+      "summary": "Returns a single user by ID, with its `registration` (where, how and through which app it was created).",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`.\n\nThe query is validated by `retrieveUserQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | User returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-retrieve_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /users/:user_id",
+      "kind": "endpoint",
+      "title": "Update user",
+      "summary": "Updates a user's editable profile and platform fields.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/users/:user_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userUpdateBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /users/:user_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `userUpdateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | User updated. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-update_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/accounts",
+      "kind": "endpoint",
+      "title": "List user auth accounts",
+      "summary": "Returns the linked sign-in provider accounts for a user.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/accounts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(accountSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/accounts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(accountSchema)` | Accounts returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-list_user_accounts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

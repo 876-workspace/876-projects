@@ -1,0 +1,37 @@
+{
+  "batchId": "docs-proj-api-ready",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /ready",
+      "kind": "endpoint",
+      "title": "List ready",
+      "summary": "List ready through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/ready",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /ready\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/health/health.routes.ts",
+          "symbol": "GET /ready"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

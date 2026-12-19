@@ -1,0 +1,77 @@
+{
+  "batchId": "docs-bill-errors-payment-method",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/payment-method/invalid-credential",
+      "kind": "error",
+      "title": "Invalid credential",
+      "summary": "The payment-method/invalid-credential error of the Billing API.",
+      "fields": {
+        "code": "payment-method/invalid-credential",
+        "namespace": "payment-method",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-method/invalid-credential`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-methods/payment-methods.service.ts",
+          "symbol": "payment-method/invalid-credential"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/payment-method/not-active",
+      "kind": "error",
+      "title": "Not active",
+      "summary": "The payment-method/not-active error of the Billing API.",
+      "fields": {
+        "code": "payment-method/not-active",
+        "namespace": "payment-method",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-method/not-active`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-methods/payment-methods.service.ts",
+          "symbol": "payment-method/not-active"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/payment-method/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The payment-method/not-found error of the Billing API.",
+      "fields": {
+        "code": "payment-method/not-found",
+        "namespace": "payment-method",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`payment-method/not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/payment-methods/payment-methods.service.ts",
+          "symbol": "payment-method/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

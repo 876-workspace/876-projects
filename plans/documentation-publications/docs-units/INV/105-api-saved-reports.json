@@ -1,0 +1,374 @@
+{
+  "batchId": "docs-inv-api-saved-reports",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/reports/saved",
+      "kind": "endpoint",
+      "title": "List saved",
+      "summary": "List saved through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/reports/saved",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "reports:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/reports/saved\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:read`, `billing.invoices.read`.\n\nResource `saved-reports`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/reports/saved",
+      "kind": "endpoint",
+      "title": "Run saved",
+      "summary": "Run saved through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/reports/saved",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "reports:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/reports/saved\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:write`, `billing.invoices.write`.\n\nResource `saved-reports`, operation `saved`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.saved"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/reports/saved/:id",
+      "kind": "endpoint",
+      "title": "Delete a saved",
+      "summary": "Delete a saved through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/reports/saved/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "reports:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/reports/saved/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:write`, `billing.invoices.write`.\n\nResource `saved-reports`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/reports/saved/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a saved",
+      "summary": "Retrieve a saved through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/reports/saved/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "reports:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/reports/saved/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:read`, `billing.invoices.read`.\n\nResource `saved-reports`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/reports/saved/:id",
+      "kind": "endpoint",
+      "title": "Update a saved",
+      "summary": "Update a saved through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/reports/saved/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "reports:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/reports/saved/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:write`, `billing.invoices.write`.\n\nResource `saved-reports`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/reports/saved/:id/export.csv",
+      "kind": "endpoint",
+      "title": "Retrieve the export document",
+      "summary": "Retrieve the export document through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/reports/saved/:id/export.csv",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/reports/saved/:id/export.csv\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `saved-reports`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `reports.savedReports`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/reports/saved/:id/run",
+      "kind": "endpoint",
+      "title": "Run run",
+      "summary": "Run run through the Invoice app's saved-reports operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/reports/saved/:id/run",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "reports:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/reports/saved/:id/run\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `reports:read`, `billing.invoices.read`.\n\nResource `saved-reports`, operation `run`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationReports.savedReports.run`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "saved-reports.run"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/reporting/reporting.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
