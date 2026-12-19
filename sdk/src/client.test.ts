@@ -185,12 +185,14 @@ describe('client / runtime', () => {
       'host',
       'initiatives',
       'issueDependencies',
+      'issueIntake',
       'issueRelations',
       'issueTemplates',
       'issues',
       'knowledge',
       'labels',
       'layouts',
+      'members',
       'metrics',
       'modules',
       'myWork',
@@ -233,6 +235,7 @@ describe('client / runtime', () => {
       'workItemTypes',
       'workflowStates',
       'workflows',
+      'workspaceAnnouncements',
     ])
   })
 

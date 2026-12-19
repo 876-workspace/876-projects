@@ -14,7 +14,7 @@ import {
 describe('usage.summary tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
     expect(USAGE_SUMMARY_DESCRIPTION).toBe(
-      'Show token use and estimated cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Estimates use public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
+      'Show token use and cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Costs may be reported or estimated at public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
     )
 
     const shape = usageSummaryInputSchema.shape
@@ -77,7 +77,6 @@ describe('usage.summary tool', () => {
       since: '2026-04-01',
       until: '2026-04-17',
       groupBy: 'model',
-      costLabel: 'estimate',
       groups: [
         {
           key: 'claude-sonnet-4-5',
@@ -86,9 +85,12 @@ describe('usage.summary tool', () => {
           cacheWriteTokens: 0,
           outputTokens: 15000,
           reasoningTokens: 0,
-          estimatedCost: 0.504,
+          cost: 0.504,
+          costBasis: 'api-equivalent',
           currency: 'USD',
           unpricedObservations: 0,
+          cacheHitRate: 0.25,
+          cacheSavings: null,
         },
         {
           key: 'custom-unpriced',
@@ -97,9 +99,12 @@ describe('usage.summary tool', () => {
           cacheWriteTokens: 0,
           outputTokens: 1000,
           reasoningTokens: 0,
-          estimatedCost: null,
+          cost: null,
+          costBasis: 'unknown',
           currency: null,
           unpricedObservations: 1,
+          cacheHitRate: 0,
+          cacheSavings: null,
         },
       ],
       limits: [
@@ -126,9 +131,9 @@ describe('usage.summary tool', () => {
 
     expect(text).toBe(
       [
-        'Usage 2026-04-01 to 2026-04-17 by model (estimated cost at public prices, not a bill):',
-        '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), about 0.50 USD',
-        '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown',
+        'Usage 2026-04-01 to 2026-04-17 by model (reported or estimated costs, not a bill):',
+        '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), 0.50 USD (api-equivalent)',
+        '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown, excludes 1 unpriced',
         'Limits:',
         '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h, 2026-04-20T13:30:00.000Z (55m ago, stale))):',
         '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high), 2026-04-20T13:30:00.000Z (55m ago, stale)',
@@ -159,7 +164,6 @@ describe('usage.summary tool', () => {
       since: '2026-04-01',
       until: '2026-04-17',
       groupBy: 'model' as const,
-      costLabel: 'estimate' as const,
       groups: [
         {
           key: 'claude-sonnet-4-5',
@@ -168,9 +172,12 @@ describe('usage.summary tool', () => {
           cacheWriteTokens: 0,
           outputTokens: 300,
           reasoningTokens: 0,
-          estimatedCost: 1.25,
+          cost: 1.25,
+          costBasis: 'reported',
           currency: 'USD',
           unpricedObservations: 0,
+          cacheHitRate: 0.2,
+          cacheSavings: null,
         },
       ],
       limits: [],
@@ -216,8 +223,8 @@ describe('usage.summary tool', () => {
     })
     expect(res.content[0]?.text).toBe(
       [
-        'Usage 2026-04-01 to 2026-04-17 by model (estimated cost at public prices, not a bill):',
-        '- claude-sonnet-4-5: 1000 in / 300 out tokens (200 cached), about 1.25 USD',
+        'Usage 2026-04-01 to 2026-04-17 by model (reported or estimated costs, not a bill):',
+        '- claude-sonnet-4-5: 1000 in / 300 out tokens (200 cached), 1.25 USD (reported)',
       ].join('\n')
     )
   })

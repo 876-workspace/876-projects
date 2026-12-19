@@ -7,6 +7,7 @@ import {
   formatUsageReadingAge,
   usageAccountLimitsSchema,
   usageLimitReadingSchema,
+  usageSummaryGroupSchema,
   usageSummarySchema,
 } from '@876/projects'
 import type { Config } from './config.js'
@@ -15,7 +16,7 @@ import { resolveProjectId } from './handlers.js'
 
 export const USAGE_SUMMARY_TOOL_NAME = 'usage.summary'
 export const USAGE_SUMMARY_DESCRIPTION =
-  'Show token use and estimated cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Estimates use public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
+  'Show token use and cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Costs may be reported or estimated at public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
 
 export const usageSummaryInputSchema = z.strictObject({
   since: z
@@ -35,17 +36,7 @@ export const usageSummaryInputSchema = z.strictObject({
   run: z.string().optional().describe('Only this Run.'),
 })
 
-export const usageSummaryGroupOutputSchema = z.object({
-  key: z.string(),
-  inputTokens: z.number(),
-  cachedInputTokens: z.number(),
-  cacheWriteTokens: z.number(),
-  outputTokens: z.number(),
-  reasoningTokens: z.number(),
-  estimatedCost: z.number().nullable(),
-  currency: z.string().nullable(),
-  unpricedObservations: z.number(),
-})
+export const usageSummaryGroupOutputSchema = usageSummaryGroupSchema
 
 export const usageLimitReadingOutputSchema = usageLimitReadingSchema
 
@@ -65,15 +56,18 @@ function formatUtcTimestamp(unixSeconds: number): string {
 /** guidance/runtime-text.md §15 */
 export function formatUsageSummary(summary: UsageSummaryOutput, now = Math.floor(Date.now() / 1000)): string {
   const lines = [
-    `Usage ${summary.since} to ${summary.until} by ${summary.groupBy} (estimated cost at public prices, not a bill):`,
+    `Usage ${summary.since} to ${summary.until} by ${summary.groupBy} (reported or estimated costs, not a bill):`,
   ]
   for (const group of summary.groups) {
     const costPart =
-      group.estimatedCost !== null && group.currency
-        ? `about ${group.estimatedCost.toFixed(2)} ${group.currency}`
+      group.cost !== null && group.currency && group.costBasis !== 'unknown'
+        ? `${group.cost.toFixed(2)} ${group.currency} (${group.costBasis})`
         : 'cost unknown'
+    const unpricedPart = group.unpricedObservations > 0
+      ? `, excludes ${group.unpricedObservations} unpriced`
+      : ''
     lines.push(
-      `- ${group.key}: ${group.inputTokens} in / ${group.outputTokens} out tokens (${group.cachedInputTokens} cached), ${costPart}`
+      `- ${group.key}: ${group.inputTokens} in / ${group.outputTokens} out tokens (${group.cachedInputTokens} cached), ${costPart}${unpricedPart}`
     )
   }
   if (summary.limits.length > 0) {
